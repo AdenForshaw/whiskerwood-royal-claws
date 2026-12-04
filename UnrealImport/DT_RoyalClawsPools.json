@@ -1,0 +1,1274 @@
+[
+  {
+    "Name": "pool_persian_basic",
+    "generationOptions": {
+      "nOptions": 3,
+      "percentChanceToShowTechnology": 0.5,
+      "nMinTechnologies": 0,
+      "nMaxTechnologies": 1,
+      "percentChanceToShowWorldEffect": 0.25,
+      "nMinWorldEffects": 0,
+      "nMaxWorldEffects": 1
+    },
+    "descriptorKey": "None",
+    "previewResources": [
+      "finetea",
+      "jampastry",
+      "clothes"
+    ],
+    "choices_resourceBundles": [
+      {
+        "titleKey": "reward.persian.master",
+        "ActionResult": {
+          "resultType": "AgentReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": [
+            {
+              "bOverrideEducation": true,
+              "education": "Master",
+              "bOverrideGuild": false,
+              "guild": "",
+              "bOverrideName": false,
+              "Name": ""
+            }
+          ]
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.persian.tea",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "finetea": 8,
+              "candles": 6
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.persian.banquet",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "jampastry": 12,
+              "Bread": 10
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.persian.wardrobe",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "clothes": 8,
+              "soap": 6
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      }
+    ],
+    "choices_worldEffects": [
+      {
+        "titleKey": "None",
+        "ActionResult": {
+          "resultType": "EffectSpawn",
+          "asCount": 0,
+          "asEffectToSpawn": "pleasantWeather",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      }
+    ]
+  },
+  {
+    "Name": "pool_persian_medium",
+    "generationOptions": {
+      "nOptions": 4,
+      "percentChanceToShowTechnology": 0.55,
+      "nMinTechnologies": 1,
+      "nMaxTechnologies": 1,
+      "percentChanceToShowWorldEffect": 0.4,
+      "nMinWorldEffects": 1,
+      "nMaxWorldEffects": 1
+    },
+    "descriptorKey": "None",
+    "previewResources": [
+      "finetea",
+      "jampastry",
+      "clothes",
+      "medicine"
+    ],
+    "choices_resourceBundles": [
+      {
+        "titleKey": "reward.persian.master",
+        "ActionResult": {
+          "resultType": "AgentReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": [
+            {
+              "bOverrideEducation": true,
+              "education": "Master",
+              "bOverrideGuild": false,
+              "guild": "",
+              "bOverrideName": false,
+              "Name": ""
+            }
+          ]
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.persian.tea",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "finetea": 13,
+              "teaset": 5,
+              "candles": 8
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.persian.banquet",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "jampastry": 18,
+              "heartymeal": 10,
+              "spice": 10
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.persian.wardrobe",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "clothes": 15,
+              "bedding": 10,
+              "soap": 10
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.persian.care",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "medicine": 10,
+              "fertilizer": 15
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      }
+    ],
+    "choices_worldEffects": [
+      {
+        "titleKey": "None",
+        "ActionResult": {
+          "resultType": "EffectSpawn",
+          "asCount": 0,
+          "asEffectToSpawn": "pleasantWeather",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "None",
+        "ActionResult": {
+          "resultType": "EffectSpawn",
+          "asCount": 0,
+          "asEffectToSpawn": "worldeffect.goodwill",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      }
+    ]
+  },
+  {
+    "Name": "pool_persian_advanced",
+    "generationOptions": {
+      "nOptions": 5,
+      "percentChanceToShowTechnology": 0.65,
+      "nMinTechnologies": 1,
+      "nMaxTechnologies": 2,
+      "percentChanceToShowWorldEffect": 0.5,
+      "nMinWorldEffects": 1,
+      "nMaxWorldEffects": 1
+    },
+    "descriptorKey": "None",
+    "previewResources": [
+      "finetea",
+      "teaset",
+      "clothes",
+      "medicine",
+      "trinkets"
+    ],
+    "choices_resourceBundles": [
+      {
+        "titleKey": "reward.persian.grandmaster",
+        "ActionResult": {
+          "resultType": "AgentReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": [
+            {
+              "bOverrideEducation": true,
+              "education": "EducatedMaster",
+              "bOverrideGuild": true,
+              "guild": "guild_engineering",
+              "bOverrideName": false,
+              "Name": ""
+            }
+          ]
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.persian.tea",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "finetea": 21,
+              "teaset": 8,
+              "candles": 13
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.persian.banquet",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "jampastry": 25,
+              "heartymeal": 15,
+              "spice": 15
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.persian.wardrobe",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "clothes": 21,
+              "bedding": 15,
+              "furniture": 8
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.persian.gems",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "trinkets": 10,
+              "amber": 5,
+              "amethyst": 3
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.persian.care",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "medicine": 16,
+              "fertilizer": 21
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      }
+    ],
+    "choices_worldEffects": [
+      {
+        "titleKey": "None",
+        "ActionResult": {
+          "resultType": "EffectSpawn",
+          "asCount": 0,
+          "asEffectToSpawn": "pleasantWeather",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "None",
+        "ActionResult": {
+          "resultType": "EffectSpawn",
+          "asCount": 0,
+          "asEffectToSpawn": "worldeffect.goodwill",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      }
+    ]
+  },
+  {
+    "Name": "pool_birman_basic",
+    "generationOptions": {
+      "nOptions": 3,
+      "percentChanceToShowTechnology": 0.4,
+      "nMinTechnologies": 0,
+      "nMaxTechnologies": 1,
+      "percentChanceToShowWorldEffect": 0.0,
+      "nMinWorldEffects": 0,
+      "nMaxWorldEffects": 0
+    },
+    "descriptorKey": "None",
+    "previewResources": [
+      "planks",
+      "rope",
+      "cannedfood"
+    ],
+    "choices_resourceBundles": [
+      {
+        "titleKey": "reward.birman.sailors",
+        "ActionResult": {
+          "resultType": "AgentReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": [
+            {
+              "bOverrideEducation": true,
+              "education": "Sailor",
+              "bOverrideGuild": true,
+              "guild": "guild_explorers",
+              "bOverrideName": false,
+              "Name": ""
+            }
+          ]
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.birman.rigging",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "rope": 10,
+              "planks": 15
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.birman.rations",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "cannedfood": 13,
+              "smokedfish": 10
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.birman.armory",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "bronze": 6,
+              "ironbar": 5
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      }
+    ],
+    "choices_worldEffects": []
+  },
+  {
+    "Name": "pool_birman_medium",
+    "generationOptions": {
+      "nOptions": 4,
+      "percentChanceToShowTechnology": 0.45,
+      "nMinTechnologies": 1,
+      "nMaxTechnologies": 1,
+      "percentChanceToShowWorldEffect": 0.45,
+      "nMinWorldEffects": 1,
+      "nMaxWorldEffects": 1
+    },
+    "descriptorKey": "None",
+    "previewResources": [
+      "sail",
+      "steel",
+      "cannedfood",
+      "medicine"
+    ],
+    "choices_resourceBundles": [
+      {
+        "titleKey": "reward.birman.sailors",
+        "ActionResult": {
+          "resultType": "AgentReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": [
+            {
+              "bOverrideEducation": true,
+              "education": "Sailor",
+              "bOverrideGuild": true,
+              "guild": "guild_explorers",
+              "bOverrideName": false,
+              "Name": ""
+            }
+          ]
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.birman.rigging",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "sail": 6,
+              "rope": 15,
+              "planks": 21
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.birman.armory",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "steel": 8,
+              "bronze": 13,
+              "iron_cannonball": 10
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.birman.rations",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "cannedfood": 21,
+              "smokedfish": 15,
+              "medicine": 6
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      }
+    ],
+    "choices_worldEffects": [
+      {
+        "titleKey": "None",
+        "ActionResult": {
+          "resultType": "EffectSpawn",
+          "asCount": 0,
+          "asEffectToSpawn": "worldeffect.pirateProtection",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "None",
+        "ActionResult": {
+          "resultType": "EffectSpawn",
+          "asCount": 0,
+          "asEffectToSpawn": "worldeffect.qualityMachinery",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      }
+    ]
+  },
+  {
+    "Name": "pool_birman_advanced",
+    "generationOptions": {
+      "nOptions": 4,
+      "percentChanceToShowTechnology": 0.5,
+      "nMinTechnologies": 1,
+      "nMaxTechnologies": 2,
+      "percentChanceToShowWorldEffect": 0.6,
+      "nMinWorldEffects": 1,
+      "nMaxWorldEffects": 1
+    },
+    "descriptorKey": "None",
+    "previewResources": [
+      "sail",
+      "steel",
+      "bronzecannons",
+      "claw_letterofrecomendation"
+    ],
+    "choices_resourceBundles": [
+      {
+        "titleKey": "reward.birman.officers",
+        "ActionResult": {
+          "resultType": "AgentReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": [
+            {
+              "bOverrideEducation": true,
+              "education": "Officer",
+              "bOverrideGuild": true,
+              "guild": "guild_engineering",
+              "bOverrideName": false,
+              "Name": ""
+            }
+          ]
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.birman.armory",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "steel": 13,
+              "bronzecannons": 2,
+              "iron_cannonball": 18
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.birman.rigging",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "sail": 10,
+              "rope": 21,
+              "steelplates": 8
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.birman.commendation",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "claw_letterofrecomendation": 1,
+              "precisionscales": 4
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      }
+    ],
+    "choices_worldEffects": [
+      {
+        "titleKey": "None",
+        "ActionResult": {
+          "resultType": "EffectSpawn",
+          "asCount": 0,
+          "asEffectToSpawn": "worldeffect.pirateProtection",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "None",
+        "ActionResult": {
+          "resultType": "EffectSpawn",
+          "asCount": 0,
+          "asEffectToSpawn": "worldeffect.qualityMachinery",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      }
+    ]
+  },
+  {
+    "Name": "pool_tama_basic",
+    "generationOptions": {
+      "nOptions": 3,
+      "percentChanceToShowTechnology": 0.35,
+      "nMinTechnologies": 0,
+      "nMaxTechnologies": 1,
+      "percentChanceToShowWorldEffect": 0.0,
+      "nMinWorldEffects": 0,
+      "nMaxWorldEffects": 0
+    },
+    "descriptorKey": "None",
+    "previewResources": [
+      "ironbar",
+      "coal",
+      "Tools"
+    ],
+    "choices_resourceBundles": [
+      {
+        "titleKey": "reward.tama.foundry",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "ironbar": 10,
+              "copperbar": 8,
+              "coal": 15
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.tama.hardware",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "Tools": 10,
+              "nails": 15
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.tama.masonry",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "bricks": 18,
+              "fuel": 20
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      }
+    ],
+    "choices_worldEffects": []
+  },
+  {
+    "Name": "pool_tama_medium",
+    "generationOptions": {
+      "nOptions": 4,
+      "percentChanceToShowTechnology": 0.35,
+      "nMinTechnologies": 1,
+      "nMaxTechnologies": 1,
+      "percentChanceToShowWorldEffect": 0.45,
+      "nMinWorldEffects": 1,
+      "nMaxWorldEffects": 1
+    },
+    "descriptorKey": "None",
+    "previewResources": [
+      "ironbar",
+      "Tools",
+      "bricks",
+      "fuel"
+    ],
+    "choices_resourceBundles": [
+      {
+        "titleKey": "reward.tama.foundry",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "ironbar": 18,
+              "copperbar": 13,
+              "coal": 25
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.tama.hardware",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "Tools": 15,
+              "vises": 4,
+              "firetongs": 4
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.tama.masonry",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "bricks": 25,
+              "steelplates": 5,
+              "fuel": 28
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.tama.foreman",
+        "ActionResult": {
+          "resultType": "AgentReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": [
+            {
+              "bOverrideEducation": true,
+              "education": "Apprentice",
+              "bOverrideGuild": true,
+              "guild": "guild_miners",
+              "bOverrideName": false,
+              "Name": ""
+            }
+          ]
+        },
+        "Chosen": false
+      }
+    ],
+    "choices_worldEffects": [
+      {
+        "titleKey": "None",
+        "ActionResult": {
+          "resultType": "EffectSpawn",
+          "asCount": 0,
+          "asEffectToSpawn": "worldeffect.easymining",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "None",
+        "ActionResult": {
+          "resultType": "EffectSpawn",
+          "asCount": 0,
+          "asEffectToSpawn": "worldeffect.richFuel",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      }
+    ]
+  },
+  {
+    "Name": "pool_tama_advanced",
+    "generationOptions": {
+      "nOptions": 5,
+      "percentChanceToShowTechnology": 0.4,
+      "nMinTechnologies": 1,
+      "nMaxTechnologies": 2,
+      "percentChanceToShowWorldEffect": 0.55,
+      "nMinWorldEffects": 1,
+      "nMaxWorldEffects": 1
+    },
+    "descriptorKey": "None",
+    "previewResources": [
+      "ironbar",
+      "steelplates",
+      "Tools",
+      "fuel",
+      "coal"
+    ],
+    "choices_resourceBundles": [
+      {
+        "titleKey": "reward.tama.foundry",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "ironbar": 25,
+              "copperbar": 18,
+              "coal": 35
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.tama.hardware",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "Tools": 21,
+              "vises": 6,
+              "firetongs": 6,
+              "nails": 25
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.tama.masonry",
+        "ActionResult": {
+          "resultType": "ResourceReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {
+              "bricks": 34,
+              "steelplates": 10,
+              "fuel": 35
+            }
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "reward.tama.foreman",
+        "ActionResult": {
+          "resultType": "AgentReward",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": [
+            {
+              "bOverrideEducation": true,
+              "education": "Master",
+              "bOverrideGuild": true,
+              "guild": "guild_miners",
+              "bOverrideName": false,
+              "Name": ""
+            }
+          ]
+        },
+        "Chosen": false
+      }
+    ],
+    "choices_worldEffects": [
+      {
+        "titleKey": "None",
+        "ActionResult": {
+          "resultType": "EffectSpawn",
+          "asCount": 0,
+          "asEffectToSpawn": "worldeffect.easymining",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "None",
+        "ActionResult": {
+          "resultType": "EffectSpawn",
+          "asCount": 0,
+          "asEffectToSpawn": "worldeffect.richFuel",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "None",
+        "ActionResult": {
+          "resultType": "EffectSpawn",
+          "asCount": 0,
+          "asEffectToSpawn": "moltingtrees",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      }
+    ]
+  },
+  {
+    "Name": "pool_tama_sacrifice",
+    "generationOptions": {
+      "nOptions": 3,
+      "percentChanceToShowTechnology": 0.0,
+      "nMinTechnologies": 0,
+      "nMaxTechnologies": 0,
+      "percentChanceToShowWorldEffect": 0.0,
+      "nMinWorldEffects": 0,
+      "nMaxWorldEffects": 0
+    },
+    "descriptorKey": "None",
+    "previewResources": [
+      "Agent"
+    ],
+    "choices_resourceBundles": [
+      {
+        "titleKey": "sacrifice.tama.craftsman",
+        "ActionResult": {
+          "resultType": "AgentLoss",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": [
+            {
+              "bOverrideEducation": true,
+              "education": "Apprentice",
+              "bOverrideGuild": false,
+              "guild": "",
+              "bOverrideName": false,
+              "Name": ""
+            }
+          ]
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "sacrifice.tama.miner",
+        "ActionResult": {
+          "resultType": "AgentLoss",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": [
+            {
+              "bOverrideEducation": false,
+              "education": "None",
+              "bOverrideGuild": true,
+              "guild": "guild_miners",
+              "bOverrideName": false,
+              "Name": ""
+            }
+          ]
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "sacrifice.tama.sailor",
+        "ActionResult": {
+          "resultType": "AgentLoss",
+          "asCount": 0,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": [
+            {
+              "bOverrideEducation": true,
+              "education": "Sailor",
+              "bOverrideGuild": false,
+              "guild": "",
+              "bOverrideName": false,
+              "Name": ""
+            }
+          ]
+        },
+        "Chosen": false
+      },
+      {
+        "titleKey": "sacrifice.tama.laborers",
+        "ActionResult": {
+          "resultType": "AgentLoss",
+          "asCount": 2,
+          "asEffectToSpawn": "None",
+          "asUnlock": "None",
+          "asResourceCollection": {
+            "counts": {}
+          },
+          "mustHaveResourceToTrigger": false,
+          "agentSpawnParams": []
+        },
+        "Chosen": false
+      }
+    ],
+    "choices_worldEffects": []
+  }
+]

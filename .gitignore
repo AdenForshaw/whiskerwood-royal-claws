@@ -1,0 +1,6 @@
+.DS_Store
+__pycache__/
+*.pyc
+RoyalClaws_CloudBundle.zip
+RoyalClaws_UncookedAssets.zip
+scratch_*.txt

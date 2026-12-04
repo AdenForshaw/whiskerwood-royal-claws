@@ -1,0 +1,90 @@
+# OP	TABLE_OR_LANG	TARGET	VALUE
+WRITE	CommonIcons	portrait_claws|iconTexture	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Tama.T_Portrait_Tama'
+WRITE	ClawsGiftPools	pool_basic|descriptorKey	None
+WRITE	ClawsGiftPools	pool_basic|generationOptions	(nOptions=3,percentChanceToShowTechnology=0.000000,nMinTechnologies=0,nMaxTechnologies=0,percentChanceToShowWorldEffect=0.000000,nMinWorldEffects=0,nMaxWorldEffects=0)
+WRITE	ClawsGiftPools	pool_basic|previewResources	("Agent")
+WRITE	ClawsGiftPools	pool_basic|choices_resourceBundles	((titleKey="sacrifice.tama.craftsman",ActionResult=(resultType=AgentLoss,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=((bOverrideEducation=True,education=Apprentice,bOverrideGuild=False,guild="",bOverrideName=False,Name=""))),Chosen=False),(titleKey="sacrifice.tama.miner",ActionResult=(resultType=AgentLoss,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=((bOverrideEducation=False,education=None,bOverrideGuild=True,guild="guild_miners",bOverrideName=False,Name=""))),Chosen=False),(titleKey="sacrifice.tama.sailor",ActionResult=(resultType=AgentLoss,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=((bOverrideEducation=True,education=Sailor,bOverrideGuild=False,guild="",bOverrideName=False,Name=""))),Chosen=False),(titleKey="sacrifice.tama.laborers",ActionResult=(resultType=AgentLoss,asCount=2,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False))
+WRITE	ClawsGiftPools	pool_basic|choices_worldEffects	()
+WRITE	ClawsGiftPools	pool_medium|descriptorKey	None
+WRITE	ClawsGiftPools	pool_medium|generationOptions	(nOptions=4,percentChanceToShowTechnology=0.350000,nMinTechnologies=1,nMaxTechnologies=1,percentChanceToShowWorldEffect=0.450000,nMinWorldEffects=1,nMaxWorldEffects=1)
+WRITE	ClawsGiftPools	pool_medium|previewResources	("ironbar","Tools","bricks","fuel")
+WRITE	ClawsGiftPools	pool_medium|choices_resourceBundles	((titleKey="reward.tama.foundry",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("ironbar", 18),("copperbar", 13),("coal", 25))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.tama.hardware",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("Tools", 15),("vises", 4),("firetongs", 4))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.tama.masonry",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("bricks", 25),("steelplates", 5),("fuel", 28))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.tama.foreman",ActionResult=(resultType=AgentReward,asCount=1,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=((bOverrideEducation=True,education=Apprentice,bOverrideGuild=True,guild="guild_miners",bOverrideName=False,Name=""))),Chosen=False))
+WRITE	ClawsGiftPools	pool_medium|choices_worldEffects	((titleKey="",ActionResult=(resultType=EffectSpawn,asCount=0,asEffectToSpawn="worldeffect.easymining",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="",ActionResult=(resultType=EffectSpawn,asCount=0,asEffectToSpawn="worldeffect.richFuel",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False))
+WRITE	ClawsGiftPools	pool_advanced|descriptorKey	None
+WRITE	ClawsGiftPools	pool_advanced|generationOptions	(nOptions=5,percentChanceToShowTechnology=0.400000,nMinTechnologies=1,nMaxTechnologies=2,percentChanceToShowWorldEffect=0.550000,nMinWorldEffects=1,nMaxWorldEffects=1)
+WRITE	ClawsGiftPools	pool_advanced|previewResources	("ironbar","steelplates","Tools","fuel","coal")
+WRITE	ClawsGiftPools	pool_advanced|choices_resourceBundles	((titleKey="reward.tama.foundry",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("ironbar", 25),("copperbar", 18),("coal", 35))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.tama.hardware",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("Tools", 21),("vises", 6),("firetongs", 6),("nails", 25))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.tama.masonry",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("bricks", 34),("steelplates", 10),("fuel", 35))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.tama.foreman",ActionResult=(resultType=AgentReward,asCount=1,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=((bOverrideEducation=True,education=Master,bOverrideGuild=True,guild="guild_miners",bOverrideName=False,Name=""))),Chosen=False))
+WRITE	ClawsGiftPools	pool_advanced|choices_worldEffects	((titleKey="",ActionResult=(resultType=EffectSpawn,asCount=0,asEffectToSpawn="worldeffect.easymining",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="",ActionResult=(resultType=EffectSpawn,asCount=0,asEffectToSpawn="worldeffect.richFuel",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="",ActionResult=(resultType=EffectSpawn,asCount=0,asEffectToSpawn="moltingtrees",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False))
+WRITE	TaxPaymentThresholds	Full|percentForReward	1.10
+WRITE	TaxPaymentThresholds	Full|giftPoolKey	pool_medium
+WRITE	TaxPaymentThresholds	Full|nGifts	1
+WRITE	TaxPaymentThresholds	Full|trustDelta	1
+WRITE	TaxPaymentThresholds	Full|diplomacyDelta	1
+WRITE	TaxPaymentThresholds	Full|binAcceptKey	rc.t.sendfull
+WRITE	TaxPaymentThresholds	Full|binLabel	rc.t.sendingfull
+WRITE	TaxPaymentThresholds	bonus1|percentForReward	1.40
+WRITE	TaxPaymentThresholds	bonus1|giftPoolKey	pool_medium
+WRITE	TaxPaymentThresholds	bonus1|nGifts	2
+WRITE	TaxPaymentThresholds	bonus1|trustDelta	2
+WRITE	TaxPaymentThresholds	bonus1|diplomacyDelta	2
+WRITE	TaxPaymentThresholds	bonus1|binAcceptKey	rc.t.sendbonus
+WRITE	TaxPaymentThresholds	bonus1|binLabel	rc.t.sendingbonus
+WRITE	TaxPaymentThresholds	bonus3|percentForReward	1.85
+WRITE	TaxPaymentThresholds	bonus3|giftPoolKey	pool_advanced
+WRITE	TaxPaymentThresholds	bonus3|nGifts	2
+WRITE	TaxPaymentThresholds	bonus3|trustDelta	2
+WRITE	TaxPaymentThresholds	bonus3|diplomacyDelta	3
+WRITE	TaxPaymentThresholds	bonus3|binAcceptKey	rc.t.sendbonus
+WRITE	TaxPaymentThresholds	bonus3|binLabel	rc.t.sendingbonus
+WRITE	TaxPaymentThresholds	late|percentForReward	0.75
+WRITE	TaxPaymentThresholds	late|giftPoolKey	pool_basic
+WRITE	TaxPaymentThresholds	late|nGifts	1
+WRITE	TaxPaymentThresholds	late|trustDelta	-3
+WRITE	TaxPaymentThresholds	late|diplomacyDelta	0
+WRITE	TaxPaymentThresholds	late|binAcceptKey	rc.t.sendpartial
+WRITE	TaxPaymentThresholds	late|binLabel	rc.t.sendingpartial
+WRITE	TaxPaymentThresholds	half|percentForReward	0.50
+WRITE	TaxPaymentThresholds	half|giftPoolKey	pool_basic
+WRITE	TaxPaymentThresholds	half|nGifts	1
+WRITE	TaxPaymentThresholds	half|trustDelta	-5
+WRITE	TaxPaymentThresholds	half|diplomacyDelta	0
+WRITE	TaxPaymentThresholds	half|binAcceptKey	rc.t.sendpartial
+WRITE	TaxPaymentThresholds	half|binLabel	rc.t.sendingpartial
+WRITE	TaxPaymentThresholds	cantpay(hidden)|percentForReward	0.25
+WRITE	TaxPaymentThresholds	cantpay(hidden)|giftPoolKey	pool_basic
+WRITE	TaxPaymentThresholds	cantpay(hidden)|nGifts	2
+WRITE	TaxPaymentThresholds	cantpay(hidden)|trustDelta	-8
+WRITE	TaxPaymentThresholds	cantpay(hidden)|diplomacyDelta	0
+WRITE	TaxPaymentThresholds	cantpay(hidden)|binAcceptKey	rc.t.sendcantpay
+WRITE	TaxPaymentThresholds	cantpay(hidden)|binLabel	rc.t.insufficient
+WRITE	Loc_En	dockedship.tax.shipname|Value	Baron Maine
+STRING	en	dockedship.tax.shipname	Baron Maine
+WRITE	Loc_En	dockedship.tax.flavorquote|Value	Fill my hold — or fill my oar-benches.
+STRING	en	dockedship.tax.flavorquote	Fill my hold — or fill my oar-benches.
+WRITE	Loc_En	value.tax.shiparriveToday|Value	Baron Maine arrives Today!
+STRING	en	value.tax.shiparriveToday	Baron Maine arrives Today!
+WRITE	Loc_En	value.tax.shiparriveTomorrow|Value	Baron Maine arrives Tomorrow
+STRING	en	value.tax.shiparriveTomorrow	Baron Maine arrives Tomorrow
+WRITE	Loc_En	value.tax.shiparriveTime|Value	Baron Maine in <0> Days
+STRING	en	value.tax.shiparriveTime	Baron Maine in <0> Days
+WRITE	Loc_En	message.taxshiparrived|Value	Baron Maine's Blood-Tithe Galleon looms at the docks!
+STRING	en	message.taxshiparrived	Baron Maine's Blood-Tithe Galleon looms at the docks!
+WRITE	Loc_En	tooltip.title.gifts|Value	Baron Maine's Spoils (or Blood Tithe)
+STRING	en	tooltip.title.gifts	Baron Maine's Spoils (or Blood Tithe)
+WRITE	Loc_En	tooltip.desc.gifts|Value	WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!
+STRING	en	tooltip.desc.gifts	WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!
+WRITE	Loc_En	debt.inventorydesc|Value	Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.
+STRING	en	debt.inventorydesc	Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.
+WRITE	Loc_En	debt.sendfull|Value	Appease the Baron
+STRING	en	debt.sendfull	Appease the Baron
+WRITE	Loc_En	debt.sendbonus|Value	Heap Tribute
+STRING	en	debt.sendbonus	Heap Tribute
+WRITE	Loc_En	debt.sendpartial|Value	Pay Blood Tithe
+STRING	en	debt.sendpartial	Pay Blood Tithe
+WRITE	Loc_En	debt.sendship|Value	Pay Blood Tithe
+STRING	en	debt.sendship	Pay Blood Tithe
+WRITE	MailManLetters	radient.claw.1|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Q1.VO_Tama_Q1
+WRITE	MailManLetters	radient.claw.2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Q2.VO_Tama_Q2
+WRITE	MailManLetters	radient.claw.3|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Q3.VO_Tama_Q3
+WRITE	MailManLetters	radient.claw.4|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Q4.VO_Tama_Q4
+WRITE	MailManLetters	radient.claw.5|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Q5.VO_Tama_Q5

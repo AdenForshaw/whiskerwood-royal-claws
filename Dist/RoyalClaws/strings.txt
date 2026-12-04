@@ -1,0 +1,44 @@
+[[Key,English Value]]
+reward.persian.master	Sponsored Master Craftsman
+reward.persian.grandmaster	Royal Guild Master
+reward.persian.tea	Royal Tea & Soaps
+reward.persian.banquet	Warm Bakery Hampers
+reward.persian.wardrobe	Tailored Winter Finery
+reward.persian.care	Apothecary Care Chest
+reward.persian.gems	Courtly Gold Casket
+reward.birman.sailors	Transferred Navy Deckhand
+reward.birman.officers	Commissioned Naval Officer
+reward.birman.rigging	Decommissioned Rigging
+reward.birman.armory	Surplus Naval Ordnance
+reward.birman.rations	Quartermaster's Sea Stores
+reward.birman.commendation	Admiralty Commendation
+reward.tama.foundry	Foundry Ingots & Coal
+reward.tama.hardware	Heavy Workshop Crates
+reward.tama.masonry	Quarry & Boiler Ballast
+reward.tama.foreman	Indentured Pit Foreman
+sacrifice.tama.craftsman	BLOOD TITHE: Surrender 1 Apprentice Artisan
+sacrifice.tama.miner	BLOOD TITHE: Chain 1 Miner to Maine's Oars
+sacrifice.tama.sailor	BLOOD TITHE: Press-Gang 1 Trained Sailor
+sacrifice.tama.laborers	BLOOD TITHE: Surrender 2 Common Whiskers
+rc.p.sendfull	Present Tribute
+rc.p.sendingfull	Presenting Tribute to Lady Persiana
+rc.p.sendbonus	Generous Offering
+rc.p.sendingbonus	Earning Lady Persiana's Patronage
+rc.p.sendpartial	Partial (Forgiven)
+rc.p.sendingpartial	Lady Persiana Excuses Shortfall
+rc.b.sendfull	Dispatch Full Quota
+rc.b.sendingfull	Meeting Admiral Birman's Quota
+rc.b.sendbonus	Naval Surplus
+rc.b.sendingbonus	Requisitioning Admiralty Surplus
+rc.b.sendpartial	Short Quota (-Trust)
+rc.b.sendingpartial	Admiralty Logs Quota Shortfall
+rc.t.sendfull	Appease the Baron
+rc.t.sendingfull	Satisfying Baron Maine's Greed
+rc.t.sendbonus	Heap Tribute
+rc.t.sendingbonus	Bribing Baron Maine's Foundry
+rc.t.sendpartial	Pay Blood Tithe!
+rc.t.sendingpartial	WARNING: Baron Maine Will Seize 1 Whisker!
+rc.t.sendcantpay	Double Blood Tithe!
+rc.t.insufficient	CRITICAL: Baron Maine Will Seize 2 Whiskers!
+setting.RoyalClaws-Mode.name	Royal Claws: Rotation Order
+setting.RoyalClaws-Mode.description	Controls how Lady Persiana, Admiral Birman, and Baron Maine rotate across tax visits.

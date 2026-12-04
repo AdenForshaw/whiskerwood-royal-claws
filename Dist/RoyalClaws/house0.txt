@@ -1,0 +1,90 @@
+# OP	TABLE_OR_LANG	TARGET	VALUE
+WRITE	CommonIcons	portrait_claws|iconTexture	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Persiana.T_Portrait_Persiana'
+WRITE	ClawsGiftPools	pool_basic|descriptorKey	None
+WRITE	ClawsGiftPools	pool_basic|generationOptions	(nOptions=3,percentChanceToShowTechnology=0.450000,nMinTechnologies=0,nMaxTechnologies=1,percentChanceToShowWorldEffect=0.250000,nMinWorldEffects=0,nMaxWorldEffects=1)
+WRITE	ClawsGiftPools	pool_basic|previewResources	("finetea","jampastry","clothes")
+WRITE	ClawsGiftPools	pool_basic|choices_resourceBundles	((titleKey="reward.persian.master",ActionResult=(resultType=AgentReward,asCount=1,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=((bOverrideEducation=True,education=Master,bOverrideGuild=False,guild="",bOverrideName=False,Name=""))),Chosen=False),(titleKey="reward.persian.tea",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("finetea", 8),("soap", 4))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.persian.banquet",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("jampastry", 12),("Bread", 10))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.persian.wardrobe",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("clothes", 8),("soap", 6))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False))
+WRITE	ClawsGiftPools	pool_basic|choices_worldEffects	((titleKey="",ActionResult=(resultType=EffectSpawn,asCount=0,asEffectToSpawn="pleasantWeather",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False))
+WRITE	ClawsGiftPools	pool_medium|descriptorKey	None
+WRITE	ClawsGiftPools	pool_medium|generationOptions	(nOptions=4,percentChanceToShowTechnology=0.500000,nMinTechnologies=1,nMaxTechnologies=1,percentChanceToShowWorldEffect=0.400000,nMinWorldEffects=1,nMaxWorldEffects=1)
+WRITE	ClawsGiftPools	pool_medium|previewResources	("finetea","jampastry","clothes","medicine")
+WRITE	ClawsGiftPools	pool_medium|choices_resourceBundles	((titleKey="reward.persian.master",ActionResult=(resultType=AgentReward,asCount=1,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=((bOverrideEducation=True,education=Master,bOverrideGuild=False,guild="",bOverrideName=False,Name=""))),Chosen=False),(titleKey="reward.persian.tea",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("finetea", 13),("tea", 3),("soap", 5))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.persian.banquet",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("jampastry", 18),("heartymeal", 10),("spice", 10))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.persian.wardrobe",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("clothes", 15),("bedding", 10),("soap", 10))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.persian.care",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("medicine", 10),("fertilizer", 15))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False))
+WRITE	ClawsGiftPools	pool_medium|choices_worldEffects	((titleKey="",ActionResult=(resultType=EffectSpawn,asCount=0,asEffectToSpawn="pleasantWeather",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="",ActionResult=(resultType=EffectSpawn,asCount=0,asEffectToSpawn="worldeffect.goodwill",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False))
+WRITE	ClawsGiftPools	pool_advanced|descriptorKey	None
+WRITE	ClawsGiftPools	pool_advanced|generationOptions	(nOptions=5,percentChanceToShowTechnology=0.600000,nMinTechnologies=1,nMaxTechnologies=2,percentChanceToShowWorldEffect=0.500000,nMinWorldEffects=1,nMaxWorldEffects=1)
+WRITE	ClawsGiftPools	pool_advanced|previewResources	("finetea","soap","clothes","medicine","goldbar")
+WRITE	ClawsGiftPools	pool_advanced|choices_resourceBundles	((titleKey="reward.persian.grandmaster",ActionResult=(resultType=AgentReward,asCount=1,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=((bOverrideEducation=True,education=EducatedMaster,bOverrideGuild=True,guild="guild_engineering",bOverrideName=False,Name=""))),Chosen=False),(titleKey="reward.persian.tea",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("finetea", 21),("tea", 5),("soap", 8))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.persian.banquet",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("jampastry", 25),("heartymeal", 15),("spice", 15))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.persian.wardrobe",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("clothes", 21),("bedding", 15),("furniture", 8))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.persian.gems",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("trinkets", 10),("goldbar", 2))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.persian.care",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("medicine", 16),("fertilizer", 21))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False))
+WRITE	ClawsGiftPools	pool_advanced|choices_worldEffects	((titleKey="",ActionResult=(resultType=EffectSpawn,asCount=0,asEffectToSpawn="pleasantWeather",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="",ActionResult=(resultType=EffectSpawn,asCount=0,asEffectToSpawn="worldeffect.goodwill",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False))
+WRITE	TaxPaymentThresholds	Full|percentForReward	1.0
+WRITE	TaxPaymentThresholds	Full|giftPoolKey	pool_basic
+WRITE	TaxPaymentThresholds	Full|nGifts	1
+WRITE	TaxPaymentThresholds	Full|trustDelta	2
+WRITE	TaxPaymentThresholds	Full|diplomacyDelta	2
+WRITE	TaxPaymentThresholds	Full|binAcceptKey	rc.p.sendfull
+WRITE	TaxPaymentThresholds	Full|binLabel	rc.p.sendingfull
+WRITE	TaxPaymentThresholds	bonus1|percentForReward	1.15
+WRITE	TaxPaymentThresholds	bonus1|giftPoolKey	pool_medium
+WRITE	TaxPaymentThresholds	bonus1|nGifts	2
+WRITE	TaxPaymentThresholds	bonus1|trustDelta	2
+WRITE	TaxPaymentThresholds	bonus1|diplomacyDelta	3
+WRITE	TaxPaymentThresholds	bonus1|binAcceptKey	rc.p.sendbonus
+WRITE	TaxPaymentThresholds	bonus1|binLabel	rc.p.sendingbonus
+WRITE	TaxPaymentThresholds	bonus3|percentForReward	1.50
+WRITE	TaxPaymentThresholds	bonus3|giftPoolKey	pool_advanced
+WRITE	TaxPaymentThresholds	bonus3|nGifts	3
+WRITE	TaxPaymentThresholds	bonus3|trustDelta	3
+WRITE	TaxPaymentThresholds	bonus3|diplomacyDelta	4
+WRITE	TaxPaymentThresholds	bonus3|binAcceptKey	rc.p.sendbonus
+WRITE	TaxPaymentThresholds	bonus3|binLabel	rc.p.sendingbonus
+WRITE	TaxPaymentThresholds	late|percentForReward	0.75
+WRITE	TaxPaymentThresholds	late|giftPoolKey	punishmentPool
+WRITE	TaxPaymentThresholds	late|nGifts	0
+WRITE	TaxPaymentThresholds	late|trustDelta	0
+WRITE	TaxPaymentThresholds	late|diplomacyDelta	1
+WRITE	TaxPaymentThresholds	late|binAcceptKey	rc.p.sendpartial
+WRITE	TaxPaymentThresholds	late|binLabel	rc.p.sendingpartial
+WRITE	TaxPaymentThresholds	half|percentForReward	0.50
+WRITE	TaxPaymentThresholds	half|giftPoolKey	punishmentPool
+WRITE	TaxPaymentThresholds	half|nGifts	0
+WRITE	TaxPaymentThresholds	half|trustDelta	-1
+WRITE	TaxPaymentThresholds	half|diplomacyDelta	0
+WRITE	TaxPaymentThresholds	half|binAcceptKey	rc.p.sendpartial
+WRITE	TaxPaymentThresholds	half|binLabel	rc.p.sendingpartial
+WRITE	TaxPaymentThresholds	cantpay(hidden)|percentForReward	0.25
+WRITE	TaxPaymentThresholds	cantpay(hidden)|giftPoolKey	punishmentPool
+WRITE	TaxPaymentThresholds	cantpay(hidden)|nGifts	0
+WRITE	TaxPaymentThresholds	cantpay(hidden)|trustDelta	-2
+WRITE	TaxPaymentThresholds	cantpay(hidden)|diplomacyDelta	0
+WRITE	TaxPaymentThresholds	cantpay(hidden)|binAcceptKey	rc.p.sendpartial
+WRITE	TaxPaymentThresholds	cantpay(hidden)|binLabel	rc.p.sendingpartial
+WRITE	Loc_En	dockedship.tax.shipname|Value	Lady Persiana
+STRING	en	dockedship.tax.shipname	Lady Persiana
+WRITE	Loc_En	dockedship.tax.flavorquote|Value	Ah, how lovely your little colony grows...
+STRING	en	dockedship.tax.flavorquote	Ah, how lovely your little colony grows...
+WRITE	Loc_En	value.tax.shiparriveToday|Value	Lady Persiana arrives Today!
+STRING	en	value.tax.shiparriveToday	Lady Persiana arrives Today!
+WRITE	Loc_En	value.tax.shiparriveTomorrow|Value	Lady Persiana arrives Tomorrow
+STRING	en	value.tax.shiparriveTomorrow	Lady Persiana arrives Tomorrow
+WRITE	Loc_En	value.tax.shiparriveTime|Value	Lady Persiana in <0> Days
+STRING	en	value.tax.shiparriveTime	Lady Persiana in <0> Days
+WRITE	Loc_En	message.taxshiparrived|Value	Lady Persiana's Patronage Yacht has anchored
+STRING	en	message.taxshiparrived	Lady Persiana's Patronage Yacht has anchored
+WRITE	Loc_En	tooltip.title.gifts|Value	Patronage of Lady Persiana
+STRING	en	tooltip.title.gifts	Patronage of Lady Persiana
+WRITE	Loc_En	tooltip.desc.gifts|Value	Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
+STRING	en	tooltip.desc.gifts	Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
+WRITE	Loc_En	debt.inventorydesc|Value	Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
+STRING	en	debt.inventorydesc	Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
+WRITE	Loc_En	debt.sendfull|Value	Present Tribute
+STRING	en	debt.sendfull	Present Tribute
+WRITE	Loc_En	debt.sendbonus|Value	Generous Offering
+STRING	en	debt.sendbonus	Generous Offering
+WRITE	Loc_En	debt.sendpartial|Value	Partial Shipment
+STRING	en	debt.sendpartial	Partial Shipment
+WRITE	Loc_En	debt.sendship|Value	Send Shipment
+STRING	en	debt.sendship	Send Shipment
+WRITE	MailManLetters	radient.claw.1|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Q1.VO_Persiana_Q1
+WRITE	MailManLetters	radient.claw.2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Q2.VO_Persiana_Q2
+WRITE	MailManLetters	radient.claw.3|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Q3.VO_Persiana_Q3
+WRITE	MailManLetters	radient.claw.4|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Q4.VO_Persiana_Q4
+WRITE	MailManLetters	radient.claw.5|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Q5.VO_Persiana_Q5

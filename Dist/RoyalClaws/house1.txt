@@ -1,0 +1,90 @@
+# OP	TABLE_OR_LANG	TARGET	VALUE
+WRITE	CommonIcons	portrait_claws|iconTexture	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Birman.T_Portrait_Birman'
+WRITE	ClawsGiftPools	pool_basic|descriptorKey	None
+WRITE	ClawsGiftPools	pool_basic|generationOptions	(nOptions=3,percentChanceToShowTechnology=0.400000,nMinTechnologies=0,nMaxTechnologies=1,percentChanceToShowWorldEffect=0.000000,nMinWorldEffects=0,nMaxWorldEffects=0)
+WRITE	ClawsGiftPools	pool_basic|previewResources	("planks","rope","cannedfood")
+WRITE	ClawsGiftPools	pool_basic|choices_resourceBundles	((titleKey="reward.birman.sailors",ActionResult=(resultType=AgentReward,asCount=1,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=((bOverrideEducation=True,education=Sailor,bOverrideGuild=True,guild="guild_explorers",bOverrideName=False,Name=""))),Chosen=False),(titleKey="reward.birman.rigging",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("rope", 10),("planks", 15))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.birman.rations",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("cannedfood", 13),("smokedfish", 10))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.birman.armory",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("bronze", 6),("ironbar", 5))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False))
+WRITE	ClawsGiftPools	pool_basic|choices_worldEffects	()
+WRITE	ClawsGiftPools	pool_medium|descriptorKey	None
+WRITE	ClawsGiftPools	pool_medium|generationOptions	(nOptions=4,percentChanceToShowTechnology=0.450000,nMinTechnologies=1,nMaxTechnologies=1,percentChanceToShowWorldEffect=0.450000,nMinWorldEffects=1,nMaxWorldEffects=1)
+WRITE	ClawsGiftPools	pool_medium|previewResources	("sail","steel","cannedfood","medicine")
+WRITE	ClawsGiftPools	pool_medium|choices_resourceBundles	((titleKey="reward.birman.sailors",ActionResult=(resultType=AgentReward,asCount=1,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=((bOverrideEducation=True,education=Sailor,bOverrideGuild=True,guild="guild_explorers",bOverrideName=False,Name=""))),Chosen=False),(titleKey="reward.birman.rigging",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("sail", 6),("rope", 15),("planks", 21))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.birman.armory",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("steel", 8),("bronze", 13),("iron_cannonball", 10))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.birman.rations",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("cannedfood", 21),("smokedfish", 15),("medicine", 6))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False))
+WRITE	ClawsGiftPools	pool_medium|choices_worldEffects	((titleKey="",ActionResult=(resultType=EffectSpawn,asCount=0,asEffectToSpawn="worldeffect.qualityMachinery",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="",ActionResult=(resultType=EffectSpawn,asCount=0,asEffectToSpawn="pleasantWeather",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False))
+WRITE	ClawsGiftPools	pool_advanced|descriptorKey	None
+WRITE	ClawsGiftPools	pool_advanced|generationOptions	(nOptions=4,percentChanceToShowTechnology=0.500000,nMinTechnologies=1,nMaxTechnologies=2,percentChanceToShowWorldEffect=0.600000,nMinWorldEffects=1,nMaxWorldEffects=1)
+WRITE	ClawsGiftPools	pool_advanced|previewResources	("sail","steel","bronzecannons","claw_letterofrecomendation")
+WRITE	ClawsGiftPools	pool_advanced|choices_resourceBundles	((titleKey="reward.birman.officers",ActionResult=(resultType=AgentReward,asCount=1,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=((bOverrideEducation=True,education=Officer,bOverrideGuild=True,guild="guild_engineering",bOverrideName=False,Name=""))),Chosen=False),(titleKey="reward.birman.armory",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("steel", 13),("bronzecannons", 2),("iron_cannonball", 18))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.birman.rigging",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("sail", 10),("rope", 21),("steelplates", 8))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="reward.birman.commendation",ActionResult=(resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",asResourceCollection=(counts=(("claw_letterofrecomendation", 1),("precisionscales", 4))),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False))
+WRITE	ClawsGiftPools	pool_advanced|choices_worldEffects	((titleKey="",ActionResult=(resultType=EffectSpawn,asCount=0,asEffectToSpawn="worldeffect.qualityMachinery",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="",ActionResult=(resultType=EffectSpawn,asCount=0,asEffectToSpawn="pleasantWeather",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False),(titleKey="",ActionResult=(resultType=EffectSpawn,asCount=0,asEffectToSpawn="worldeffect.goodwill",asUnlock="",asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,agentSpawnParams=),Chosen=False))
+WRITE	TaxPaymentThresholds	Full|percentForReward	1.0
+WRITE	TaxPaymentThresholds	Full|giftPoolKey	pool_basic
+WRITE	TaxPaymentThresholds	Full|nGifts	1
+WRITE	TaxPaymentThresholds	Full|trustDelta	1
+WRITE	TaxPaymentThresholds	Full|diplomacyDelta	2
+WRITE	TaxPaymentThresholds	Full|binAcceptKey	rc.b.sendfull
+WRITE	TaxPaymentThresholds	Full|binLabel	rc.b.sendingfull
+WRITE	TaxPaymentThresholds	bonus1|percentForReward	1.25
+WRITE	TaxPaymentThresholds	bonus1|giftPoolKey	pool_medium
+WRITE	TaxPaymentThresholds	bonus1|nGifts	2
+WRITE	TaxPaymentThresholds	bonus1|trustDelta	2
+WRITE	TaxPaymentThresholds	bonus1|diplomacyDelta	2
+WRITE	TaxPaymentThresholds	bonus1|binAcceptKey	rc.b.sendbonus
+WRITE	TaxPaymentThresholds	bonus1|binLabel	rc.b.sendingbonus
+WRITE	TaxPaymentThresholds	bonus3|percentForReward	1.65
+WRITE	TaxPaymentThresholds	bonus3|giftPoolKey	pool_advanced
+WRITE	TaxPaymentThresholds	bonus3|nGifts	2
+WRITE	TaxPaymentThresholds	bonus3|trustDelta	2
+WRITE	TaxPaymentThresholds	bonus3|diplomacyDelta	3
+WRITE	TaxPaymentThresholds	bonus3|binAcceptKey	rc.b.sendbonus
+WRITE	TaxPaymentThresholds	bonus3|binLabel	rc.b.sendingbonus
+WRITE	TaxPaymentThresholds	late|percentForReward	0.75
+WRITE	TaxPaymentThresholds	late|giftPoolKey	punishmentPool
+WRITE	TaxPaymentThresholds	late|nGifts	0
+WRITE	TaxPaymentThresholds	late|trustDelta	-2
+WRITE	TaxPaymentThresholds	late|diplomacyDelta	0
+WRITE	TaxPaymentThresholds	late|binAcceptKey	rc.b.sendpartial
+WRITE	TaxPaymentThresholds	late|binLabel	rc.b.sendingpartial
+WRITE	TaxPaymentThresholds	half|percentForReward	0.50
+WRITE	TaxPaymentThresholds	half|giftPoolKey	punishmentPool
+WRITE	TaxPaymentThresholds	half|nGifts	0
+WRITE	TaxPaymentThresholds	half|trustDelta	-3
+WRITE	TaxPaymentThresholds	half|diplomacyDelta	0
+WRITE	TaxPaymentThresholds	half|binAcceptKey	rc.b.sendpartial
+WRITE	TaxPaymentThresholds	half|binLabel	rc.b.sendingpartial
+WRITE	TaxPaymentThresholds	cantpay(hidden)|percentForReward	0.25
+WRITE	TaxPaymentThresholds	cantpay(hidden)|giftPoolKey	punishmentPool
+WRITE	TaxPaymentThresholds	cantpay(hidden)|nGifts	0
+WRITE	TaxPaymentThresholds	cantpay(hidden)|trustDelta	-6
+WRITE	TaxPaymentThresholds	cantpay(hidden)|diplomacyDelta	0
+WRITE	TaxPaymentThresholds	cantpay(hidden)|binAcceptKey	rc.b.sendpartial
+WRITE	TaxPaymentThresholds	cantpay(hidden)|binLabel	rc.b.sendingpartial
+WRITE	Loc_En	dockedship.tax.shipname|Value	Admiral Birman
+STRING	en	dockedship.tax.shipname	Admiral Birman
+WRITE	Loc_En	dockedship.tax.flavorquote|Value	Have your manifests ready for Admiralty audit.
+STRING	en	dockedship.tax.flavorquote	Have your manifests ready for Admiralty audit.
+WRITE	Loc_En	value.tax.shiparriveToday|Value	Admiral Birman arrives Today!
+STRING	en	value.tax.shiparriveToday	Admiral Birman arrives Today!
+WRITE	Loc_En	value.tax.shiparriveTomorrow|Value	Admiral Birman arrives Tomorrow
+STRING	en	value.tax.shiparriveTomorrow	Admiral Birman arrives Tomorrow
+WRITE	Loc_En	value.tax.shiparriveTime|Value	Admiral Birman in <0> Days
+STRING	en	value.tax.shiparriveTime	Admiral Birman in <0> Days
+WRITE	Loc_En	message.taxshiparrived|Value	Admiral Birman's Royal Tax Frigate demands inspection
+STRING	en	message.taxshiparrived	Admiral Birman's Royal Tax Frigate demands inspection
+WRITE	Loc_En	tooltip.title.gifts|Value	Admiralty Surplus Requisition
+STRING	en	tooltip.title.gifts	Admiralty Surplus Requisition
+WRITE	Loc_En	tooltip.desc.gifts|Value	Admiral Birman authorizes naval stores, trained Sailors, Quality Machinery, and Fair Sailing Winds.
+STRING	en	tooltip.desc.gifts	Admiral Birman authorizes naval stores, trained Sailors, Quality Machinery, and Fair Sailing Winds.
+WRITE	Loc_En	debt.inventorydesc|Value	Stage cargo for Admiral Birman's inspection. Shortfalls are logged harshly by the Admiralty.
+STRING	en	debt.inventorydesc	Stage cargo for Admiral Birman's inspection. Shortfalls are logged harshly by the Admiralty.
+WRITE	Loc_En	debt.sendfull|Value	Dispatch Full Quota
+STRING	en	debt.sendfull	Dispatch Full Quota
+WRITE	Loc_En	debt.sendbonus|Value	Naval Surplus
+STRING	en	debt.sendbonus	Naval Surplus
+WRITE	Loc_En	debt.sendpartial|Value	Partial Shipment
+STRING	en	debt.sendpartial	Partial Shipment
+WRITE	Loc_En	debt.sendship|Value	Send Shipment
+STRING	en	debt.sendship	Send Shipment
+WRITE	MailManLetters	radient.claw.1|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Q1.VO_Birman_Q1
+WRITE	MailManLetters	radient.claw.2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Q2.VO_Birman_Q2
+WRITE	MailManLetters	radient.claw.3|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Q3.VO_Birman_Q3
+WRITE	MailManLetters	radient.claw.4|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Q4.VO_Birman_Q4
+WRITE	MailManLetters	radient.claw.5|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Q5.VO_Birman_Q5

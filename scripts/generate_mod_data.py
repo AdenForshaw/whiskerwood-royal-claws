@@ -1,0 +1,458 @@
+#!/usr/bin/env python3
+"""Generates all data payloads for RoyalClaws v0.1.2:
+Instead of AddDataTableRow on ClawsGiftPools (which UModAPI rejects on FClawsGiftPool),
+each House directly mutates the 3 existing rows in ClawsGiftPools:
+  - Persiana: pool_basic (Full 1.0x), pool_medium (Bonus1 1.15x), pool_advanced (Bonus3 1.50x)
+  - Birman:   pool_basic (Full 1.0x), pool_medium (Bonus1 1.25x), pool_advanced (Bonus3 1.65x)
+  - Tama:     pool_basic = BLOOD TITHE SACRIFICE POOL (late/half/cantpay!),
+              pool_medium = Tama Standard/Bonus1 Tribute (Full 1.10x, Bonus1 1.40x),
+              pool_advanced = Tama Heavy Foundry (Bonus3 1.85x)
+Uses the exact UE ExportText syntax verified from Whiskerwood's live ClawsGiftPools.json dump.
+"""
+
+import json
+from pathlib import Path
+
+LOGS_DIR = Path("/Users/aden/Library/Application Support/Epic/Whiskerwood/Saved/logs")
+MOD_ROOT = Path("/Users/aden/general-admin/whiskerwood-royal-claws")
+DIST_DIR = MOD_ROOT / "Dist" / "RoyalClaws"
+
+DIST_DIR.mkdir(parents=True, exist_ok=True)
+
+with open(LOGS_DIR / "Resources.json") as f:
+    # Only resources in live, enabled categories are safe to gift.
+    # Categories like "drygoods_disabled" / "Disabled" (amber, amethyst, candles, teaset...)
+    # display in the gift UI but crash the game when selected.
+    VALID_RESOURCES = {
+        r["Name"] for r in json.load(f)
+        if r.get("Category") in ("drygoods", "food", "drink") and not r.get("isNonPhysical")
+    }
+with open(LOGS_DIR / "WorldEffects.json") as f:
+    # Only allow WorldEffects with nDays > 0 so EffectSpawn cards never display "Effect Lasts 0"!
+    VALID_EFFECTS = {w["Name"] for w in json.load(f) if w.get("nDays", 0) > 0}
+
+VALID_GUILDS = {"", "None", "guild_engineering", "guild_explorers", "guild_farmers", "guild_miners"}
+VALID_EDUCATIONS = {
+    "None", "Apprentice", "Master", "Educated", "EducatedApprentice", "EducatedMaster",
+    "Schooled", "SchooledApprentice", "SchooledMaster", "Sailor", "Officer", "ApprenticeSailor",
+}
+
+
+def validate_resource(res_id: str) -> None:
+    assert res_id in VALID_RESOURCES, f"Invalid resource ID: {res_id}"
+
+
+def validate_effect(eff_id: str) -> None:
+    if eff_id not in ("", "None"):
+        assert eff_id in VALID_EFFECTS, f"Invalid worldEffect ID: {eff_id}"
+
+
+def fmt_agent_param(edu: str = "None", guild: str = "") -> str:
+    assert edu in VALID_EDUCATIONS, f"Invalid education: {edu}"
+    assert guild in VALID_GUILDS, f"Invalid guild: {guild}"
+    b_edu = "True" if edu != "None" else "False"
+    b_guild = "True" if guild not in ("", "None") else "False"
+    g_str = "" if guild == "None" else guild
+    return (
+        f'(bOverrideEducation={b_edu},education={edu},'
+        f'bOverrideGuild={b_guild},guild="{g_str}",'
+        f'bOverrideName=False,Name="")'
+    )
+
+
+# Matches exact UE ExportText format from live ClawsGiftPools.json dump!
+def fmt_bundle_choice(title_key: str, counts: dict[str, int]) -> str:
+    for r in counts:
+        validate_resource(r)
+    pairs = ",".join(f'("{r}", {c})' for r, c in counts.items())
+    return (
+        f'(titleKey="{title_key}",ActionResult=('
+        f'resultType=ResourceReward,asCount=0,asEffectToSpawn="",asUnlock="",'
+        f'asResourceCollection=(counts=({pairs})),mustHaveResourceToTrigger=False,'
+        f'agentSpawnParams=),Chosen=False)'
+    )
+
+
+def fmt_agent_choice(title_key: str, result_type: str, as_count: int, params: list[tuple[str, str]]) -> str:
+    if params:
+        if result_type == "AgentReward":
+            assert as_count == len(params), "AgentReward asCount must equal len(params) so GiftOptionContent_Whisker shows Gain N!"
+        else:
+            assert as_count == 0, "AgentLoss asCount must be 0 when agentSpawnParams is non-empty"
+        params_str = "(" + ",".join(fmt_agent_param(edu, guild) for edu, guild in params) + ")"
+    else:
+        params_str = ""
+    return (
+        f'(titleKey="{title_key}",ActionResult=('
+        f'resultType={result_type},asCount={as_count},asEffectToSpawn="",asUnlock="",'
+        f'asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,'
+        f'agentSpawnParams={params_str}),Chosen=False)'
+    )
+
+
+def fmt_effect_choice(effect_id: str) -> str:
+    validate_effect(effect_id)
+    return (
+        f'(titleKey="",ActionResult=('
+        f'resultType=EffectSpawn,asCount=0,asEffectToSpawn="{effect_id}",asUnlock="",'
+        f'asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,'
+        f'agentSpawnParams=),Chosen=False)'
+    )
+
+
+def pool_write_ops(
+    row_name: str,  # MUST be one of existing rows: pool_basic, pool_medium, pool_advanced
+    n_options: int,
+    tech_chance: float,
+    min_tech: int,
+    max_tech: int,
+    eff_chance: float,
+    min_eff: int,
+    max_eff: int,
+    preview_res: list[str],
+    bundles: list[str],
+    effects: list[str],
+) -> list[str]:
+    assert row_name in ("pool_basic", "pool_medium", "pool_advanced")
+    for r in preview_res:
+        if r != "Agent":  # "Agent" is the vanilla preview icon for Whisker rewards
+            validate_resource(r)
+    gen_opts_str = (
+        f"(nOptions={n_options},"
+        f"percentChanceToShowTechnology={tech_chance:.6f},"
+        f"nMinTechnologies={min_tech},nMaxTechnologies={max_tech},"
+        f"percentChanceToShowWorldEffect={eff_chance:.6f},"
+        f"nMinWorldEffects={min_eff},nMaxWorldEffects={max_eff})"
+    )
+    preview_str = "(" + ",".join(f'"{r}"' for r in preview_res) + ")"
+    bundles_str = "(" + ",".join(bundles) + ")"
+    effects_str = "(" + ",".join(fmt_effect_choice(e) for e in effects) + ")" if effects else "()"
+
+    return [
+        f"WRITE\tClawsGiftPools\t{row_name}|descriptorKey\tNone",
+        f"WRITE\tClawsGiftPools\t{row_name}|generationOptions\t{gen_opts_str}",
+        f"WRITE\tClawsGiftPools\t{row_name}|previewResources\t{preview_str}",
+        f"WRITE\tClawsGiftPools\t{row_name}|choices_resourceBundles\t{bundles_str}",
+        f"WRITE\tClawsGiftPools\t{row_name}|choices_worldEffects\t{effects_str}",
+    ]
+
+
+VOICE_ASSETS = {
+    0: "/Game/Mods/RoyalClaws/Audio/VO_Persiana_Mission.VO_Persiana_Mission",
+    1: "/Game/Mods/RoyalClaws/Audio/VO_Birman_Mission.VO_Birman_Mission",
+    2: "/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission.VO_Tama_Mission",
+}
+
+PERSIANA_LETTERS = [
+    "letter.tut1", "letter.tut2", "letter.tut3", "letter.resources",
+    "letter.pop1", "letter.pirateattack", "letter.nonegotiate", "letter.respect",
+]
+BIRMAN_LETTERS = [
+    "letter.38", "letter.39", "letter.40", "letter.41", "letter.42",
+    "letter.43", "letter.44", "letter.45", "letter.46",
+    "radient.claw.1", "radient.claw.2", "radient.claw.3", "radient.claw.4", "radient.claw.5",
+]
+TAMA_LETTERS = [
+    "letter.cotton", "letter.extratax", "letter.pop2", "letter.needwork",
+]
+
+startup_lines = [
+    "# Pools are written directly onto pool_basic/pool_medium/pool_advanced per active House",
+    "# Override Claw mission voiceovers in MailManLetters with custom RoyalClaws TTS audio",
+]
+for row in PERSIANA_LETTERS:
+    startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover\t{VOICE_ASSETS[0]}")
+for row in BIRMAN_LETTERS:
+    if row.startswith("radient.claw."):
+        q_idx = row.split(".")[-1]
+        startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover\t/Game/Mods/RoyalClaws/Audio/VO_Birman_Q{q_idx}.VO_Birman_Q{q_idx}")
+        startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover_extra\tNone")
+    elif row in ("letter.40", "letter.41", "letter.42", "letter.43", "letter.44"):
+        q_idx = int(row.split(".")[-1]) - 39
+        startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover\t/Game/Mods/RoyalClaws/Audio/VO_Birman_Q{q_idx}.VO_Birman_Q{q_idx}")
+    else:
+        startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover\t{VOICE_ASSETS[1]}")
+for row in TAMA_LETTERS:
+    startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover\t{VOICE_ASSETS[2]}")
+(DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
+
+STATIC_STRINGS = {
+    "reward.persian.master": "Sponsored Master Craftsman",
+    "reward.persian.grandmaster": "Royal Guild Master",
+    "reward.persian.tea": "Royal Tea & Soaps",
+    "reward.persian.banquet": "Warm Bakery Hampers",
+    "reward.persian.wardrobe": "Tailored Winter Finery",
+    "reward.persian.care": "Apothecary Care Chest",
+    "reward.persian.gems": "Courtly Gold Casket",
+    "reward.birman.sailors": "Transferred Navy Deckhand",
+    "reward.birman.officers": "Commissioned Naval Officer",
+    "reward.birman.rigging": "Decommissioned Rigging",
+    "reward.birman.armory": "Surplus Naval Ordnance",
+    "reward.birman.rations": "Quartermaster's Sea Stores",
+    "reward.birman.commendation": "Admiralty Commendation",
+    "reward.tama.foundry": "Foundry Ingots & Coal",
+    "reward.tama.hardware": "Heavy Workshop Crates",
+    "reward.tama.masonry": "Quarry & Boiler Ballast",
+    "reward.tama.foreman": "Indentured Pit Foreman",
+    "sacrifice.tama.craftsman": "BLOOD TITHE: Surrender 1 Apprentice Artisan",
+    "sacrifice.tama.miner": "BLOOD TITHE: Chain 1 Miner to Maine's Oars",
+    "sacrifice.tama.sailor": "BLOOD TITHE: Press-Gang 1 Trained Sailor",
+    "sacrifice.tama.laborers": "BLOOD TITHE: Surrender 2 Common Whiskers",
+    "rc.p.sendfull": "Present Tribute",
+    "rc.p.sendingfull": "Presenting Tribute to Lady Persiana",
+    "rc.p.sendbonus": "Generous Offering",
+    "rc.p.sendingbonus": "Earning Lady Persiana's Patronage",
+    "rc.p.sendpartial": "Partial (Forgiven)",
+    "rc.p.sendingpartial": "Lady Persiana Excuses Shortfall",
+    "rc.b.sendfull": "Dispatch Full Quota",
+    "rc.b.sendingfull": "Meeting Admiral Birman's Quota",
+    "rc.b.sendbonus": "Naval Surplus",
+    "rc.b.sendingbonus": "Requisitioning Admiralty Surplus",
+    "rc.b.sendpartial": "Short Quota (-Trust)",
+    "rc.b.sendingpartial": "Admiralty Logs Quota Shortfall",
+    "rc.t.sendfull": "Appease the Baron",
+    "rc.t.sendingfull": "Satisfying Baron Maine's Greed",
+    "rc.t.sendbonus": "Heap Tribute",
+    "rc.t.sendingbonus": "Bribing Baron Maine's Foundry",
+    "rc.t.sendpartial": "Pay Blood Tithe!",
+    "rc.t.sendingpartial": "WARNING: Baron Maine Will Seize 1 Whisker!",
+    "rc.t.sendcantpay": "Double Blood Tithe!",
+    "rc.t.insufficient": "CRITICAL: Baron Maine Will Seize 2 Whiskers!",
+    "setting.RoyalClaws-Mode.name": "Royal Claws: Rotation Order",
+    "setting.RoyalClaws-Mode.description": "Controls how Lady Persiana, Admiral Birman, and Baron Maine rotate across tax visits.",
+}
+strings_lines = ["[[Key,English Value]]"]
+for k, v in STATIC_STRINGS.items():
+    strings_lines.append(f"{k}\t{v}")
+(DIST_DIR / "strings.txt").write_text("\n".join(strings_lines) + "\n", encoding="utf-8")
+
+
+def write_house_file(
+    filename: str,
+    portrait_asset: str,
+    pool_ops: list[str],
+    thresholds: dict[str, dict],
+    ui_strings: dict[str, str],
+) -> None:
+    lines = ["# OP\tTABLE_OR_LANG\tTARGET\tVALUE"]
+    lines.append(
+        f"WRITE\tCommonIcons\tportrait_claws|iconTexture\t"
+        f"/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/{portrait_asset}.{portrait_asset}'"
+    )
+    lines.extend(pool_ops)
+    for row_id, cols in thresholds.items():
+        for col, val in cols.items():
+            lines.append(f"WRITE\tTaxPaymentThresholds\t{row_id}|{col}\t{val}")
+    for sk, sv in ui_strings.items():
+        lines.append(f"WRITE\tLoc_En\t{sk}|Value\t{sv}")
+        lines.append(f"STRING\ten\t{sk}\t{sv}")
+    house_idx = 0 if filename == "house0.txt" else (1 if filename == "house1.txt" else 2)
+    claw_short = ("Persiana", "Birman", "Tama")[house_idx]
+    for q_idx in range(1, 6):
+        vo_path = f"/Game/Mods/RoyalClaws/Audio/VO_{claw_short}_Q{q_idx}.VO_{claw_short}_Q{q_idx}"
+        lines.append(f"WRITE\tMailManLetters\tradient.claw.{q_idx}|voiceover\t{vo_path}")
+    (DIST_DIR / filename).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+# --- HOUSE 0: LADY PERSIANA ---
+persiana_pools = (
+    pool_write_ops(
+        "pool_basic", n_options=3, tech_chance=0.45, min_tech=0, max_tech=1, eff_chance=0.25, min_eff=0, max_eff=1,
+        preview_res=["finetea", "jampastry", "clothes"],
+        bundles=[
+            fmt_agent_choice("reward.persian.master", "AgentReward", 1, [("Master", "")]),
+            fmt_bundle_choice("reward.persian.tea", {"finetea": 8, "soap": 4}),
+            fmt_bundle_choice("reward.persian.banquet", {"jampastry": 12, "Bread": 10}),
+            fmt_bundle_choice("reward.persian.wardrobe", {"clothes": 8, "soap": 6}),
+        ],
+        effects=["pleasantWeather"],
+    )
+    + pool_write_ops(
+        "pool_medium", n_options=4, tech_chance=0.50, min_tech=1, max_tech=1, eff_chance=0.40, min_eff=1, max_eff=1,
+        preview_res=["finetea", "jampastry", "clothes", "medicine"],
+        bundles=[
+            fmt_agent_choice("reward.persian.master", "AgentReward", 1, [("Master", "")]),
+            fmt_bundle_choice("reward.persian.tea", {"finetea": 13, "tea": 3, "soap": 5}),
+            fmt_bundle_choice("reward.persian.banquet", {"jampastry": 18, "heartymeal": 10, "spice": 10}),
+            fmt_bundle_choice("reward.persian.wardrobe", {"clothes": 15, "bedding": 10, "soap": 10}),
+            fmt_bundle_choice("reward.persian.care", {"medicine": 10, "fertilizer": 15}),
+        ],
+        effects=["pleasantWeather", "worldeffect.goodwill"],
+    )
+    + pool_write_ops(
+        "pool_advanced", n_options=5, tech_chance=0.60, min_tech=1, max_tech=2, eff_chance=0.50, min_eff=1, max_eff=1,
+        preview_res=["finetea", "soap", "clothes", "medicine", "goldbar"],
+        bundles=[
+            fmt_agent_choice("reward.persian.grandmaster", "AgentReward", 1, [("EducatedMaster", "guild_engineering")]),
+            fmt_bundle_choice("reward.persian.tea", {"finetea": 21, "tea": 5, "soap": 8}),
+            fmt_bundle_choice("reward.persian.banquet", {"jampastry": 25, "heartymeal": 15, "spice": 15}),
+            fmt_bundle_choice("reward.persian.wardrobe", {"clothes": 21, "bedding": 15, "furniture": 8}),
+            fmt_bundle_choice("reward.persian.gems", {"trinkets": 10, "goldbar": 2}),
+            fmt_bundle_choice("reward.persian.care", {"medicine": 16, "fertilizer": 21}),
+        ],
+        effects=["pleasantWeather", "worldeffect.goodwill"],
+    )
+)
+
+write_house_file(
+    "house0.txt",
+    portrait_asset="T_Portrait_Persiana",
+    pool_ops=persiana_pools,
+    thresholds={
+        "Full": {"percentForReward": "1.0", "giftPoolKey": "pool_basic", "nGifts": "1", "trustDelta": "2", "diplomacyDelta": "2", "binAcceptKey": "rc.p.sendfull", "binLabel": "rc.p.sendingfull"},
+        "bonus1": {"percentForReward": "1.15", "giftPoolKey": "pool_medium", "nGifts": "2", "trustDelta": "2", "diplomacyDelta": "3", "binAcceptKey": "rc.p.sendbonus", "binLabel": "rc.p.sendingbonus"},
+        "bonus3": {"percentForReward": "1.50", "giftPoolKey": "pool_advanced", "nGifts": "3", "trustDelta": "3", "diplomacyDelta": "4", "binAcceptKey": "rc.p.sendbonus", "binLabel": "rc.p.sendingbonus"},
+        "late": {"percentForReward": "0.75", "giftPoolKey": "punishmentPool", "nGifts": "0", "trustDelta": "0", "diplomacyDelta": "1", "binAcceptKey": "rc.p.sendpartial", "binLabel": "rc.p.sendingpartial"},
+        "half": {"percentForReward": "0.50", "giftPoolKey": "punishmentPool", "nGifts": "0", "trustDelta": "-1", "diplomacyDelta": "0", "binAcceptKey": "rc.p.sendpartial", "binLabel": "rc.p.sendingpartial"},
+        "cantpay(hidden)": {"percentForReward": "0.25", "giftPoolKey": "punishmentPool", "nGifts": "0", "trustDelta": "-2", "diplomacyDelta": "0", "binAcceptKey": "rc.p.sendpartial", "binLabel": "rc.p.sendingpartial"},
+    },
+    ui_strings={
+        "dockedship.tax.shipname": "Lady Persiana",
+        "dockedship.tax.flavorquote": "Ah, how lovely your little colony grows...",
+        "value.tax.shiparriveToday": "Lady Persiana arrives Today!",
+        "value.tax.shiparriveTomorrow": "Lady Persiana arrives Tomorrow",
+        "value.tax.shiparriveTime": "Lady Persiana in <0> Days",
+        "message.taxshiparrived": "Lady Persiana's Patronage Yacht has anchored",
+        "tooltip.title.gifts": "Patronage of Lady Persiana",
+        "tooltip.desc.gifts": "Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.",
+        "debt.inventorydesc": "Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.",
+        "debt.sendfull": "Present Tribute",
+        "debt.sendbonus": "Generous Offering",
+        "debt.sendpartial": "Partial Shipment",
+        "debt.sendship": "Send Shipment",
+    },
+)
+
+# --- HOUSE 1: ADMIRAL BIRMAN ---
+birman_pools = (
+    pool_write_ops(
+        "pool_basic", n_options=3, tech_chance=0.40, min_tech=0, max_tech=1, eff_chance=0.0, min_eff=0, max_eff=0,
+        preview_res=["planks", "rope", "cannedfood"],
+        bundles=[
+            fmt_agent_choice("reward.birman.sailors", "AgentReward", 1, [("Sailor", "guild_explorers")]),
+            fmt_bundle_choice("reward.birman.rigging", {"rope": 10, "planks": 15}),
+            fmt_bundle_choice("reward.birman.rations", {"cannedfood": 13, "smokedfish": 10}),
+            fmt_bundle_choice("reward.birman.armory", {"bronze": 6, "ironbar": 5}),
+        ],
+        effects=[],
+    )
+    + pool_write_ops(
+        "pool_medium", n_options=4, tech_chance=0.45, min_tech=1, max_tech=1, eff_chance=0.45, min_eff=1, max_eff=1,
+        preview_res=["sail", "steel", "cannedfood", "medicine"],
+        bundles=[
+            fmt_agent_choice("reward.birman.sailors", "AgentReward", 1, [("Sailor", "guild_explorers")]),
+            fmt_bundle_choice("reward.birman.rigging", {"sail": 6, "rope": 15, "planks": 21}),
+            fmt_bundle_choice("reward.birman.armory", {"steel": 8, "bronze": 13, "iron_cannonball": 10}),
+            fmt_bundle_choice("reward.birman.rations", {"cannedfood": 21, "smokedfish": 15, "medicine": 6}),
+        ],
+        effects=["worldeffect.qualityMachinery", "pleasantWeather"],
+    )
+    + pool_write_ops(
+        "pool_advanced", n_options=4, tech_chance=0.50, min_tech=1, max_tech=2, eff_chance=0.60, min_eff=1, max_eff=1,
+        preview_res=["sail", "steel", "bronzecannons", "claw_letterofrecomendation"],
+        bundles=[
+            fmt_agent_choice("reward.birman.officers", "AgentReward", 1, [("Officer", "guild_engineering")]),
+            fmt_bundle_choice("reward.birman.armory", {"steel": 13, "bronzecannons": 2, "iron_cannonball": 18}),
+            fmt_bundle_choice("reward.birman.rigging", {"sail": 10, "rope": 21, "steelplates": 8}),
+            fmt_bundle_choice("reward.birman.commendation", {"claw_letterofrecomendation": 1, "precisionscales": 4}),
+        ],
+        effects=["worldeffect.qualityMachinery", "pleasantWeather", "worldeffect.goodwill"],
+    )
+)
+
+write_house_file(
+    "house1.txt",
+    portrait_asset="T_Portrait_Birman",
+    pool_ops=birman_pools,
+    thresholds={
+        "Full": {"percentForReward": "1.0", "giftPoolKey": "pool_basic", "nGifts": "1", "trustDelta": "1", "diplomacyDelta": "2", "binAcceptKey": "rc.b.sendfull", "binLabel": "rc.b.sendingfull"},
+        "bonus1": {"percentForReward": "1.25", "giftPoolKey": "pool_medium", "nGifts": "2", "trustDelta": "2", "diplomacyDelta": "2", "binAcceptKey": "rc.b.sendbonus", "binLabel": "rc.b.sendingbonus"},
+        "bonus3": {"percentForReward": "1.65", "giftPoolKey": "pool_advanced", "nGifts": "2", "trustDelta": "2", "diplomacyDelta": "3", "binAcceptKey": "rc.b.sendbonus", "binLabel": "rc.b.sendingbonus"},
+        "late": {"percentForReward": "0.75", "giftPoolKey": "punishmentPool", "nGifts": "0", "trustDelta": "-2", "diplomacyDelta": "0", "binAcceptKey": "rc.b.sendpartial", "binLabel": "rc.b.sendingpartial"},
+        "half": {"percentForReward": "0.50", "giftPoolKey": "punishmentPool", "nGifts": "0", "trustDelta": "-3", "diplomacyDelta": "0", "binAcceptKey": "rc.b.sendpartial", "binLabel": "rc.b.sendingpartial"},
+        "cantpay(hidden)": {"percentForReward": "0.25", "giftPoolKey": "punishmentPool", "nGifts": "0", "trustDelta": "-6", "diplomacyDelta": "0", "binAcceptKey": "rc.b.sendpartial", "binLabel": "rc.b.sendingpartial"},
+    },
+    ui_strings={
+        "dockedship.tax.shipname": "Admiral Birman",
+        "dockedship.tax.flavorquote": "Have your manifests ready for Admiralty audit.",
+        "value.tax.shiparriveToday": "Admiral Birman arrives Today!",
+        "value.tax.shiparriveTomorrow": "Admiral Birman arrives Tomorrow",
+        "value.tax.shiparriveTime": "Admiral Birman in <0> Days",
+        "message.taxshiparrived": "Admiral Birman's Royal Tax Frigate demands inspection",
+        "tooltip.title.gifts": "Admiralty Surplus Requisition",
+        "tooltip.desc.gifts": "Admiral Birman authorizes naval stores, trained Sailors, Quality Machinery, and Fair Sailing Winds.",
+        "debt.inventorydesc": "Stage cargo for Admiral Birman's inspection. Shortfalls are logged harshly by the Admiralty.",
+        "debt.sendfull": "Dispatch Full Quota",
+        "debt.sendbonus": "Naval Surplus",
+        "debt.sendpartial": "Partial Shipment",
+        "debt.sendship": "Send Shipment",
+    },
+)
+
+# --- HOUSE 2: BARON TAMA (pool_basic = BLOOD TITHE SACRIFICE, pool_medium = Standard/Bonus1, pool_advanced = Heavy Foundry) ---
+tama_pools = (
+    pool_write_ops(
+        "pool_basic", n_options=3, tech_chance=0.0, min_tech=0, max_tech=0, eff_chance=0.0, min_eff=0, max_eff=0,
+        preview_res=["Agent"],
+        bundles=[
+            fmt_agent_choice("sacrifice.tama.craftsman", "AgentLoss", 0, [("Apprentice", "")]),
+            fmt_agent_choice("sacrifice.tama.miner", "AgentLoss", 0, [("None", "guild_miners")]),
+            fmt_agent_choice("sacrifice.tama.sailor", "AgentLoss", 0, [("Sailor", "")]),
+            fmt_agent_choice("sacrifice.tama.laborers", "AgentLoss", 2, []),
+        ],
+        effects=[],
+    )
+    + pool_write_ops(
+        "pool_medium", n_options=4, tech_chance=0.35, min_tech=1, max_tech=1, eff_chance=0.45, min_eff=1, max_eff=1,
+        preview_res=["ironbar", "Tools", "bricks", "fuel"],
+        bundles=[
+            fmt_bundle_choice("reward.tama.foundry", {"ironbar": 18, "copperbar": 13, "coal": 25}),
+            fmt_bundle_choice("reward.tama.hardware", {"Tools": 15, "vises": 4, "firetongs": 4}),
+            fmt_bundle_choice("reward.tama.masonry", {"bricks": 25, "steelplates": 5, "fuel": 28}),
+            fmt_agent_choice("reward.tama.foreman", "AgentReward", 1, [("Apprentice", "guild_miners")]),
+        ],
+        effects=["worldeffect.easymining", "worldeffect.richFuel"],
+    )
+    + pool_write_ops(
+        "pool_advanced", n_options=5, tech_chance=0.40, min_tech=1, max_tech=2, eff_chance=0.55, min_eff=1, max_eff=1,
+        preview_res=["ironbar", "steelplates", "Tools", "fuel", "coal"],
+        bundles=[
+            fmt_bundle_choice("reward.tama.foundry", {"ironbar": 25, "copperbar": 18, "coal": 35}),
+            fmt_bundle_choice("reward.tama.hardware", {"Tools": 21, "vises": 6, "firetongs": 6, "nails": 25}),
+            fmt_bundle_choice("reward.tama.masonry", {"bricks": 34, "steelplates": 10, "fuel": 35}),
+            fmt_agent_choice("reward.tama.foreman", "AgentReward", 1, [("Master", "guild_miners")]),
+        ],
+        effects=["worldeffect.easymining", "worldeffect.richFuel", "moltingtrees"],
+    )
+)
+
+write_house_file(
+    "house2.txt",
+    portrait_asset="T_Portrait_Tama",
+    pool_ops=tama_pools,
+    thresholds={
+        "Full": {"percentForReward": "1.10", "giftPoolKey": "pool_medium", "nGifts": "1", "trustDelta": "1", "diplomacyDelta": "1", "binAcceptKey": "rc.t.sendfull", "binLabel": "rc.t.sendingfull"},
+        "bonus1": {"percentForReward": "1.40", "giftPoolKey": "pool_medium", "nGifts": "2", "trustDelta": "2", "diplomacyDelta": "2", "binAcceptKey": "rc.t.sendbonus", "binLabel": "rc.t.sendingbonus"},
+        "bonus3": {"percentForReward": "1.85", "giftPoolKey": "pool_advanced", "nGifts": "2", "trustDelta": "2", "diplomacyDelta": "3", "binAcceptKey": "rc.t.sendbonus", "binLabel": "rc.t.sendingbonus"},
+        "late": {"percentForReward": "0.75", "giftPoolKey": "pool_basic", "nGifts": "1", "trustDelta": "-3", "diplomacyDelta": "0", "binAcceptKey": "rc.t.sendpartial", "binLabel": "rc.t.sendingpartial"},
+        "half": {"percentForReward": "0.50", "giftPoolKey": "pool_basic", "nGifts": "1", "trustDelta": "-5", "diplomacyDelta": "0", "binAcceptKey": "rc.t.sendpartial", "binLabel": "rc.t.sendingpartial"},
+        "cantpay(hidden)": {"percentForReward": "0.25", "giftPoolKey": "pool_basic", "nGifts": "2", "trustDelta": "-8", "diplomacyDelta": "0", "binAcceptKey": "rc.t.sendcantpay", "binLabel": "rc.t.insufficient"},
+    },
+    ui_strings={
+        "dockedship.tax.shipname": "Baron Maine",
+        "dockedship.tax.flavorquote": "Fill my hold — or fill my oar-benches.",
+        "value.tax.shiparriveToday": "Baron Maine arrives Today!",
+        "value.tax.shiparriveTomorrow": "Baron Maine arrives Tomorrow",
+        "value.tax.shiparriveTime": "Baron Maine in <0> Days",
+        "message.taxshiparrived": "Baron Maine's Blood-Tithe Galleon looms at the docks!",
+        "tooltip.title.gifts": "Baron Maine's Spoils (or Blood Tithe)",
+        "tooltip.desc.gifts": "WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!",
+        "debt.inventorydesc": "Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.",
+        "debt.sendfull": "Appease the Baron",
+        "debt.sendbonus": "Heap Tribute",
+        "debt.sendpartial": "Pay Blood Tithe",
+        "debt.sendship": "Pay Blood Tithe",
+    },
+)
+
+print("Generated and validated RoyalClaws v0.1.2 data files (direct pool_basic/medium/advanced mutation)!")
