@@ -33,6 +33,7 @@
 #include "Engine/PrimaryAssetLabel.h"
 #include "Engine/Texture2D.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/SaveGame.h"
 #include "HAL/FileManager.h"
 #include "IAssetTools.h"
 #include "K2Node_AddDelegate.h"
@@ -52,11 +53,13 @@
 #include "K2Node_Self.h"
 #include "K2Node_VariableGet.h"
 #include "K2Node_VariableSet.h"
+#include "Kismet/BlueprintMapLibrary.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetArrayLibrary.h"
 #include "Kismet/KismetMathLibrary.h"
 #include "Kismet/KismetStringLibrary.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Kismet/KismetTextLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Kismet2/BlueprintEditorUtils.h"
@@ -285,6 +288,14 @@ namespace
 			TEXT("Loc_En"), TEXT("/Game/Data/TextDB/Loc_En.Loc_En"));
 		EmitRegisterDataTable(Graph, Schema, ModApiClass, TailExec, ModApiPin, SelfPin,
 			TEXT("MailManLetters"), TEXT("/Game/Data/MailManLetters.MailManLetters"));
+		EmitRegisterDataTable(Graph, Schema, ModApiClass, TailExec, ModApiPin, SelfPin,
+			TEXT("ResourceLookup"), TEXT("/Game/Data/AssetLookups/ResourceLookup.ResourceLookup"));
+		EmitRegisterDataTable(Graph, Schema, ModApiClass, TailExec, ModApiPin, SelfPin,
+			TEXT("Quests_Lookup"), TEXT("/Game/Data/AssetLookups/Quests_Lookup.Quests_Lookup"));
+		EmitRegisterDataTable(Graph, Schema, ModApiClass, TailExec, ModApiPin, SelfPin,
+			TEXT("DiplomacyUpgrades"), TEXT("/Game/Data/DiplomacyUpgrades.DiplomacyUpgrades"));
+		EmitRegisterDataTable(Graph, Schema, ModApiClass, TailExec, ModApiPin, SelfPin,
+			TEXT("SystemTunes"), TEXT("/Game/Data/SystemTunes.SystemTunes"));
 	}
 
 	void EmitAddStringsBatch(
@@ -977,6 +988,55 @@ namespace
 						Prop->SetObjectPropertyValue_InContainer(CDO, (*OptionalPinnedTextures)[i]);
 					}
 				}
+				const TCHAR* LetterKeys[3] = {
+					TEXT("letter.royalclaws.arrive.persiana"),
+					TEXT("letter.royalclaws.arrive.birman"),
+					TEXT("letter.royalclaws.arrive.tama"),
+				};
+				const TCHAR* LetterTitles[3] = {
+					TEXT("rc.letter.arrive.persiana.title"),
+					TEXT("rc.letter.arrive.birman.title"),
+					TEXT("rc.letter.arrive.tama.title"),
+				};
+				const TCHAR* LetterBodies[3] = {
+					TEXT("rc.letter.arrive.persiana.p2"),
+					TEXT("rc.letter.arrive.birman.p2"),
+					TEXT("rc.letter.arrive.tama.p2"),
+				};
+				for (int32 i = 0; i < 3; ++i)
+				{
+					const FName NotifVar(*FString::Printf(TEXT("PreArrivalNotif_%d"), i));
+					if (FStructProperty* SP = FindFProperty<FStructProperty>(BP->GeneratedClass, NotifVar))
+					{
+						void* StructPtr = SP->ContainerPtrToValuePtr<void>(CDO);
+						if (FProperty* PType = SP->Struct->FindPropertyByName(TEXT("NotifType")))
+						{
+							if (FEnumProperty* EP = CastField<FEnumProperty>(PType))
+							{
+								EP->GetUnderlyingProperty()->SetIntPropertyValue(EP->ContainerPtrToValuePtr<void>(StructPtr), (int64)5);
+							}
+							else if (FByteProperty* BPProp = CastField<FByteProperty>(PType))
+							{
+								BPProp->SetPropertyValue_InContainer(StructPtr, (uint8)5);
+							}
+						}
+						if (FProperty* PKey = SP->Struct->FindPropertyByName(TEXT("Key")))
+							PKey->ImportText_Direct(LetterKeys[i], PKey->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
+						if (FProperty* PTitle = SP->Struct->FindPropertyByName(TEXT("customTitle")))
+							PTitle->ImportText_Direct(LetterTitles[i], PTitle->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
+						if (FProperty* PText = SP->Struct->FindPropertyByName(TEXT("customText")))
+							PText->ImportText_Direct(LetterBodies[i], PText->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
+						if (FProperty* PIcon = SP->Struct->FindPropertyByName(TEXT("customIconKey")))
+							PIcon->ImportText_Direct(TEXT("portrait_claws"), PIcon->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
+					}
+				}
+				if (AActor* ActCDO = Cast<AActor>(CDO))
+				{
+					ActCDO->PrimaryActorTick.bCanEverTick = true;
+					ActCDO->PrimaryActorTick.bStartWithTickEnabled = true;
+					ActCDO->PrimaryActorTick.bTickEvenWhenPaused = true;
+					ActCDO->PrimaryActorTick.TickGroup = TG_PostUpdateWork;
+				}
 			}
 		}
 		UE_LOG(LogRoyalClawsBuild, Display, TEXT("Blueprint %s compiled cleanly (Status=%d)"), *BP->GetName(), (int32)BP->Status);
@@ -1006,6 +1066,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	UClass* SpatialDockNotifClass = nullptr;
 	UClass* ArcoWidgetBaseClass = nullptr;
 	UClass* NaviUiClass = nullptr;
+	UClass* QuestTrackerClass = nullptr;
 	for (TObjectIterator<UClass> It; It; ++It)
 	{
 		const FString CName = It->GetName();
@@ -1017,19 +1078,24 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		else if (CName == TEXT("UI_SpatialDockNotification")) SpatialDockNotifClass = *It;
 		else if (CName == TEXT("ArcoWidgetBase")) ArcoWidgetBaseClass = *It;
 		else if (CName == TEXT("NaviUi")) NaviUiClass = *It;
+		else if (CName == TEXT("QuestTracker")) QuestTrackerClass = *It;
 	}
 	UScriptStruct* DockedShipStruct = nullptr;
 	UScriptStruct* HudActionStruct = nullptr;
+	UScriptStruct* MailStyleNotifStruct = nullptr;
+	UScriptStruct* QuestBatchStateStruct = nullptr;
 	for (TObjectIterator<UScriptStruct> It; It; ++It)
 	{
 		if (It->GetName() == TEXT("DockableShipData")) DockedShipStruct = *It;
 		else if (It->GetName() == TEXT("HudAction")) HudActionStruct = *It;
+		else if (It->GetName() == TEXT("MailStyleNotif")) MailStyleNotifStruct = *It;
+		else if (It->GetName() == TEXT("QuestBatchState")) QuestBatchStateStruct = *It;
 	}
-	if (!ModApiClass || !ArcoSystemsClass || !BoatClass || !NauticalShipClass || !FactionDockClass || !SpatialDockNotifClass || !ArcoWidgetBaseClass || !NaviUiClass || !DockedShipStruct || !HudActionStruct)
+	if (!ModApiClass || !ArcoSystemsClass || !BoatClass || !NauticalShipClass || !FactionDockClass || !SpatialDockNotifClass || !ArcoWidgetBaseClass || !NaviUiClass || !QuestTrackerClass || !DockedShipStruct || !HudActionStruct || !QuestBatchStateStruct)
 	{
 		UE_LOG(LogRoyalClawsBuild, Error,
-			TEXT("Missing Suzie types: ModAPI=%p ArcoSystems=%p Boat=%p NauticalShip=%p FactionDock=%p SpatialNotif=%p NaviUi=%p DockShip=%p HudAction=%p"),
-			ModApiClass, ArcoSystemsClass, BoatClass, NauticalShipClass, FactionDockClass, SpatialDockNotifClass, NaviUiClass, DockedShipStruct, HudActionStruct);
+			TEXT("Missing Suzie types: ModAPI=%p ArcoSystems=%p Boat=%p NauticalShip=%p FactionDock=%p SpatialNotif=%p NaviUi=%p QuestTracker=%p DockShip=%p HudAction=%p QuestBatchState=%p"),
+			ModApiClass, ArcoSystemsClass, BoatClass, NauticalShipClass, FactionDockClass, SpatialDockNotifClass, NaviUiClass, QuestTrackerClass, DockedShipStruct, HudActionStruct, QuestBatchStateStruct);
 		return 1;
 	}
 	UE_LOG(LogRoyalClawsBuild, Display, TEXT("Found ModAPI=%s, Boat=%s, NauticalShip=%s, FactionDock=%s, SpatialNotif=%s"),
@@ -1201,12 +1267,64 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		TEXT("Baron Maine"));
 	if (!DockMedallions[0] || !DockMedallions[1] || !DockMedallions[2]) return 1;
 
-	TArray<FTsvCommand> StartupCmds, StringCmds, HouseCmds[3];
+	TArray<FTsvCommand> StartupCmds, StringCmds, HouseCmds[3], QuestSlotCmds[3][5];
 	if (!ParseTsvFile(DistDir / TEXT("startup.txt"), StartupCmds)) return 1;
 	if (!ParseTsvFile(DistDir / TEXT("strings.txt"), StringCmds)) return 1;
 	if (!ParseTsvFile(DistDir / TEXT("house0.txt"), HouseCmds[0])) return 1;
 	if (!ParseTsvFile(DistDir / TEXT("house1.txt"), HouseCmds[1])) return 1;
 	if (!ParseTsvFile(DistDir / TEXT("house2.txt"), HouseCmds[2])) return 1;
+	{
+		TArray<FString> QLines;
+		if (!FFileHelper::LoadFileToStringArray(QLines, *(DistDir / TEXT("quests_manifest.tsv"))))
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("Failed to read quests_manifest.tsv"));
+			return 1;
+		}
+		for (const FString& RawLine : QLines)
+		{
+			FString Line = RawLine;
+			Line.TrimStartAndEndInline();
+			if (Line.IsEmpty() || Line.StartsWith(TEXT("#"))) continue;
+			TArray<FString> Parts;
+			Line.ParseIntoArray(Parts, TEXT("\t"), false);
+			if (Parts.Num() >= 4)
+			{
+				const int32 HIdx = FCString::Atoi(*Parts[0]);
+				const int32 SIdx = FCString::Atoi(*Parts[1]); // 1..5
+				if (HIdx >= 0 && HIdx < 3 && SIdx >= 1 && SIdx <= 5)
+				{
+					FTsvCommand Cmd;
+					Cmd.Op = TEXT("WRITE");
+					Cmd.TableOrLang = TEXT("Quests_Lookup");
+					Cmd.Target = FString::Printf(TEXT("quest.radient.claw.%d|%s"), SIdx, *Parts[2]);
+					Cmd.Value = Parts[3];
+					QuestSlotCmds[HIdx][SIdx - 1].Add(Cmd);
+				}
+			}
+		}
+	}
+
+	// 3c. Create BP_RoyalClawsSaveGame (USaveGame cache so BP_MapLoad::ReceiveBeginPlay restores pinned quest slots BEFORE UQuestTracker::RecordLoad!)
+	UBlueprint* SaveGameBP = nullptr;
+	{
+		UPackage* SavePkg = CreatePackage(TEXT("/Game/Mods/RoyalClaws/BP_RoyalClawsSaveGame"));
+		SaveGameBP = FKismetEditorUtilities::CreateBlueprint(
+			USaveGame::StaticClass(),
+			SavePkg,
+			TEXT("BP_RoyalClawsSaveGame"),
+			BPTYPE_Normal,
+			UBlueprint::StaticClass(),
+			UBlueprintGeneratedClass::StaticClass(),
+			FName("RoyalClawsCommandlet"));
+		check(SaveGameBP);
+		FEdGraphPinType SGIntType(UEdGraphSchema_K2::PC_Int, NAME_None, nullptr, EPinContainerType::None, false, FEdGraphTerminalType());
+		for (int32 s = 1; s <= 5; ++s)
+		{
+			FBlueprintEditorUtils::AddMemberVariable(SaveGameBP, *FString::Printf(TEXT("CachedSlotOwner_%d"), s), SGIntType, TEXT("-1"));
+		}
+		FBlueprintEditorUtils::AddMemberVariable(SaveGameBP, TEXT("CachedDefaultHouse"), SGIntType, TEXT("0"));
+		if (!CompileAndSaveBP(SaveGameBP)) return 1;
+	}
 
 	// 4. Build BP_Startup: registers all 4 DataTables, seeds all 10 pools + strings, AND pre-applies selected House before any save loads!
 	{
@@ -1247,6 +1365,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		TailExec->MakeLinkTo(BrB->GetExecPin());
 		UEdGraphPin* TB = BrB->GetThenPin();
 		EmitTsvCommands(Graph, Schema, ModApiClass, TB, ApiPin, SelfPin, HouseCmds[1]);
+		for (int32 s = 0; s < 5; ++s) EmitTsvCommands(Graph, Schema, ModApiClass, TB, ApiPin, SelfPin, QuestSlotCmds[1][s]);
 		EmitLog(Graph, Schema, ModApiClass, TB, ApiPin, SelfPin, TEXT("[RoyalClaws] BP_Startup pre-seeded House 1 (Admiral Birman)"));
 
 		UK2Node_CallFunction* IsT = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
@@ -1257,10 +1376,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		BrB->GetElsePin()->MakeLinkTo(BrT->GetExecPin());
 		UEdGraphPin* TT = BrT->GetThenPin();
 		EmitTsvCommands(Graph, Schema, ModApiClass, TT, ApiPin, SelfPin, HouseCmds[2]);
+		for (int32 s = 0; s < 5; ++s) EmitTsvCommands(Graph, Schema, ModApiClass, TT, ApiPin, SelfPin, QuestSlotCmds[2][s]);
 		EmitLog(Graph, Schema, ModApiClass, TT, ApiPin, SelfPin, TEXT("[RoyalClaws] BP_Startup pre-seeded House 2 (Baron Maine)"));
 
 		UEdGraphPin* TP = BrT->GetElsePin();
 		EmitTsvCommands(Graph, Schema, ModApiClass, TP, ApiPin, SelfPin, HouseCmds[0]);
+		for (int32 s = 0; s < 5; ++s) EmitTsvCommands(Graph, Schema, ModApiClass, TP, ApiPin, SelfPin, QuestSlotCmds[0][s]);
 		EmitLog(Graph, Schema, ModApiClass, TP, ApiPin, SelfPin, TEXT("[RoyalClaws] BP_Startup pre-seeded House 0 (Lady Persiana)"));
 
 		if (!CompileAndSaveBP(BP, &ImportedTextures)) return 1;
@@ -1339,6 +1460,22 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FEdGraphPinType CompArrType(UEdGraphSchema_K2::PC_Object, NAME_None, UActorComponent::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType());
 		FEdGraphPinType MatObjType(UEdGraphSchema_K2::PC_Object, NAME_None, UMaterialInterface::StaticClass(), EPinContainerType::None, false, FEdGraphTerminalType());
 		FEdGraphPinType ColorType(UEdGraphSchema_K2::PC_Struct, NAME_None, TBaseStructure<FLinearColor>::Get(), EPinContainerType::None, false, FEdGraphTerminalType());
+		FEdGraphPinType QuestStateArrType(UEdGraphSchema_K2::PC_Struct, NAME_None, QuestBatchStateStruct, EPinContainerType::Array, false, FEdGraphTerminalType());
+
+		for (int32 s = 1; s <= 5; ++s)
+		{
+			FBlueprintEditorUtils::AddMemberVariable(BP, *FString::Printf(TEXT("QuestSlotOwner_%d"), s), IntType, TEXT("-1"));
+			FBlueprintEditorUtils::AddMemberVariable(BP, *FString::Printf(TEXT("SlotActive_%d"), s), BoolType, TEXT("false"));
+		}
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bQuestSlotsDirty"), BoolType, TEXT("false"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TempEffHouse"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TempQuestStates"), QuestStateArrType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TempQuestLoopIdx"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TextBlockClassArr"), ClassArrType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TempTextWidgets"), ChildWidgetArrType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TempTextLoopIdx"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bIsQuestCardWidget"), BoolType, TEXT("false"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bMatchedQuestOwner"), BoolType, TEXT("false"));
 
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("ActiveHouse"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("DisplayedHouse"), IntType, TEXT("0"));
@@ -1350,6 +1487,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bRewardScreenOpen"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LiveryLockTicks"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bSaveLoaded"), BoolType, TEXT("false"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SentPreArrivalForVisit"), BoolType, TEXT("false"));
+		if (MailStyleNotifStruct)
+		{
+			FEdGraphPinType MailNotifType(UEdGraphSchema_K2::PC_Struct, NAME_None, MailStyleNotifStruct, EPinContainerType::None, false, FEdGraphTerminalType());
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PreArrivalNotif_0"), MailNotifType);
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PreArrivalNotif_1"), MailNotifType);
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PreArrivalNotif_2"), MailNotifType);
+		}
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LastModeOption"), StrType, TEXT(""));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("ActiveCardWidget"), WidgetObjType);
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("ActiveTaxDossierWidget"), WidgetObjType);
@@ -1485,6 +1630,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UK2Node_CustomEvent* ShipLiveryEvt = MakeCustomEvt(TEXT("UpdateShipLivery"));
 		UK2Node_CustomEvent* DockMedallionEvt = MakeCustomEvt(TEXT("UpdateDockMedallion"));
 		UK2Node_CustomEvent* PatchPortraitsEvt = MakeCustomEvt(TEXT("PatchClawPortraits"));
+		UK2Node_CustomEvent* SyncQuestSlotsEvt = MakeCustomEvt(TEXT("SyncQuestSlots"));
+		UK2Node_CustomEvent* SaveQuestPinsEvt = MakeCustomEvt(TEXT("SaveQuestPins"));
+		UK2Node_CustomEvent* TrackActiveQuestsEvt = MakeCustomEvt(TEXT("TrackActiveQuests"));
 		UK2Node_CustomEvent* DispatchEvt = MakeCustomEvt(TEXT("DispatchActiveHouse"));
 		UK2Node_CustomEvent* SaveLoadedEvt = MakeCustomEvt(TEXT("OnSaveLoaded"));
 		UK2Node_CustomEvent* TimerEvt = MakeCustomEvt(TEXT("OnTimerTick"));
@@ -2160,6 +2308,26 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			FindPinCI(AddCls, TEXT("NewItem"), EGPD_Input)->DefaultObject = UImage::StaticClass();
 			LinkExec(PExec, AddCls);
 
+			// 2b. Populate TextBlockClassArr = { UTextBlock::StaticClass() }
+			UK2Node_CallArrayFunction* ClrTxtCls = NewObject<UK2Node_CallArrayFunction>(Graph);
+			ClrTxtCls->SetFromFunction(UKismetArrayLibrary::StaticClass()->FindFunctionByName(TEXT("Array_Clear")));
+			Graph->AddNode(ClrTxtCls, false, false);
+			ClrTxtCls->CreateNewGuid();
+			ClrTxtCls->PostPlacedNewNode();
+			ClrTxtCls->AllocateDefaultPins();
+			check(Schema->TryCreateConnection(MakeVarGet(TEXT("TextBlockClassArr")), FindPinCI(ClrTxtCls, TEXT("TargetArray"), EGPD_Input)));
+			LinkExec(PExec, ClrTxtCls);
+
+			UK2Node_CallArrayFunction* AddTxtCls = NewObject<UK2Node_CallArrayFunction>(Graph);
+			AddTxtCls->SetFromFunction(UKismetArrayLibrary::StaticClass()->FindFunctionByName(TEXT("Array_Add")));
+			Graph->AddNode(AddTxtCls, false, false);
+			AddTxtCls->CreateNewGuid();
+			AddTxtCls->PostPlacedNewNode();
+			AddTxtCls->AllocateDefaultPins();
+			check(Schema->TryCreateConnection(MakeVarGet(TEXT("TextBlockClassArr")), FindPinCI(AddTxtCls, TEXT("TargetArray"), EGPD_Input)));
+			FindPinCI(AddTxtCls, TEXT("NewItem"), EGPD_Input)->DefaultObject = UTextBlock::StaticClass();
+			LinkExec(PExec, AddTxtCls);
+
 			// 3. GetAllWidgetsOfClass(UUserWidget, TopLevelOnly=false)
 			UK2Node_CallFunction* GetAllW = MakeCall(Graph, UWidgetBlueprintLibrary::StaticClass()->FindFunctionByName(TEXT("GetAllWidgetsOfClass")));
 			Schema->TryCreateConnection(SelfPin, FindPinCI(GetAllW, TEXT("WorldContextObject"), EGPD_Input));
@@ -2230,13 +2398,17 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				UEdGraphPin* IsTaxOffW = MakeContainsW(TEXT("Arcoview_TaxOffice"));
 				UEdGraphPin* IsTaxRepW = MakeContainsW(TEXT("Arcoview_TaxReport"));
 				UEdGraphPin* IsAnyTaxW = MakeOrW(IsTaxOffW, IsTaxRepW);
+				UEdGraphPin* IsQuestCardW = MakeOrW(MakeContainsW(TEXT("HudQuestEntry")), MakeContainsW(TEXT("MessageQuestMissionCard")));
+				IsQuestCardW = MakeOrW(IsQuestCardW, MakeContainsW(TEXT("QuestCondensed")));
+				IsQuestCardW = MakeOrW(IsQuestCardW, MakeContainsW(TEXT("MailLetter")));
+				IsQuestCardW = MakeOrW(IsQuestCardW, MakeContainsW(TEXT("EmergencyQuest")));
+
 				WantW = MakeOrW(WantW, MakeContainsW(TEXT("DockedShipSpatialNotif")));
 				WantW = MakeOrW(WantW, IsAnyTaxW);
 				WantW = MakeOrW(WantW, MakeContainsW(TEXT("TaxBreakdown")));
 				WantW = MakeOrW(WantW, MakeContainsW(TEXT("BP_DockedBoatUI_TaxShip")));
-				WantW = MakeOrW(WantW, MakeContainsW(TEXT("Quest")));
+				WantW = MakeOrW(WantW, IsQuestCardW);
 				WantW = MakeOrW(WantW, MakeContainsW(TEXT("Notif")));
-				WantW = MakeOrW(WantW, MakeContainsW(TEXT("MailLetter")));
 				WantW = MakeOrW(WantW, MakeContainsW(TEXT("Details_FactionDock_New")));
 				WantW = MakeOrW(WantW, MakeContainsW(TEXT("NavalCalendar")));
 
@@ -2264,6 +2436,116 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				Schema->TryCreateConnection(WantW, WantWBr->GetConditionPin());
 				WExec->MakeLinkTo(WantWBr->GetExecPin());
 				UEdGraphPin* ScanWExec = WantWBr->GetThenPin();
+
+				UK2Node_VariableSet* SaveIsQC = MakeVarSet(TEXT("bIsQuestCardWidget"));
+				Schema->TryCreateConnection(IsQuestCardW, FindPinCI(SaveIsQC, TEXT("bIsQuestCardWidget"), EGPD_Input));
+				LinkExec(ScanWExec, SaveIsQC);
+
+				UK2Node_VariableSet* ResetMatchQO = MakeVarSet(TEXT("bMatchedQuestOwner"));
+				Schema->TrySetDefaultValue(*FindPinCI(ResetMatchQO, TEXT("bMatchedQuestOwner"), EGPD_Input), TEXT("false"));
+				LinkExec(ScanWExec, ResetMatchQO);
+
+				// If this is an individual Quest / MailLetter card, inspect its child UTextBlocks to resolve the issuing Claw's portrait!
+				UK2Node_IfThenElse* QCBr = MakeBranch();
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bIsQuestCardWidget")), QCBr->GetConditionPin());
+				ScanWExec->MakeLinkTo(QCBr->GetExecPin());
+				UEdGraphPin* DoQCExec = QCBr->GetThenPin();
+
+				UK2Node_CallFunction* FindTxts = MakeCall(Graph, FindDescFn);
+				Schema->TryCreateConnection(WPin, FindPinCI(FindTxts, TEXT("searchRoot"), EGPD_Input));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("TextBlockClassArr")), FindPinCI(FindTxts, TEXT("candidateClasses"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(FindTxts, TEXT("ignoreHidden"), EGPD_Input), TEXT("false"));
+				if (FindTxts->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(DoQCExec, FindTxts);
+
+				UK2Node_VariableSet* SaveTxtArr = MakeVarSet(TEXT("TempTextWidgets"));
+				Schema->TryCreateConnection(FindPinCI(FindTxts, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveTxtArr, TEXT("TempTextWidgets"), EGPD_Input));
+				LinkExec(DoQCExec, SaveTxtArr);
+
+				EmitForEachVarArray(DoQCExec, TEXT("TempTextWidgets"), TEXT("TempTextLoopIdx"), [&](UEdGraphPin*& TLoopExec, UEdGraphPin* TxtChildPin) {
+					UK2Node_DynamicCast* CastTB = NewObject<UK2Node_DynamicCast>(Graph);
+					CastTB->TargetType = UTextBlock::StaticClass();
+					Graph->AddNode(CastTB, false, false);
+					CastTB->CreateNewGuid();
+					CastTB->PostPlacedNewNode();
+					CastTB->SetPurity(false);
+					CastTB->AllocateDefaultPins();
+					Schema->TryCreateConnection(TxtChildPin, FindPinCI(CastTB, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+					TLoopExec->MakeLinkTo(FindPinCI(CastTB, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+					UEdGraphPin* TBOk = FindPinCI(CastTB, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
+					UEdGraphPin* TBPin = nullptr;
+					for (UEdGraphPin* P : CastTB->Pins)
+					{
+						if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { TBPin = P; break; }
+					}
+					check(TBPin);
+
+					UK2Node_CallFunction* GetTBText = MakeCall(Graph, UTextBlock::StaticClass()->FindFunctionByName(TEXT("GetText")));
+					Schema->TryCreateConnection(TBPin, FindPinCI(GetTBText, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					if (GetTBText->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(TBOk, GetTBText);
+					UK2Node_CallFunction* TxtToStr = MakeCall(Graph, UKismetTextLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_TextToString")));
+					Schema->TryCreateConnection(FindPinCI(GetTBText, TEXT("ReturnValue"), EGPD_Output), FindPinCI(TxtToStr, TEXT("InText"), EGPD_Input));
+					UEdGraphPin* TBStrPin = FindPinCI(TxtToStr, TEXT("ReturnValue"), EGPD_Output);
+
+					auto MakeHasSub = [&](const FString& Sub) -> UEdGraphPin* {
+						UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Contains")));
+						Schema->TryCreateConnection(TBStrPin, FindPinCI(C, TEXT("SearchIn"), EGPD_Input));
+						Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("Substring"), EGPD_Input), Sub);
+						return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
+					};
+					UEdGraphPin* HasP = MakeHasSub(TEXT("Persiana"));
+					UEdGraphPin* HasB = MakeOrW(MakeHasSub(TEXT("Birman")), MakeHasSub(TEXT("Admiralty")));
+					UEdGraphPin* HasT = MakeHasSub(TEXT("Maine"));
+
+					UK2Node_IfThenElse* PBr = MakeBranch();
+					Schema->TryCreateConnection(HasP, PBr->GetConditionPin());
+					TBOk->MakeLinkTo(PBr->GetExecPin());
+					UEdGraphPin* SetPExec = PBr->GetThenPin();
+					UK2Node_VariableSet* SetWPTP = MakeVarSet(TEXT("WidgetPortraitTex"));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("PinnedPortrait_0")), FindPinCI(SetWPTP, TEXT("WidgetPortraitTex"), EGPD_Input));
+					LinkExec(SetPExec, SetWPTP);
+					UK2Node_VariableSet* MarkP = MakeVarSet(TEXT("bMatchedQuestOwner"));
+					Schema->TrySetDefaultValue(*FindPinCI(MarkP, TEXT("bMatchedQuestOwner"), EGPD_Input), TEXT("true"));
+					LinkExec(SetPExec, MarkP);
+
+					UK2Node_IfThenElse* BBr = MakeBranch();
+					Schema->TryCreateConnection(HasB, BBr->GetConditionPin());
+					PBr->GetElsePin()->MakeLinkTo(BBr->GetExecPin());
+					UEdGraphPin* SetBExec = BBr->GetThenPin();
+					UK2Node_VariableSet* SetWPTB = MakeVarSet(TEXT("WidgetPortraitTex"));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("PinnedPortrait_1")), FindPinCI(SetWPTB, TEXT("WidgetPortraitTex"), EGPD_Input));
+					LinkExec(SetBExec, SetWPTB);
+					UK2Node_VariableSet* MarkB = MakeVarSet(TEXT("bMatchedQuestOwner"));
+					Schema->TrySetDefaultValue(*FindPinCI(MarkB, TEXT("bMatchedQuestOwner"), EGPD_Input), TEXT("true"));
+					LinkExec(SetBExec, MarkB);
+
+					UK2Node_IfThenElse* TBr = MakeBranch();
+					Schema->TryCreateConnection(HasT, TBr->GetConditionPin());
+					BBr->GetElsePin()->MakeLinkTo(TBr->GetExecPin());
+					UEdGraphPin* SetTExec = TBr->GetThenPin();
+					UK2Node_VariableSet* SetWPTT = MakeVarSet(TEXT("WidgetPortraitTex"));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("PinnedPortrait_2")), FindPinCI(SetWPTT, TEXT("WidgetPortraitTex"), EGPD_Input));
+					LinkExec(SetTExec, SetWPTT);
+					UK2Node_VariableSet* MarkT = MakeVarSet(TEXT("bMatchedQuestOwner"));
+					Schema->TrySetDefaultValue(*FindPinCI(MarkT, TEXT("bMatchedQuestOwner"), EGPD_Input), TEXT("true"));
+					LinkExec(SetTExec, MarkT);
+
+					UK2Node_VariableSet* MergeTB = MakeVarSet(TEXT("LoopIdxC"));
+					Schema->TrySetDefaultValue(*FindPinCI(MergeTB, TEXT("LoopIdxC"), EGPD_Input), TEXT("0"));
+					UEdGraphPin* MergeTBIn = FindPinCI(MergeTB, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+					FindPinCI(CastTB, UEdGraphSchema_K2::PN_CastFailed.ToString(), EGPD_Output)->MakeLinkTo(MergeTBIn);
+					SetPExec->MakeLinkTo(MergeTBIn);
+					SetBExec->MakeLinkTo(MergeTBIn);
+					SetTExec->MakeLinkTo(MergeTBIn);
+					TBr->GetElsePin()->MakeLinkTo(MergeTBIn);
+					TLoopExec = FindPinCI(MergeTB, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				});
+
+				UK2Node_VariableSet* MergeQC = MakeVarSet(TEXT("LoopIdxC"));
+				Schema->TrySetDefaultValue(*FindPinCI(MergeQC, TEXT("LoopIdxC"), EGPD_Input), TEXT("0"));
+				UEdGraphPin* MergeQCIn = FindPinCI(MergeQC, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				QCBr->GetElsePin()->MakeLinkTo(MergeQCIn);
+				DoQCExec->MakeLinkTo(MergeQCIn);
+				ScanWExec = FindPinCI(MergeQC, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 
 				UK2Node_CallFunction* FindImgs = MakeCall(Graph, FindDescFn);
 				Schema->TryCreateConnection(WPin, FindPinCI(FindImgs, TEXT("searchRoot"), EGPD_Input));
@@ -2327,9 +2609,19 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					Schema->TryCreateConnection(TexPin, FindPinCI(TexDiff, TEXT("A"), EGPD_Input));
 					Schema->TryCreateConnection(MakeVarGet(TEXT("WidgetPortraitTex")), FindPinCI(TexDiff, TEXT("B"), EGPD_Input));
 
+					UK2Node_CallFunction* NotQCard = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("bIsQuestCardWidget")), FindPinCI(NotQCard, TEXT("A"), EGPD_Input));
+					UK2Node_CallFunction* AllowModSwap = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanOR")));
+					Schema->TryCreateConnection(FindPinCI(NotQCard, TEXT("ReturnValue"), EGPD_Output), FindPinCI(AllowModSwap, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("bMatchedQuestOwner")), FindPinCI(AllowModSwap, TEXT("B"), EGPD_Input));
+
+					UK2Node_CallFunction* ModDiffBase = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+					Schema->TryCreateConnection(FindPinCI(IsModCat, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ModDiffBase, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(FindPinCI(TexDiff, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ModDiffBase, TEXT("B"), EGPD_Input));
+
 					UK2Node_CallFunction* ModDiff = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
-					Schema->TryCreateConnection(FindPinCI(IsModCat, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ModDiff, TEXT("A"), EGPD_Input));
-					Schema->TryCreateConnection(FindPinCI(TexDiff, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ModDiff, TEXT("B"), EGPD_Input));
+					Schema->TryCreateConnection(FindPinCI(ModDiffBase, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ModDiff, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(FindPinCI(AllowModSwap, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ModDiff, TEXT("B"), EGPD_Input));
 
 					UK2Node_CallFunction* ShouldPatch = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanOR")));
 					Schema->TryCreateConnection(FindPinCI(IsVanCat, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ShouldPatch, TEXT("A"), EGPD_Input));
@@ -2367,30 +2659,332 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			EmitCallSelfEvt(PExec, TEXT("UpdateTaxDossier"));
 		}
 
-		// --- Wire ReceiveTick: patch portraits every 30 frames (even while game is paused!) ---
+		// --- Wire ReceiveTick: patch portraits EVERY frame in TG_PostUpdateWork (even while game is paused!) ---
 		{
 			UEdGraphPin* RTExec = FindPinCI(TickEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
-			UK2Node_CallFunction* AddTC = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Add_IntInt")));
-			Schema->TryCreateConnection(MakeVarGet(TEXT("PortraitTickCount")), FindPinCI(AddTC, TEXT("A"), EGPD_Input));
-			Schema->TrySetDefaultValue(*FindPinCI(AddTC, TEXT("B"), EGPD_Input), TEXT("1"));
+			EmitCallSelfEvt(RTExec, TEXT("PatchClawPortraits"));
+		}
 
-			UK2Node_CallFunction* ModTC = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Percent_IntInt")));
-			Schema->TryCreateConnection(FindPinCI(AddTC, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ModTC, TEXT("A"), EGPD_Input));
-			Schema->TrySetDefaultValue(*FindPinCI(ModTC, TEXT("B"), EGPD_Input), TEXT("30"));
+		// --- Wire SyncQuestSlots: updates Quests_Lookup[quest.radient.claw.1..5] per slot (pinned owner if >=0, else DisplayedHouse) ---
+		{
+			UEdGraphPin* SQExec = FindPinCI(SyncQuestSlotsEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UEdGraphPin* SelfPin = nullptr;
+			UEdGraphPin* ApiPin = nullptr;
+			EmitGetModApi(Graph, ModApiClass, SQExec, SelfPin, ApiPin);
 
-			UK2Node_VariableSet* SaveTC = MakeVarSet(TEXT("PortraitTickCount"));
-			Schema->TryCreateConnection(FindPinCI(ModTC, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveTC, TEXT("PortraitTickCount"), EGPD_Input));
-			LinkExec(RTExec, SaveTC);
+			for (int32 s = 1; s <= 5; ++s)
+			{
+				const FName OwnerVar(*FString::Printf(TEXT("QuestSlotOwner_%d"), s));
+				UK2Node_CallFunction* Ge0 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("GreaterEqual_IntInt")));
+				Schema->TryCreateConnection(MakeVarGet(OwnerVar), FindPinCI(Ge0, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(Ge0, TEXT("B"), EGPD_Input), TEXT("0"));
 
-			UK2Node_CallFunction* IsZeroTC = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
-			Schema->TryCreateConnection(MakeVarGet(TEXT("PortraitTickCount")), FindPinCI(IsZeroTC, TEXT("A"), EGPD_Input));
-			Schema->TrySetDefaultValue(*FindPinCI(IsZeroTC, TEXT("B"), EGPD_Input), TEXT("0"));
+				UK2Node_CallFunction* SelH = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("SelectInt")));
+				Schema->TryCreateConnection(MakeVarGet(OwnerVar), FindPinCI(SelH, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("DisplayedHouse")), FindPinCI(SelH, TEXT("B"), EGPD_Input));
+				Schema->TryCreateConnection(FindPinCI(Ge0, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SelH, TEXT("bPickA"), EGPD_Input));
 
-			UK2Node_IfThenElse* TickPatchBr = MakeBranch();
-			Schema->TryCreateConnection(FindPinCI(IsZeroTC, TEXT("ReturnValue"), EGPD_Output), TickPatchBr->GetConditionPin());
-			RTExec->MakeLinkTo(TickPatchBr->GetExecPin());
-			UEdGraphPin* DoTickPatch = TickPatchBr->GetThenPin();
-			EmitCallSelfEvt(DoTickPatch, TEXT("PatchClawPortraits"));
+				UK2Node_VariableSet* SaveEff = MakeVarSet(TEXT("TempEffHouse"));
+				Schema->TryCreateConnection(FindPinCI(SelH, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveEff, TEXT("TempEffHouse"), EGPD_Input));
+				LinkExec(SQExec, SaveEff);
+
+				UK2Node_CallFunction* Eq0 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("TempEffHouse")), FindPinCI(Eq0, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(Eq0, TEXT("B"), EGPD_Input), TEXT("0"));
+				UK2Node_IfThenElse* Br0 = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(Eq0, TEXT("ReturnValue"), EGPD_Output), Br0->GetConditionPin());
+				SQExec->MakeLinkTo(Br0->GetExecPin());
+				UEdGraphPin* S0 = Br0->GetThenPin();
+				EmitTsvCommands(Graph, Schema, ModApiClass, S0, ApiPin, SelfPin, QuestSlotCmds[0][s - 1]);
+
+				UK2Node_CallFunction* Eq1 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("TempEffHouse")), FindPinCI(Eq1, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(Eq1, TEXT("B"), EGPD_Input), TEXT("1"));
+				UK2Node_IfThenElse* Br1 = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(Eq1, TEXT("ReturnValue"), EGPD_Output), Br1->GetConditionPin());
+				Br0->GetElsePin()->MakeLinkTo(Br1->GetExecPin());
+				UEdGraphPin* S1 = Br1->GetThenPin();
+				EmitTsvCommands(Graph, Schema, ModApiClass, S1, ApiPin, SelfPin, QuestSlotCmds[1][s - 1]);
+
+				UEdGraphPin* S2 = Br1->GetElsePin();
+				EmitTsvCommands(Graph, Schema, ModApiClass, S2, ApiPin, SelfPin, QuestSlotCmds[2][s - 1]);
+
+				UK2Node_VariableSet* MergeS = MakeVarSet(TEXT("LoopIdxC"));
+				Schema->TrySetDefaultValue(*FindPinCI(MergeS, TEXT("LoopIdxC"), EGPD_Input), TEXT("0"));
+				UEdGraphPin* MergeSIn = FindPinCI(MergeS, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				S0->MakeLinkTo(MergeSIn);
+				S1->MakeLinkTo(MergeSIn);
+				S2->MakeLinkTo(MergeSIn);
+				SQExec = FindPinCI(MergeS, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			}
+		}
+
+		// --- Wire SaveQuestPins: persists QuestSlotOwner_1..5 to BOTH ModSaveData (.sav) and BP_RoyalClawsSaveGame (for pre-RecordLoad restore!) ---
+		{
+			UEdGraphPin* SPExec = FindPinCI(SaveQuestPinsEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UEdGraphPin* SelfPin = nullptr;
+			UEdGraphPin* ApiPin = nullptr;
+			EmitGetModApi(Graph, ModApiClass, SPExec, SelfPin, ApiPin);
+
+			for (int32 s = 1; s <= 5; ++s)
+			{
+				const FName OwnerVar(*FString::Printf(TEXT("QuestSlotOwner_%d"), s));
+				UK2Node_CallFunction* IntStr = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_IntToString")));
+				Schema->TryCreateConnection(MakeVarGet(OwnerVar), FindPinCI(IntStr, TEXT("InInt"), EGPD_Input));
+
+				UK2Node_CallFunction* WritePin = MakeModApiCall(Graph, ModApiClass, TEXT("WriteModSaveData"), ApiPin, SelfPin);
+				Schema->TrySetDefaultValue(*FindPinCI(WritePin, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
+				Schema->TrySetDefaultValue(*FindPinCI(WritePin, TEXT("Key"), EGPD_Input), FString::Printf(TEXT("QuestSlotOwner_%d"), s));
+				Schema->TryCreateConnection(FindPinCI(IntStr, TEXT("ReturnValue"), EGPD_Output), FindPinCI(WritePin, TEXT("Value"), EGPD_Input));
+				LinkExec(SPExec, WritePin);
+			}
+
+			UK2Node_CallFunction* CreateSG = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("CreateSaveGameObject")));
+			FindPinCI(CreateSG, TEXT("SaveGameClass"), EGPD_Input)->DefaultObject = SaveGameBP->GeneratedClass;
+			LinkExec(SPExec, CreateSG);
+			UEdGraphPin* SGObjPin = FindPinCI(CreateSG, TEXT("ReturnValue"), EGPD_Output);
+
+			UK2Node_DynamicCast* CastSG = NewObject<UK2Node_DynamicCast>(Graph);
+			CastSG->TargetType = SaveGameBP->GeneratedClass;
+			Graph->AddNode(CastSG, false, false);
+			CastSG->CreateNewGuid();
+			CastSG->PostPlacedNewNode();
+			CastSG->SetPurity(false);
+			CastSG->AllocateDefaultPins();
+			Schema->TryCreateConnection(SGObjPin, FindPinCI(CastSG, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+			SPExec->MakeLinkTo(FindPinCI(CastSG, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+			UEdGraphPin* SGOk = FindPinCI(CastSG, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
+			UEdGraphPin* SGTypedPin = nullptr;
+			for (UEdGraphPin* P : CastSG->Pins)
+			{
+				if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { SGTypedPin = P; break; }
+			}
+			check(SGTypedPin);
+
+			for (int32 s = 1; s <= 5; ++s)
+			{
+				const FName CacheVar(*FString::Printf(TEXT("CachedSlotOwner_%d"), s));
+				const FName OwnerVar(*FString::Printf(TEXT("QuestSlotOwner_%d"), s));
+				FProperty* CProp = SaveGameBP->GeneratedClass->FindPropertyByName(CacheVar);
+				check(CProp);
+				UK2Node_VariableSet* SetSGVar = NewObject<UK2Node_VariableSet>(Graph);
+				SetSGVar->VariableReference.SetFromField<FProperty>(CProp, false);
+				Graph->AddNode(SetSGVar, false, false);
+				SetSGVar->CreateNewGuid();
+				SetSGVar->PostPlacedNewNode();
+				SetSGVar->AllocateDefaultPins();
+				Schema->TryCreateConnection(SGTypedPin, FindPinCI(SetSGVar, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				Schema->TryCreateConnection(MakeVarGet(OwnerVar), FindPinCI(SetSGVar, CacheVar.ToString(), EGPD_Input));
+				LinkExec(SGOk, SetSGVar);
+			}
+			{
+				FProperty* DefHProp = SaveGameBP->GeneratedClass->FindPropertyByName(TEXT("CachedDefaultHouse"));
+				check(DefHProp);
+				UK2Node_VariableSet* SetSGDef = NewObject<UK2Node_VariableSet>(Graph);
+				SetSGDef->VariableReference.SetFromField<FProperty>(DefHProp, false);
+				Graph->AddNode(SetSGDef, false, false);
+				SetSGDef->CreateNewGuid();
+				SetSGDef->PostPlacedNewNode();
+				SetSGDef->AllocateDefaultPins();
+				Schema->TryCreateConnection(SGTypedPin, FindPinCI(SetSGDef, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("DisplayedHouse")), FindPinCI(SetSGDef, TEXT("CachedDefaultHouse"), EGPD_Input));
+				LinkExec(SGOk, SetSGDef);
+			}
+
+			UK2Node_CallFunction* SaveToSlot = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("SaveGameToSlot")));
+			Schema->TryCreateConnection(SGObjPin, FindPinCI(SaveToSlot, TEXT("SaveGameObject"), EGPD_Input));
+			Schema->TrySetDefaultValue(*FindPinCI(SaveToSlot, TEXT("SlotName"), EGPD_Input), TEXT("RoyalClaws_QuestPinCache"));
+			Schema->TrySetDefaultValue(*FindPinCI(SaveToSlot, TEXT("UserIndex"), EGPD_Input), TEXT("0"));
+			LinkExec(SGOk, SaveToSlot);
+		}
+
+		// --- Wire TrackActiveQuests: inspects UQuestTracker::m_activeQuests to pin newly spawned Claw quests & free completed ones ---
+		{
+			UEdGraphPin* TQExec = FindPinCI(TrackActiveQuestsEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UEdGraphPin* SelfPin = FindPinCI(MakeSelf(Graph), UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Output);
+
+			for (int32 s = 1; s <= 5; ++s)
+			{
+				const FName ActVar(*FString::Printf(TEXT("SlotActive_%d"), s));
+				UK2Node_VariableSet* ClrAct = MakeVarSet(ActVar);
+				Schema->TrySetDefaultValue(*FindPinCI(ClrAct, ActVar.ToString(), EGPD_Input), TEXT("false"));
+				LinkExec(TQExec, ClrAct);
+			}
+			UK2Node_VariableSet* ClrDirty = MakeVarSet(TEXT("bQuestSlotsDirty"));
+			Schema->TrySetDefaultValue(*FindPinCI(ClrDirty, TEXT("bQuestSlotsDirty"), EGPD_Input), TEXT("false"));
+			LinkExec(TQExec, ClrDirty);
+
+			UK2Node_CallFunction* GetSys = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetActorOfClass")));
+			Schema->TryCreateConnection(SelfPin, FindPinCI(GetSys, TEXT("WorldContextObject"), EGPD_Input));
+			FindPinCI(GetSys, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
+			if (GetSys->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(TQExec, GetSys);
+
+			UK2Node_DynamicCast* CastSys = NewObject<UK2Node_DynamicCast>(Graph);
+			CastSys->TargetType = ArcoSystemsClass;
+			Graph->AddNode(CastSys, false, false);
+			CastSys->CreateNewGuid();
+			CastSys->PostPlacedNewNode();
+			CastSys->SetPurity(false);
+			CastSys->AllocateDefaultPins();
+			Schema->TryCreateConnection(FindPinCI(GetSys, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CastSys, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+			TQExec->MakeLinkTo(FindPinCI(CastSys, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+			UEdGraphPin* SysOk = FindPinCI(CastSys, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
+			UEdGraphPin* SysPin = nullptr;
+			for (UEdGraphPin* P : CastSys->Pins)
+			{
+				if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { SysPin = P; break; }
+			}
+			check(SysPin);
+
+			FProperty* QTProp = ArcoSystemsClass->FindPropertyByName(TEXT("m_questTracker"));
+			FProperty* ActMapProp = QuestTrackerClass->FindPropertyByName(TEXT("m_activeQuests"));
+			check(QTProp && ActMapProp);
+
+			UK2Node_VariableGet* GetQT = NewObject<UK2Node_VariableGet>(Graph);
+			GetQT->VariableReference.SetFromField<FProperty>(QTProp, false);
+			Graph->AddNode(GetQT, false, false);
+			GetQT->CreateNewGuid();
+			GetQT->PostPlacedNewNode();
+			GetQT->AllocateDefaultPins();
+			Schema->TryCreateConnection(SysPin, FindPinCI(GetQT, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+			UEdGraphPin* QTPin = FindPinCI(GetQT, TEXT("m_questTracker"), EGPD_Output);
+
+			UK2Node_CallFunction* IsQTVal = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
+			Schema->TryCreateConnection(QTPin, FindPinCI(IsQTVal, TEXT("Object"), EGPD_Input));
+			UK2Node_IfThenElse* QTBr = MakeBranch();
+			Schema->TryCreateConnection(FindPinCI(IsQTVal, TEXT("ReturnValue"), EGPD_Output), QTBr->GetConditionPin());
+			SysOk->MakeLinkTo(QTBr->GetExecPin());
+			UEdGraphPin* QTOkExec = QTBr->GetThenPin();
+
+			UK2Node_VariableGet* GetActMap = NewObject<UK2Node_VariableGet>(Graph);
+			GetActMap->VariableReference.SetFromField<FProperty>(ActMapProp, false);
+			Graph->AddNode(GetActMap, false, false);
+			GetActMap->CreateNewGuid();
+			GetActMap->PostPlacedNewNode();
+			GetActMap->AllocateDefaultPins();
+			Schema->TryCreateConnection(QTPin, FindPinCI(GetActMap, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+
+			UK2Node_CallFunction* MapVals = MakeCall(Graph, UBlueprintMapLibrary::StaticClass()->FindFunctionByName(TEXT("Map_Values")));
+			check(Schema->TryCreateConnection(FindPinCI(GetActMap, TEXT("m_activeQuests"), EGPD_Output), FindPinCI(MapVals, TEXT("TargetMap"), EGPD_Input)));
+			LinkExec(QTOkExec, MapVals);
+
+			UK2Node_VariableSet* SaveQStates = MakeVarSet(TEXT("TempQuestStates"));
+			check(Schema->TryCreateConnection(FindPinCI(MapVals, TEXT("Values"), EGPD_Output), FindPinCI(SaveQStates, TEXT("TempQuestStates"), EGPD_Input)));
+			LinkExec(QTOkExec, SaveQStates);
+
+			EmitForEachVarArray(QTOkExec, TEXT("TempQuestStates"), TEXT("TempQuestLoopIdx"), [&](UEdGraphPin*& QLoopExec, UEdGraphPin* QStatePin) {
+				UK2Node_BreakStruct* BrkQ = NewObject<UK2Node_BreakStruct>(Graph);
+				BrkQ->StructType = QuestBatchStateStruct;
+				BrkQ->bMadeAfterOverridePinRemoval = true;
+				Graph->AddNode(BrkQ, false, false);
+				BrkQ->CreateNewGuid();
+				BrkQ->PostPlacedNewNode();
+				BrkQ->AllocateDefaultPins();
+				for (FOptionalPinFromProperty& OptPin : BrkQ->ShowPinForProperties)
+				{
+					if (OptPin.PropertyName == TEXT("questDefKey")) OptPin.bShowPin = true;
+				}
+				BrkQ->ReconstructNode();
+				UEdGraphPin* StructIn = nullptr;
+				for (UEdGraphPin* P : BrkQ->Pins)
+				{
+					if (P && P->Direction == EGPD_Input) { StructIn = P; break; }
+				}
+				check(StructIn);
+				check(Schema->TryCreateConnection(QStatePin, StructIn));
+				UEdGraphPin* DefKeyPin = FindPinCI(BrkQ, TEXT("questDefKey"), EGPD_Output);
+				check(DefKeyPin);
+
+				UK2Node_CallFunction* KeyToStr = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_NameToString")));
+				Schema->TryCreateConnection(DefKeyPin, FindPinCI(KeyToStr, TEXT("InName"), EGPD_Input));
+				UEdGraphPin* KeyStrPin = FindPinCI(KeyToStr, TEXT("ReturnValue"), EGPD_Output);
+
+				for (int32 s = 1; s <= 5; ++s)
+				{
+					const FName ActVar(*FString::Printf(TEXT("SlotActive_%d"), s));
+					const FName OwnerVar(*FString::Printf(TEXT("QuestSlotOwner_%d"), s));
+
+					UK2Node_CallFunction* IsSlot = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
+					Schema->TryCreateConnection(KeyStrPin, FindPinCI(IsSlot, TEXT("A"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(IsSlot, TEXT("B"), EGPD_Input), FString::Printf(TEXT("quest.radient.claw.%d"), s));
+
+					UK2Node_IfThenElse* SlotBr = MakeBranch();
+					Schema->TryCreateConnection(FindPinCI(IsSlot, TEXT("ReturnValue"), EGPD_Output), SlotBr->GetConditionPin());
+					QLoopExec->MakeLinkTo(SlotBr->GetExecPin());
+					UEdGraphPin* HitExec = SlotBr->GetThenPin();
+
+					UK2Node_VariableSet* MarkAct = MakeVarSet(ActVar);
+					Schema->TrySetDefaultValue(*FindPinCI(MarkAct, ActVar.ToString(), EGPD_Input), TEXT("true"));
+					LinkExec(HitExec, MarkAct);
+
+					UK2Node_CallFunction* Unowned = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Less_IntInt")));
+					Schema->TryCreateConnection(MakeVarGet(OwnerVar), FindPinCI(Unowned, TEXT("A"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(Unowned, TEXT("B"), EGPD_Input), TEXT("0"));
+					UK2Node_IfThenElse* UnownedBr = MakeBranch();
+					Schema->TryCreateConnection(FindPinCI(Unowned, TEXT("ReturnValue"), EGPD_Output), UnownedBr->GetConditionPin());
+					HitExec->MakeLinkTo(UnownedBr->GetExecPin());
+					UEdGraphPin* PinItExec = UnownedBr->GetThenPin();
+
+					UK2Node_VariableSet* SetOwner = MakeVarSet(OwnerVar);
+					Schema->TryCreateConnection(MakeVarGet(TEXT("DisplayedHouse")), FindPinCI(SetOwner, OwnerVar.ToString(), EGPD_Input));
+					LinkExec(PinItExec, SetOwner);
+
+					UK2Node_VariableSet* MarkDirty = MakeVarSet(TEXT("bQuestSlotsDirty"));
+					Schema->TrySetDefaultValue(*FindPinCI(MarkDirty, TEXT("bQuestSlotsDirty"), EGPD_Input), TEXT("true"));
+					LinkExec(PinItExec, MarkDirty);
+
+					UK2Node_VariableSet* MergeSlot = MakeVarSet(TEXT("LoopIdxC"));
+					Schema->TrySetDefaultValue(*FindPinCI(MergeSlot, TEXT("LoopIdxC"), EGPD_Input), TEXT("0"));
+					UEdGraphPin* MergeSlotIn = FindPinCI(MergeSlot, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+					SlotBr->GetElsePin()->MakeLinkTo(MergeSlotIn);
+					UnownedBr->GetElsePin()->MakeLinkTo(MergeSlotIn);
+					PinItExec->MakeLinkTo(MergeSlotIn);
+					QLoopExec = FindPinCI(MergeSlot, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				}
+			});
+
+			// Free any slot whose quest is no longer in m_activeQuests (completed / declined / expired)
+			for (int32 s = 1; s <= 5; ++s)
+			{
+				const FName ActVar(*FString::Printf(TEXT("SlotActive_%d"), s));
+				const FName OwnerVar(*FString::Printf(TEXT("QuestSlotOwner_%d"), s));
+
+				UK2Node_CallFunction* NotAct = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+				Schema->TryCreateConnection(MakeVarGet(ActVar), FindPinCI(NotAct, TEXT("A"), EGPD_Input));
+				UK2Node_CallFunction* WasOwned = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("GreaterEqual_IntInt")));
+				Schema->TryCreateConnection(MakeVarGet(OwnerVar), FindPinCI(WasOwned, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(WasOwned, TEXT("B"), EGPD_Input), TEXT("0"));
+				UK2Node_CallFunction* ShouldFree = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+				Schema->TryCreateConnection(FindPinCI(NotAct, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ShouldFree, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(FindPinCI(WasOwned, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ShouldFree, TEXT("B"), EGPD_Input));
+
+				UK2Node_IfThenElse* FreeBr = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(ShouldFree, TEXT("ReturnValue"), EGPD_Output), FreeBr->GetConditionPin());
+				QTOkExec->MakeLinkTo(FreeBr->GetExecPin());
+				UEdGraphPin* DoFreeExec = FreeBr->GetThenPin();
+
+				UK2Node_VariableSet* FreeOwner = MakeVarSet(OwnerVar);
+				Schema->TrySetDefaultValue(*FindPinCI(FreeOwner, OwnerVar.ToString(), EGPD_Input), TEXT("-1"));
+				LinkExec(DoFreeExec, FreeOwner);
+
+				UK2Node_VariableSet* MarkDirty2 = MakeVarSet(TEXT("bQuestSlotsDirty"));
+				Schema->TrySetDefaultValue(*FindPinCI(MarkDirty2, TEXT("bQuestSlotsDirty"), EGPD_Input), TEXT("true"));
+				LinkExec(DoFreeExec, MarkDirty2);
+
+				UK2Node_VariableSet* MergeFree = MakeVarSet(TEXT("LoopIdxC"));
+				Schema->TrySetDefaultValue(*FindPinCI(MergeFree, TEXT("LoopIdxC"), EGPD_Input), TEXT("0"));
+				UEdGraphPin* MergeFreeIn = FindPinCI(MergeFree, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				FreeBr->GetElsePin()->MakeLinkTo(MergeFreeIn);
+				DoFreeExec->MakeLinkTo(MergeFreeIn);
+				QTOkExec = FindPinCI(MergeFree, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			}
+
+			UK2Node_IfThenElse* DirtyBr = MakeBranch();
+			Schema->TryCreateConnection(MakeVarGet(TEXT("bQuestSlotsDirty")), DirtyBr->GetConditionPin());
+			QTOkExec->MakeLinkTo(DirtyBr->GetExecPin());
+			UEdGraphPin* DoSyncExec = DirtyBr->GetThenPin();
+			EmitCallSelfEvt(DoSyncExec, TEXT("SyncQuestSlots"));
+			EmitCallSelfEvt(DoSyncExec, TEXT("SaveQuestPins"));
 		}
 
 		// --- Wire ApplyHouse0, ApplyHouse1, ApplyHouse2 (sets DisplayedHouse, ship colors, writes tables, logs live ReadDataTableValue proof!) ---
@@ -2429,6 +3023,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			LinkExec(HExec, SetHullC);
 
 			EmitTsvCommands(Graph, Schema, ModApiClass, HExec, ApiPin, SelfPin, HouseCmds[h]);
+			EmitCallSelfEvt(HExec, TEXT("SyncQuestSlots"));
+			EmitCallSelfEvt(HExec, TEXT("SaveQuestPins"));
 
 			UK2Node_CallFunction* SaveNode = MakeModApiCall(Graph, ModApiClass, TEXT("WriteModSaveData"), ApiPin, SelfPin);
 			Schema->TrySetDefaultValue(*FindPinCI(SaveNode, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
@@ -2515,6 +3111,81 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 			EmitRegisterAllFourTables(Graph, Schema, ModApiClass, BeginThen, ApiPin, SelfPin);
 
+			// Restore pinned quest slots from BP_RoyalClawsSaveGame BEFORE UQuestTracker::RecordLoad runs!
+			UK2Node_CallFunction* HasSG = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("DoesSaveGameExist")));
+			Schema->TrySetDefaultValue(*FindPinCI(HasSG, TEXT("SlotName"), EGPD_Input), TEXT("RoyalClaws_QuestPinCache"));
+			Schema->TrySetDefaultValue(*FindPinCI(HasSG, TEXT("UserIndex"), EGPD_Input), TEXT("0"));
+			if (HasSG->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(BeginThen, HasSG);
+			UK2Node_IfThenElse* HasSGBr = MakeBranch();
+			Schema->TryCreateConnection(FindPinCI(HasSG, TEXT("ReturnValue"), EGPD_Output), HasSGBr->GetConditionPin());
+			BeginThen->MakeLinkTo(HasSGBr->GetExecPin());
+			UEdGraphPin* LoadSGExec = HasSGBr->GetThenPin();
+
+			UK2Node_CallFunction* LoadSG = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("LoadGameFromSlot")));
+			Schema->TrySetDefaultValue(*FindPinCI(LoadSG, TEXT("SlotName"), EGPD_Input), TEXT("RoyalClaws_QuestPinCache"));
+			Schema->TrySetDefaultValue(*FindPinCI(LoadSG, TEXT("UserIndex"), EGPD_Input), TEXT("0"));
+			LinkExec(LoadSGExec, LoadSG);
+
+			UK2Node_DynamicCast* CastLoadedSG = NewObject<UK2Node_DynamicCast>(Graph);
+			CastLoadedSG->TargetType = SaveGameBP->GeneratedClass;
+			Graph->AddNode(CastLoadedSG, false, false);
+			CastLoadedSG->CreateNewGuid();
+			CastLoadedSG->PostPlacedNewNode();
+			CastLoadedSG->SetPurity(false);
+			CastLoadedSG->AllocateDefaultPins();
+			Schema->TryCreateConnection(FindPinCI(LoadSG, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CastLoadedSG, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+			LoadSGExec->MakeLinkTo(FindPinCI(CastLoadedSG, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+			UEdGraphPin* LoadedSGOk = FindPinCI(CastLoadedSG, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
+			UEdGraphPin* LoadedSGPin = nullptr;
+			for (UEdGraphPin* P : CastLoadedSG->Pins)
+			{
+				if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { LoadedSGPin = P; break; }
+			}
+			check(LoadedSGPin);
+
+			for (int32 s = 1; s <= 5; ++s)
+			{
+				const FName CacheVar(*FString::Printf(TEXT("CachedSlotOwner_%d"), s));
+				const FName OwnerVar(*FString::Printf(TEXT("QuestSlotOwner_%d"), s));
+				FProperty* CProp = SaveGameBP->GeneratedClass->FindPropertyByName(CacheVar);
+				check(CProp);
+				UK2Node_VariableGet* GetSGVar = NewObject<UK2Node_VariableGet>(Graph);
+				GetSGVar->VariableReference.SetFromField<FProperty>(CProp, false);
+				Graph->AddNode(GetSGVar, false, false);
+				GetSGVar->CreateNewGuid();
+				GetSGVar->PostPlacedNewNode();
+				GetSGVar->AllocateDefaultPins();
+				Schema->TryCreateConnection(LoadedSGPin, FindPinCI(GetSGVar, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+
+				UK2Node_VariableSet* SetFromSG = MakeVarSet(OwnerVar);
+				Schema->TryCreateConnection(FindPinCI(GetSGVar, CacheVar.ToString(), EGPD_Output), FindPinCI(SetFromSG, OwnerVar.ToString(), EGPD_Input));
+				LinkExec(LoadedSGOk, SetFromSG);
+			}
+			{
+				FProperty* DefHProp = SaveGameBP->GeneratedClass->FindPropertyByName(TEXT("CachedDefaultHouse"));
+				check(DefHProp);
+				UK2Node_VariableGet* GetSGDef = NewObject<UK2Node_VariableGet>(Graph);
+				GetSGDef->VariableReference.SetFromField<FProperty>(DefHProp, false);
+				Graph->AddNode(GetSGDef, false, false);
+				GetSGDef->CreateNewGuid();
+				GetSGDef->PostPlacedNewNode();
+				GetSGDef->AllocateDefaultPins();
+				Schema->TryCreateConnection(LoadedSGPin, FindPinCI(GetSGDef, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+
+				UK2Node_VariableSet* SetDefDisp = MakeVarSet(TEXT("DisplayedHouse"));
+				Schema->TryCreateConnection(FindPinCI(GetSGDef, TEXT("CachedDefaultHouse"), EGPD_Output), FindPinCI(SetDefDisp, TEXT("DisplayedHouse"), EGPD_Input));
+				LinkExec(LoadedSGOk, SetDefDisp);
+			}
+			EmitCallSelfEvt(LoadedSGOk, TEXT("SyncQuestSlots"));
+
+			UK2Node_VariableSet* MergeLoadSG = MakeVarSet(TEXT("LoopIdxC"));
+			Schema->TrySetDefaultValue(*FindPinCI(MergeLoadSG, TEXT("LoopIdxC"), EGPD_Input), TEXT("0"));
+			UEdGraphPin* MergeLoadSGIn = FindPinCI(MergeLoadSG, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+			HasSGBr->GetElsePin()->MakeLinkTo(MergeLoadSGIn);
+			FindPinCI(CastLoadedSG, UEdGraphSchema_K2::PN_CastFailed.ToString(), EGPD_Output)->MakeLinkTo(MergeLoadSGIn);
+			LoadedSGOk->MakeLinkTo(MergeLoadSGIn);
+			BeginThen = FindPinCI(MergeLoadSG, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+
 			UK2Node_CallFunction* SetTickPaused = MakeCall(Graph, AActor::StaticClass()->FindFunctionByName(TEXT("SetTickableWhenPaused")));
 			Schema->TryCreateConnection(SelfPin, FindPinCI(SetTickPaused, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
 			Schema->TrySetDefaultValue(*FindPinCI(SetTickPaused, TEXT("bTickableWhenPaused"), EGPD_Input), TEXT("true"));
@@ -2573,6 +3244,24 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TryCreateConnection(FindPinCI(StrToInt, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetLoaded, TEXT("ActiveHouse"), EGPD_Input));
 			LinkExec(LExec, SetLoaded);
 
+			// Restore per-save-slot QuestSlotOwner_1..5 from ModSaveData
+			for (int32 s = 1; s <= 5; ++s)
+			{
+				const FName OwnerVar(*FString::Printf(TEXT("QuestSlotOwner_%d"), s));
+				UK2Node_CallFunction* ReadSlotS = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModSaveData"), ApiPin, SelfPin);
+				Schema->TrySetDefaultValue(*FindPinCI(ReadSlotS, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
+				Schema->TrySetDefaultValue(*FindPinCI(ReadSlotS, TEXT("Key"), EGPD_Input), FString::Printf(TEXT("QuestSlotOwner_%d"), s));
+				Schema->TrySetDefaultValue(*FindPinCI(ReadSlotS, TEXT("fallbackValue"), EGPD_Input), TEXT("-1"));
+				LinkExec(LExec, ReadSlotS);
+
+				UK2Node_CallFunction* SlotToInt = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_StringToInt")));
+				Schema->TryCreateConnection(FindPinCI(ReadSlotS, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SlotToInt, TEXT("InString"), EGPD_Input));
+
+				UK2Node_VariableSet* SetSlotLoaded = MakeVarSet(OwnerVar);
+				Schema->TryCreateConnection(FindPinCI(SlotToInt, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetSlotLoaded, OwnerVar.ToString(), EGPD_Input));
+				LinkExec(LExec, SetSlotLoaded);
+			}
+
 			UK2Node_CallFunction* ReadCurOpt = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModOptionValue"), ApiPin, SelfPin);
 			Schema->TrySetDefaultValue(*FindPinCI(ReadCurOpt, TEXT("optionId"), EGPD_Input), TEXT("RoyalClaws-Mode"));
 			Schema->TrySetDefaultValue(*FindPinCI(ReadCurOpt, TEXT("fallbackValue"), EGPD_Input), TEXT("Cycle (Persiana -> Birman -> Maine)"));
@@ -2587,6 +3276,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			LinkExec(LExec, InitLP);
 
 			EmitCallSelfEvt(LExec, TEXT("DispatchActiveHouse"));
+			EmitCallSelfEvt(LExec, TEXT("TrackActiveQuests"));
 
 			UK2Node_VariableSet* SetPrev = MakeVarSet(TEXT("PreviewTicks"));
 			Schema->TrySetDefaultValue(*FindPinCI(SetPrev, TEXT("PreviewTicks"), EGPD_Input), TEXT("10"));
@@ -2614,6 +3304,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UEdGraphPin* SelfPin = nullptr;
 			UEdGraphPin* ApiPin = nullptr;
 			EmitGetModApi(Graph, ModApiClass, TExec, SelfPin, ApiPin);
+
+			// Step 0: Pin any newly spawned Claw missions & free completed ones BEFORE any rotation!
+			EmitCallSelfEvt(TExec, TEXT("TrackActiveQuests"));
 
 			// Step 1: Check if player changed RoyalClaws-Mode in Settings!
 			UK2Node_CallFunction* CurOpt = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModOptionValue"), ApiPin, SelfPin);
@@ -2777,6 +3470,117 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			}
 			check(SysObjPin);
 
+			// Phase 2: Pre-arrival royal letter 1 day before Tax Day (AArcoSystems::GetDaysUntilTaxDay() == 1)
+			FProperty* MailArrProp = ArcoSystemsClass->FindPropertyByName(TEXT("m_pendingMailNotifs"));
+			UFunction* GetDaysFn = ArcoSystemsClass->FindFunctionByName(TEXT("GetDaysUntilTaxDay"));
+			if (MailStyleNotifStruct && MailArrProp && MailArrProp->HasAnyPropertyFlags(CPF_BlueprintVisible) && GetDaysFn)
+			{
+				UK2Node_CallFunction* GetDays = MakeCall(Graph, GetDaysFn);
+				Schema->TryCreateConnection(SysObjPin, FindPinCI(GetDays, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				UEdGraphPin* DaysPin = FindPinCI(GetDays, TEXT("ReturnValue"), EGPD_Output);
+
+				UK2Node_CallFunction* IsDay1 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
+				Schema->TryCreateConnection(DaysPin, FindPinCI(IsDay1, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(IsDay1, TEXT("B"), EGPD_Input), TEXT("1"));
+
+				UK2Node_IfThenElse* Day1Br = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(IsDay1, TEXT("ReturnValue"), EGPD_Output), Day1Br->GetConditionPin());
+				Step3Exec->MakeLinkTo(Day1Br->GetExecPin());
+
+				// Day == 1: if (!SentPreArrivalForVisit) -> push FMailStyleNotif onto m_pendingMailNotifs
+				UEdGraphPin* D1Exec = Day1Br->GetThenPin();
+				UK2Node_CallFunction* NotSent = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("SentPreArrivalForVisit")), FindPinCI(NotSent, TEXT("A"), EGPD_Input));
+				UK2Node_IfThenElse* SendMailBr = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(NotSent, TEXT("ReturnValue"), EGPD_Output), SendMailBr->GetConditionPin());
+				D1Exec->MakeLinkTo(SendMailBr->GetExecPin());
+
+				UEdGraphPin* DoSendExec = SendMailBr->GetThenPin();
+				UK2Node_VariableSet* MarkSent = MakeVarSet(TEXT("SentPreArrivalForVisit"));
+				Schema->TrySetDefaultValue(*FindPinCI(MarkSent, TEXT("SentPreArrivalForVisit"), EGPD_Input), TEXT("true"));
+				LinkExec(DoSendExec, MarkSent);
+
+				// Pick PreArrivalNotif_0/1/2 based on DisplayedHouse (0=persiana, 1=birman, 2=tama) and Array_Add to m_pendingMailNotifs
+				UK2Node_VariableGet* GetMailArr = NewObject<UK2Node_VariableGet>(Graph);
+				GetMailArr->VariableReference.SetFromField<FProperty>(MailArrProp, false);
+				Graph->AddNode(GetMailArr, false, false);
+				GetMailArr->CreateNewGuid();
+				GetMailArr->PostPlacedNewNode();
+				GetMailArr->AllocateDefaultPins();
+				Schema->TryCreateConnection(SysObjPin, FindPinCI(GetMailArr, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				UEdGraphPin* MailArrOut = FindPinCI(GetMailArr, TEXT("m_pendingMailNotifs"), EGPD_Output);
+
+				auto EmitAddPreArrival = [&](UEdGraphPin*& BranchExec, const FName& NotifVarName) {
+					UK2Node_CallArrayFunction* AddMail = NewObject<UK2Node_CallArrayFunction>(Graph);
+					AddMail->SetFromFunction(UKismetArrayLibrary::StaticClass()->FindFunctionByName(TEXT("Array_Add")));
+					Graph->AddNode(AddMail, false, false);
+					AddMail->CreateNewGuid();
+					AddMail->PostPlacedNewNode();
+					AddMail->AllocateDefaultPins();
+					check(Schema->TryCreateConnection(MailArrOut, FindPinCI(AddMail, TEXT("TargetArray"), EGPD_Input)));
+					check(Schema->TryCreateConnection(MakeVarGet(NotifVarName), FindPinCI(AddMail, TEXT("NewItem"), EGPD_Input)));
+					LinkExec(BranchExec, AddMail);
+				};
+
+				UK2Node_CallFunction* IsH0 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("DisplayedHouse")), FindPinCI(IsH0, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(IsH0, TEXT("B"), EGPD_Input), TEXT("0"));
+				UK2Node_IfThenElse* BrH0 = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(IsH0, TEXT("ReturnValue"), EGPD_Output), BrH0->GetConditionPin());
+				DoSendExec->MakeLinkTo(BrH0->GetExecPin());
+				UEdGraphPin* ExecH0 = BrH0->GetThenPin();
+				EmitAddPreArrival(ExecH0, TEXT("PreArrivalNotif_0"));
+
+				UK2Node_CallFunction* IsH1 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("DisplayedHouse")), FindPinCI(IsH1, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(IsH1, TEXT("B"), EGPD_Input), TEXT("1"));
+				UK2Node_IfThenElse* BrH1 = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(IsH1, TEXT("ReturnValue"), EGPD_Output), BrH1->GetConditionPin());
+				BrH0->GetElsePin()->MakeLinkTo(BrH1->GetExecPin());
+				UEdGraphPin* ExecH1 = BrH1->GetThenPin();
+				EmitAddPreArrival(ExecH1, TEXT("PreArrivalNotif_1"));
+
+				UEdGraphPin* ExecH2 = BrH1->GetElsePin();
+				EmitAddPreArrival(ExecH2, TEXT("PreArrivalNotif_2"));
+
+				UK2Node_VariableSet* MergeSent = MakeVarSet(TEXT("LoopIdxC"));
+				Schema->TrySetDefaultValue(*FindPinCI(MergeSent, TEXT("LoopIdxC"), EGPD_Input), TEXT("0"));
+				UEdGraphPin* MergeSentIn = FindPinCI(MergeSent, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				ExecH0->MakeLinkTo(MergeSentIn);
+				ExecH1->MakeLinkTo(MergeSentIn);
+				ExecH2->MakeLinkTo(MergeSentIn);
+				DoSendExec = FindPinCI(MergeSent, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				EmitLog(Graph, Schema, ModApiClass, DoSendExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Dispatched pre-arrival royal letter!"));
+
+				// Day != 1: if Days > 1 -> reset SentPreArrivalForVisit = false
+				UEdGraphPin* NotD1Exec = Day1Br->GetElsePin();
+				UK2Node_CallFunction* DaysGt1 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Greater_IntInt")));
+				Schema->TryCreateConnection(DaysPin, FindPinCI(DaysGt1, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(DaysGt1, TEXT("B"), EGPD_Input), TEXT("1"));
+				UK2Node_IfThenElse* RstMailBr = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(DaysGt1, TEXT("ReturnValue"), EGPD_Output), RstMailBr->GetConditionPin());
+				NotD1Exec->MakeLinkTo(RstMailBr->GetExecPin());
+				UEdGraphPin* DoRstExec = RstMailBr->GetThenPin();
+				UK2Node_VariableSet* ClearSent = MakeVarSet(TEXT("SentPreArrivalForVisit"));
+				Schema->TrySetDefaultValue(*FindPinCI(ClearSent, TEXT("SentPreArrivalForVisit"), EGPD_Input), TEXT("false"));
+				LinkExec(DoRstExec, ClearSent);
+
+				UK2Node_VariableSet* MergeMail = MakeVarSet(TEXT("LoopIdxC"));
+				Schema->TrySetDefaultValue(*FindPinCI(MergeMail, TEXT("LoopIdxC"), EGPD_Input), TEXT("0"));
+				UEdGraphPin* MergeMailIn = FindPinCI(MergeMail, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				SendMailBr->GetElsePin()->MakeLinkTo(MergeMailIn);
+				DoSendExec->MakeLinkTo(MergeMailIn);
+				RstMailBr->GetElsePin()->MakeLinkTo(MergeMailIn);
+				DoRstExec->MakeLinkTo(MergeMailIn);
+				Step3Exec = FindPinCI(MergeMail, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("Wired Pre-Arrival Royal Letters onto AArcoSystems::m_pendingMailNotifs!"));
+			}
+			else
+			{
+				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("Skipping m_pendingMailNotifs pre-arrival wiring (MailStruct=%p Prop=%p BlueprintVisible=%d GetDaysFn=%p)"),
+					MailStyleNotifStruct, MailArrProp, MailArrProp ? MailArrProp->HasAnyPropertyFlags(CPF_BlueprintVisible) : 0, GetDaysFn);
+			}
+
 			UFunction* GetDockedFn = ArcoSystemsClass->FindFunctionByName(TEXT("GetCurrentlyDockedShipInfo"));
 			check(GetDockedFn);
 			UK2Node_CallFunction* GetDocked = MakeCall(Graph, GetDockedFn);
@@ -2936,6 +3740,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		for (int32 i = 0; i < 3; ++i) Pal->ExplicitAssets.Add(EnvoyCards[i]);
 		for (int32 i = 0; i < 3; ++i) Pal->ExplicitAssets.Add(TaxDossiers[i]);
 		for (int32 i = 0; i < 3; ++i) Pal->ExplicitAssets.Add(DockMedallions[i]);
+		Pal->ExplicitAssets.Add(SaveGameBP);
 		Pal->PostEditChange();
 		if (!SaveAssetPackage(PalPkg, Pal)) return 1;
 	}
@@ -2947,6 +3752,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		IFileManager::Get().Copy(*DstUPlugin, *SrcUPlugin, true, true);
 	}
 
-	UE_LOG(LogRoyalClawsBuild, Display, TEXT("=== RoyalClaws v0.1.5 Asset, Widget & Blueprint Generation SUCCEEDED! ==="));
+	UE_LOG(LogRoyalClawsBuild, Display, TEXT("=== RoyalClaws v1.2.0 Asset, Widget & Blueprint Generation SUCCEEDED! ==="));
 	return 0;
 }

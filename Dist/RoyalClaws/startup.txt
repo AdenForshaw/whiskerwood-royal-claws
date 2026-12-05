@@ -31,3 +31,162 @@ WRITE	MailManLetters	letter.cotton|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama
 WRITE	MailManLetters	letter.extratax|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission.VO_Tama_Mission
 WRITE	MailManLetters	letter.pop2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission.VO_Tama_Mission
 WRITE	MailManLetters	letter.needwork|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission.VO_Tama_Mission
+ADD_ROW	MailManLetters	letter.royalclaws.arrive.persiana
+WRITE	MailManLetters	letter.royalclaws.arrive.persiana|ID	letter.royalclaws.arrive.persiana
+WRITE	MailManLetters	letter.royalclaws.arrive.persiana|sender	claw.persiana
+WRITE	MailManLetters	letter.royalclaws.arrive.persiana|p1_key	story.common.intro1
+WRITE	MailManLetters	letter.royalclaws.arrive.persiana|p2_key	rc.letter.arrive.persiana.p2
+WRITE	MailManLetters	letter.royalclaws.arrive.persiana|p3_key	story.common.outro1
+WRITE	MailManLetters	letter.royalclaws.arrive.persiana|p4_key	None
+WRITE	MailManLetters	letter.royalclaws.arrive.persiana|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Mission.VO_Persiana_Mission
+ADD_ROW	MailManLetters	letter.royalclaws.arrive.birman
+WRITE	MailManLetters	letter.royalclaws.arrive.birman|ID	letter.royalclaws.arrive.birman
+WRITE	MailManLetters	letter.royalclaws.arrive.birman|sender	claw.birman
+WRITE	MailManLetters	letter.royalclaws.arrive.birman|p1_key	story.common.intro1
+WRITE	MailManLetters	letter.royalclaws.arrive.birman|p2_key	rc.letter.arrive.birman.p2
+WRITE	MailManLetters	letter.royalclaws.arrive.birman|p3_key	story.common.outro1
+WRITE	MailManLetters	letter.royalclaws.arrive.birman|p4_key	None
+WRITE	MailManLetters	letter.royalclaws.arrive.birman|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Mission.VO_Birman_Mission
+ADD_ROW	MailManLetters	letter.royalclaws.arrive.tama
+WRITE	MailManLetters	letter.royalclaws.arrive.tama|ID	letter.royalclaws.arrive.tama
+WRITE	MailManLetters	letter.royalclaws.arrive.tama|sender	claw.tama
+WRITE	MailManLetters	letter.royalclaws.arrive.tama|p1_key	story.common.intro1
+WRITE	MailManLetters	letter.royalclaws.arrive.tama|p2_key	rc.letter.arrive.tama.p2
+WRITE	MailManLetters	letter.royalclaws.arrive.tama|p3_key	story.common.outro1
+WRITE	MailManLetters	letter.royalclaws.arrive.tama|p4_key	None
+WRITE	MailManLetters	letter.royalclaws.arrive.tama|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission.VO_Tama_Mission
+ADD_ROW	MailManLetters	rc.letter.p.q1
+WRITE	MailManLetters	rc.letter.p.q1|ID	rc.letter.p.q1
+WRITE	MailManLetters	rc.letter.p.q1|sender	claw.persiana
+WRITE	MailManLetters	rc.letter.p.q1|p1_key	story.common.intro1
+WRITE	MailManLetters	rc.letter.p.q1|p2_key	rc.quest.p.1.body
+WRITE	MailManLetters	rc.letter.p.q1|p3_key	story.quest.clawratient.reward
+WRITE	MailManLetters	rc.letter.p.q1|p4_key	None
+WRITE	MailManLetters	rc.letter.p.q1|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Q1.VO_Persiana_Q1
+WRITE	MailManLetters	rc.letter.p.q1|voiceover_extra	None
+ADD_ROW	MailManLetters	rc.letter.p.q2
+WRITE	MailManLetters	rc.letter.p.q2|ID	rc.letter.p.q2
+WRITE	MailManLetters	rc.letter.p.q2|sender	claw.persiana
+WRITE	MailManLetters	rc.letter.p.q2|p1_key	story.common.intro1
+WRITE	MailManLetters	rc.letter.p.q2|p2_key	rc.quest.p.2.body
+WRITE	MailManLetters	rc.letter.p.q2|p3_key	story.quest.clawratient.reward
+WRITE	MailManLetters	rc.letter.p.q2|p4_key	None
+WRITE	MailManLetters	rc.letter.p.q2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Q2.VO_Persiana_Q2
+WRITE	MailManLetters	rc.letter.p.q2|voiceover_extra	None
+ADD_ROW	MailManLetters	rc.letter.p.q3
+WRITE	MailManLetters	rc.letter.p.q3|ID	rc.letter.p.q3
+WRITE	MailManLetters	rc.letter.p.q3|sender	claw.persiana
+WRITE	MailManLetters	rc.letter.p.q3|p1_key	story.common.intro1
+WRITE	MailManLetters	rc.letter.p.q3|p2_key	rc.quest.p.3.body
+WRITE	MailManLetters	rc.letter.p.q3|p3_key	story.quest.clawratient.reward
+WRITE	MailManLetters	rc.letter.p.q3|p4_key	None
+WRITE	MailManLetters	rc.letter.p.q3|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Q3.VO_Persiana_Q3
+WRITE	MailManLetters	rc.letter.p.q3|voiceover_extra	None
+ADD_ROW	MailManLetters	rc.letter.p.q4
+WRITE	MailManLetters	rc.letter.p.q4|ID	rc.letter.p.q4
+WRITE	MailManLetters	rc.letter.p.q4|sender	claw.persiana
+WRITE	MailManLetters	rc.letter.p.q4|p1_key	story.common.intro1
+WRITE	MailManLetters	rc.letter.p.q4|p2_key	rc.quest.p.4.body
+WRITE	MailManLetters	rc.letter.p.q4|p3_key	story.quest.clawratient.reward
+WRITE	MailManLetters	rc.letter.p.q4|p4_key	None
+WRITE	MailManLetters	rc.letter.p.q4|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Q4.VO_Persiana_Q4
+WRITE	MailManLetters	rc.letter.p.q4|voiceover_extra	None
+ADD_ROW	MailManLetters	rc.letter.p.q5
+WRITE	MailManLetters	rc.letter.p.q5|ID	rc.letter.p.q5
+WRITE	MailManLetters	rc.letter.p.q5|sender	claw.persiana
+WRITE	MailManLetters	rc.letter.p.q5|p1_key	story.common.intro1
+WRITE	MailManLetters	rc.letter.p.q5|p2_key	rc.quest.p.5.body
+WRITE	MailManLetters	rc.letter.p.q5|p3_key	story.quest.clawratient.reward
+WRITE	MailManLetters	rc.letter.p.q5|p4_key	None
+WRITE	MailManLetters	rc.letter.p.q5|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Q5.VO_Persiana_Q5
+WRITE	MailManLetters	rc.letter.p.q5|voiceover_extra	None
+ADD_ROW	MailManLetters	rc.letter.b.q1
+WRITE	MailManLetters	rc.letter.b.q1|ID	rc.letter.b.q1
+WRITE	MailManLetters	rc.letter.b.q1|sender	claw.birman
+WRITE	MailManLetters	rc.letter.b.q1|p1_key	story.common.intro1
+WRITE	MailManLetters	rc.letter.b.q1|p2_key	rc.quest.b.1.body
+WRITE	MailManLetters	rc.letter.b.q1|p3_key	story.quest.clawratient.reward
+WRITE	MailManLetters	rc.letter.b.q1|p4_key	None
+WRITE	MailManLetters	rc.letter.b.q1|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Q1.VO_Birman_Q1
+WRITE	MailManLetters	rc.letter.b.q1|voiceover_extra	None
+ADD_ROW	MailManLetters	rc.letter.b.q2
+WRITE	MailManLetters	rc.letter.b.q2|ID	rc.letter.b.q2
+WRITE	MailManLetters	rc.letter.b.q2|sender	claw.birman
+WRITE	MailManLetters	rc.letter.b.q2|p1_key	story.common.intro1
+WRITE	MailManLetters	rc.letter.b.q2|p2_key	rc.quest.b.2.body
+WRITE	MailManLetters	rc.letter.b.q2|p3_key	story.quest.clawratient.reward
+WRITE	MailManLetters	rc.letter.b.q2|p4_key	None
+WRITE	MailManLetters	rc.letter.b.q2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Q2.VO_Birman_Q2
+WRITE	MailManLetters	rc.letter.b.q2|voiceover_extra	None
+ADD_ROW	MailManLetters	rc.letter.b.q3
+WRITE	MailManLetters	rc.letter.b.q3|ID	rc.letter.b.q3
+WRITE	MailManLetters	rc.letter.b.q3|sender	claw.birman
+WRITE	MailManLetters	rc.letter.b.q3|p1_key	story.common.intro1
+WRITE	MailManLetters	rc.letter.b.q3|p2_key	rc.quest.b.3.body
+WRITE	MailManLetters	rc.letter.b.q3|p3_key	story.quest.clawratient.reward
+WRITE	MailManLetters	rc.letter.b.q3|p4_key	None
+WRITE	MailManLetters	rc.letter.b.q3|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Q3.VO_Birman_Q3
+WRITE	MailManLetters	rc.letter.b.q3|voiceover_extra	None
+ADD_ROW	MailManLetters	rc.letter.b.q4
+WRITE	MailManLetters	rc.letter.b.q4|ID	rc.letter.b.q4
+WRITE	MailManLetters	rc.letter.b.q4|sender	claw.birman
+WRITE	MailManLetters	rc.letter.b.q4|p1_key	story.common.intro1
+WRITE	MailManLetters	rc.letter.b.q4|p2_key	rc.quest.b.4.body
+WRITE	MailManLetters	rc.letter.b.q4|p3_key	story.quest.clawratient.reward
+WRITE	MailManLetters	rc.letter.b.q4|p4_key	None
+WRITE	MailManLetters	rc.letter.b.q4|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Q4.VO_Birman_Q4
+WRITE	MailManLetters	rc.letter.b.q4|voiceover_extra	None
+ADD_ROW	MailManLetters	rc.letter.b.q5
+WRITE	MailManLetters	rc.letter.b.q5|ID	rc.letter.b.q5
+WRITE	MailManLetters	rc.letter.b.q5|sender	claw.birman
+WRITE	MailManLetters	rc.letter.b.q5|p1_key	story.common.intro1
+WRITE	MailManLetters	rc.letter.b.q5|p2_key	rc.quest.b.5.body
+WRITE	MailManLetters	rc.letter.b.q5|p3_key	story.quest.clawratient.reward
+WRITE	MailManLetters	rc.letter.b.q5|p4_key	None
+WRITE	MailManLetters	rc.letter.b.q5|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Q5.VO_Birman_Q5
+WRITE	MailManLetters	rc.letter.b.q5|voiceover_extra	None
+ADD_ROW	MailManLetters	rc.letter.t.q1
+WRITE	MailManLetters	rc.letter.t.q1|ID	rc.letter.t.q1
+WRITE	MailManLetters	rc.letter.t.q1|sender	claw.tama
+WRITE	MailManLetters	rc.letter.t.q1|p1_key	story.common.intro1
+WRITE	MailManLetters	rc.letter.t.q1|p2_key	rc.quest.t.1.body
+WRITE	MailManLetters	rc.letter.t.q1|p3_key	story.quest.clawratient.reward
+WRITE	MailManLetters	rc.letter.t.q1|p4_key	None
+WRITE	MailManLetters	rc.letter.t.q1|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Q1.VO_Tama_Q1
+WRITE	MailManLetters	rc.letter.t.q1|voiceover_extra	None
+ADD_ROW	MailManLetters	rc.letter.t.q2
+WRITE	MailManLetters	rc.letter.t.q2|ID	rc.letter.t.q2
+WRITE	MailManLetters	rc.letter.t.q2|sender	claw.tama
+WRITE	MailManLetters	rc.letter.t.q2|p1_key	story.common.intro1
+WRITE	MailManLetters	rc.letter.t.q2|p2_key	rc.quest.t.2.body
+WRITE	MailManLetters	rc.letter.t.q2|p3_key	story.quest.clawratient.reward
+WRITE	MailManLetters	rc.letter.t.q2|p4_key	None
+WRITE	MailManLetters	rc.letter.t.q2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Q2.VO_Tama_Q2
+WRITE	MailManLetters	rc.letter.t.q2|voiceover_extra	None
+ADD_ROW	MailManLetters	rc.letter.t.q3
+WRITE	MailManLetters	rc.letter.t.q3|ID	rc.letter.t.q3
+WRITE	MailManLetters	rc.letter.t.q3|sender	claw.tama
+WRITE	MailManLetters	rc.letter.t.q3|p1_key	story.common.intro1
+WRITE	MailManLetters	rc.letter.t.q3|p2_key	rc.quest.t.3.body
+WRITE	MailManLetters	rc.letter.t.q3|p3_key	story.quest.clawratient.reward
+WRITE	MailManLetters	rc.letter.t.q3|p4_key	None
+WRITE	MailManLetters	rc.letter.t.q3|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Q3.VO_Tama_Q3
+WRITE	MailManLetters	rc.letter.t.q3|voiceover_extra	None
+ADD_ROW	MailManLetters	rc.letter.t.q4
+WRITE	MailManLetters	rc.letter.t.q4|ID	rc.letter.t.q4
+WRITE	MailManLetters	rc.letter.t.q4|sender	claw.tama
+WRITE	MailManLetters	rc.letter.t.q4|p1_key	story.common.intro1
+WRITE	MailManLetters	rc.letter.t.q4|p2_key	rc.quest.t.4.body
+WRITE	MailManLetters	rc.letter.t.q4|p3_key	story.quest.clawratient.reward
+WRITE	MailManLetters	rc.letter.t.q4|p4_key	None
+WRITE	MailManLetters	rc.letter.t.q4|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Q4.VO_Tama_Q4
+WRITE	MailManLetters	rc.letter.t.q4|voiceover_extra	None
+ADD_ROW	MailManLetters	rc.letter.t.q5
+WRITE	MailManLetters	rc.letter.t.q5|ID	rc.letter.t.q5
+WRITE	MailManLetters	rc.letter.t.q5|sender	claw.tama
+WRITE	MailManLetters	rc.letter.t.q5|p1_key	story.common.intro1
+WRITE	MailManLetters	rc.letter.t.q5|p2_key	rc.quest.t.5.body
+WRITE	MailManLetters	rc.letter.t.q5|p3_key	story.quest.clawratient.reward
+WRITE	MailManLetters	rc.letter.t.q5|p4_key	None
+WRITE	MailManLetters	rc.letter.t.q5|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Q5.VO_Tama_Q5
+WRITE	MailManLetters	rc.letter.t.q5|voiceover_extra	None

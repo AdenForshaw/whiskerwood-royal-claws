@@ -174,6 +174,46 @@ for row in BIRMAN_LETTERS:
         startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover\t{VOICE_ASSETS[1]}")
 for row in TAMA_LETTERS:
     startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover\t{VOICE_ASSETS[2]}")
+
+PRE_ARRIVAL_LETTERS = [
+    ("letter.royalclaws.arrive.persiana", "claw.persiana", "rc.letter.arrive.persiana.p2", VOICE_ASSETS[0]),
+    ("letter.royalclaws.arrive.birman", "claw.birman", "rc.letter.arrive.birman.p2", VOICE_ASSETS[1]),
+    ("letter.royalclaws.arrive.tama", "claw.tama", "rc.letter.arrive.tama.p2", VOICE_ASSETS[2]),
+]
+for lid, sender, p2k, vo in PRE_ARRIVAL_LETTERS:
+    startup_lines.extend([
+        f"ADD_ROW\tMailManLetters\t{lid}",
+        f"WRITE\tMailManLetters\t{lid}|ID\t{lid}",
+        f"WRITE\tMailManLetters\t{lid}|sender\t{sender}",
+        f"WRITE\tMailManLetters\t{lid}|p1_key\tstory.common.intro1",
+        f"WRITE\tMailManLetters\t{lid}|p2_key\t{p2k}",
+        f"WRITE\tMailManLetters\t{lid}|p3_key\tstory.common.outro1",
+        f"WRITE\tMailManLetters\t{lid}|p4_key\tNone",
+        f"WRITE\tMailManLetters\t{lid}|voiceover\t{vo}",
+    ])
+
+# Permanent per-house MailManLetters rows so accepted Claw missions stay pinned to the issuing house!
+PERMA_MISSION_LETTERS = [
+    (0, "p", "claw.persiana", "Persiana"),
+    (1, "b", "claw.birman", "Birman"),
+    (2, "t", "claw.tama", "Tama"),
+]
+for _h_idx, h_code, h_sender, claw_short in PERMA_MISSION_LETTERS:
+    for q_idx in range(1, 6):
+        lid = f"rc.letter.{h_code}.q{q_idx}"
+        p2k = f"rc.quest.{h_code}.{q_idx}.body"
+        vo = f"/Game/Mods/RoyalClaws/Audio/VO_{claw_short}_Q{q_idx}.VO_{claw_short}_Q{q_idx}"
+        startup_lines.extend([
+            f"ADD_ROW\tMailManLetters\t{lid}",
+            f"WRITE\tMailManLetters\t{lid}|ID\t{lid}",
+            f"WRITE\tMailManLetters\t{lid}|sender\t{h_sender}",
+            f"WRITE\tMailManLetters\t{lid}|p1_key\tstory.common.intro1",
+            f"WRITE\tMailManLetters\t{lid}|p2_key\t{p2k}",
+            f"WRITE\tMailManLetters\t{lid}|p3_key\tstory.quest.clawratient.reward",
+            f"WRITE\tMailManLetters\t{lid}|p4_key\tNone",
+            f"WRITE\tMailManLetters\t{lid}|voiceover\t{vo}",
+            f"WRITE\tMailManLetters\t{lid}|voiceover_extra\tNone",
+        ])
 (DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
 
 STATIC_STRINGS = {
@@ -220,11 +260,119 @@ STATIC_STRINGS = {
     "rc.t.insufficient": "CRITICAL: Baron Maine Will Seize 2 Whiskers!",
     "setting.RoyalClaws-Mode.name": "Royal Claws: Rotation Order",
     "setting.RoyalClaws-Mode.description": "Controls how Lady Persiana, Admiral Birman, and Baron Maine rotate across tax visits.",
+    "rc.letter.arrive.persiana.title": "Lady Persiana Arrives Tomorrow",
+    "rc.letter.arrive.persiana.p2": "My yacht sails on the morrow, little artisans. Craving Cotton, Trinkets, Gold Ore, and Berries (+45% tribute value!).",
+    "rc.letter.arrive.birman.title": "Admiral Birman Arrives Tomorrow",
+    "rc.letter.arrive.birman.p2": "Admiralty Tax Frigate inbound tomorrow. Inspecting full quotas. High demand for Sails, Canned Food, Bronze Nails, and Fish (+45% value).",
+    "rc.letter.arrive.tama.title": "Baron Maine Arrives Tomorrow",
+    "rc.letter.arrive.tama.p2": "Baron Maine's Blood-Tithe Galleon docks tomorrow. Expect 110% tribute or surrender Whiskers! Craving Coal, Iron Ore, Copper Ore, and Gold Bullion (+45% value; all other goods -10%).",
+    "rc.quest.p.title": "Lady Persiana's Royal Commission",
+    "rc.quest.p.1.body": "Lady Persiana requests 15 Fine Tea for her court salon.",
+    "rc.quest.p.2.body": "Bake 20 Jam Pastries for Lady Persiana's coastal gala.",
+    "rc.quest.p.3.body": "Deliver 12 Tailored Cloaks for Lady Persiana's silk yacht crew.",
+    "rc.quest.p.4.body": "Beautify the colony with 12 decorations to impress Lady Persiana.",
+    "rc.quest.p.5.body": "Send 8 Gold Bullion to earn Lady Persiana's Golden Seal.",
+    "rc.quest.b.title": "Admiral Birman's Fleet Orders",
+    "rc.quest.b.1.body": "Sink 1 Pirate vessel threatening Admiral Birman's shipping lanes.",
+    "rc.quest.b.2.body": "Scout and chart 1 Pirate island for Admiral Birman's fleet.",
+    "rc.quest.b.3.body": "Supply 15 Sails for Admiral Birman's Royal Navy fleet repairs.",
+    "rc.quest.b.4.body": "Destroy 1 Pirate stronghold for Admiral Birman's Admiralty.",
+    "rc.quest.b.5.body": "Deliver 30 Canned Food to victual Admiral Birman's squadron.",
+    "rc.quest.t.title": "Baron Maine's Iron Mandate",
+    "rc.quest.t.1.body": "Deliver 40 Coal to stoke Baron Maine's foundry furnaces.",
+    "rc.quest.t.2.body": "Surrender 15 Steel Bars for Baron Maine's armored hulls.",
+    "rc.quest.t.3.body": "Ship 35 Bricks to satisfy Baron Maine's fortress quota.",
+    "rc.quest.t.4.body": "Sink 1 Smuggler ship undermining Baron Maine's monopoly.",
+    "rc.quest.t.5.body": "Tribute 21 Gold Bullion to appease Baron Maine's greed.",
 }
 strings_lines = ["[[Key,English Value]]"]
 for k, v in STATIC_STRINGS.items():
     strings_lines.append(f"{k}\t{v}")
 (DIST_DIR / "strings.txt").write_text("\n".join(strings_lines) + "\n", encoding="utf-8")
+
+
+VANILLA_BASE_TRADE_VALUES: dict[str, int] = {
+    "advancedRations": 34, "basicRations": 13, "bedding": 34, "berries": 5, "berrysoup": 8,
+    "bread": 5, "bricks": 21, "bronze": 13, "bronze_cannonball": 34, "bronzecannons": 4674,
+    "cannedfood": 8, "cannonframes": 2584, "clothes": 55, "coal": 8, "copperbar": 8,
+    "copperore": 21, "cotton": 21, "fabric": 21, "fertilizer": 21, "finetea": 34,
+    "firetongs": 21, "fishingnet": 34, "fishskewers": 21, "flax": 5, "flour": 5,
+    "fuel": 3, "furniture": 34, "goldbar": 233, "goldore": 89, "guano": 34,
+    "heartymeal": 34, "iron_cannonball": 55, "ironbar": 21, "ironore": 21, "ironpots": 21,
+    "jampastry": 21, "medicine": 144, "mushroom": 2, "nails": 13, "oil": 21,
+    "peppers": 3, "planks": 8, "platter": 34, "potash": 8, "precisionscales": 34,
+    "rawfish": 2, "rocksalt": 8, "rope": 13, "sail": 21, "salinesolution": 8,
+    "scissors": 13, "simpleclothes": 21, "simplemeal": 34, "smokedfish": 5, "soap": 13,
+    "spice": 34, "steel": 34, "steelplates": 55, "stew": 21, "stone": 1,
+    "stone_cannonball": 13, "tablesalt": 21, "tea": 13, "tealeaves": 3, "thread": 5,
+    "tinore": 13, "tools": 144, "trinkets": 3, "vises": 13, "wheat": 3, "wood": 8,
+}
+
+HOUSE_TRADE_PROFILES = {
+    0: {"craved": {"cotton", "trinkets", "goldore", "berries", "finetea", "jampastry", "clothes", "soap"}, "non_craved_mult": 1.0},
+    1: {"craved": {"sail", "cannedfood", "nails", "rawfish", "bronzecannons", "rope"}, "non_craved_mult": 1.0},
+    2: {"craved": {"coal", "ironore", "copperore", "goldbar", "steel", "bricks", "ironbar"}, "non_craved_mult": 0.9},
+}
+
+HOUSE_SYSTEM_TUNES = {
+    0: {
+        "shipTaxes_missedPaymentRolloverFraction": "0.05",
+        "debt_productionTaxMultiplier": "0.03",
+        "gift_populationPerDouble": "45",
+        "shipPirates_interval": "6",
+    },
+    1: {
+        "shipTaxes_missedPaymentRolloverFraction": "0.15",
+        "debt_productionTaxMultiplier": "0.04",
+        "gift_populationPerDouble": "55",
+        "shipPirates_interval": "8",
+    },
+    2: {
+        "shipTaxes_missedPaymentRolloverFraction": "0.25",
+        "debt_productionTaxMultiplier": "0.05",
+        "gift_populationPerDouble": "65",
+        "shipPirates_interval": "6",
+    },
+}
+
+HOUSE_DIPLOMACY_COSTS = {
+    0: {"unlock.priorityExports": "4", "unlock.largershipments": "8", "unlock.relaxedseas": "18"},
+    1: {"unlock.priorityExports": "5", "unlock.largershipments": "9", "unlock.relaxedseas": "14"},
+    2: {"unlock.priorityExports": "7", "unlock.largershipments": "12", "unlock.relaxedseas": "24"},
+}
+
+HOUSE_MISSIONS = {
+    0: {
+        "title": "Lady Persiana's Royal Commission",
+        "quests": [
+            ("ResourceTurnIn", "finetea", "15", "reward_agent_master_generic", "Lady Persiana requests 15 Fine Tea for her court salon."),
+            ("ResourceTurnIn", "jampastry", "20", "reward_debtReduction_small", "Bake 20 Jam Pastries for the Patroness's coastal gala."),
+            ("ResourceTurnIn", "clothes", "12", "reward_protection_8", "Deliver 12 Tailored Cloaks to outfit her silk yacht crew."),
+            ("decorCount", "None", "12", "reward_influence_small", "Beautify the colony with 12 decorations to impress Lady Persiana."),
+            ("ResourceTurnIn", "goldbar", "8", "reward_letterofrecomendation", "Send 8 Gold Bullion to earn Lady Persiana's Golden Seal."),
+        ],
+    },
+    1: {
+        "title": "Admiralty Fleet Orders",
+        "quests": [
+            ("SinkShip", "pirate", "1", "reward_letterofrecomendation", "Sink 1 Pirate vessel threatening Admiralty shipping lanes."),
+            ("findIslands", "pirate", "1", "reward_agent_sailor_generic", "Scout and chart 1 Pirate island for Admiral Birman's fleet."),
+            ("ResourceTurnIn", "sail", "15", "reward_protection_13", "Supply 15 Sails for emergency Royal Navy fleet repairs."),
+            ("DestroyPirateIsland", "None", "1", "reward_agent_officer_generic", "Destroy 1 Pirate stronghold to earn an Admiralty Officer."),
+            ("ResourceTurnIn", "cannedfood", "30", "reward_tools_large", "Deliver 30 Canned Food to victual Admiral Birman's squadron."),
+        ],
+    },
+    2: {
+        "title": "Baron Maine's Iron Mandate",
+        "quests": [
+            ("ResourceTurnIn", "coal", "40", "reward_debtReduction_small", "Deliver 40 Coal to stoke Baron Maine's foundry furnaces."),
+            ("ResourceTurnIn", "steel", "15", "reward_tools_large", "Surrender 15 Steel Bars for the Baron's armored hulls."),
+            ("ResourceTurnIn", "bricks", "35", "reward_debtReduction_medium", "Ship 35 Bricks to satisfy Baron Maine's fortress quota."),
+            ("SinkShip", "visitingSmuggler_weasels", "1", "reward_gold_large", "Sink 1 Smuggler ship undermining Baron Maine's monopoly."),
+            ("ResourceTurnIn", "goldbar", "21", "reward_letterofrecomendation", "Tribute 21 Gold Bullion to appease Baron Maine's greed."),
+        ],
+    },
+}
 
 
 def write_house_file(
@@ -248,10 +396,43 @@ def write_house_file(
         lines.append(f"STRING\ten\t{sk}\t{sv}")
     house_idx = 0 if filename == "house0.txt" else (1 if filename == "house1.txt" else 2)
     claw_short = ("Persiana", "Birman", "Tama")[house_idx]
-    for q_idx in range(1, 6):
-        vo_path = f"/Game/Mods/RoyalClaws/Audio/VO_{claw_short}_Q{q_idx}.VO_{claw_short}_Q{q_idx}"
-        lines.append(f"WRITE\tMailManLetters\tradient.claw.{q_idx}|voiceover\t{vo_path}")
+
+    # Craved exports (+45%) and Baron Maine's -10% non-craved discount
+    trade_prof = HOUSE_TRADE_PROFILES[house_idx]
+    for res_id, base_val in VANILLA_BASE_TRADE_VALUES.items():
+        if res_id in trade_prof["craved"]:
+            new_val = max(1, round(base_val * 1.45))
+        else:
+            new_val = max(1, round(base_val * trade_prof["non_craved_mult"]))
+        lines.append(f"WRITE\tResourceLookup\t{res_id}|baseTradeValue\t{new_val}")
+
+    # SystemTunes & DiplomacyUpgrades per house
+    for tune_k, tune_v in HOUSE_SYSTEM_TUNES[house_idx].items():
+        lines.append(f"WRITE\tSystemTunes\t{tune_k}|FloatValue\t{tune_v}")
+    for dip_k, dip_v in HOUSE_DIPLOMACY_COSTS[house_idx].items():
+        lines.append(f"WRITE\tDiplomacyUpgrades\t{dip_k}|Cost\t{dip_v}")
+
+    # NOTE: Quests_Lookup is NOT written unconditionally in house0/1/2.txt!
+    # Instead, quests_manifest.tsv is generated below so BP_MapLoad::SyncQuestSlots only updates
+    # UNOWNED slots while keeping active/saved missions pinned to their issuing Claw!
     (DIST_DIR / filename).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+# Generate quests_manifest.tsv (consumed by RoyalClawsBuildCommandlet for per-slot SyncQuestSlots)
+quest_manifest_lines = ["# HOUSE\tSLOT\tCOL\tVALUE"]
+for h_idx in (0, 1, 2):
+    h_code = ("p", "b", "t")[h_idx]
+    hm = HOUSE_MISSIONS[h_idx]
+    for q_idx, (g_type, g_key, g_cnt, succ_act, _desc_txt) in enumerate(hm["quests"], start=1):
+        quest_manifest_lines.extend([
+            f"{h_idx}\t{q_idx}\tquestTitle\trc.quest.{h_code}.title",
+            f"{h_idx}\t{q_idx}\tquestDesc\trc.letter.{h_code}.q{q_idx}",
+            f"{h_idx}\t{q_idx}\tgoal1_type\t{g_type}",
+            f"{h_idx}\t{q_idx}\tgoal1_key\t{g_key}",
+            f"{h_idx}\t{q_idx}\tgoal1_count\t{g_cnt}",
+            f"{h_idx}\t{q_idx}\tsuccessAction1\t{succ_act}",
+        ])
+(DIST_DIR / "quests_manifest.tsv").write_text("\n".join(quest_manifest_lines) + "\n", encoding="utf-8")
 
 
 # --- HOUSE 0: LADY PERSIANA ---
