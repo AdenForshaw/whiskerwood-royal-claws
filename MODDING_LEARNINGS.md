@@ -39,12 +39,10 @@ This document captures the technical findings, engine internals, and UE 5.8 C++ 
    1. `AArcoSystems::commonBaselineInit` -> `UModManager::TriggerMapMods` (`0x105370a78`) -> **`BP_MapLoad::ReceiveBeginPlay` runs FIRST!**
    2. `UQuestTracker::RecordLoad` (`0x1053ad0c0`) -> rebuilds active quests from `Quests_Lookup[questDefKey]`!
    3. `UModManager::LoadModSaveData` (`0x1053ad86c`) -> loads `ReadModSaveData` from the `.sav` file, then fires `UModAPI::onLoadingFinished` (`OnSaveLoaded`)!
-   - **Implication for Mission Pinning:**
-     - Never overwrite all 5 `quest.radient.claw.1..5` rows blindly in `house0..2.txt`.
-     - Track `QuestSlotOwner_1..5` (`-1` = free, `0` = Persiana, `1` = Birman, `2` = Baron Maine) by inspecting `AArcoSystems::m_questTracker->m_activeQuests` (all `BlueprintReadOnly`, `EPropertyFlags = 0x15`, readable via `UBlueprintMapLibrary::Map_Values` + `UK2Node_BreakStruct`).
-     - Mirror `QuestSlotOwner_1..5` into **both** a `USaveGame` cache (`BP_RoyalClawsSaveGame` in slot `"RoyalClaws_QuestPinCache"`, loaded in `ReceiveBeginPlay` *before* `UQuestTracker::RecordLoad` runs!) **and** `WriteModSaveData("RoyalClaws", "QuestSlotOwner_1..5")` (reconciled in `OnSaveLoaded` for multi-save-slot accuracy).
-     - **Known limit:** that cache is one global slot, and nothing identifies the save before `RecordLoad`, so the first load of a *different* save rebuilds its pinned quests from the wrong rows. `QuestPinToken` (in `.sav` and the cache) detects this in `OnSaveLoaded` and logs a WARNING; the cache is then rewritten for that save, so its next load is right. `SaveQuestPins` does nothing until `bSaveLoaded`. The cache is written when pins change, not when the game saves, so quitting without saving can also leave it ahead of the `.sav`.
-     - Use permanent per-house `MailManLetters` rows (`rc.letter.{p,b,t}.q1..5`) and permanent `Loc_En` keys (`rc.quest.{p,b,t}.title`, `rc.quest.{p,b,t}.1..5.body`) seeded once in `startup.txt` / `strings.txt`.
+   - **Implication: fixed quest slots (v1.2.0 design).** Nothing identifies the save before `RecordLoad`, so any scheme that rewrites `quest.radient.claw.1..5` at runtime (the earlier pin cache) can rebuild a save's quests from the wrong Claw's row. Instead each slot belongs to one Claw permanently (`FIXED_QUEST_SLOTS` in `scripts/generate_mod_data.py` -> `quests_manifest.tsv`: Persiana 1-2, Birman 3-4, Maine 5). The rows are written once in `BP_Startup` and again in `BP_MapLoad::ReceiveBeginPlay` (still before `RecordLoad`), and never by `house0..2.txt`.
+     - Consequence: Claw missions are offered by their slot's owner whoever is visiting, and only 5 of the 15 authored quests are live. Change the table to swap which ones.
+     - The commandlet fails the build if a slot has no owner or two owners.
+     - Letters: permanent per-Claw `MailManLetters` rows (`rc.letter.{p,b,t}.q1..5`) and `Loc_En` keys (`rc.quest.{p,b,t}.title`, `rc.quest.{p,b,t}.1..5.body`) are seeded once in `startup.txt` / `strings.txt`; `radient.claw.N` voiceovers follow the slot owner.
 
 ---
 
@@ -64,6 +62,7 @@ This document captures the technical findings, engine internals, and UE 5.8 C++ 
 
 ## 5. Pre-Arrival Mail, Economy & Ship Livery Gotchas
 
+- **Pre-arrival letter guard:** the commandlet only wires the `Array_Add` onto `AArcoSystems::m_pendingMailNotifs` if that property is Blueprint-visible and not `BlueprintReadOnly`; otherwise it logs a warning and skips the letter so the cook still succeeds. Check the build log for `Skipping m_pendingMailNotifs`.
 - **`FMailStyleNotif` Reflection:** Fields of `FMailStyleNotif` are **not** `CPF_BlueprintVisible` (`UK2Node_MakeStruct` exposes no input pins). Populate `PreArrivalNotif_0..2` on `BP_MapLoad`'s CDO in C++ using `FEnumProperty::GetUnderlyingProperty()->SetIntPropertyValue(..., 5)` (`EMailType::NOTIF = 5`) and `ImportText_Direct` for `Key`, `customTitle`, `customText`, and `customIconKey` (`portrait_claws`).
 - **Tax Payment Export List:** `Details_FactionDock_New` only displays the 17 items in `FTaxTradeInformation::supportedResources` (`rawfish`, `trinkets`, `wood`, `coal`, `potash`, `copperore`, `goldore`, `nails`, `sail`, `berries`, `flax`, `cotton`, `rocksalt`, `tinore`, `ironore`, `goldbar`, `cannedfood`). Include items from this set in craved exports so price bonuses are visible on the Payment screen.
 - **Disabled Resources Crash:** Never reference `Category = drygoods_disabled` or `DISABLED` items (`amber`, `amethyst`, `candles`, `teaset`, `blubber`, `cobaltore`, `steelcannons`) in `ClawsGiftPools`, `ActionResults`, or `Quests_Lookup`.

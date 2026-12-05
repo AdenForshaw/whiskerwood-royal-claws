@@ -160,12 +160,29 @@ startup_lines = [
     "# Pools are written directly onto pool_basic/pool_medium/pool_advanced per active House",
     "# Override Claw mission voiceovers in MailManLetters with custom RoyalClaws TTS audio",
 ]
+# Fixed Claw quest slots. The radiant spawner only ever uses quest.radient.claw.1..5, and a save stores just
+# that key, rebuilding the quest from Quests_Lookup on load. So each slot belongs to one Claw permanently and
+# its row never changes after startup: every save reloads every Claw mission correctly.
+# (slot, house index 0=Persiana 1=Birman 2=Maine, quest number in HOUSE_MISSIONS[house]["quests"], 1-based)
+FIXED_QUEST_SLOTS = [
+    (1, 0, 1),  # Persiana: Fine Tea for her court salon
+    (2, 0, 4),  # Persiana: decorate the colony
+    (3, 1, 1),  # Birman: sink a pirate
+    (4, 1, 3),  # Birman: sails for the fleet
+    (5, 2, 1),  # Maine: coal for the foundries
+]
+assert sorted(slot for slot, _h, _q in FIXED_QUEST_SLOTS) == [1, 2, 3, 4, 5]
+CLAW_VO_NAMES = ("Persiana", "Birman", "Tama")
+
 for row in PERSIANA_LETTERS:
     startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover\t{VOICE_ASSETS[0]}")
 for row in BIRMAN_LETTERS:
     if row.startswith("radient.claw."):
-        q_idx = row.split(".")[-1]
-        startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover\t/Game/Mods/RoyalClaws/Audio/VO_Birman_Q{q_idx}.VO_Birman_Q{q_idx}")
+        # Voice the vanilla radiant letter row with the Claw that owns this fixed slot.
+        slot = int(row.split(".")[-1])
+        _s, owner, q_idx = next(t for t in FIXED_QUEST_SLOTS if t[0] == slot)
+        vo_name = CLAW_VO_NAMES[owner]
+        startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover\t/Game/Mods/RoyalClaws/Audio/VO_{vo_name}_Q{q_idx}.VO_{vo_name}_Q{q_idx}")
         startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover_extra\tNone")
     elif row in ("letter.40", "letter.41", "letter.42", "letter.43", "letter.44"):
         q_idx = int(row.split(".")[-1]) - 39
@@ -412,26 +429,24 @@ def write_house_file(
     for dip_k, dip_v in HOUSE_DIPLOMACY_COSTS[house_idx].items():
         lines.append(f"WRITE\tDiplomacyUpgrades\t{dip_k}|Cost\t{dip_v}")
 
-    # NOTE: Quests_Lookup is NOT written unconditionally in house0/1/2.txt!
-    # Instead, quests_manifest.tsv is generated below so BP_MapLoad::SyncQuestSlots only updates
-    # UNOWNED slots while keeping active/saved missions pinned to their issuing Claw!
+    # NOTE: Quests_Lookup is never written in house0/1/2.txt. The fixed Claw quest slots come from
+    # quests_manifest.tsv, written once at startup (see FIXED_QUEST_SLOTS).
     (DIST_DIR / filename).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-# Generate quests_manifest.tsv (consumed by RoyalClawsBuildCommandlet for per-slot SyncQuestSlots)
-quest_manifest_lines = ["# HOUSE\tSLOT\tCOL\tVALUE"]
-for h_idx in (0, 1, 2):
+# Generate quests_manifest.tsv (consumed by RoyalClawsBuildCommandlet: written once into Quests_Lookup at startup)
+quest_manifest_lines = ["# OWNER_HOUSE\tSLOT\tCOL\tVALUE"]
+for slot, h_idx, q_idx in FIXED_QUEST_SLOTS:
     h_code = ("p", "b", "t")[h_idx]
-    hm = HOUSE_MISSIONS[h_idx]
-    for q_idx, (g_type, g_key, g_cnt, succ_act, _desc_txt) in enumerate(hm["quests"], start=1):
-        quest_manifest_lines.extend([
-            f"{h_idx}\t{q_idx}\tquestTitle\trc.quest.{h_code}.title",
-            f"{h_idx}\t{q_idx}\tquestDesc\trc.letter.{h_code}.q{q_idx}",
-            f"{h_idx}\t{q_idx}\tgoal1_type\t{g_type}",
-            f"{h_idx}\t{q_idx}\tgoal1_key\t{g_key}",
-            f"{h_idx}\t{q_idx}\tgoal1_count\t{g_cnt}",
-            f"{h_idx}\t{q_idx}\tsuccessAction1\t{succ_act}",
-        ])
+    g_type, g_key, g_cnt, succ_act, _desc_txt = HOUSE_MISSIONS[h_idx]["quests"][q_idx - 1]
+    quest_manifest_lines.extend([
+        f"{h_idx}\t{slot}\tquestTitle\trc.quest.{h_code}.title",
+        f"{h_idx}\t{slot}\tquestDesc\trc.letter.{h_code}.q{q_idx}",
+        f"{h_idx}\t{slot}\tgoal1_type\t{g_type}",
+        f"{h_idx}\t{slot}\tgoal1_key\t{g_key}",
+        f"{h_idx}\t{slot}\tgoal1_count\t{g_cnt}",
+        f"{h_idx}\t{slot}\tsuccessAction1\t{succ_act}",
+    ])
 (DIST_DIR / "quests_manifest.tsv").write_text("\n".join(quest_manifest_lines) + "\n", encoding="utf-8")
 
 
