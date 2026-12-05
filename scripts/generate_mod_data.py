@@ -325,11 +325,44 @@ VANILLA_BASE_TRADE_VALUES: dict[str, int] = {
     "tinore": 13, "tools": 144, "trinkets": 3, "vises": 13, "wheat": 3, "wood": 8,
 }
 
+# Per-Claw "signature goods" for tribute.
+#
+# The tribute (payment) screen, Details_FactionDock_New, only lists the 17 goods
+# hardcoded in the game's native FTaxTradeInformation::supportedResources:
+#   rawfish, trinkets, wood, coal, potash, copperore, goldore, nails, sail,
+#   berries, flax, cotton, rocksalt, tinore, ironore, goldbar, cannedfood
+# A signature good outside that list would never show up as a tribute option,
+# so every "signature" entry below must come from it.
+#
+# baseTradeValue is a global ResourceLookup column: these prices apply to all
+# trade while that Claw is active, not only tribute. Signature goods are paid at
+# base * signature_mult; every other good (including goods outside the 17) at
+# base * other_mult. Results are rounded and floored at 1.
+TRIBUTE_SUPPORTED_RESOURCES = frozenset({
+    "rawfish", "trinkets", "wood", "coal", "potash", "copperore", "goldore", "nails", "sail",
+    "berries", "flax", "cotton", "rocksalt", "tinore", "ironore", "goldbar", "cannedfood",
+})
+
+# Tune each Claw's signature premium between 1.35 and 1.50 here.
+PERSIANA_SIGNATURE_MULT = 1.40
+BIRMAN_SIGNATURE_MULT = 1.40
+MAINE_SIGNATURE_MULT = 1.40
+OTHER_GOODS_MULT = 0.90
+
 HOUSE_TRADE_PROFILES = {
-    0: {"craved": {"cotton", "trinkets", "goldore", "berries", "finetea", "jampastry", "clothes", "soap"}, "non_craved_mult": 1.0},
-    1: {"craved": {"sail", "cannedfood", "nails", "rawfish", "bronzecannons", "rope"}, "non_craved_mult": 1.0},
-    2: {"craved": {"coal", "ironore", "copperore", "goldbar", "steel", "bricks", "ironbar"}, "non_craved_mult": 0.9},
+    # Persiana: luxury and artisan goods
+    0: {"signature": {"trinkets", "goldbar", "cotton", "flax"},
+        "signature_mult": PERSIANA_SIGNATURE_MULT, "other_mult": OTHER_GOODS_MULT},
+    # Birman: naval stores and ordnance
+    1: {"signature": {"sail", "nails", "wood", "cannedfood"},
+        "signature_mult": BIRMAN_SIGNATURE_MULT, "other_mult": OTHER_GOODS_MULT},
+    # Maine: heavy industry
+    2: {"signature": {"coal", "ironore", "copperore", "tinore"},
+        "signature_mult": MAINE_SIGNATURE_MULT, "other_mult": OTHER_GOODS_MULT},
 }
+for _idx, _prof in HOUSE_TRADE_PROFILES.items():
+    _bad = _prof["signature"] - TRIBUTE_SUPPORTED_RESOURCES
+    assert not _bad, f"House {_idx} signature goods not on tribute screen: {sorted(_bad)}"
 
 HOUSE_SYSTEM_TUNES = {
     0: {
@@ -414,13 +447,13 @@ def write_house_file(
     house_idx = 0 if filename == "house0.txt" else (1 if filename == "house1.txt" else 2)
     claw_short = ("Persiana", "Birman", "Tama")[house_idx]
 
-    # Craved exports (+45%) and Baron Maine's -10% non-craved discount
+    # Signature goods at the Claw's premium, everything else at the discount
     trade_prof = HOUSE_TRADE_PROFILES[house_idx]
     for res_id, base_val in VANILLA_BASE_TRADE_VALUES.items():
-        if res_id in trade_prof["craved"]:
-            new_val = max(1, round(base_val * 1.45))
+        if res_id in trade_prof["signature"]:
+            new_val = max(1, round(base_val * trade_prof["signature_mult"]))
         else:
-            new_val = max(1, round(base_val * trade_prof["non_craved_mult"]))
+            new_val = max(1, round(base_val * trade_prof["other_mult"]))
         lines.append(f"WRITE\tResourceLookup\t{res_id}|baseTradeValue\t{new_val}")
 
     # SystemTunes & DiplomacyUpgrades per house

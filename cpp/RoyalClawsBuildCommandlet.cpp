@@ -68,6 +68,7 @@
 #include "Sound/SoundWave.h"
 #include "UObject/SavePackage.h"
 #include "UObject/UObjectIterator.h"
+#include "UObject/UnrealType.h"
 #include "WidgetBlueprint.h"
 #include "WidgetBlueprintFactory.h"
 
@@ -1097,6 +1098,63 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	UE_LOG(LogRoyalClawsBuild, Display, TEXT("Found ModAPI=%s, Boat=%s, NauticalShip=%s, FactionDock=%s, SpatialNotif=%s"),
 		*ModApiClass->GetPathName(), *BoatClass->GetPathName(), *NauticalShipClass->GetPathName(),
 		*FactionDockClass->GetPathName(), *SpatialDockNotifClass->GetPathName());
+
+	// Diagnostic only: the tribute screen lists the goods in the native
+	// FTaxTradeInformation::supportedResources. Dump how that struct and any class
+	// property of its type are exposed so we know whether the mod can edit the list.
+	// Logs only; never changes behaviour or fails the build.
+	{
+		UScriptStruct* TaxTradeInfoStruct = nullptr;
+		for (TObjectIterator<UScriptStruct> It; It; ++It)
+		{
+			if (It->GetName() == TEXT("TaxTradeInformation"))
+			{
+				TaxTradeInfoStruct = *It;
+				break;
+			}
+		}
+		auto DescribeFlags = [](const FProperty* Prop) -> FString
+		{
+			return FString::Printf(TEXT("BlueprintVisible=%d BlueprintReadOnly=%d Edit=%d"),
+				Prop->HasAnyPropertyFlags(CPF_BlueprintVisible) ? 1 : 0,
+				Prop->HasAnyPropertyFlags(CPF_BlueprintReadOnly) ? 1 : 0,
+				Prop->HasAnyPropertyFlags(CPF_Edit) ? 1 : 0);
+		};
+		if (!TaxTradeInfoStruct)
+		{
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[TaxTradeInfo] UScriptStruct 'TaxTradeInformation' not found; skipping diagnostic"));
+		}
+		else
+		{
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[TaxTradeInfo] Found %s"), *TaxTradeInfoStruct->GetPathName());
+			for (TFieldIterator<FProperty> PropIt(TaxTradeInfoStruct); PropIt; ++PropIt)
+			{
+				const FProperty* Prop = *PropIt;
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[TaxTradeInfo]   member %s : %s (%s)"),
+					*Prop->GetName(), *Prop->GetCPPType(), *DescribeFlags(Prop));
+			}
+			int32 UsageCount = 0;
+			for (TObjectIterator<UClass> ClassIt; ClassIt; ++ClassIt)
+			{
+				for (TFieldIterator<FProperty> PropIt(*ClassIt, EFieldIteratorFlags::ExcludeSuper); PropIt; ++PropIt)
+				{
+					const FProperty* Prop = *PropIt;
+					const FStructProperty* StructProp = CastField<FStructProperty>(Prop);
+					if (const FArrayProperty* ArrayProp = CastField<FArrayProperty>(Prop))
+					{
+						StructProp = CastField<FStructProperty>(ArrayProp->Inner);
+					}
+					if (StructProp && StructProp->Struct == TaxTradeInfoStruct)
+					{
+						++UsageCount;
+						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[TaxTradeInfo]   used by %s.%s : %s (%s)"),
+							*ClassIt->GetName(), *Prop->GetName(), *Prop->GetCPPType(), *DescribeFlags(Prop));
+					}
+				}
+			}
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[TaxTradeInfo] %d class propert(ies) use this struct"), UsageCount);
+		}
+	}
 
 	const FString InputRoot = TEXT("C:/WW/Input");
 	const FString DistDir = InputRoot / TEXT("Dist");
