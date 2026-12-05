@@ -1156,6 +1156,77 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		}
 	}
 
+	// Diagnostic only (never fails the build): map out island / trade data so we can tell whether the mod can give
+	// each trading island to a House and change what it trades. Search the cook log for [TradeScan].
+	{
+		auto FlagsStr = [](const FProperty* P) -> FString
+		{
+			return FString::Printf(TEXT("BPVisible=%d ReadOnly=%d Edit=%d"),
+				P->HasAnyPropertyFlags(CPF_BlueprintVisible) ? 1 : 0,
+				P->HasAnyPropertyFlags(CPF_BlueprintReadOnly) ? 1 : 0,
+				P->HasAnyPropertyFlags(CPF_Edit) ? 1 : 0);
+		};
+		const TArray<FString> Keywords = { TEXT("Island"), TEXT("Trade"), TEXT("Merchant"), TEXT("Faction"), TEXT("Port"), TEXT("Market"), TEXT("Offer"), TEXT("Export"), TEXT("Import") };
+		auto Matches = [&Keywords](const FString& Name) -> bool
+		{
+			for (const FString& K : Keywords) { if (Name.Contains(K, ESearchCase::IgnoreCase)) return true; }
+			return false;
+		};
+
+		// 1. Every DataTable under /Game: log all names (cheap), and full row layout for trade-looking ones.
+		FAssetRegistryModule& ARM = FModuleManager::LoadModuleChecked<FAssetRegistryModule>("AssetRegistry");
+		TArray<FAssetData> TableAssets;
+		ARM.Get().GetAssetsByClass(UDataTable::StaticClass()->GetClassPathName(), TableAssets, true);
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[TradeScan] %d DataTable assets in the registry"), TableAssets.Num());
+		for (const FAssetData& AD : TableAssets)
+		{
+			const FString PathStr = AD.GetObjectPathString();
+			if (!PathStr.StartsWith(TEXT("/Game/"))) continue;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[TradeScan] table %s"), *PathStr);
+			if (!Matches(AD.AssetName.ToString())) continue;
+			UDataTable* DT = Cast<UDataTable>(AD.GetAsset());
+			if (!DT || !DT->GetRowStruct()) continue;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[TradeScan]   rows=%d rowStruct=%s"), DT->GetRowMap().Num(), *DT->GetRowStruct()->GetName());
+			for (TFieldIterator<FProperty> PropIt(DT->GetRowStruct()); PropIt; ++PropIt)
+			{
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[TradeScan]   col %s : %s"), *PropIt->GetName(), *PropIt->GetCPPType());
+			}
+			int32 Shown = 0;
+			for (const TPair<FName, uint8*>& Row : DT->GetRowMap())
+			{
+				if (Shown++ >= 5) break;
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[TradeScan]   row %s"), *Row.Key.ToString());
+			}
+		}
+
+		// 2. Native structs and classes whose names look trade-related, with their members and Blueprint access.
+		int32 TypeCount = 0;
+		for (TObjectIterator<UStruct> It; It; ++It)
+		{
+			UStruct* St = *It;
+			if (St->IsA<UFunction>() || !Matches(St->GetName())) continue;
+			const FString PkgName = St->GetOutermost()->GetName();
+			if (!PkgName.StartsWith(TEXT("/Script/")) || PkgName.StartsWith(TEXT("/Script/Engine")) || PkgName.StartsWith(TEXT("/Script/Core"))
+				|| PkgName.StartsWith(TEXT("/Script/UnrealEd")) || PkgName.StartsWith(TEXT("/Script/Slate")) || PkgName.StartsWith(TEXT("/Script/UMG"))) continue;
+			if (++TypeCount > 60) { UE_LOG(LogRoyalClawsBuild, Display, TEXT("[TradeScan] type list truncated at 60")); break; }
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[TradeScan] type %s (%s)"), *St->GetPathName(), St->IsA<UClass>() ? TEXT("class") : TEXT("struct"));
+			for (TFieldIterator<FProperty> PropIt(St, EFieldIteratorFlags::ExcludeSuper); PropIt; ++PropIt)
+			{
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[TradeScan]   %s : %s (%s)"), *PropIt->GetName(), *PropIt->GetCPPType(), *FlagsStr(*PropIt));
+			}
+			if (UClass* Cls = Cast<UClass>(St))
+			{
+				for (TFieldIterator<UFunction> FnIt(Cls, EFieldIteratorFlags::ExcludeSuper); FnIt; ++FnIt)
+				{
+					if (FnIt->HasAnyFunctionFlags(FUNC_BlueprintCallable | FUNC_BlueprintPure))
+					{
+						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[TradeScan]   fn %s()"), *FnIt->GetName());
+					}
+				}
+			}
+		}
+	}
+
 	const FString InputRoot = TEXT("C:/WW/Input");
 	const FString DistDir = InputRoot / TEXT("Dist");
 	const FString PortraitsDir = InputRoot / TEXT("Portraits");
