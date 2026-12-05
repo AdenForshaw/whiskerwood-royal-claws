@@ -1067,6 +1067,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	UClass* SpatialDockNotifClass = nullptr;
 	UClass* ArcoWidgetBaseClass = nullptr;
 	UClass* NaviUiClass = nullptr;
+	UClass* NauticalIslandClass = nullptr; // optional: only the IslandProbe test uses it
 	for (TObjectIterator<UClass> It; It; ++It)
 	{
 		const FString CName = It->GetName();
@@ -1078,6 +1079,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		else if (CName == TEXT("UI_SpatialDockNotification")) SpatialDockNotifClass = *It;
 		else if (CName == TEXT("ArcoWidgetBase")) ArcoWidgetBaseClass = *It;
 		else if (CName == TEXT("NaviUi")) NaviUiClass = *It;
+		else if (CName == TEXT("NauticalIsland") && It->GetPathName().Contains(TEXT("NauticalKit"))) NauticalIslandClass = *It;
 	}
 	UScriptStruct* DockedShipStruct = nullptr;
 	UScriptStruct* HudActionStruct = nullptr;
@@ -1553,6 +1555,31 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		}
 		LinkExec(TailExec, RegOpt);
 
+		// Test-only toggle for the island faction probe in BP_MapLoad::OnSaveLoaded.
+		{
+			UK2Node_CallFunction* RegProbe = MakeModApiCall(Graph, ModApiClass, TEXT("RegisterModOptions"), ApiPin, SelfPin);
+			Schema->TrySetDefaultValue(*FindPinCI(RegProbe, TEXT("optionId"), EGPD_Input), TEXT("RoyalClaws-IslandProbe"));
+			Schema->TrySetDefaultValue(*FindPinCI(RegProbe, TEXT("optionDisplayName"), EGPD_Input), TEXT("Royal Claws: Island Probe (test)"));
+			Schema->TrySetDefaultValue(*FindPinCI(RegProbe, TEXT("DefaultValue"), EGPD_Input), TEXT("Off"));
+			Schema->TrySetDefaultValue(*FindPinCI(RegProbe, TEXT("optionDescription"), EGPD_Input),
+				TEXT("Test only: turns one whisker island into a claw island when a save loads. Use a throwaway save."));
+			UK2Node_MakeArray* ProbeArr = NewObject<UK2Node_MakeArray>(Graph);
+			ProbeArr->NumInputs = 1;
+			Graph->AddNode(ProbeArr, false, false);
+			ProbeArr->CreateNewGuid();
+			ProbeArr->PostPlacedNewNode();
+			ProbeArr->AllocateDefaultPins();
+			check(Schema->TryCreateConnection(ProbeArr->GetOutputPin(), FindPinCI(RegProbe, TEXT("Values"), EGPD_Input)));
+			ProbeArr->AddInputPin();
+			const TCHAR* ProbeVals[2] = { TEXT("Off"), TEXT("On") };
+			int32 PIdx = 0;
+			for (UEdGraphPin* P : ProbeArr->Pins)
+			{
+				if (P && P->Direction == EGPD_Input && PIdx < 2) Schema->TrySetDefaultValue(*P, ProbeVals[PIdx++]);
+			}
+			LinkExec(TailExec, RegProbe);
+		}
+
 		if (!CompileAndSaveBP(BP)) return 1;
 	}
 
@@ -1641,6 +1668,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LoopIdxA"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LoopIdxB"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LoopIdxC"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bIslandProbeFound"), BoolType, TEXT("false"));
 
 		auto MakeVarGet = [&](const FName& VarName) -> UEdGraphPin* {
 			UK2Node_VariableGet* N = NewObject<UK2Node_VariableGet>(Graph);
@@ -3112,6 +3140,128 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			LinkExec(LExec, InitLP);
 
 			EmitCallSelfEvt(LExec, TEXT("DispatchActiveHouse"));
+
+			// --- IslandProbe (test only, gated by mod option RoyalClaws-IslandProbe == "On") ---
+			// NauticalIsland::State (faction, offeredItems, ...) is not Blueprint-visible, so the island's
+			// current faction can't be read here: the probe logs every island and changes only the first
+			// one whose object name contains "Island_NPC" (never PlayerHidden or ClawHomeland).
+			{
+				UFunction* ApplyFactionFn = NauticalIslandClass ? NauticalIslandClass->FindFunctionByName(TEXT("ApplyFaction")) : nullptr;
+				if (!NauticalIslandClass || !ApplyFactionFn || !FindFProperty<FProperty>(ApplyFactionFn, TEXT("faction")))
+				{
+					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[IslandProbe] NauticalIsland=%p ApplyFaction=%p; skipping probe"), NauticalIslandClass, ApplyFactionFn);
+				}
+				else
+				{
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[IslandProbe] Wiring probe: %s::ApplyFaction(faction=claw)"), *NauticalIslandClass->GetPathName());
+					UK2Node_VariableSet* ProbeMerge = MakeMergeSink();
+					UEdGraphPin* ProbeMergeIn = FindPinCI(ProbeMerge, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+
+					UK2Node_CallFunction* ReadProbe = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModOptionValue"), ApiPin, SelfPin);
+					Schema->TrySetDefaultValue(*FindPinCI(ReadProbe, TEXT("optionId"), EGPD_Input), TEXT("RoyalClaws-IslandProbe"));
+					Schema->TrySetDefaultValue(*FindPinCI(ReadProbe, TEXT("fallbackValue"), EGPD_Input), TEXT("Off"));
+					LinkExec(LExec, ReadProbe);
+					UK2Node_CallFunction* IsOn = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
+					Schema->TryCreateConnection(FindPinCI(ReadProbe, TEXT("ReturnValue"), EGPD_Output), FindPinCI(IsOn, TEXT("A"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(IsOn, TEXT("B"), EGPD_Input), TEXT("On"));
+					UK2Node_IfThenElse* OnBr = MakeBranch();
+					Schema->TryCreateConnection(FindPinCI(IsOn, TEXT("ReturnValue"), EGPD_Output), OnBr->GetConditionPin());
+					LExec->MakeLinkTo(OnBr->GetExecPin());
+					OnBr->GetElsePin()->MakeLinkTo(ProbeMergeIn);
+					UEdGraphPin* PExec = OnBr->GetThenPin();
+
+					UK2Node_CallFunction* GetIslands = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetAllActorsOfClass")));
+					Schema->TryCreateConnection(SelfPin, FindPinCI(GetIslands, TEXT("WorldContextObject"), EGPD_Input));
+					FindPinCI(GetIslands, TEXT("ActorClass"), EGPD_Input)->DefaultObject = NauticalIslandClass;
+					LinkExec(PExec, GetIslands);
+					UK2Node_VariableSet* SaveIslands = MakeVarSet(TEXT("TempActors"));
+					Schema->TryCreateConnection(FindPinCI(GetIslands, TEXT("OutActors"), EGPD_Output), FindPinCI(SaveIslands, TEXT("TempActors"), EGPD_Input));
+					LinkExec(PExec, SaveIslands);
+
+					UK2Node_CallArrayFunction* IslLen = MakeArrayFn(TEXT("Array_Length"));
+					check(Schema->TryCreateConnection(MakeVarGet(TEXT("TempActors")), FindPinCI(IslLen, TEXT("TargetArray"), EGPD_Input)));
+					UK2Node_CallFunction* LenStr = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_IntToString")));
+					Schema->TryCreateConnection(FindPinCI(IslLen, TEXT("ReturnValue"), EGPD_Output), FindPinCI(LenStr, TEXT("InInt"), EGPD_Input));
+					EmitLogPin(Graph, Schema, ModApiClass, PExec, ApiPin, SelfPin, TEXT("[RoyalClaws] IslandProbe: islands found = "),
+						FindPinCI(LenStr, TEXT("ReturnValue"), EGPD_Output));
+
+					// Reset the "found" flag, then walk every island: log each name, and apply the faction only to
+					// the FIRST island whose object name contains "Island_NPC". PlayerHidden and ClawHomeland never match.
+					UK2Node_VariableSet* ResetFound = MakeVarSet(TEXT("bIslandProbeFound"));
+					Schema->TrySetDefaultValue(*FindPinCI(ResetFound, TEXT("bIslandProbeFound"), EGPD_Input), TEXT("false"));
+					LinkExec(PExec, ResetFound);
+
+					EmitForEachVarArray(PExec, TEXT("TempActors"), TEXT("LoopIdxA"), [&](UEdGraphPin*& IExec, UEdGraphPin* IslandPin) {
+						UK2Node_CallFunction* IName = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetObjectName")));
+						Schema->TryCreateConnection(IslandPin, FindPinCI(IName, TEXT("Object"), EGPD_Input));
+						UEdGraphPin* INamePin = FindPinCI(IName, TEXT("ReturnValue"), EGPD_Output);
+						EmitLogPin(Graph, Schema, ModApiClass, IExec, ApiPin, SelfPin, TEXT("[RoyalClaws] IslandProbe: island "), INamePin);
+
+						UK2Node_VariableSet* BodyMerge = MakeMergeSink();
+						UEdGraphPin* BodyMergeIn = FindPinCI(BodyMerge, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+
+						UK2Node_CallFunction* IsNpc = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Contains")));
+						Schema->TryCreateConnection(INamePin, FindPinCI(IsNpc, TEXT("SearchIn"), EGPD_Input));
+						Schema->TrySetDefaultValue(*FindPinCI(IsNpc, TEXT("Substring"), EGPD_Input), TEXT("Island_NPC"));
+						UK2Node_CallFunction* NotFound = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+						Schema->TryCreateConnection(MakeVarGet(TEXT("bIslandProbeFound")), FindPinCI(NotFound, TEXT("A"), EGPD_Input));
+						UK2Node_CallFunction* Pick = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+						Schema->TryCreateConnection(FindPinCI(NotFound, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Pick, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(FindPinCI(IsNpc, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Pick, TEXT("B"), EGPD_Input));
+						UK2Node_IfThenElse* PickBr = MakeBranch();
+						Schema->TryCreateConnection(FindPinCI(Pick, TEXT("ReturnValue"), EGPD_Output), PickBr->GetConditionPin());
+						IExec->MakeLinkTo(PickBr->GetExecPin());
+						PickBr->GetElsePin()->MakeLinkTo(BodyMergeIn);
+						UEdGraphPin* CExec = PickBr->GetThenPin();
+
+						UK2Node_DynamicCast* CastIsl = NewObject<UK2Node_DynamicCast>(Graph);
+						CastIsl->TargetType = NauticalIslandClass;
+						Graph->AddNode(CastIsl, false, false);
+						CastIsl->CreateNewGuid();
+						CastIsl->PostPlacedNewNode();
+						CastIsl->SetPurity(false);
+						CastIsl->AllocateDefaultPins();
+						Schema->TryCreateConnection(IslandPin, FindPinCI(CastIsl, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+						CExec->MakeLinkTo(FindPinCI(CastIsl, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+						FindPinCI(CastIsl, UEdGraphSchema_K2::PN_CastFailed.ToString(), EGPD_Output)->MakeLinkTo(BodyMergeIn);
+						CExec = FindPinCI(CastIsl, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
+						UEdGraphPin* IslObjPin = nullptr;
+						for (UEdGraphPin* P : CastIsl->Pins)
+						{
+							if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { IslObjPin = P; break; }
+						}
+						check(IslObjPin);
+
+						UK2Node_VariableSet* SetFound = MakeVarSet(TEXT("bIslandProbeFound"));
+						Schema->TrySetDefaultValue(*FindPinCI(SetFound, TEXT("bIslandProbeFound"), EGPD_Input), TEXT("true"));
+						LinkExec(CExec, SetFound);
+
+						UK2Node_CallFunction* ChosenName = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetObjectName")));
+						Schema->TryCreateConnection(IslObjPin, FindPinCI(ChosenName, TEXT("Object"), EGPD_Input));
+						EmitLogPin(Graph, Schema, ModApiClass, CExec, ApiPin, SelfPin, TEXT("[RoyalClaws] IslandProbe: chosen NPC island, before ApplyFaction(claw): "),
+							FindPinCI(ChosenName, TEXT("ReturnValue"), EGPD_Output));
+
+						UK2Node_CallFunction* ApplyFac = MakeCall(Graph, ApplyFactionFn);
+						Schema->TryCreateConnection(IslObjPin, FindPinCI(ApplyFac, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+						Schema->TrySetDefaultValue(*FindPinCI(ApplyFac, TEXT("faction"), EGPD_Input), TEXT("claw"));
+						LinkExec(CExec, ApplyFac);
+
+						EmitLogPin(Graph, Schema, ModApiClass, CExec, ApiPin, SelfPin, TEXT("[RoyalClaws] IslandProbe: after ApplyFaction(claw) on "),
+							FindPinCI(ChosenName, TEXT("ReturnValue"), EGPD_Output));
+						CExec->MakeLinkTo(BodyMergeIn);
+						IExec = FindPinCI(BodyMerge, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+					});
+
+					UK2Node_IfThenElse* FoundBr = MakeBranch();
+					Schema->TryCreateConnection(MakeVarGet(TEXT("bIslandProbeFound")), FoundBr->GetConditionPin());
+					PExec->MakeLinkTo(FoundBr->GetExecPin());
+					FoundBr->GetThenPin()->MakeLinkTo(ProbeMergeIn);
+					UEdGraphPin* NoneExec = FoundBr->GetElsePin();
+					EmitLog(Graph, Schema, ModApiClass, NoneExec, ApiPin, SelfPin, TEXT("[RoyalClaws] IslandProbe: no NPC island found, skipping"));
+					NoneExec->MakeLinkTo(ProbeMergeIn);
+					LExec = FindPinCI(ProbeMerge, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				}
+			}
 
 			UK2Node_VariableSet* SetPrev = MakeVarSet(TEXT("PreviewTicks"));
 			Schema->TrySetDefaultValue(*FindPinCI(SetPrev, TEXT("PreviewTicks"), EGPD_Input), TEXT("10"));
