@@ -1699,14 +1699,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bQuestFamilyWidget"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("WidgetLogTicks"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LastLoggedWidgetCount"), IntType, TEXT("0"));
-		// Diagnostic (v1.2.0 test build): DiagDumpTargets logs each visible target widget once, at most DiagMaxWidgets.
-		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("DiagLoggedNames"), StrSetType);
-		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("DiagWidgetCount"), IntType, TEXT("0"));
-		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("DiagIdxA"), IntType, TEXT("0"));
-		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("DiagIdxB"), IntType, TEXT("0"));
-		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("DiagIdxC"), IntType, TEXT("0"));
-		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("DiagTexts"), ChildWidgetArrType);
-		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("DiagImgs"), ChildWidgetArrType);
 		// Messages list (EventQueue) quest portraits, see PatchEventQueuePortraits.
 		FEdGraphPinType PanelObjType(UEdGraphSchema_K2::PC_Object, NAME_None, UPanelWidget::StaticClass(), EPinContainerType::None, false, FEdGraphTerminalType());
 		FEdGraphPinType Tex2DObjType(UEdGraphSchema_K2::PC_Object, NAME_None, UTexture2D::StaticClass(), EPinContainerType::None, false, FEdGraphTerminalType());
@@ -1852,7 +1844,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UK2Node_CustomEvent* CheckWidgetChangeEvt = MakeCustomEvt(TEXT("CheckPortraitWidgetChange"));
 		UK2Node_CustomEvent* RefreshPortraitOptEvt = MakeCustomEvt(TEXT("RefreshPortraitOption"));
 		UK2Node_CustomEvent* LogPortraitStatsEvt = MakeCustomEvt(TEXT("LogPortraitStats"));
-		UK2Node_CustomEvent* DiagDumpEvt = MakeCustomEvt(TEXT("DiagDumpTargets"));
 		UK2Node_CustomEvent* EventQueueEvt = MakeCustomEvt(TEXT("PatchEventQueuePortraits"));
 		UK2Node_CustomEvent* DispatchEvt = MakeCustomEvt(TEXT("DispatchActiveHouse"));
 		UK2Node_CustomEvent* SaveLoadedEvt = MakeCustomEvt(TEXT("OnSaveLoaded"));
@@ -3091,8 +3082,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			LinkExec(PExec, ClrKids);
 
 			EmitCallSelfEvt(PExec, TEXT("PatchEventQueuePortraits"));
-			// Diagnostic test build: also dump from here, because OnTimerTick freezes while a letter pauses the game.
-			EmitCallSelfEvt(PExec, TEXT("DiagDumpTargets"));
 			EmitCallSelfEvt(PExec, TEXT("UpdateTaxDossier"));
 		}
 
@@ -3431,232 +3420,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Append(TEXT(" nameCache="), IntStr(FindPinCI(SetLen, TEXT("ReturnValue"), EGPD_Output)));
 			Append(TEXT(" portraitsEnabled="), FindPinCI(OnOff, TEXT("ReturnValue"), EGPD_Output));
 			EmitLogPin(Graph, Schema, ModApiClass, SExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Perf: "), Line);
-		}
-
-		// --- Wire DiagDumpTargets (diagnostic test build, called once per OnTimerTick) ---
-		// For each visible mission letter in TargetWidgets (name contains MailLetter or Mission) not logged before
-		// (by object name), and at most DiagMaxWidgets in a session, logs to modlog.txt:
-		//   [RoyalClaws] Diag: widget=<name> class=<class name> owner=<owning widget> parent=<parent panel>
-		//   [RoyalClaws] Diag:   text=<every descendant UTextBlock, hidden included>
-		//   [RoyalClaws] Diag:   img=<image name> res=<brush resource path> resClass=<resource class>
-		// Purpose: find what identifies the quest behind a Messages-list entry, and what draws the large header
-		// portrait on the quest letter. Remove once the real fix lands.
-		{
-			const int32 DiagMaxWidgets = 12;
-			UEdGraphPin* GExec = FindPinCI(DiagDumpEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
-			UEdGraphPin* SelfPin = nullptr;
-			UEdGraphPin* ApiPin = nullptr;
-			EmitGetModApi(Graph, ModApiClass, GExec, SelfPin, ApiPin);
-			UFunction* DiagFindDesc = NaviUiClass->FindFunctionByName(TEXT("FindDecendentsOfClasses"));
-			check(DiagFindDesc);
-			FProperty* DiagBrushProp = UImage::StaticClass()->FindPropertyByName(TEXT("Brush"));
-			check(DiagBrushProp);
-
-			auto SysFn = [&](const TCHAR* Fn, UEdGraphPin* ObjPin) -> UEdGraphPin* {
-				UK2Node_CallFunction* C = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(Fn));
-				check(C);
-				check(Schema->TryCreateConnection(ObjPin, FindPinCI(C, TEXT("Object"), EGPD_Input)));
-				return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
-			};
-			// A UClass pin does not connect to a UObject input, so class names go through GetClassDisplayName.
-			auto ClsName = [&](UEdGraphPin* ClassPin) -> UEdGraphPin* {
-				UK2Node_CallFunction* C = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetClassDisplayName")));
-				check(C);
-				check(Schema->TryCreateConnection(ClassPin, FindPinCI(C, TEXT("Class"), EGPD_Input)));
-				return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
-			};
-			auto Cat = [&](UEdGraphPin* A, const TCHAR* Lit, UEdGraphPin* B) -> UEdGraphPin* {
-				UK2Node_CallFunction* C1 = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
-				if (A) Schema->TryCreateConnection(A, FindPinCI(C1, TEXT("A"), EGPD_Input));
-				Schema->TrySetDefaultValue(*FindPinCI(C1, TEXT("B"), EGPD_Input), Lit);
-				UK2Node_CallFunction* C2 = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
-				Schema->TryCreateConnection(FindPinCI(C1, TEXT("ReturnValue"), EGPD_Output), FindPinCI(C2, TEXT("A"), EGPD_Input));
-				Schema->TryCreateConnection(B, FindPinCI(C2, TEXT("B"), EGPD_Input));
-				return FindPinCI(C2, TEXT("ReturnValue"), EGPD_Output);
-			};
-			// Impure cast: Exec continues on success, OutFail gets the failure exec. Returns the typed pin.
-			auto EmitCast = [&](UEdGraphPin*& Exec, UEdGraphPin* ObjPin, UClass* Cls, UEdGraphPin*& OutFail) -> UEdGraphPin* {
-				UK2Node_DynamicCast* CastN = NewObject<UK2Node_DynamicCast>(Graph);
-				CastN->TargetType = Cls;
-				Graph->AddNode(CastN, false, false);
-				CastN->CreateNewGuid();
-				CastN->PostPlacedNewNode();
-				CastN->SetPurity(false);
-				CastN->AllocateDefaultPins();
-				Schema->TryCreateConnection(ObjPin, FindPinCI(CastN, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
-				Exec->MakeLinkTo(FindPinCI(CastN, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
-				Exec = FindPinCI(CastN, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
-				OutFail = FindPinCI(CastN, UEdGraphSchema_K2::PN_CastFailed.ToString(), EGPD_Output);
-				UEdGraphPin* Typed = nullptr;
-				for (UEdGraphPin* P : CastN->Pins)
-				{
-					if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { Typed = P; break; }
-				}
-				check(Typed);
-				return Typed;
-			};
-			// Joins Exec and an extra exec pin into one continuation.
-			auto JoinExec = [&](UEdGraphPin*& Exec, UEdGraphPin* Other) {
-				UK2Node_VariableSet* M = MakeMergeSink();
-				UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
-				Exec->MakeLinkTo(MIn);
-				if (Other) Other->MakeLinkTo(MIn);
-				Exec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
-			};
-
-			UK2Node_CallFunction* UnderCap = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Less_IntInt")));
-			Schema->TryCreateConnection(MakeVarGet(TEXT("DiagWidgetCount")), FindPinCI(UnderCap, TEXT("A"), EGPD_Input));
-			Schema->TrySetDefaultValue(*FindPinCI(UnderCap, TEXT("B"), EGPD_Input), FString::FromInt(DiagMaxWidgets));
-			UK2Node_IfThenElse* CapBr = MakeBranch();
-			Schema->TryCreateConnection(FindPinCI(UnderCap, TEXT("ReturnValue"), EGPD_Output), CapBr->GetConditionPin());
-			GExec->MakeLinkTo(CapBr->GetExecPin());
-			UEdGraphPin* DExec = CapBr->GetThenPin();
-
-			EmitForEachVarArray(DExec, TEXT("TargetWidgets"), TEXT("DiagIdxA"), [&](UEdGraphPin*& WExec, UEdGraphPin* SoftPin) {
-				UEdGraphPin* WGone = nullptr;
-				UEdGraphPin* WPin = EmitResolveSoft(WExec, SoftPin, UUserWidget::StaticClass(), WGone);
-
-				UK2Node_CallFunction* WName = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetObjectName")));
-				Schema->TryCreateConnection(WPin, FindPinCI(WName, TEXT("Object"), EGPD_Input));
-				UEdGraphPin* WNamePin = FindPinCI(WName, TEXT("ReturnValue"), EGPD_Output);
-
-				// Log only visible widgets (so the letter / entry has its content), once per name, while under the cap.
-				UK2Node_CallFunction* Seen = MakeCall(Graph, UBlueprintSetLibrary::StaticClass()->FindFunctionByName(TEXT("Set_Contains")));
-				check(Schema->TryCreateConnection(MakeVarGet(TEXT("DiagLoggedNames")), FindPinCI(Seen, TEXT("TargetSet"), EGPD_Input)));
-				check(Schema->TryCreateConnection(WNamePin, FindPinCI(Seen, TEXT("ItemToFind"), EGPD_Input)));
-				UK2Node_CallFunction* NotSeen = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
-				Schema->TryCreateConnection(FindPinCI(Seen, TEXT("ReturnValue"), EGPD_Output), FindPinCI(NotSeen, TEXT("A"), EGPD_Input));
-				UK2Node_CallFunction* Vis = MakeCall(Graph, UWidget::StaticClass()->FindFunctionByName(TEXT("IsVisible")));
-				Schema->TryCreateConnection(WPin, FindPinCI(Vis, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
-				UK2Node_CallFunction* Cap2 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Less_IntInt")));
-				Schema->TryCreateConnection(MakeVarGet(TEXT("DiagWidgetCount")), FindPinCI(Cap2, TEXT("A"), EGPD_Input));
-				Schema->TrySetDefaultValue(*FindPinCI(Cap2, TEXT("B"), EGPD_Input), FString::FromInt(DiagMaxWidgets));
-				UK2Node_CallFunction* And1 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
-				Schema->TryCreateConnection(FindPinCI(NotSeen, TEXT("ReturnValue"), EGPD_Output), FindPinCI(And1, TEXT("A"), EGPD_Input));
-				// Letters only: the calendar and Messages entries filled the whole cap before any letter opened in the
-				// 2026-12-06 test, so the dump is limited to the mission letter (Ui_MailLetter) and mission cards.
-				UK2Node_CallFunction* IsMailW = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Contains")));
-				Schema->TryCreateConnection(WNamePin, FindPinCI(IsMailW, TEXT("SearchIn"), EGPD_Input));
-				Schema->TrySetDefaultValue(*FindPinCI(IsMailW, TEXT("Substring"), EGPD_Input), TEXT("MailLetter"));
-				UK2Node_CallFunction* IsMissionW = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Contains")));
-				Schema->TryCreateConnection(WNamePin, FindPinCI(IsMissionW, TEXT("SearchIn"), EGPD_Input));
-				Schema->TrySetDefaultValue(*FindPinCI(IsMissionW, TEXT("Substring"), EGPD_Input), TEXT("Mission"));
-				UK2Node_CallFunction* IsLetterW = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanOR")));
-				Schema->TryCreateConnection(FindPinCI(IsMailW, TEXT("ReturnValue"), EGPD_Output), FindPinCI(IsLetterW, TEXT("A"), EGPD_Input));
-				Schema->TryCreateConnection(FindPinCI(IsMissionW, TEXT("ReturnValue"), EGPD_Output), FindPinCI(IsLetterW, TEXT("B"), EGPD_Input));
-				UK2Node_CallFunction* VisLetter = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
-				Schema->TryCreateConnection(FindPinCI(Vis, TEXT("ReturnValue"), EGPD_Output), FindPinCI(VisLetter, TEXT("A"), EGPD_Input));
-				Schema->TryCreateConnection(FindPinCI(IsLetterW, TEXT("ReturnValue"), EGPD_Output), FindPinCI(VisLetter, TEXT("B"), EGPD_Input));
-				Schema->TryCreateConnection(FindPinCI(VisLetter, TEXT("ReturnValue"), EGPD_Output), FindPinCI(And1, TEXT("B"), EGPD_Input));
-				UK2Node_CallFunction* And2 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
-				Schema->TryCreateConnection(FindPinCI(And1, TEXT("ReturnValue"), EGPD_Output), FindPinCI(And2, TEXT("A"), EGPD_Input));
-				Schema->TryCreateConnection(FindPinCI(Cap2, TEXT("ReturnValue"), EGPD_Output), FindPinCI(And2, TEXT("B"), EGPD_Input));
-				UK2Node_IfThenElse* LogBr = MakeBranch();
-				Schema->TryCreateConnection(FindPinCI(And2, TEXT("ReturnValue"), EGPD_Output), LogBr->GetConditionPin());
-				WExec->MakeLinkTo(LogBr->GetExecPin());
-				UEdGraphPin* LExec = LogBr->GetThenPin();
-				UEdGraphPin* SkipExec = LogBr->GetElsePin();
-
-				UK2Node_CallFunction* AddSeen = MakeCall(Graph, UBlueprintSetLibrary::StaticClass()->FindFunctionByName(TEXT("Set_Add")));
-				check(Schema->TryCreateConnection(MakeVarGet(TEXT("DiagLoggedNames")), FindPinCI(AddSeen, TEXT("TargetSet"), EGPD_Input)));
-				check(Schema->TryCreateConnection(WNamePin, FindPinCI(AddSeen, TEXT("NewItem"), EGPD_Input)));
-				LinkExec(LExec, AddSeen);
-				UK2Node_CallFunction* IncCnt = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Add_IntInt")));
-				Schema->TryCreateConnection(MakeVarGet(TEXT("DiagWidgetCount")), FindPinCI(IncCnt, TEXT("A"), EGPD_Input));
-				Schema->TrySetDefaultValue(*FindPinCI(IncCnt, TEXT("B"), EGPD_Input), TEXT("1"));
-				UK2Node_VariableSet* SaveCnt = MakeVarSet(TEXT("DiagWidgetCount"));
-				Schema->TryCreateConnection(FindPinCI(IncCnt, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveCnt, TEXT("DiagWidgetCount"), EGPD_Input));
-				LinkExec(LExec, SaveCnt);
-
-				// Header line: name, class path, owning widget (outer of the WidgetTree), parent panel.
-				UK2Node_CallFunction* GetCls = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetObjectClass")));
-				check(GetCls);
-				check(Schema->TryCreateConnection(WPin, FindPinCI(GetCls, TEXT("Object"), EGPD_Input)));
-				UEdGraphPin* ClsPath = ClsName(FindPinCI(GetCls, TEXT("ReturnValue"), EGPD_Output));
-				UEdGraphPin* Outer1 = SysFn(TEXT("GetOuterObject"), WPin);
-				UEdGraphPin* Owner = SysFn(TEXT("GetObjectName"), SysFn(TEXT("GetOuterObject"), Outer1));
-				UK2Node_CallFunction* GetPar = MakeCall(Graph, UWidget::StaticClass()->FindFunctionByName(TEXT("GetParent")));
-				check(GetPar);
-				Schema->TryCreateConnection(WPin, FindPinCI(GetPar, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
-				UEdGraphPin* ParName = SysFn(TEXT("GetObjectName"), FindPinCI(GetPar, TEXT("ReturnValue"), EGPD_Output));
-				UEdGraphPin* HLine = Cat(nullptr, TEXT("widget="), WNamePin);
-				HLine = Cat(HLine, TEXT(" class="), ClsPath);
-				HLine = Cat(HLine, TEXT(" owner="), Owner);
-				HLine = Cat(HLine, TEXT(" parent="), ParName);
-				EmitLogPin(Graph, Schema, ModApiClass, LExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Diag: "), HLine);
-
-				// Every descendant text block, hidden ones included.
-				UK2Node_CallFunction* FindT = MakeCall(Graph, DiagFindDesc);
-				Schema->TryCreateConnection(WPin, FindPinCI(FindT, TEXT("searchRoot"), EGPD_Input));
-				Schema->TryCreateConnection(MakeVarGet(TEXT("TextBlockClassArr")), FindPinCI(FindT, TEXT("candidateClasses"), EGPD_Input));
-				Schema->TrySetDefaultValue(*FindPinCI(FindT, TEXT("ignoreHidden"), EGPD_Input), TEXT("false"));
-				if (FindT->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(LExec, FindT);
-				UK2Node_VariableSet* SaveT = MakeVarSet(TEXT("DiagTexts"));
-				Schema->TryCreateConnection(FindPinCI(FindT, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveT, TEXT("DiagTexts"), EGPD_Input));
-				LinkExec(LExec, SaveT);
-				EmitForEachVarArray(LExec, TEXT("DiagTexts"), TEXT("DiagIdxB"), [&](UEdGraphPin*& TExec2, UEdGraphPin* TPin) {
-					UEdGraphPin* TFail = nullptr;
-					UEdGraphPin* TB = EmitCast(TExec2, TPin, UTextBlock::StaticClass(), TFail);
-					UK2Node_CallFunction* GetT = MakeCall(Graph, UTextBlock::StaticClass()->FindFunctionByName(TEXT("GetText")));
-					Schema->TryCreateConnection(TB, FindPinCI(GetT, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
-					if (GetT->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(TExec2, GetT);
-					UK2Node_CallFunction* T2S = MakeCall(Graph, UKismetTextLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_TextToString")));
-					Schema->TryCreateConnection(FindPinCI(GetT, TEXT("ReturnValue"), EGPD_Output), FindPinCI(T2S, TEXT("InText"), EGPD_Input));
-					UEdGraphPin* TL = Cat(nullptr, TEXT(""), SysFn(TEXT("GetObjectName"), TB));
-					TL = Cat(TL, TEXT(" = "), FindPinCI(T2S, TEXT("ReturnValue"), EGPD_Output));
-					EmitLogPin(Graph, Schema, ModApiClass, TExec2, ApiPin, SelfPin, TEXT("[RoyalClaws] Diag:   text "), TL);
-					JoinExec(TExec2, TFail);
-				});
-
-				// Every descendant image: brush resource (texture or material) and its class.
-				UK2Node_CallFunction* FindI = MakeCall(Graph, DiagFindDesc);
-				Schema->TryCreateConnection(WPin, FindPinCI(FindI, TEXT("searchRoot"), EGPD_Input));
-				Schema->TryCreateConnection(MakeVarGet(TEXT("ImageClassArr")), FindPinCI(FindI, TEXT("candidateClasses"), EGPD_Input));
-				Schema->TrySetDefaultValue(*FindPinCI(FindI, TEXT("ignoreHidden"), EGPD_Input), TEXT("false"));
-				if (FindI->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(LExec, FindI);
-				UK2Node_VariableSet* SaveI = MakeVarSet(TEXT("DiagImgs"));
-				Schema->TryCreateConnection(FindPinCI(FindI, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveI, TEXT("DiagImgs"), EGPD_Input));
-				LinkExec(LExec, SaveI);
-				EmitForEachVarArray(LExec, TEXT("DiagImgs"), TEXT("DiagIdxC"), [&](UEdGraphPin*& IExec2, UEdGraphPin* IPin) {
-					UEdGraphPin* IFail = nullptr;
-					UEdGraphPin* Img = EmitCast(IExec2, IPin, UImage::StaticClass(), IFail);
-					UK2Node_VariableGet* GB = NewObject<UK2Node_VariableGet>(Graph);
-					GB->VariableReference.SetFromField<FProperty>(DiagBrushProp, false);
-					Graph->AddNode(GB, false, false);
-					GB->CreateNewGuid();
-					GB->PostPlacedNewNode();
-					GB->AllocateDefaultPins();
-					Schema->TryCreateConnection(Img, FindPinCI(GB, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
-					UK2Node_CallFunction* Res = MakeCall(Graph, UWidgetBlueprintLibrary::StaticClass()->FindFunctionByName(TEXT("GetBrushResource")));
-					check(Res);
-					Schema->TryCreateConnection(FindPinCI(GB, TEXT("Brush"), EGPD_Output), FindPinCI(Res, TEXT("Brush"), EGPD_Input));
-					UEdGraphPin* ResPin = FindPinCI(Res, TEXT("ReturnValue"), EGPD_Output);
-					UK2Node_CallFunction* ResCls = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetObjectClass")));
-					check(Schema->TryCreateConnection(ResPin, FindPinCI(ResCls, TEXT("Object"), EGPD_Input)));
-					UK2Node_CallFunction* Vis2 = MakeCall(Graph, UWidget::StaticClass()->FindFunctionByName(TEXT("IsVisible")));
-					Schema->TryCreateConnection(Img, FindPinCI(Vis2, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
-					UK2Node_CallFunction* VisStr = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_BoolToString")));
-					Schema->TryCreateConnection(FindPinCI(Vis2, TEXT("ReturnValue"), EGPD_Output), FindPinCI(VisStr, TEXT("InBool"), EGPD_Input));
-					UEdGraphPin* IL = Cat(nullptr, TEXT(""), SysFn(TEXT("GetObjectName"), Img));
-					IL = Cat(IL, TEXT(" visible="), FindPinCI(VisStr, TEXT("ReturnValue"), EGPD_Output));
-					IL = Cat(IL, TEXT(" res="), SysFn(TEXT("GetPathName"), ResPin));
-					IL = Cat(IL, TEXT(" resClass="), ClsName(FindPinCI(ResCls, TEXT("ReturnValue"), EGPD_Output)));
-					EmitLogPin(Graph, Schema, ModApiClass, IExec2, ApiPin, SelfPin, TEXT("[RoyalClaws] Diag:   img "), IL);
-					JoinExec(IExec2, IFail);
-				});
-
-				// Drop the strong child arrays so they do not keep a closed letter alive.
-				UK2Node_CallArrayFunction* ClrT = MakeArrayFn(TEXT("Array_Clear"));
-				check(Schema->TryCreateConnection(MakeVarGet(TEXT("DiagTexts")), FindPinCI(ClrT, TEXT("TargetArray"), EGPD_Input)));
-				LinkExec(LExec, ClrT);
-				UK2Node_CallArrayFunction* ClrI = MakeArrayFn(TEXT("Array_Clear"));
-				check(Schema->TryCreateConnection(MakeVarGet(TEXT("DiagImgs")), FindPinCI(ClrI, TEXT("TargetArray"), EGPD_Input)));
-				LinkExec(LExec, ClrI);
-
-				JoinExec(LExec, SkipExec);
-				JoinExec(LExec, WGone);
-				WExec = LExec;
-			});
 		}
 
 		// --- Wire PatchEventQueuePortraits: Messages-list "Quest Complete" entries get their quest's Claw ---
@@ -4280,20 +4043,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				LogBr->GetElsePin()->MakeLinkTo(MergeLogIn);
 				TExec = FindPinCI(MergeLog, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 			}
-			// Diagnostic test build: dump newly visible target widgets (capped; see DiagDumpTargets).
-			{
-				UK2Node_IfThenElse* DiagBr = MakeBranch();
-				Schema->TryCreateConnection(MakeVarGet(TEXT("bPortraitsEnabled")), DiagBr->GetConditionPin());
-				TExec->MakeLinkTo(DiagBr->GetExecPin());
-				UEdGraphPin* DoDiag = DiagBr->GetThenPin();
-				EmitCallSelfEvt(DoDiag, TEXT("DiagDumpTargets"));
-				UK2Node_VariableSet* MergeDiag = MakeMergeSink();
-				UEdGraphPin* MergeDiagIn = FindPinCI(MergeDiag, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
-				DoDiag->MakeLinkTo(MergeDiagIn);
-				DiagBr->GetElsePin()->MakeLinkTo(MergeDiagIn);
-				TExec = FindPinCI(MergeDiag, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
-			}
-
 			// Step 1: Check if player changed RoyalClaws-Mode in Settings!
 			UK2Node_CallFunction* CurOpt = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModOptionValue"), ApiPin, SelfPin);
 			Schema->TrySetDefaultValue(*FindPinCI(CurOpt, TEXT("optionId"), EGPD_Input), TEXT("RoyalClaws-Mode"));
