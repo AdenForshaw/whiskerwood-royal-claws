@@ -2539,8 +2539,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UEdGraphPin* Want = OrPins(MakeVarGet(TEXT("bTaxFamilyWidget")), MakeVarGet(TEXT("bIsQuestCardWidget")));
 			Want = OrPins(Want, HasSub(TEXT("RewardSelectionScreen")));
 			Want = OrPins(Want, HasSub(TEXT("Notif")));
+			// Details_FactionDock_New already scans its whole tree, NavalCalendar and every NavalCalendar_Entry
+			// (PortraitImg) included. Matching the calendar widgets as well scanned each entry up to four times
+			// (entry, day, calendar, dock screen), which grew with every escort ship in the calendar.
 			Want = OrPins(Want, HasSub(TEXT("Details_FactionDock_New")));
-			Want = OrPins(Want, HasSub(TEXT("NavalCalendar")));
 			SetBool(Exec, TEXT("bWantWidget"), Want);
 		};
 
@@ -2706,6 +2708,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 			UFunction* FindDescFn = NaviUiClass->FindFunctionByName(TEXT("FindDecendentsOfClasses"));
 			check(FindDescFn);
+			UFunction* InViewportFn = UUserWidget::StaticClass()->FindFunctionByName(TEXT("IsInViewport"));
+			if (!InViewportFn)
+			{
+				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("IsInViewport not found: stale top-level widgets will still be scanned"));
+			}
 			FProperty* BrushProp = UImage::StaticClass()->FindPropertyByName(TEXT("Brush"));
 			check(BrushProp);
 
@@ -2780,8 +2787,44 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				UK2Node_CallFunction* WantNotEv = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
 				Schema->TryCreateConnection(MakeVarGet(TEXT("bWantWidget")), FindPinCI(WantNotEv, TEXT("A"), EGPD_Input));
 				Schema->TryCreateConnection(FindPinCI(NotEvNotif, TEXT("ReturnValue"), EGPD_Output), FindPinCI(WantNotEv, TEXT("B"), EGPD_Input));
+				// Skip widgets that are not on screen. The dock screen is rebuilt while it is open and the old
+				// copies (top-level, parent None) stay alive until garbage collection; the 2026-12-06 log had four
+				// Details_FactionDock_New at once, each a full calendar of every ship. A top-level dock screen counts as
+				// on screen only while IsInViewport (added with AddToViewport/AddToPlayerScreen); every other widget
+				// while its own visibility allows it.
+				UEdGraphPin* LiveW = nullptr;
+				{
+					UK2Node_CallFunction* VisW = MakeCall(Graph, UWidget::StaticClass()->FindFunctionByName(TEXT("IsVisible")));
+					Schema->TryCreateConnection(WPin, FindPinCI(VisW, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					LiveW = FindPinCI(VisW, TEXT("ReturnValue"), EGPD_Output);
+					if (InViewportFn)
+					{
+						UK2Node_CallFunction* GetParW = MakeCall(Graph, UWidget::StaticClass()->FindFunctionByName(TEXT("GetParent")));
+						Schema->TryCreateConnection(WPin, FindPinCI(GetParW, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+						UK2Node_CallFunction* HasParW = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
+						check(Schema->TryCreateConnection(FindPinCI(GetParW, TEXT("ReturnValue"), EGPD_Output), FindPinCI(HasParW, TEXT("Object"), EGPD_Input)));
+						UK2Node_CallFunction* InVpW = MakeCall(Graph, InViewportFn);
+						Schema->TryCreateConnection(WPin, FindPinCI(InVpW, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+						UEdGraphPin* Attached = MakeOrW(FindPinCI(HasParW, TEXT("ReturnValue"), EGPD_Output), FindPinCI(InVpW, TEXT("ReturnValue"), EGPD_Output));
+						// Only the dock screen gets the viewport test: world-space widgets such as DockedShipSpatialNotif
+						// are top-level too but never "in viewport", and must keep their portrait.
+						UK2Node_CallFunction* IsDockScr = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Contains")));
+						Schema->TryCreateConnection(MakeVarGet(TEXT("CurWidgetName")), FindPinCI(IsDockScr, TEXT("SearchIn"), EGPD_Input));
+						Schema->TrySetDefaultValue(*FindPinCI(IsDockScr, TEXT("Substring"), EGPD_Input), TEXT("Details_FactionDock_New"));
+						UK2Node_CallFunction* NotDockScr = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+						Schema->TryCreateConnection(FindPinCI(IsDockScr, TEXT("ReturnValue"), EGPD_Output), FindPinCI(NotDockScr, TEXT("A"), EGPD_Input));
+						Attached = MakeOrW(Attached, FindPinCI(NotDockScr, TEXT("ReturnValue"), EGPD_Output));
+						UK2Node_CallFunction* LiveAnd = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+						Schema->TryCreateConnection(LiveW, FindPinCI(LiveAnd, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(Attached, FindPinCI(LiveAnd, TEXT("B"), EGPD_Input));
+						LiveW = FindPinCI(LiveAnd, TEXT("ReturnValue"), EGPD_Output);
+					}
+				}
+				UK2Node_CallFunction* WantLive = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+				Schema->TryCreateConnection(FindPinCI(WantNotEv, TEXT("ReturnValue"), EGPD_Output), FindPinCI(WantLive, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(LiveW, FindPinCI(WantLive, TEXT("B"), EGPD_Input));
 				UK2Node_IfThenElse* WantWBr = MakeBranch();
-				Schema->TryCreateConnection(FindPinCI(WantNotEv, TEXT("ReturnValue"), EGPD_Output), WantWBr->GetConditionPin());
+				Schema->TryCreateConnection(FindPinCI(WantLive, TEXT("ReturnValue"), EGPD_Output), WantWBr->GetConditionPin());
 				WExec->MakeLinkTo(WantWBr->GetExecPin());
 				UEdGraphPin* ScanWExec = WantWBr->GetThenPin();
 
@@ -3391,15 +3434,15 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		}
 
 		// --- Wire DiagDumpTargets (diagnostic test build, called once per OnTimerTick) ---
-		// For each visible TargetWidgets entry not logged before (by object name), and at most DiagMaxWidgets in a
-		// session, logs to modlog.txt:
+		// For each visible mission letter in TargetWidgets (name contains MailLetter or Mission) not logged before
+		// (by object name), and at most DiagMaxWidgets in a session, logs to modlog.txt:
 		//   [RoyalClaws] Diag: widget=<name> class=<class name> owner=<owning widget> parent=<parent panel>
 		//   [RoyalClaws] Diag:   text=<every descendant UTextBlock, hidden included>
 		//   [RoyalClaws] Diag:   img=<image name> res=<brush resource path> resClass=<resource class>
 		// Purpose: find what identifies the quest behind a Messages-list entry, and what draws the large header
 		// portrait on the quest letter. Remove once the real fix lands.
 		{
-			const int32 DiagMaxWidgets = 60;
+			const int32 DiagMaxWidgets = 12;
 			UEdGraphPin* GExec = FindPinCI(DiagDumpEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 			UEdGraphPin* SelfPin = nullptr;
 			UEdGraphPin* ApiPin = nullptr;
@@ -3490,7 +3533,21 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				Schema->TrySetDefaultValue(*FindPinCI(Cap2, TEXT("B"), EGPD_Input), FString::FromInt(DiagMaxWidgets));
 				UK2Node_CallFunction* And1 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
 				Schema->TryCreateConnection(FindPinCI(NotSeen, TEXT("ReturnValue"), EGPD_Output), FindPinCI(And1, TEXT("A"), EGPD_Input));
-				Schema->TryCreateConnection(FindPinCI(Vis, TEXT("ReturnValue"), EGPD_Output), FindPinCI(And1, TEXT("B"), EGPD_Input));
+				// Letters only: the calendar and Messages entries filled the whole cap before any letter opened in the
+				// 2026-12-06 test, so the dump is limited to the mission letter (Ui_MailLetter) and mission cards.
+				UK2Node_CallFunction* IsMailW = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Contains")));
+				Schema->TryCreateConnection(WNamePin, FindPinCI(IsMailW, TEXT("SearchIn"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(IsMailW, TEXT("Substring"), EGPD_Input), TEXT("MailLetter"));
+				UK2Node_CallFunction* IsMissionW = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Contains")));
+				Schema->TryCreateConnection(WNamePin, FindPinCI(IsMissionW, TEXT("SearchIn"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(IsMissionW, TEXT("Substring"), EGPD_Input), TEXT("Mission"));
+				UK2Node_CallFunction* IsLetterW = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanOR")));
+				Schema->TryCreateConnection(FindPinCI(IsMailW, TEXT("ReturnValue"), EGPD_Output), FindPinCI(IsLetterW, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(FindPinCI(IsMissionW, TEXT("ReturnValue"), EGPD_Output), FindPinCI(IsLetterW, TEXT("B"), EGPD_Input));
+				UK2Node_CallFunction* VisLetter = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+				Schema->TryCreateConnection(FindPinCI(Vis, TEXT("ReturnValue"), EGPD_Output), FindPinCI(VisLetter, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(FindPinCI(IsLetterW, TEXT("ReturnValue"), EGPD_Output), FindPinCI(VisLetter, TEXT("B"), EGPD_Input));
+				Schema->TryCreateConnection(FindPinCI(VisLetter, TEXT("ReturnValue"), EGPD_Output), FindPinCI(And1, TEXT("B"), EGPD_Input));
 				UK2Node_CallFunction* And2 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
 				Schema->TryCreateConnection(FindPinCI(And1, TEXT("ReturnValue"), EGPD_Output), FindPinCI(And2, TEXT("A"), EGPD_Input));
 				Schema->TryCreateConnection(FindPinCI(Cap2, TEXT("ReturnValue"), EGPD_Output), FindPinCI(And2, TEXT("B"), EGPD_Input));
