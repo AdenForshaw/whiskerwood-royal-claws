@@ -178,10 +178,15 @@ for row in PERSIANA_LETTERS:
     startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover\t{VOICE_ASSETS[0]}")
 for row in BIRMAN_LETTERS:
     if row.startswith("radient.claw."):
-        # Voice the vanilla radiant letter row with the Claw that owns this fixed slot.
+        # The vanilla radiant letter row carries the letter of the Claw that owns this fixed slot. Quests_Lookup
+        # keeps its vanilla questDesc (= radient.claw.N), which Ui_MailLetter reads as a MailManLetters ID, so
+        # rewriting this row's p2_key and voiceover is how the mission letter shows the Claw's text and audio.
+        # sender, p1_key and p3_key stay vanilla (only claw.birman/captaintama/dukemicalico exist as senders).
         slot = int(row.split(".")[-1])
         _s, owner, q_idx = next(t for t in FIXED_QUEST_SLOTS if t[0] == slot)
         vo_name = CLAW_VO_NAMES[owner]
+        h_code = ("p", "b", "t")[owner]
+        startup_lines.append(f"WRITE\tMailManLetters\t{row}|p2_key\trc.quest.{h_code}.{q_idx}.body")
         startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover\t/Game/Mods/RoyalClaws/Audio/VO_{vo_name}_Q{q_idx}.VO_{vo_name}_Q{q_idx}")
         startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover_extra\tNone")
     elif row in ("letter.40", "letter.41", "letter.42", "letter.43", "letter.44"):
@@ -197,6 +202,8 @@ PRE_ARRIVAL_LETTERS = [
     ("letter.royalclaws.arrive.birman", "claw.birman", "rc.letter.arrive.birman.p2", VOICE_ASSETS[1]),
     ("letter.royalclaws.arrive.tama", "claw.tama", "rc.letter.arrive.tama.p2", VOICE_ASSETS[2]),
 ]
+# NOTE: ADD_ROW on MailManLetters does not produce a row at runtime (AddDataTableRow leaves the letter table
+# unchanged), so these pre-arrival letters never resolve. The feature is skipped anyway; kept for reference.
 for lid, sender, p2k, vo in PRE_ARRIVAL_LETTERS:
     startup_lines.extend([
         f"ADD_ROW\tMailManLetters\t{lid}",
@@ -209,28 +216,6 @@ for lid, sender, p2k, vo in PRE_ARRIVAL_LETTERS:
         f"WRITE\tMailManLetters\t{lid}|voiceover\t{vo}",
     ])
 
-# Permanent per-house MailManLetters rows so accepted Claw missions stay pinned to the issuing house!
-PERMA_MISSION_LETTERS = [
-    (0, "p", "claw.persiana", "Persiana"),
-    (1, "b", "claw.birman", "Birman"),
-    (2, "t", "claw.tama", "Tama"),
-]
-for _h_idx, h_code, h_sender, claw_short in PERMA_MISSION_LETTERS:
-    for q_idx in range(1, 6):
-        lid = f"rc.letter.{h_code}.q{q_idx}"
-        p2k = f"rc.quest.{h_code}.{q_idx}.body"
-        vo = f"/Game/Mods/RoyalClaws/Audio/VO_{claw_short}_Q{q_idx}.VO_{claw_short}_Q{q_idx}"
-        startup_lines.extend([
-            f"ADD_ROW\tMailManLetters\t{lid}",
-            f"WRITE\tMailManLetters\t{lid}|ID\t{lid}",
-            f"WRITE\tMailManLetters\t{lid}|sender\t{h_sender}",
-            f"WRITE\tMailManLetters\t{lid}|p1_key\tstory.common.intro1",
-            f"WRITE\tMailManLetters\t{lid}|p2_key\t{p2k}",
-            f"WRITE\tMailManLetters\t{lid}|p3_key\tstory.quest.clawratient.reward",
-            f"WRITE\tMailManLetters\t{lid}|p4_key\tNone",
-            f"WRITE\tMailManLetters\t{lid}|voiceover\t{vo}",
-            f"WRITE\tMailManLetters\t{lid}|voiceover_extra\tNone",
-        ])
 (DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
 
 STATIC_STRINGS = {
@@ -472,9 +457,10 @@ quest_manifest_lines = ["# OWNER_HOUSE\tSLOT\tCOL\tVALUE"]
 for slot, h_idx, q_idx in FIXED_QUEST_SLOTS:
     h_code = ("p", "b", "t")[h_idx]
     g_type, g_key, g_cnt, succ_act, _desc_txt = HOUSE_MISSIONS[h_idx]["quests"][q_idx - 1]
+    # questDesc is deliberately not written: the vanilla value radient.claw.N is the MailManLetters ID the
+    # mission letter opens, and that row carries this Claw's letter (see BIRMAN_LETTERS above).
     quest_manifest_lines.extend([
         f"{h_idx}\t{slot}\tquestTitle\trc.quest.{h_code}.title",
-        f"{h_idx}\t{slot}\tquestDesc\trc.letter.{h_code}.q{q_idx}",
         f"{h_idx}\t{slot}\tgoal1_type\t{g_type}",
         f"{h_idx}\t{slot}\tgoal1_key\t{g_key}",
         f"{h_idx}\t{slot}\tgoal1_count\t{g_cnt}",

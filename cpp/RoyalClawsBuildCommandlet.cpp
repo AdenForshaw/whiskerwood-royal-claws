@@ -2565,7 +2565,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				UEdGraphPin* IsTaxOffW = MakeContainsW(TEXT("Arcoview_TaxOffice"));
 				UEdGraphPin* IsTaxRepW = MakeContainsW(TEXT("Arcoview_TaxReport"));
 				UEdGraphPin* IsAnyTaxW = MakeOrW(IsTaxOffW, IsTaxRepW);
-				UEdGraphPin* IsQuestCardW = MakeOrW(MakeContainsW(TEXT("HudQuestEntry")), MakeContainsW(TEXT("MessageQuestMissionCard")));
+				UEdGraphPin* IsQuestCardW = MakeOrW(MakeContainsW(TEXT("HudQuestEntry")), MakeContainsW(TEXT("MissionCard")));
 				IsQuestCardW = MakeOrW(IsQuestCardW, MakeContainsW(TEXT("QuestCondensed")));
 				IsQuestCardW = MakeOrW(IsQuestCardW, MakeContainsW(TEXT("MailLetter")));
 				IsQuestCardW = MakeOrW(IsQuestCardW, MakeContainsW(TEXT("EmergencyQuest")));
@@ -2578,6 +2578,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				WantW = MakeOrW(WantW, MakeContainsW(TEXT("Notif")));
 				WantW = MakeOrW(WantW, MakeContainsW(TEXT("Details_FactionDock_New")));
 				WantW = MakeOrW(WantW, MakeContainsW(TEXT("NavalCalendar")));
+				// BP_PlayHud's TaxQuestTracker (HUD tax-visitor tracker): active Claw portrait, as in v1.0.
+				WantW = MakeOrW(WantW, MakeContainsW(TEXT("TaxQuestTracker")));
 
 				// If WPin is a visible Arcoview_TaxOffice/TaxReport, mark bTaxViewOpen = true
 				UK2Node_CallFunction* IsWVis = MakeCall(Graph, UWidget::StaticClass()->FindFunctionByName(TEXT("IsVisible")));
