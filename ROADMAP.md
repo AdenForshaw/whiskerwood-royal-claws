@@ -1,6 +1,6 @@
-# Royal Houses of the Claw — Roadmap
+# Royal Houses of the Claw: Roadmap
 
-*Royal Houses of the Claw* (`RoyalClaws`) transforms Whiskerwood's tax collector into three revolving Royal Cat Overlords—**Lady Persiana**, **Admiral Birman**, and **Baron Tama**—each with distinct portraits, ship heraldry, tribute thresholds, rewards, and penalties.
+*Royal Houses of the Claw* (`RoyalClaws`) transforms Whiskerwood's tax collector into three revolving Royal Cat Overlords (**Lady Persiana**, **Admiral Birman** and **Baron Maine**), each with distinct portraits, ship heraldry, tribute thresholds, rewards, and penalties.
 
 ---
 
@@ -9,7 +9,7 @@
 - **3 Revolving Royal Cat Houses:**
   - **Lady Persiana** *(Benevolent Patroness)*: `1.0x` Full / `1.15x` Bonus1 / `1.50x` Bonus3, forgiving on shortfalls, grants **Master Craftsman** and luxury goods.
   - **Admiral Birman** *(Royal Navy Inspector)*: `1.0x` Full / `1.25x` Bonus1 / `1.65x` Bonus3, strict trust penalties, grants **Trained Sailors/Officers** and naval ordnance.
-  - **Baron Tama** *(Cruel Industrial Tyrant)*: `1.10x` Full / `1.40x` Bonus1 / `1.85x` Bonus3, heavy foundry hauls on surplus, and **Blood Tithe** (`AgentLoss` mouse sacrifice) on underpayment.
+  - **Baron Maine** *(Cruel Industrial Tyrant)*: `1.10x` Full / `1.40x` Bonus1 / `1.85x` Bonus3, heavy foundry hauls on surplus, and **Blood Tithe** (`AgentLoss` mouse sacrifice) on underpayment.
 - **Custom Visuals & Live UI Integration:**
   - Custom gouache-style portraits (`T_Portrait_Persiana`, `T_Portrait_Birman`, `T_Portrait_Tama`).
   - Live portrait patching across the **Dock Medallion**, **Tax Payment Screen**, and **Gift Supplies / HUD** (including while paused).
@@ -19,22 +19,31 @@
 
 ---
 
-## Planned — `v0.2` (Diplomacy, Letters & Blood Tithe Roster)
+## Done in `v1.2.0` (unreleased)
 
-- [ ] **Pre-Arrival Royal Letters (`MailManLetters`)**
-  - Early-warning dispatches delivered 1–2 days before the Tax Ship docks, announcing the incoming Claw, their tribute multiplier, and flavor lore.
-- [ ] **House-Specific Craved Exports (`Resources`)**
-  - Each Claw prizes specific colonial goods (e.g., Persiana: *Fine Tea, Jam Pastries, Tailored Cloaks*; Birman: *Sails, Bronze Cannons, Canned Food*; Tama: *Steel Bars, Coal, Bricks*) for bonus tribute value or Trust.
-- [ ] **Late-Game Diplomacy Path (`DiplomacyUpgrades` / `TechUnlocksV2` / `SystemTunes`)**
-  - House-aligned charters and late-game diplomatic perks unlocked at high Claw Standing / Trust.
-- [ ] **Named-Mouse Blood Tithe Roster (Method B)**
-  - Upgrade Baron Tama's underpayment penalty from pool cards to an interactive `UAgentSelector` roster so the player must choose a specific named colony Whisker to surrender.
+- **Signature tribute goods:** four goods per Claw at +40%, all others 10% less (replaces the planned craved exports).
+- **Claw missions:** five fixed slots with letters written and voiced in each Claw's character.
+- **Portraits:** quest log, HUD tax tracker and Messages list; Portrait Patching setting; much lower frame-time cost.
+
+See `CHANGELOG.md` for the full list.
 
 ---
 
-## Planned — Visual & Audio Polish
+## Planned (Diplomacy, Letters and Blood Tithe Roster)
+
+- [ ] **Pre-Arrival Royal Letters (`MailManLetters`)**
+  - Blocked: `ADD_ROW` on `MailManLetters` creates no row at runtime, so a mod-added letter never opens (see `MODDING_LEARNINGS.md`). Needs another route, such as reusing a spare vanilla letter row.
+
+- [ ] **Late-Game Diplomacy Path (`DiplomacyUpgrades` / `TechUnlocksV2` / `SystemTunes`)**
+  - House-aligned charters and late-game diplomatic perks unlocked at high Claw Standing / Trust.
+- [ ] **Named-Mouse Blood Tithe Roster (Method B)**
+  - Upgrade Baron Maine's underpayment penalty from pool cards to an interactive `UAgentSelector` roster so the player must choose a specific named colony Whisker to surrender.
+
+---
+
+## Planned: Visual and Audio Polish
 
 - [ ] **Custom Royal Claws Loading Screen**
-  - Replace/augment the loading screen with custom artwork featuring Lady Persiana, Admiral Birman, and Baron Tama.
+  - Replace/augment the loading screen with custom artwork featuring Lady Persiana, Admiral Birman, and Baron Maine.
 - [ ] **House-Specific Audio Cues**
   - Custom arrival chimes and personality stingers using the staged assets in `Audio/`.
