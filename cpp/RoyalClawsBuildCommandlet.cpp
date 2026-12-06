@@ -1588,7 +1588,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TrySetDefaultValue(*FindPinCI(RegPort, TEXT("optionDisplayName"), EGPD_Input), TEXT("Royal Claws: Portrait Patching"));
 			Schema->TrySetDefaultValue(*FindPinCI(RegPort, TEXT("DefaultValue"), EGPD_Input), TEXT("On"));
 			Schema->TrySetDefaultValue(*FindPinCI(RegPort, TEXT("optionDescription"), EGPD_Input),
-				TEXT("Swaps vanilla cat portraits for the visiting Claw on game screens. Turn Off to check whether it affects your frame rate."));
+				TEXT("Swaps vanilla cat portraits for the visiting Claw on game screens and shows the Claw dossier on the Upcoming Taxes screen. Turn Off to check whether it affects your frame rate; the dossier is hidden while Off."));
 			UK2Node_MakeArray* PortArr = NewObject<UK2Node_MakeArray>(Graph);
 			PortArr->NumInputs = 1;
 			Graph->AddNode(PortArr, false, false);
