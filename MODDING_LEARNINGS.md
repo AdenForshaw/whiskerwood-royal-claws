@@ -1,19 +1,10 @@
-# Whiskerwood Modding Learnings & Handoff Guide (`RoyalClaws`)
+# Whiskerwood Modding Learnings (`RoyalClaws`)
 
-This document captures the technical findings, engine internals, and UE 5.8 C++ Blueprint-generation gotchas discovered while building **Royal Houses of the Claw** (`RoyalClaws`). Read this first in any new session to avoid re-deriving engine behavior or burning EC2 cook cycles.
-
----
-
-## 1. Recommended Model & Thinking Level by Task
-
-| Task Type | Recommended Model / Thinking Level | Why |
-| :--- | :--- | :--- |
-| **C++ K2 Blueprint graph generation (`RoyalClawsBuildCommandlet.cpp`), save/load lifecycle bugs, or binary/pak reverse-engineering** | **High / Pro (e.g. Gemini Carbon — High)** | UE 5.8 K2 node wiring (`UK2Node_*`), `EPropertyFlags` reflection, and save-load ordering are unforgiving; getting them right on the first pass saves 5–10 minute EC2 compile/cook cycles and prevents in-game crashes. |
-| **Balance/string tweaks (`scripts/generate_mod_data.py`), asset swaps, Steam Workshop uploads, docs, or routine EC2 recooks** | **Medium / Flash (e.g. Gemini Hydrogen — Medium)** | Well-bounded execution where patterns already exist; uses significantly less quota while staying fast. |
+This document captures the technical findings, engine internals, and UE 5.8 C++ Blueprint-generation gotchas discovered while building **Royal Houses of the Claw** (`RoyalClaws`). Read it before changing the build or the Blueprint generation, to avoid re-deriving engine behaviour or spending EC2 cooks. `BUILDING.md` covers the day-to-day build steps.
 
 ---
 
-## 2. Build & Deployment Pipeline Gotchas
+## 1. Build & Deployment Pipeline Gotchas
 
 1. **`.txt` Commands Are Baked at Cook Time (`RoyalClaws.pak`):**
    - `RoyalClawsBuildCommandlet.cpp` reads `startup.txt`, `strings.txt`, `house0..2.txt`, and `quests_manifest.tsv` **on the EC2 builder during `-run=RoyalClawsBuild`** and compiles them into static Blueprint nodes (`EmitTsvCommands`) inside `BP_Startup.uasset` and `BP_MapLoad.uasset`.
@@ -24,11 +15,11 @@ This document captures the technical findings, engine internals, and UE 5.8 C++ 
    - **Always stop** `i-0230ad6fb6024befb` (`aws ec2 stop-instances`) immediately after downloading `RoyalClaws.pak`.
 3. **Local Install & Workshop Collision:**
    - `./scripts/install_to_game.sh Dist/RoyalClaws/RoyalClaws.pak` requires the `.pak` path as `$1` to overwrite `/Users/aden/Library/Application Support/Epic/Whiskerwood/Saved/mods/RoyalClaws/RoyalClaws.pak`.
-   - **Unsubscribe or disable** the Steam Workshop copy (`~/Library/Application Support/Steam/steamapps/workshop/content/2489330/3850353765`) when testing local builds — having both active mounts duplicate `/Game/Mods/RoyalClaws/` paks and spawns conflicting `BP_Startup` / `BP_MapLoad` actors.
+   - **Unsubscribe or disable** the Steam Workshop copy (`~/Library/Application Support/Steam/steamapps/workshop/content/2489330/3850353765`) when testing local builds: having both active mounts duplicate `/Game/Mods/RoyalClaws/` paks and spawns conflicting `BP_Startup` / `BP_MapLoad` actors.
 
 ---
 
-## 3. Quest System & Save/Load Lifecycle (Verified via `Whiskerwood-Mac-Shipping` Disassembly)
+## 2. Quest System & Save/Load Lifecycle (Verified via `Whiskerwood-Mac-Shipping` Disassembly)
 
 1. **Radiant Claw Quest Spawner (`AArcoSystems::_considerQuestSpawnsForDay`):**
    - Hardcodes a 5-slot loop (`1..5`) constructing **`quest.radient.claw.1` .. `quest.radient.claw.5`** (`((rng + i) % 5) + 1`). Arbitrary new row keys in `Quests_Lookup` will **not** be spawned automatically by the radiant quest generator.
@@ -42,19 +33,19 @@ This document captures the technical findings, engine internals, and UE 5.8 C++ 
    - **Implication: fixed quest slots (v1.2.0 design).** Nothing identifies the save before `RecordLoad`, so any scheme that rewrites `quest.radient.claw.1..5` at runtime (the earlier pin cache) can rebuild a save's quests from the wrong Claw's row. Instead each slot belongs to one Claw permanently (`FIXED_QUEST_SLOTS` in `scripts/generate_mod_data.py` -> `quests_manifest.tsv`: Persiana 1-2, Birman 3-4, Maine 5). The rows are written once in `BP_Startup` and again in `BP_MapLoad::ReceiveBeginPlay` (still before `RecordLoad`), and never by `house0..2.txt`.
      - Consequence: Claw missions are offered by their slot's owner whoever is visiting, and only 5 of the 15 authored quests are live. Change the table to swap which ones.
      - The commandlet fails the build if a slot has no owner or two owners.
-     - Letters: `questDesc` is **not** body text. It is a `MailManLetters` row ID that `Ui_MailLetter` resolves to build the mission letter (sender, `p1_key`..`p3_key`, `voiceover`). So `quests_manifest.tsv` leaves the vanilla `questDesc = radient.claw.N` alone, and `startup.txt` rewrites the vanilla `radient.claw.N` row's `p2_key` to the slot owner's `rc.quest.{h}.{q}.body`, its `voiceover` to that Claw's `VO_<Name>_Q<q>`, and `voiceover_extra` to `None`. `sender`, `p1_key` and `p3_key` stay vanilla: only `claw.birman`, `claw.captaintama` and `claw.dukemicalico` exist as senders. The `Loc_En` keys (`rc.quest.{p,b,t}.title`, `rc.quest.{p,b,t}.1..5.body`) reach the game through `AddNewStrings` from `strings.txt`.
+     - Letters: `questDesc` is **not** body text. It is a `MailManLetters` row ID that `Ui_MailLetter` resolves to build the mission letter (sender, `p1_key`..`p3_key`, `voiceover`). So `quests_manifest.tsv` leaves the vanilla `questDesc = radient.claw.N` alone, and `startup.txt` rewrites the vanilla `radient.claw.N` row's `p2_key` to the slot owner's `rc.quest.{h}.{q}.body`, its `voiceover` to the slot's `VO_<Name>_Slot<N>`, and `voiceover_extra` to `None`. `sender`, `p1_key` and `p3_key` stay vanilla, so all five slot letters still have `sender = claw.birman` (seen in the game's `MailManLetters.json` dump), which probably sets the name and portrait at the top of the letter: only `claw.birman`, `claw.captaintama` and `claw.dukemicalico` exist as senders. The `Loc_En` keys (`rc.quest.{p,b,t}.title`, `rc.quest.{p,b,t}.1..5.body`) reach the game through `AddNewStrings` from `strings.txt`.
      - **`ADD_ROW` on `MailManLetters` does not work at runtime:** `AddDataTableRow` leaves no row behind, so a `questDesc` pointing at a mod-added letter ID (the old `rc.letter.{p,b,t}.q1..5`) opens nothing. Reuse vanilla rows instead.
 
 ---
 
-## 4. UI, Portrait Patching & Pausing Internals (`Whiskerwood-Mac.pak`)
+## 3. UI, Portrait Patching & Pausing Internals (`Whiskerwood-Mac.pak`)
 
 1. **Portraits Ignore `CommonIcons.portrait_claws` on Most Screens:**
    - `Details_FactionDock_New` (`PortraitImage`), `NavalCalendar_Entry` (`PortraitImg`), `DockedShipSpatialNotif`, and `RewardSelectionScreen` call `Common_UI_Functions::ShipToPortrait` / `FactionToPortrait`, which hardcode `Whiskerwood_Cats_Ginger_Final` / `Whiskerwood_Cats_Persian_Final` via `UImage::SetBrushFromTexture`.
    - `UNaviUi::FindDecendentsOfClasses` walks both `UPanelWidget` children and nested `UUserWidget::WidgetTree`.
 2. **Tick Group, Frequency & Pause Handling:**
    - `FTimerManager` timers (`K2_SetTimer`) **freeze** while the game is paused! `BP_MapLoad` must set `PrimaryActorTick.bCanEverTick = true`, `SetTickableWhenPaused(true)`, and `PrimaryActorTick.TickGroup = TG_PostUpdateWork`.
-   - Do **not** walk every `UUserWidget` in Blueprint on a regular cadence. See section 6 for how `BP_MapLoad` splits the portrait work so no single frame pays for the whole widget list.
+   - Do **not** walk every `UUserWidget` in Blueprint on a regular cadence. See section 5 for how `BP_MapLoad` splits the portrait work so no single frame pays for the whole widget list.
 3. **Per-Quest Portrait Pinning:**
    - Do **not** match `"Quest"` broadly in `PatchClawPortraits` (that matches parent containers `HudQuestTracker` and `Arcoview_QuestLog`, painting every quest with the same portrait).
    - Match individual leaf cards (`HudQuestEntry`, `MissionCard`, `QuestCondensed`, `MailLetter`, `EmergencyQuest`) and inspect their child `UTextBlock` text (`"Persiana"` -> `PinnedPortrait_0`, `"Birman"`/`"Admiralty"` -> `PinnedPortrait_1`, `"Maine"` -> `PinnedPortrait_2`) so concurrent quests from different Claws display their respective Claw's portrait simultaneously.
@@ -64,7 +55,7 @@ This document captures the technical findings, engine internals, and UE 5.8 C++ 
 
 ---
 
-## 5. Pre-Arrival Mail, Economy & Ship Livery Gotchas
+## 4. Pre-Arrival Mail, Economy & Ship Livery Gotchas
 
 - **Pre-arrival letter guard:** the commandlet only wires the `Array_Add` onto `AArcoSystems::m_pendingMailNotifs` if that property is Blueprint-visible and not `BlueprintReadOnly`; otherwise it logs a warning and skips the letter so the cook still succeeds. Check the build log for `Skipping m_pendingMailNotifs`.
 - **`FMailStyleNotif` Reflection:** Fields of `FMailStyleNotif` are **not** `CPF_BlueprintVisible` (`UK2Node_MakeStruct` exposes no input pins). Populate `PreArrivalNotif_0..2` on `BP_MapLoad`'s CDO in C++ using `FEnumProperty::GetUnderlyingProperty()->SetIntPropertyValue(..., 5)` (`EMailType::NOTIF = 5`) and `ImportText_Direct` for `Key`, `customTitle`, `customText`, and `customIconKey` (`portrait_claws`).
@@ -76,7 +67,7 @@ This document captures the technical findings, engine internals, and UE 5.8 C++ 
 
 ---
 
-## 6. Performance (v1.2.0)
+## 5. Performance (v1.2.0)
 
 Players reported much lower FPS with the mod. Nearly all of it came from `BP_MapLoad`'s portrait pass. Everything below is an estimate from reading the generated graph: none of it has been profiled in game yet.
 
@@ -102,5 +93,5 @@ Players reported much lower FPS with the mod. Nearly all of it came from `BP_Map
 - **Escort lag on the dock screen (2026-12-06):** a Claw arriving with 6 or 7 escorts made clicking the dock lag; visits without escorts were fine. Two things scaled with ship count. (1) `NavalCalendar`, `NavalCalendarDay` and `NavalCalendar_Entry` were portrait targets as well as `Details_FactionDock_New`, whose scan already covers the whole calendar, so each entry's images were walked up to four times every pass. Only `Details_FactionDock_New` is matched now. (2) The game rebuilds the dock screen while it is open and old copies (top-level, parent `None`) live until garbage collection: the log had four at once. The pass now skips any target that is not visible, and a dock screen that is not `IsInViewport`. If the dock portrait ever stops changing, the viewport test is the first suspect: world-space widgets such as `DockedShipSpatialNotif` are deliberately exempt.
 - **Slot voiceovers:** each live fixed quest slot has its own recording, `Audio/VO_<Name>_Slot<N>.wav` (Persiana 1 and 2, Birman 3 and 4, Tama 5), which reads that slot's `rc.quest.{h}.{q}.body` word for word (since 2026-12-06 a short in-character letter of two or three sentences, goal and count kept explicit; the body is shown only on the letter, not on quest cards); `radient.claw.N|voiceover` points at it. The older `VO_<Name>_Q1..5` lines are generic and match none of the live goals. Recorded with the Claws' custom Gemini TTS voices and styles listed in `VOICE_IDS.md` (24 kHz mono, loudness matched to each Claw's Mission file). If a slot's body text changes, re-record its line, and add any new file to `AudioNames` in the commandlet or it will not be imported.
 - **Timers freeze while a letter is open:** opening a letter pauses the game, so anything driven by `OnTimerTick` (`K2_SetTimer`) does not run then. `DiagDumpTargets` is also called from `PatchClawPortraits` (tick-driven) for that reason.
-- **Diagnostic build (temporary):** `DiagDumpTargets` runs from `OnTimerTick` while portraits are On and logs each newly visible `TargetWidgets` entry once (at most 60 per session): `[RoyalClaws] Diag: widget=... class=... owner=... parent=...`, then every descendant text block (`Diag:   text <name> = <text>`) and image (`Diag:   img <name> visible=... res=<brush resource path> resClass=...`). It exists to find what identifies the quest behind a Messages-list entry and what draws the large header portrait on quest letters. Remove it with the real fix.
+- **Diagnostic build (temporary):** `DiagDumpTargets` logs each newly visible mission letter in `TargetWidgets` (name contains `MailLetter` or `Mission`) once, at most 12 per session: `[RoyalClaws] Diag: widget=... class=... owner=... parent=...`, then every descendant text block (`Diag:   text <name> = <text>`) and image (`Diag:   img <name> visible=... res=<brush resource path> resClass=...`). It is there to find what draws the large header portrait on Claw letters. The first version logged every target and the calendar entries used up its cap before a letter opened. Remove it with the letter fix.
 - **Still open:** overriding `Common_UI_Functions` so the vanilla portrait lookup returns the Claw directly would remove the widget scan altogether.
