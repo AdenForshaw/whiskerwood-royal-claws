@@ -128,8 +128,13 @@ The full list is in `MODDING_LEARNINGS.md`. The ones that shape the design:
 
 1. Cook, install and test the build.
 2. Update `CHANGELOG.md`, the version in `Dist/RoyalClaws/RoyalClaws.uplugin` and the commandlet's success line, and the `changenote` in `Dist/RoyalClaws.vdf`.
-3. Check `Dist/RoyalClaws.vdf`: `publishedfileid` must be `3850353765` so the upload updates the existing item instead of creating a new one; `contentfolder` points at `Dist/RoyalClaws` (pak, uplugin and data files); `previewfile` is the Workshop preview image.
-4. Upload with steamcmd, signed in as the account that owns the item:
+3. Check `Dist/RoyalClaws.vdf`:
+   - `publishedfileid` must be `3850353765` so the upload updates the existing item instead of creating a new one.
+   - `contentfolder` points at `Dist/RoyalClaws` (pak, uplugin and data files). Make sure the pak there is the build you tested.
+   - `previewfile` is the Workshop preview image.
+   - `title` and `description` replace what is on the Workshop page, so copy any edits made on the page back into the file first.
+   - There is no `visibility` line on purpose, so an update keeps the item's current visibility (0 public, 1 friends only, 2 private, 3 unlisted).
+4. Upload with steamcmd, signed in as the account that owns the item. Steam Guard asks you to confirm the login in the Steam Mobile app:
 
 ```bash
 steamcmd +login <steam-account> +workshop_build_item "$PWD/Dist/RoyalClaws.vdf" +quit
