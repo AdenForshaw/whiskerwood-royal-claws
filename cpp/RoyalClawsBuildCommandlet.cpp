@@ -1615,9 +1615,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bIsQuestCardWidget"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bMatchedQuestOwner"), BoolType, TEXT("false"));
 		// Images the last full portrait scan patched (or found already patched), re-asserted every frame by ReassertClawPortraits.
-		FEdGraphPinType ImageArrType(UEdGraphSchema_K2::PC_Object, NAME_None, UImage::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType());
+		// Soft (non-owning) references: a strong UPROPERTY array of widgets keeps orphaned widgets (and, through their
+		// Outer chain, whole screens) alive, so the next GetAllWidgetsOfClass finds them again and GC never frees them.
+		FEdGraphPinType SoftObjArrType(UEdGraphSchema_K2::PC_SoftObject, NAME_None, UObject::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType());
 		FEdGraphPinType TexArrType(UEdGraphSchema_K2::PC_Object, NAME_None, UTexture2D::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType());
-		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PatchedImages"), ImageArrType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PatchedImages"), SoftObjArrType);
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PatchedImageTex"), TexArrType);
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("ReassertIdx"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PortraitMergeSink"), IntType, TEXT("0"));
@@ -1669,6 +1671,23 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LoopIdxB"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LoopIdxC"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bIslandProbeFound"), BoolType, TEXT("false"));
+		// Portrait widget discovery (see DiscoverPortraitWidgets / CheckPortraitWidgetChange):
+		// TargetWidgets = widgets whose name matched the portrait filter on the last full discovery pass.
+		// PendingTargets = the pass in progress. TempWidgets holds the GetAllWidgetsOfClass snapshot being scanned.
+		// Both are soft references (see SoftObjArrType). TempWidgets is strong, so it is emptied as soon as a pass ends.
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TargetWidgets"), SoftObjArrType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PendingTargets"), SoftObjArrType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bDiscoveryActive"), BoolType, TEXT("false"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("ScanIdx"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("ScanShardEnd"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LastWidgetCount"), IntType, TEXT("-1"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("DiscoveryFallbackCount"), IntType, TEXT("0"));
+		// Per-widget classification, written once per widget so the name filter's pure nodes run once.
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("CurWidgetName"), StrType, TEXT(""));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bWantWidget"), BoolType, TEXT("false"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bIsAnyTaxWidget"), BoolType, TEXT("false"));
+		// OnTimerTick looks AArcoSystems up once and re-fetches only when the cached ref goes invalid.
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("CachedArcoSystems"), ActorObjType);
 
 		auto MakeVarGet = [&](const FName& VarName) -> UEdGraphPin* {
 			UK2Node_VariableGet* N = NewObject<UK2Node_VariableGet>(Graph);
@@ -1792,6 +1811,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UK2Node_CustomEvent* DockMedallionEvt = MakeCustomEvt(TEXT("UpdateDockMedallion"));
 		UK2Node_CustomEvent* PatchPortraitsEvt = MakeCustomEvt(TEXT("PatchClawPortraits"));
 		UK2Node_CustomEvent* ReassertPortraitsEvt = MakeCustomEvt(TEXT("ReassertClawPortraits"));
+		UK2Node_CustomEvent* DiscoverWidgetsEvt = MakeCustomEvt(TEXT("DiscoverPortraitWidgets"));
+		UK2Node_CustomEvent* CheckWidgetChangeEvt = MakeCustomEvt(TEXT("CheckPortraitWidgetChange"));
 		UK2Node_CustomEvent* DispatchEvt = MakeCustomEvt(TEXT("DispatchActiveHouse"));
 		UK2Node_CustomEvent* SaveLoadedEvt = MakeCustomEvt(TEXT("OnSaveLoaded"));
 		UK2Node_CustomEvent* TimerEvt = MakeCustomEvt(TEXT("OnTimerTick"));
@@ -2366,7 +2387,92 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			EmitCallSelfEvt(MExec, TEXT("PatchClawPortraits"));
 		}
 
+		// Soft reference helpers for TargetWidgets / PendingTargets / PatchedImages (see SoftObjArrType).
+		auto MakeToSoft = [&](UEdGraphPin* ObjPin) -> UEdGraphPin* {
+			UK2Node_CallFunction* C = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_ObjectToSoftObjectReference")));
+			check(Schema->TryCreateConnection(ObjPin, FindPinCI(C, TEXT("Object"), EGPD_Input)));
+			return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
+		};
+		// Resolves SoftPin and casts it to Cls. Exec continues on success; OutFailExec fires when the object is gone
+		// (garbage-collected) or of another class. Returns the typed object pin of the cast.
+		auto EmitResolveSoft = [&](UEdGraphPin*& Exec, UEdGraphPin* SoftPin, UClass* Cls, UEdGraphPin*& OutFailExec) -> UEdGraphPin* {
+			UK2Node_CallFunction* ToObj = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_SoftObjectReferenceToObject")));
+			check(Schema->TryCreateConnection(SoftPin, FindPinCI(ToObj, TEXT("SoftObject"), EGPD_Input)));
+			UK2Node_DynamicCast* CastObj = NewObject<UK2Node_DynamicCast>(Graph);
+			CastObj->TargetType = Cls;
+			Graph->AddNode(CastObj, false, false);
+			CastObj->CreateNewGuid();
+			CastObj->PostPlacedNewNode();
+			CastObj->SetPurity(false);
+			CastObj->AllocateDefaultPins();
+			check(Schema->TryCreateConnection(FindPinCI(ToObj, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CastObj, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input)));
+			Exec->MakeLinkTo(FindPinCI(CastObj, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+			OutFailExec = FindPinCI(CastObj, UEdGraphSchema_K2::PN_CastFailed.ToString(), EGPD_Output);
+			Exec = FindPinCI(CastObj, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
+			UEdGraphPin* ObjOut = nullptr;
+			for (UEdGraphPin* P : CastObj->Pins)
+			{
+				if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { ObjOut = P; break; }
+			}
+			check(ObjOut);
+			return ObjOut;
+		};
+
+		// Portrait widget name filter, shared by DiscoverPortraitWidgets and PatchClawPortraits.
+		// Blueprint re-runs pure nodes for every impure node that consumes them, so the old inline filter ran
+		// GetObjectName ~4x and Contains ~24x per widget. Here GetObjectName is stored once in CurWidgetName and
+		// each flag is written by one VariableSet, so every Contains runs exactly once per widget.
+		// Sets CurWidgetName, bIsAnyTaxWidget, bIsQuestCardWidget and bWantWidget.
+		auto EmitClassifyWidget = [&](UEdGraphPin*& Exec, UEdGraphPin* WPin) {
+			UK2Node_CallFunction* WObjName = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetObjectName")));
+			Schema->TryCreateConnection(WPin, FindPinCI(WObjName, TEXT("Object"), EGPD_Input));
+			UK2Node_VariableSet* SaveName = MakeVarSet(TEXT("CurWidgetName"));
+			Schema->TryCreateConnection(FindPinCI(WObjName, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveName, TEXT("CurWidgetName"), EGPD_Input));
+			LinkExec(Exec, SaveName);
+
+			auto HasSub = [&](const TCHAR* Sub) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Contains")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("CurWidgetName")), FindPinCI(C, TEXT("SearchIn"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("Substring"), EGPD_Input), Sub);
+				return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
+			};
+			auto OrPins = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+				UK2Node_CallFunction* O = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanOR")));
+				Schema->TryCreateConnection(A, FindPinCI(O, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(B, FindPinCI(O, TEXT("B"), EGPD_Input));
+				return FindPinCI(O, TEXT("ReturnValue"), EGPD_Output);
+			};
+
+			UK2Node_VariableSet* SaveTax = MakeVarSet(TEXT("bIsAnyTaxWidget"));
+			Schema->TryCreateConnection(OrPins(HasSub(TEXT("Arcoview_TaxOffice")), HasSub(TEXT("Arcoview_TaxReport"))),
+				FindPinCI(SaveTax, TEXT("bIsAnyTaxWidget"), EGPD_Input));
+			LinkExec(Exec, SaveTax);
+
+			UEdGraphPin* QC = OrPins(HasSub(TEXT("HudQuestEntry")), HasSub(TEXT("MissionCard")));
+			QC = OrPins(QC, HasSub(TEXT("QuestCondensed")));
+			QC = OrPins(QC, HasSub(TEXT("MailLetter")));
+			QC = OrPins(QC, HasSub(TEXT("EmergencyQuest")));
+			UK2Node_VariableSet* SaveQC = MakeVarSet(TEXT("bIsQuestCardWidget"));
+			Schema->TryCreateConnection(QC, FindPinCI(SaveQC, TEXT("bIsQuestCardWidget"), EGPD_Input));
+			LinkExec(Exec, SaveQC);
+
+			// Same set as v1.1: "DockedShipSpatialNotif" is matched by "Notif", so it needs no Contains of its own.
+			UEdGraphPin* Want = OrPins(HasSub(TEXT("RewardSelectionScreen")), HasSub(TEXT("Notif")));
+			Want = OrPins(Want, MakeVarGet(TEXT("bIsAnyTaxWidget")));
+			Want = OrPins(Want, HasSub(TEXT("TaxBreakdown")));
+			Want = OrPins(Want, HasSub(TEXT("BP_DockedBoatUI_TaxShip")));
+			Want = OrPins(Want, MakeVarGet(TEXT("bIsQuestCardWidget")));
+			Want = OrPins(Want, HasSub(TEXT("Details_FactionDock_New")));
+			Want = OrPins(Want, HasSub(TEXT("NavalCalendar")));
+			// BP_PlayHud's TaxQuestTracker (HUD tax-visitor tracker): active Claw portrait, as in v1.0.
+			Want = OrPins(Want, HasSub(TEXT("TaxQuestTracker")));
+			UK2Node_VariableSet* SaveWant = MakeVarSet(TEXT("bWantWidget"));
+			Schema->TryCreateConnection(Want, FindPinCI(SaveWant, TEXT("bWantWidget"), EGPD_Input));
+			LinkExec(Exec, SaveWant);
+		};
+
 		// --- Wire PatchClawPortraits: replaces any Whiskerwood_Cats_* (or stale T_Portrait_*) UImage in live UI (Dock Medallion, Payment Screen, Gift Supplies, etc.) ---
+		// Walks TargetWidgets only (the few dozen widgets the last DiscoverPortraitWidgets pass matched), not every UUserWidget.
 		{
 			UEdGraphPin* PExec = FindPinCI(PatchPortraitsEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 			UEdGraphPin* SelfPin = FindPinCI(MakeSelf(Graph), UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Output);
@@ -2495,16 +2601,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			check(Schema->TryCreateConnection(MakeVarGet(TEXT("PatchedImageTex")), FindPinCI(ClrPatchedTex, TEXT("TargetArray"), EGPD_Input)));
 			LinkExec(PExec, ClrPatchedTex);
 
-			// 3. GetAllWidgetsOfClass(UUserWidget, TopLevelOnly=false)
-			UK2Node_CallFunction* GetAllW = MakeCall(Graph, UWidgetBlueprintLibrary::StaticClass()->FindFunctionByName(TEXT("GetAllWidgetsOfClass")));
-			Schema->TryCreateConnection(SelfPin, FindPinCI(GetAllW, TEXT("WorldContextObject"), EGPD_Input));
-			FindPinCI(GetAllW, TEXT("WidgetClass"), EGPD_Input)->DefaultObject = UUserWidget::StaticClass();
-			Schema->TrySetDefaultValue(*FindPinCI(GetAllW, TEXT("TopLevelOnly"), EGPD_Input), TEXT("false"));
-			LinkExec(PExec, GetAllW);
-
-			UK2Node_VariableSet* SaveWArr = MakeVarSet(TEXT("TempWidgets"));
-			Schema->TryCreateConnection(FindPinCI(GetAllW, TEXT("FoundWidgets"), EGPD_Output), FindPinCI(SaveWArr, TEXT("TempWidgets"), EGPD_Input));
-			LinkExec(PExec, SaveWArr);
+			// 3. The widget list comes from TargetWidgets (filled by DiscoverPortraitWidgets), not a fresh
+			//    GetAllWidgetsOfClass(UUserWidget, TopLevelOnly=false) walk of 15,000+ widgets.
+			(void)SelfPin;
 
 			UK2Node_VariableSet* ResetRew = MakeVarSet(TEXT("bRewardScreenOpen"));
 			Schema->TrySetDefaultValue(*FindPinCI(ResetRew, TEXT("bRewardScreenOpen"), EGPD_Input), TEXT("false"));
@@ -2519,11 +2618,16 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			FProperty* BrushProp = UImage::StaticClass()->FindPropertyByName(TEXT("Brush"));
 			check(BrushProp);
 
-			EmitForEachVarArray(PExec, TEXT("TempWidgets"), TEXT("TempPortraitIdxA"), [&](UEdGraphPin*& WExec, UEdGraphPin* WPin) {
-				UK2Node_CallFunction* WObjName = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetObjectName")));
-				Schema->TryCreateConnection(WPin, FindPinCI(WObjName, TEXT("Object"), EGPD_Input));
+			EmitForEachVarArray(PExec, TEXT("TargetWidgets"), TEXT("TempPortraitIdxA"), [&](UEdGraphPin*& WExec, UEdGraphPin* WPin) {
+				// TargetWidgets holds soft references: a widget garbage-collected since discovery resolves to null and is skipped.
+				// From here on WPin is the resolved UUserWidget (the cast's output), not the soft array element.
+				UEdGraphPin* WInvalidExec = nullptr;
+				WPin = EmitResolveSoft(WExec, WPin, UUserWidget::StaticClass(), WInvalidExec);
+
+				EmitClassifyWidget(WExec, WPin);
+
 				UK2Node_CallFunction* IsRew = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Contains")));
-				Schema->TryCreateConnection(FindPinCI(WObjName, TEXT("ReturnValue"), EGPD_Output), FindPinCI(IsRew, TEXT("SearchIn"), EGPD_Input));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("CurWidgetName")), FindPinCI(IsRew, TEXT("SearchIn"), EGPD_Input));
 				Schema->TrySetDefaultValue(*FindPinCI(IsRew, TEXT("Substring"), EGPD_Input), TEXT("RewardSelectionScreen"));
 				UK2Node_IfThenElse* RewBr = MakeBranch();
 				Schema->TryCreateConnection(FindPinCI(IsRew, TEXT("ReturnValue"), EGPD_Output), RewBr->GetConditionPin());
@@ -2548,44 +2652,18 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				NotRewExec->MakeLinkTo(MergeRewIn);
 				WExec = FindPinCI(MergeRew, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 
-				// Filter WPin by name BEFORE FindDecendentsOfClasses so we skip 15,000+ unrelated widgets!
-				auto MakeContainsW = [&](const FString& Sub) -> UEdGraphPin* {
-					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Contains")));
-					Schema->TryCreateConnection(FindPinCI(WObjName, TEXT("ReturnValue"), EGPD_Output), FindPinCI(C, TEXT("SearchIn"), EGPD_Input));
-					Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("Substring"), EGPD_Input), Sub);
-					return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
-				};
 				auto MakeOrW = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
 					UK2Node_CallFunction* O = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanOR")));
 					Schema->TryCreateConnection(A, FindPinCI(O, TEXT("A"), EGPD_Input));
 					Schema->TryCreateConnection(B, FindPinCI(O, TEXT("B"), EGPD_Input));
 					return FindPinCI(O, TEXT("ReturnValue"), EGPD_Output);
 				};
-				UEdGraphPin* WantW = MakeContainsW(TEXT("RewardSelectionScreen"));
-				UEdGraphPin* IsTaxOffW = MakeContainsW(TEXT("Arcoview_TaxOffice"));
-				UEdGraphPin* IsTaxRepW = MakeContainsW(TEXT("Arcoview_TaxReport"));
-				UEdGraphPin* IsAnyTaxW = MakeOrW(IsTaxOffW, IsTaxRepW);
-				UEdGraphPin* IsQuestCardW = MakeOrW(MakeContainsW(TEXT("HudQuestEntry")), MakeContainsW(TEXT("MissionCard")));
-				IsQuestCardW = MakeOrW(IsQuestCardW, MakeContainsW(TEXT("QuestCondensed")));
-				IsQuestCardW = MakeOrW(IsQuestCardW, MakeContainsW(TEXT("MailLetter")));
-				IsQuestCardW = MakeOrW(IsQuestCardW, MakeContainsW(TEXT("EmergencyQuest")));
-
-				WantW = MakeOrW(WantW, MakeContainsW(TEXT("DockedShipSpatialNotif")));
-				WantW = MakeOrW(WantW, IsAnyTaxW);
-				WantW = MakeOrW(WantW, MakeContainsW(TEXT("TaxBreakdown")));
-				WantW = MakeOrW(WantW, MakeContainsW(TEXT("BP_DockedBoatUI_TaxShip")));
-				WantW = MakeOrW(WantW, IsQuestCardW);
-				WantW = MakeOrW(WantW, MakeContainsW(TEXT("Notif")));
-				WantW = MakeOrW(WantW, MakeContainsW(TEXT("Details_FactionDock_New")));
-				WantW = MakeOrW(WantW, MakeContainsW(TEXT("NavalCalendar")));
-				// BP_PlayHud's TaxQuestTracker (HUD tax-visitor tracker): active Claw portrait, as in v1.0.
-				WantW = MakeOrW(WantW, MakeContainsW(TEXT("TaxQuestTracker")));
 
 				// If WPin is a visible Arcoview_TaxOffice/TaxReport, mark bTaxViewOpen = true
 				UK2Node_CallFunction* IsWVis = MakeCall(Graph, UWidget::StaticClass()->FindFunctionByName(TEXT("IsVisible")));
 				Schema->TryCreateConnection(WPin, FindPinCI(IsWVis, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
 				UK2Node_CallFunction* IsTaxOpenNow = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
-				Schema->TryCreateConnection(IsAnyTaxW, FindPinCI(IsTaxOpenNow, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bIsAnyTaxWidget")), FindPinCI(IsTaxOpenNow, TEXT("A"), EGPD_Input));
 				Schema->TryCreateConnection(FindPinCI(IsWVis, TEXT("ReturnValue"), EGPD_Output), FindPinCI(IsTaxOpenNow, TEXT("B"), EGPD_Input));
 				UK2Node_IfThenElse* TaxVisBr = MakeBranch();
 				Schema->TryCreateConnection(FindPinCI(IsTaxOpenNow, TEXT("ReturnValue"), EGPD_Output), TaxVisBr->GetConditionPin());
@@ -2601,15 +2679,13 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				TaxVisBr->GetElsePin()->MakeLinkTo(MergeTaxVIn);
 				WExec = FindPinCI(MergeTaxV, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 
+				// Every TargetWidgets entry matched at discovery; the check stays so a renamed widget is dropped.
 				UK2Node_IfThenElse* WantWBr = MakeBranch();
-				Schema->TryCreateConnection(WantW, WantWBr->GetConditionPin());
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bWantWidget")), WantWBr->GetConditionPin());
 				WExec->MakeLinkTo(WantWBr->GetExecPin());
 				UEdGraphPin* ScanWExec = WantWBr->GetThenPin();
 
-				UK2Node_VariableSet* SaveIsQC = MakeVarSet(TEXT("bIsQuestCardWidget"));
-				Schema->TryCreateConnection(IsQuestCardW, FindPinCI(SaveIsQC, TEXT("bIsQuestCardWidget"), EGPD_Input));
-				LinkExec(ScanWExec, SaveIsQC);
-
+				// bIsQuestCardWidget was written by EmitClassifyWidget above.
 				UK2Node_VariableSet* ResetMatchQO = MakeVarSet(TEXT("bMatchedQuestOwner"));
 				Schema->TrySetDefaultValue(*FindPinCI(ResetMatchQO, TEXT("bMatchedQuestOwner"), EGPD_Input), TEXT("false"));
 				LinkExec(ScanWExec, ResetMatchQO);
@@ -2838,7 +2914,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UEdGraphPin* RecExec = RecBr->GetThenPin();
 					UK2Node_CallArrayFunction* AddPatchedImg = MakeArrayFn(TEXT("Array_Add"));
 					check(Schema->TryCreateConnection(MakeVarGet(TEXT("PatchedImages")), FindPinCI(AddPatchedImg, TEXT("TargetArray"), EGPD_Input)));
-					check(Schema->TryCreateConnection(ImgPin, FindPinCI(AddPatchedImg, TEXT("NewItem"), EGPD_Input)));
+					check(Schema->TryCreateConnection(MakeToSoft(ImgPin), FindPinCI(AddPatchedImg, TEXT("NewItem"), EGPD_Input)));
 					LinkExec(RecExec, AddPatchedImg);
 					UK2Node_CallArrayFunction* AddPatchedTex = MakeArrayFn(TEXT("Array_Add"));
 					check(Schema->TryCreateConnection(MakeVarGet(TEXT("PatchedImageTex")), FindPinCI(AddPatchedTex, TEXT("TargetArray"), EGPD_Input)));
@@ -2859,6 +2935,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				UEdGraphPin* MergeWantWIn = FindPinCI(MergeWantW, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
 				WantWBr->GetElsePin()->MakeLinkTo(MergeWantWIn);
 				ScanWExec->MakeLinkTo(MergeWantWIn);
+				WInvalidExec->MakeLinkTo(MergeWantWIn);
 				WExec = FindPinCI(MergeWantW, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 			});
 
@@ -2866,10 +2943,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		}
 
 		// --- Wire ReceiveTick (TG_PostUpdateWork, also while paused) ---
-		// The full PatchClawPortraits scan walks every UUserWidget (15,000+) in Blueprint, so it only runs every
-		// PortraitFullScanFrames frames. Every other frame, ReassertClawPortraits re-applies the textures the last
-		// scan set on the handful of images it found, which keeps vanilla per-frame overwrites from showing.
-		// Newly opened widgets get their portrait within PortraitFullScanFrames frames.
+		// Portrait work is split so no frame walks the whole widget list in Blueprint:
+		//  - every frame while bDiscoveryActive: DiscoverPortraitWidgets classifies up to PortraitDiscoveryShard
+		//    widgets of the GetAllWidgetsOfClass snapshot and collects name matches into PendingTargets;
+		//  - every PortraitFullScanFrames frames: PatchClawPortraits walks only TargetWidgets (a few dozen), then
+		//    CheckPortraitWidgetChange starts a new discovery pass if the UUserWidget count changed, or after
+		//    PortraitDiscoveryFallbackChecks quiet checks (~2 s at 60 fps) so swapped-in widgets are still found;
+		//  - every other frame: ReassertClawPortraits re-applies the textures the last pass set on PatchedImages,
+		//    which keeps vanilla per-frame overwrites (AArcoSystems::Tick) from showing.
 		{
 			constexpr int32 PortraitFullScanFrames = 10;
 			UEdGraphPin* RTExec = FindPinCI(TickEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
@@ -2882,6 +2963,19 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UK2Node_VariableSet* SaveTC = MakeVarSet(TEXT("PortraitTickCount"));
 			Schema->TryCreateConnection(FindPinCI(ModTC, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveTC, TEXT("PortraitTickCount"), EGPD_Input));
 			LinkExec(RTExec, SaveTC);
+
+			// Discovery shard (only while a pass is running).
+			UK2Node_IfThenElse* DiscBr = MakeBranch();
+			Schema->TryCreateConnection(MakeVarGet(TEXT("bDiscoveryActive")), DiscBr->GetConditionPin());
+			RTExec->MakeLinkTo(DiscBr->GetExecPin());
+			UEdGraphPin* DiscExec = DiscBr->GetThenPin();
+			EmitCallSelfEvt(DiscExec, TEXT("DiscoverPortraitWidgets"));
+			UK2Node_VariableSet* MergeDisc = MakeMergeSink();
+			UEdGraphPin* MergeDiscIn = FindPinCI(MergeDisc, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+			DiscExec->MakeLinkTo(MergeDiscIn);
+			DiscBr->GetElsePin()->MakeLinkTo(MergeDiscIn);
+			RTExec = FindPinCI(MergeDisc, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+
 			UK2Node_CallFunction* IsZeroTC = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
 			Schema->TryCreateConnection(MakeVarGet(TEXT("PortraitTickCount")), FindPinCI(IsZeroTC, TEXT("A"), EGPD_Input));
 			Schema->TrySetDefaultValue(*FindPinCI(IsZeroTC, TEXT("B"), EGPD_Input), TEXT("0"));
@@ -2890,8 +2984,163 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			RTExec->MakeLinkTo(TickPatchBr->GetExecPin());
 			UEdGraphPin* FullScanExec = TickPatchBr->GetThenPin();
 			EmitCallSelfEvt(FullScanExec, TEXT("PatchClawPortraits"));
+			EmitCallSelfEvt(FullScanExec, TEXT("CheckPortraitWidgetChange"));
 			UEdGraphPin* ReassertExec = TickPatchBr->GetElsePin();
 			EmitCallSelfEvt(ReassertExec, TEXT("ReassertClawPortraits"));
+		}
+
+		// --- Wire CheckPortraitWidgetChange: start a discovery pass when the UUserWidget population changed ---
+		// GetAllWidgetsOfClass itself is native and cheap; only the per-widget Blueprint loop was expensive.
+		{
+			constexpr int32 PortraitDiscoveryFallbackChecks = 12;
+			UEdGraphPin* CExec = FindPinCI(CheckWidgetChangeEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UEdGraphPin* SelfPin = FindPinCI(MakeSelf(Graph), UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Output);
+
+			// A pass already running owns TempWidgets: leave it alone.
+			UK2Node_IfThenElse* BusyBr = MakeBranch();
+			Schema->TryCreateConnection(MakeVarGet(TEXT("bDiscoveryActive")), BusyBr->GetConditionPin());
+			CExec->MakeLinkTo(BusyBr->GetExecPin());
+			CExec = BusyBr->GetElsePin();
+
+			UK2Node_CallFunction* GetAllW = MakeCall(Graph, UWidgetBlueprintLibrary::StaticClass()->FindFunctionByName(TEXT("GetAllWidgetsOfClass")));
+			Schema->TryCreateConnection(SelfPin, FindPinCI(GetAllW, TEXT("WorldContextObject"), EGPD_Input));
+			FindPinCI(GetAllW, TEXT("WidgetClass"), EGPD_Input)->DefaultObject = UUserWidget::StaticClass();
+			Schema->TrySetDefaultValue(*FindPinCI(GetAllW, TEXT("TopLevelOnly"), EGPD_Input), TEXT("false"));
+			LinkExec(CExec, GetAllW);
+
+			UK2Node_VariableSet* SaveWArr = MakeVarSet(TEXT("TempWidgets"));
+			Schema->TryCreateConnection(FindPinCI(GetAllW, TEXT("FoundWidgets"), EGPD_Output), FindPinCI(SaveWArr, TEXT("TempWidgets"), EGPD_Input));
+			LinkExec(CExec, SaveWArr);
+
+			UK2Node_CallArrayFunction* LenW = MakeArrayFn(TEXT("Array_Length"));
+			check(Schema->TryCreateConnection(MakeVarGet(TEXT("TempWidgets")), FindPinCI(LenW, TEXT("TargetArray"), EGPD_Input)));
+			UEdGraphPin* LenWPin = FindPinCI(LenW, TEXT("ReturnValue"), EGPD_Output);
+
+			UK2Node_CallFunction* CountChanged = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_IntInt")));
+			Schema->TryCreateConnection(LenWPin, FindPinCI(CountChanged, TEXT("A"), EGPD_Input));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("LastWidgetCount")), FindPinCI(CountChanged, TEXT("B"), EGPD_Input));
+			UK2Node_CallFunction* FallbackDue = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("GreaterEqual_IntInt")));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("DiscoveryFallbackCount")), FindPinCI(FallbackDue, TEXT("A"), EGPD_Input));
+			Schema->TrySetDefaultValue(*FindPinCI(FallbackDue, TEXT("B"), EGPD_Input), FString::FromInt(PortraitDiscoveryFallbackChecks - 1));
+			UK2Node_CallFunction* StartDisc = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanOR")));
+			Schema->TryCreateConnection(FindPinCI(CountChanged, TEXT("ReturnValue"), EGPD_Output), FindPinCI(StartDisc, TEXT("A"), EGPD_Input));
+			Schema->TryCreateConnection(FindPinCI(FallbackDue, TEXT("ReturnValue"), EGPD_Output), FindPinCI(StartDisc, TEXT("B"), EGPD_Input));
+
+			UK2Node_IfThenElse* StartBr = MakeBranch();
+			Schema->TryCreateConnection(FindPinCI(StartDisc, TEXT("ReturnValue"), EGPD_Output), StartBr->GetConditionPin());
+			CExec->MakeLinkTo(StartBr->GetExecPin());
+
+			UEdGraphPin* GoExec = StartBr->GetThenPin();
+			UK2Node_VariableSet* SaveCount = MakeVarSet(TEXT("LastWidgetCount"));
+			Schema->TryCreateConnection(LenWPin, FindPinCI(SaveCount, TEXT("LastWidgetCount"), EGPD_Input));
+			LinkExec(GoExec, SaveCount);
+			UK2Node_VariableSet* ResetFallback = MakeVarSet(TEXT("DiscoveryFallbackCount"));
+			Schema->TrySetDefaultValue(*FindPinCI(ResetFallback, TEXT("DiscoveryFallbackCount"), EGPD_Input), TEXT("0"));
+			LinkExec(GoExec, ResetFallback);
+			UK2Node_VariableSet* ResetScan = MakeVarSet(TEXT("ScanIdx"));
+			Schema->TrySetDefaultValue(*FindPinCI(ResetScan, TEXT("ScanIdx"), EGPD_Input), TEXT("0"));
+			LinkExec(GoExec, ResetScan);
+			UK2Node_CallArrayFunction* ClrPending = MakeArrayFn(TEXT("Array_Clear"));
+			check(Schema->TryCreateConnection(MakeVarGet(TEXT("PendingTargets")), FindPinCI(ClrPending, TEXT("TargetArray"), EGPD_Input)));
+			LinkExec(GoExec, ClrPending);
+			UK2Node_VariableSet* SetActive = MakeVarSet(TEXT("bDiscoveryActive"));
+			Schema->TrySetDefaultValue(*FindPinCI(SetActive, TEXT("bDiscoveryActive"), EGPD_Input), TEXT("true"));
+			LinkExec(GoExec, SetActive);
+
+			// Nothing changed: count towards the fallback and drop the snapshot's widget references.
+			UEdGraphPin* IdleExec = StartBr->GetElsePin();
+			UK2Node_CallFunction* AddFb = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Add_IntInt")));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("DiscoveryFallbackCount")), FindPinCI(AddFb, TEXT("A"), EGPD_Input));
+			Schema->TrySetDefaultValue(*FindPinCI(AddFb, TEXT("B"), EGPD_Input), TEXT("1"));
+			UK2Node_VariableSet* SaveFb = MakeVarSet(TEXT("DiscoveryFallbackCount"));
+			Schema->TryCreateConnection(FindPinCI(AddFb, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveFb, TEXT("DiscoveryFallbackCount"), EGPD_Input));
+			LinkExec(IdleExec, SaveFb);
+			UK2Node_CallArrayFunction* ClrSnap = MakeArrayFn(TEXT("Array_Clear"));
+			check(Schema->TryCreateConnection(MakeVarGet(TEXT("TempWidgets")), FindPinCI(ClrSnap, TEXT("TargetArray"), EGPD_Input)));
+			LinkExec(IdleExec, ClrSnap);
+		}
+
+		// --- Wire DiscoverPortraitWidgets: classify the next PortraitDiscoveryShard widgets of TempWidgets ---
+		// ScanIdx persists across frames; when it reaches the end, PendingTargets becomes TargetWidgets and
+		// PatchClawPortraits runs straight away so newly found widgets are patched this frame.
+		{
+			constexpr int32 PortraitDiscoveryShard = 2000;
+			UEdGraphPin* DExec = FindPinCI(DiscoverWidgetsEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+
+			UK2Node_CallArrayFunction* LenA = MakeArrayFn(TEXT("Array_Length"));
+			check(Schema->TryCreateConnection(MakeVarGet(TEXT("TempWidgets")), FindPinCI(LenA, TEXT("TargetArray"), EGPD_Input)));
+			UK2Node_CallFunction* AddShard = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Add_IntInt")));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("ScanIdx")), FindPinCI(AddShard, TEXT("A"), EGPD_Input));
+			Schema->TrySetDefaultValue(*FindPinCI(AddShard, TEXT("B"), EGPD_Input), FString::FromInt(PortraitDiscoveryShard));
+			UK2Node_CallFunction* MinEnd = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Min")));
+			Schema->TryCreateConnection(FindPinCI(AddShard, TEXT("ReturnValue"), EGPD_Output), FindPinCI(MinEnd, TEXT("A"), EGPD_Input));
+			Schema->TryCreateConnection(FindPinCI(LenA, TEXT("ReturnValue"), EGPD_Output), FindPinCI(MinEnd, TEXT("B"), EGPD_Input));
+			UK2Node_VariableSet* SaveEnd = MakeVarSet(TEXT("ScanShardEnd"));
+			Schema->TryCreateConnection(FindPinCI(MinEnd, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveEnd, TEXT("ScanShardEnd"), EGPD_Input));
+			LinkExec(DExec, SaveEnd);
+
+			// while (ScanIdx < ScanShardEnd)
+			UK2Node_CallFunction* LessEnd = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Less_IntInt")));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("ScanIdx")), FindPinCI(LessEnd, TEXT("A"), EGPD_Input));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("ScanShardEnd")), FindPinCI(LessEnd, TEXT("B"), EGPD_Input));
+			UK2Node_IfThenElse* ShardBr = MakeBranch();
+			Schema->TryCreateConnection(FindPinCI(LessEnd, TEXT("ReturnValue"), EGPD_Output), ShardBr->GetConditionPin());
+			DExec->MakeLinkTo(ShardBr->GetExecPin());
+
+			UK2Node_CallArrayFunction* GetW = MakeArrayFn(TEXT("Array_Get"));
+			check(Schema->TryCreateConnection(MakeVarGet(TEXT("TempWidgets")), FindPinCI(GetW, TEXT("TargetArray"), EGPD_Input)));
+			check(Schema->TryCreateConnection(MakeVarGet(TEXT("ScanIdx")), FindPinCI(GetW, TEXT("Index"), EGPD_Input)));
+			UEdGraphPin* ItemPin = FindPinCI(GetW, TEXT("Item"), EGPD_Output);
+
+			UEdGraphPin* BodyExec = ShardBr->GetThenPin();
+			EmitClassifyWidget(BodyExec, ItemPin);
+			UK2Node_IfThenElse* KeepBr = MakeBranch();
+			Schema->TryCreateConnection(MakeVarGet(TEXT("bWantWidget")), KeepBr->GetConditionPin());
+			BodyExec->MakeLinkTo(KeepBr->GetExecPin());
+			UEdGraphPin* KeepExec = KeepBr->GetThenPin();
+			UK2Node_CallArrayFunction* AddTarget = MakeArrayFn(TEXT("Array_Add"));
+			check(Schema->TryCreateConnection(MakeVarGet(TEXT("PendingTargets")), FindPinCI(AddTarget, TEXT("TargetArray"), EGPD_Input)));
+			check(Schema->TryCreateConnection(MakeToSoft(ItemPin), FindPinCI(AddTarget, TEXT("NewItem"), EGPD_Input)));
+			LinkExec(KeepExec, AddTarget);
+			UK2Node_VariableSet* MergeKeep = MakeMergeSink();
+			UEdGraphPin* MergeKeepIn = FindPinCI(MergeKeep, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+			KeepExec->MakeLinkTo(MergeKeepIn);
+			KeepBr->GetElsePin()->MakeLinkTo(MergeKeepIn);
+			BodyExec = FindPinCI(MergeKeep, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+
+			UK2Node_CallFunction* IncScan = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Add_IntInt")));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("ScanIdx")), FindPinCI(IncScan, TEXT("A"), EGPD_Input));
+			Schema->TrySetDefaultValue(*FindPinCI(IncScan, TEXT("B"), EGPD_Input), TEXT("1"));
+			UK2Node_VariableSet* SaveScan = MakeVarSet(TEXT("ScanIdx"));
+			Schema->TryCreateConnection(FindPinCI(IncScan, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveScan, TEXT("ScanIdx"), EGPD_Input));
+			LinkExec(BodyExec, SaveScan);
+			BodyExec->MakeLinkTo(ShardBr->GetExecPin());
+
+			// Shard done: finished the whole snapshot?
+			UEdGraphPin* AfterExec = ShardBr->GetElsePin();
+			UK2Node_CallArrayFunction* LenB = MakeArrayFn(TEXT("Array_Length"));
+			check(Schema->TryCreateConnection(MakeVarGet(TEXT("TempWidgets")), FindPinCI(LenB, TEXT("TargetArray"), EGPD_Input)));
+			UK2Node_CallFunction* AtEnd = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("GreaterEqual_IntInt")));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("ScanIdx")), FindPinCI(AtEnd, TEXT("A"), EGPD_Input));
+			Schema->TryCreateConnection(FindPinCI(LenB, TEXT("ReturnValue"), EGPD_Output), FindPinCI(AtEnd, TEXT("B"), EGPD_Input));
+			UK2Node_IfThenElse* DoneBr = MakeBranch();
+			Schema->TryCreateConnection(FindPinCI(AtEnd, TEXT("ReturnValue"), EGPD_Output), DoneBr->GetConditionPin());
+			AfterExec->MakeLinkTo(DoneBr->GetExecPin());
+
+			UEdGraphPin* FinishExec = DoneBr->GetThenPin();
+			UK2Node_VariableSet* PublishTargets = MakeVarSet(TEXT("TargetWidgets"));
+			check(Schema->TryCreateConnection(MakeVarGet(TEXT("PendingTargets")), FindPinCI(PublishTargets, TEXT("TargetWidgets"), EGPD_Input)));
+			LinkExec(FinishExec, PublishTargets);
+			UK2Node_CallArrayFunction* ClrPend = MakeArrayFn(TEXT("Array_Clear"));
+			check(Schema->TryCreateConnection(MakeVarGet(TEXT("PendingTargets")), FindPinCI(ClrPend, TEXT("TargetArray"), EGPD_Input)));
+			LinkExec(FinishExec, ClrPend);
+			UK2Node_CallArrayFunction* ClrSnap = MakeArrayFn(TEXT("Array_Clear"));
+			check(Schema->TryCreateConnection(MakeVarGet(TEXT("TempWidgets")), FindPinCI(ClrSnap, TEXT("TargetArray"), EGPD_Input)));
+			LinkExec(FinishExec, ClrSnap);
+			UK2Node_VariableSet* ClearActive = MakeVarSet(TEXT("bDiscoveryActive"));
+			Schema->TrySetDefaultValue(*FindPinCI(ClearActive, TEXT("bDiscoveryActive"), EGPD_Input), TEXT("false"));
+			LinkExec(FinishExec, ClearActive);
+			EmitCallSelfEvt(FinishExec, TEXT("PatchClawPortraits"));
 		}
 
 		// --- Wire ReassertClawPortraits: cheap per-frame pass over PatchedImages only ---
@@ -2900,11 +3149,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			FProperty* BrushPropRA = UImage::StaticClass()->FindPropertyByName(TEXT("Brush"));
 			check(BrushPropRA);
 			EmitForEachVarArray(RAExec, TEXT("PatchedImages"), TEXT("ReassertIdx"), [&](UEdGraphPin*& RBodyExec, UEdGraphPin* RImgPin) {
-				UK2Node_CallFunction* IsImgVal = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
-				Schema->TryCreateConnection(RImgPin, FindPinCI(IsImgVal, TEXT("Object"), EGPD_Input));
-				UK2Node_IfThenElse* ValidBr = MakeBranch();
-				Schema->TryCreateConnection(FindPinCI(IsImgVal, TEXT("ReturnValue"), EGPD_Output), ValidBr->GetConditionPin());
-				RBodyExec->MakeLinkTo(ValidBr->GetExecPin());
+				// PatchedImages holds soft references; from here on RImgPin is the resolved UImage.
+				UEdGraphPin* PruneExec = nullptr;
+				RImgPin = EmitResolveSoft(RBodyExec, RImgPin, UImage::StaticClass(), PruneExec);
 
 				UK2Node_CallArrayFunction* GetWantTex = MakeArrayFn(TEXT("Array_Get"));
 				check(Schema->TryCreateConnection(MakeVarGet(TEXT("PatchedImageTex")), FindPinCI(GetWantTex, TEXT("TargetArray"), EGPD_Input)));
@@ -2925,7 +3172,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				Schema->TryCreateConnection(WantTexPin, FindPinCI(TexDiffRA, TEXT("B"), EGPD_Input));
 				UK2Node_IfThenElse* DiffBr = MakeBranch();
 				Schema->TryCreateConnection(FindPinCI(TexDiffRA, TEXT("ReturnValue"), EGPD_Output), DiffBr->GetConditionPin());
-				ValidBr->GetThenPin()->MakeLinkTo(DiffBr->GetExecPin());
+				RBodyExec->MakeLinkTo(DiffBr->GetExecPin());
 
 				UEdGraphPin* DoSetExec = DiffBr->GetThenPin();
 				UK2Node_CallFunction* SetImgTexRA = MakeCall(Graph, UImage::StaticClass()->FindFunctionByName(TEXT("SetBrushFromTexture")));
@@ -2934,9 +3181,26 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				Schema->TrySetDefaultValue(*FindPinCI(SetImgTexRA, TEXT("bMatchSize"), EGPD_Input), TEXT("false"));
 				LinkExec(DoSetExec, SetImgTexRA);
 
+				// Image gone (garbage-collected): drop it from both parallel arrays and step the index back so the
+				// loop's increment lands on the entry that slid into this slot.
+				UK2Node_CallArrayFunction* RemImg = MakeArrayFn(TEXT("Array_Remove"));
+				check(Schema->TryCreateConnection(MakeVarGet(TEXT("PatchedImages")), FindPinCI(RemImg, TEXT("TargetArray"), EGPD_Input)));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("ReassertIdx")), FindPinCI(RemImg, TEXT("IndexToRemove"), EGPD_Input));
+				LinkExec(PruneExec, RemImg);
+				UK2Node_CallArrayFunction* RemTex = MakeArrayFn(TEXT("Array_Remove"));
+				check(Schema->TryCreateConnection(MakeVarGet(TEXT("PatchedImageTex")), FindPinCI(RemTex, TEXT("TargetArray"), EGPD_Input)));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("ReassertIdx")), FindPinCI(RemTex, TEXT("IndexToRemove"), EGPD_Input));
+				LinkExec(PruneExec, RemTex);
+				UK2Node_CallFunction* DecRA = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Subtract_IntInt")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("ReassertIdx")), FindPinCI(DecRA, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(DecRA, TEXT("B"), EGPD_Input), TEXT("1"));
+				UK2Node_VariableSet* SaveDecRA = MakeVarSet(TEXT("ReassertIdx"));
+				Schema->TryCreateConnection(FindPinCI(DecRA, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveDecRA, TEXT("ReassertIdx"), EGPD_Input));
+				LinkExec(PruneExec, SaveDecRA);
+
 				UK2Node_VariableSet* MergeRA = MakeMergeSink();
 				UEdGraphPin* MergeRAIn = FindPinCI(MergeRA, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
-				ValidBr->GetElsePin()->MakeLinkTo(MergeRAIn);
+				PruneExec->MakeLinkTo(MergeRAIn);
 				DiffBr->GetElsePin()->MakeLinkTo(MergeRAIn);
 				DoSetExec->MakeLinkTo(MergeRAIn);
 				RBodyExec = FindPinCI(MergeRA, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
@@ -3424,13 +3688,28 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 			// Step 3: Query AArcoSystems::GetCurrentlyDockedShipInfo()
 			UEdGraphPin* Step3Exec = WaitBr->GetElsePin();
+			// AArcoSystems lives for the whole level: look it up once, and again only if the cached ref goes invalid.
+			UK2Node_CallFunction* HasSys = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("CachedArcoSystems")), FindPinCI(HasSys, TEXT("Object"), EGPD_Input));
+			UK2Node_IfThenElse* HasSysBr = MakeBranch();
+			Schema->TryCreateConnection(FindPinCI(HasSys, TEXT("ReturnValue"), EGPD_Output), HasSysBr->GetConditionPin());
+			Step3Exec->MakeLinkTo(HasSysBr->GetExecPin());
+			UEdGraphPin* FetchSysExec = HasSysBr->GetElsePin();
 			UK2Node_CallFunction* GetSys = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetActorOfClass")));
 			Schema->TryCreateConnection(SelfPin, FindPinCI(GetSys, TEXT("WorldContextObject"), EGPD_Input));
 			FindPinCI(GetSys, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
 			if (GetSys->FindPin(UEdGraphSchema_K2::PN_Execute))
 			{
-				LinkExec(Step3Exec, GetSys);
+				LinkExec(FetchSysExec, GetSys);
 			}
+			UK2Node_VariableSet* SaveSys = MakeVarSet(TEXT("CachedArcoSystems"));
+			check(Schema->TryCreateConnection(FindPinCI(GetSys, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveSys, TEXT("CachedArcoSystems"), EGPD_Input)));
+			LinkExec(FetchSysExec, SaveSys);
+			UK2Node_VariableSet* MergeSys = MakeMergeSink();
+			UEdGraphPin* MergeSysIn = FindPinCI(MergeSys, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+			HasSysBr->GetThenPin()->MakeLinkTo(MergeSysIn);
+			FetchSysExec->MakeLinkTo(MergeSysIn);
+			Step3Exec = FindPinCI(MergeSys, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 
 			UK2Node_DynamicCast* CastSys = NewObject<UK2Node_DynamicCast>(Graph);
 			CastSys->TargetType = ArcoSystemsClass;
@@ -3439,7 +3718,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			CastSys->PostPlacedNewNode();
 			CastSys->SetPurity(false);
 			CastSys->AllocateDefaultPins();
-			Schema->TryCreateConnection(FindPinCI(GetSys, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CastSys, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("CachedArcoSystems")), FindPinCI(CastSys, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
 			Step3Exec->MakeLinkTo(FindPinCI(CastSys, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
 			Step3Exec = FindPinCI(CastSys, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
 
@@ -3629,7 +3908,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TryCreateConnection(DockedNowPin, FindPinCI(SaveTaxPres, TEXT("IsTaxShipPresent"), EGPD_Input));
 			LinkExec(Step3Exec, SaveTaxPres);
 
-			EmitCallSelfEvt(Step3Exec, TEXT("UpdateDockMedallion"));
+			// No per-second UpdateDockMedallion here any more: ReceiveTick already runs PatchClawPortraits every
+			// PortraitFullScanFrames frames (and keeps ticking while paused, unlike this timer). Arrival goes through
+			// DispatchActiveHouse -> ApplyHouseN -> UpdateDockMedallion, and departure calls it below.
 
 			UK2Node_CallFunction* DockChanged = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_BoolBool")));
 			Schema->TryCreateConnection(DockedNowPin, FindPinCI(DockChanged, TEXT("A"), EGPD_Input));
