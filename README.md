@@ -35,7 +35,7 @@ Subscribe on the Steam Workshop, or copy the contents of `Dist/RoyalClaws/` (wit
 
 ## Known issues
 
-- All five Claw mission letters use the game's Admiral Birman letter as their base, so anything the game draws from the letter's sender may still say Birman. The mod swaps the portraits it can find for the right Claw.
+None known in 1.2.0. Report problems on the Workshop page with your `modlog.txt` (see `BUILDING.md` for where it lives).
 
 ## Repository layout
 
