@@ -49,19 +49,19 @@ rc.letter.arrive.birman.p2	Admiralty Tax Frigate inbound tomorrow. Inspecting fu
 rc.letter.arrive.tama.title	Baron Maine Arrives Tomorrow
 rc.letter.arrive.tama.p2	Baron Maine's Blood-Tithe Galleon docks tomorrow. Expect 110% tribute or surrender Whiskers! Craving Coal, Iron Ore, Copper Ore, and Gold Bullion (+45% value; all other goods -10%).
 rc.quest.p.title	Lady Persiana's Royal Commission
-rc.quest.p.1.body	Lady Persiana requests 15 Fine Tea for her court salon.
+rc.quest.p.1.body	Darlings, my salon gathers at week's end, and I simply refuse to pour anything common. Send me 15 Fine Tea, properly steeped and promptly delivered. Do not keep me waiting; it is so very ageing.
 rc.quest.p.2.body	Bake 20 Jam Pastries for Lady Persiana's coastal gala.
 rc.quest.p.3.body	Deliver 12 Tailored Cloaks for Lady Persiana's silk yacht crew.
-rc.quest.p.4.body	Beautify the colony with 12 decorations to impress Lady Persiana.
+rc.quest.p.4.body	I sailed past your little colony and, forgive me, I winced. Raise 12 decorations worthy of a lady's gaze. Beauty is not optional when Lady Persiana visits.
 rc.quest.p.5.body	Send 8 Gold Bullion to earn Lady Persiana's Golden Seal.
 rc.quest.b.title	Admiral Birman's Fleet Orders
-rc.quest.b.1.body	Sink 1 Pirate vessel threatening Admiral Birman's shipping lanes.
+rc.quest.b.1.body	A pirate vessel is harrying my shipping lanes, and I will not tolerate it. Sink 1 Pirate ship and report the moment it is done. Admiral Birman expects nothing less.
 rc.quest.b.2.body	Scout and chart 1 Pirate island for Admiral Birman's fleet.
-rc.quest.b.3.body	Supply 15 Sails for Admiral Birman's Royal Navy fleet repairs.
+rc.quest.b.3.body	My fleet limps home with its canvas in tatters. Supply 15 Sails for the Royal Navy's repairs, cut true and stitched fast. A fleet without sails is a fleet without honour.
 rc.quest.b.4.body	Destroy 1 Pirate stronghold for Admiral Birman's Admiralty.
 rc.quest.b.5.body	Deliver 30 Canned Food to victual Admiral Birman's squadron.
 rc.quest.t.title	Baron Maine's Iron Mandate
-rc.quest.t.1.body	Deliver 40 Coal to stoke Baron Maine's foundry furnaces.
+rc.quest.t.1.body	My furnaces are going cold, and cold furnaces cost me money. Deliver 40 Coal to my foundries, and be quick about it. Baron Maine does not pay for excuses.
 rc.quest.t.2.body	Surrender 15 Steel Bars for Baron Maine's armored hulls.
 rc.quest.t.3.body	Ship 35 Bricks to satisfy Baron Maine's fortress quota.
 rc.quest.t.4.body	Sink 1 Smuggler ship undermining Baron Maine's monopoly.
