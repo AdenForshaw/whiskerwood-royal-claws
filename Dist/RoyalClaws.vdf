@@ -6,5 +6,30 @@
 	"previewfile"		"/Users/aden/general-admin/whiskerwood-royal-claws/Dist/WorkshopPreview_v3.jpg"
 	"title"		"Royal Houses of the Claw"
 	"description"		"Revolving pool of 3 Royal Cat Overlords (Lady Persiana, Admiral Birman, and Baron Maine) with custom portraits, Upcoming Taxes dossier, faction ship liveries, custom Gemini-voiced Claw missions, Master Craftsman patronage, naval surplus, and Baron Maine's Blood Tithe mouse sacrifice."
-	"changenote"		"[b]Version 1.2.0[/b] [b]Added[/b][list][*]Signature goods. Each Claw values four goods at +40% on the tribute screen, and every other good is worth 10% less. Lady Persiana: trinkets, gold bars, cotton and flax. Admiral Birman: sails, nails, wood and canned food. Baron Maine: coal, iron ore, copper ore and tin ore.[*]Five Claw missions, two from Lady Persiana, two from Admiral Birman and one from Baron Maine. Each comes with a letter written and voiced in that Claw's own character.[*]Claw portraits on the quest log, the HUD tax tracker and the Messages list. Each message keeps the portrait of the Claw who set the quest, even after a different Claw arrives.[*]New Mod Option, Royal Claws: Portrait Patching (on by default), to switch portrait swapping off.[/list][b]Fixed[/b][list][*]Frame rate. The portrait swapping does far less work and no longer holds closed screens in memory.[*]Lag when a Claw arrives with a large escort fleet and you open the dock screen.[*]Mission letters now open with the Claw's message instead of a blank page.[*]Claw missions now load correctly in every save.[/list][b]Changed[/b][list][*]Smaller portrait textures, so the download is smaller.[/list]"
+	"changenote"		"[h2]Royal Claws 1.2.0[/h2]
+
+[h3]Added[/h3]
+[list]
+[*][b]Signature goods.[/b] Each Claw now prizes four goods worth 40% more as tribute, while everything else is worth 10% less. Lady Persiana wants trinkets, gold bars, cotton and flax. Admiral Birman wants sails, nails, wood and canned food. Baron Maine wants coal, iron ore, copper ore and tin ore.
+[*][b]Fully voiced Claw missions.[/b] Five missions, each with its own letter written and voiced in the Claw's own character.
+[*][b]Claw portraits everywhere.[/b] The right Claw now appears on the quest log, mission cards, the HUD tax tracker and the Messages list. Older messages keep the portrait of the Claw who set them.
+[*][b]New Mod Option: Portrait Patching.[/b] Turn the portrait swaps off if you want to check their effect on your frame rate. The Claw dossier on Upcoming Taxes is hidden while it's off.
+[/list]
+
+[h3]Fixed[/h3]
+[list]
+[*][b]Big frame-rate drop.[/b] The mod was rescanning the whole interface far too often, and it held on to old UI elements so the slowdown grew the longer you played. Both are fixed.
+[*][b]Lag when a Claw arrives with escort ships[/b] and you open the dock.
+[*]Mission letters that showed blank text or played the wrong voice line.
+[*]Claw missions now load correctly in every save.
+[*]The upcoming tax visitor notification and mission cards showing the generic cat instead of the Claw.
+[*]Older messages switching to the portrait of whichever Claw is visiting now.
+[/list]
+
+[h3]Changed[/h3]
+[list]
+[*]Smaller portrait textures, so the download is smaller.
+[/list]
+
+Thanks to everyone who reported the performance problems."
 }

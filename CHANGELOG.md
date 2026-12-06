@@ -3,23 +3,24 @@
 ## 1.2.0 (unreleased)
 
 ### Added
-- Each Claw has four signature goods worth +40% on the tribute screen; all other goods are worth 10% less.
-  - Persiana: trinkets, gold bars, cotton, flax.
-  - Birman: sails, nails, wood, canned food.
-  - Maine: coal, iron ore, copper ore, tin ore.
-- Five fixed Claw mission slots (Persiana 1 and 2, Birman 3 and 4, Maine 5). Every save reloads its Claw missions correctly.
-- Mission letters written in each Claw's own voice, each with its own voice line.
-- The Claw who set a quest keeps their portrait in the Messages list after the visiting Claw changes.
-- Mod Option "Royal Claws: Portrait Patching" (On by default) to turn portrait swapping off.
-
-### Changed
-- Claw portraits now also appear in the quest log card and the HUD tax tracker.
-- Portrait textures are 1024 px instead of 2048 px, which makes the mod smaller.
+- Signature goods. Each Claw now prizes four goods worth 40% more as tribute, while everything else is worth 10% less.
+  - Lady Persiana: trinkets, gold bars, cotton, flax.
+  - Admiral Birman: sails, nails, wood, canned food.
+  - Baron Maine: coal, iron ore, copper ore, tin ore.
+- Fully voiced Claw missions: five fixed mission slots (Persiana 1 and 2, Birman 3 and 4, Maine 5), each with its own letter written and voiced in the Claw's own character.
+- Claw portraits on the quest log, mission cards, the HUD tax tracker and the Messages list. Older messages keep the portrait of the Claw who set them.
+- Mod Option "Royal Claws: Portrait Patching" (On by default) to turn the portrait swaps off. The Claw dossier on Upcoming Taxes is hidden while it is Off.
 
 ### Fixed
-- Frame rate: the portrait pass no longer walks every widget in the game, and it no longer keeps closed screens in memory.
-- Lag when a Claw arrives with many escort ships and you open the dock screen.
-- Mission letters now open with the Claw's text instead of nothing.
+- Big frame-rate drop. The portrait pass rescanned the whole interface far too often and held on to old UI elements, so the slowdown grew the longer you played. Both are fixed.
+- Lag when a Claw arrives with escort ships and you open the dock.
+- Mission letters that showed blank text or played the wrong voice line.
+- Claw missions now load correctly in every save.
+- The upcoming tax visitor notification and mission cards showing the generic cat instead of the Claw.
+- Older messages switching to the portrait of whichever Claw is visiting now.
+
+### Changed
+- Portrait textures are 1024 px instead of 2048 px, so the download is smaller.
 
 ### Removed
 - The Island Probe test setting.
