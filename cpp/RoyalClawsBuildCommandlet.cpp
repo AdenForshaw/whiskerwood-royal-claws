@@ -53,6 +53,7 @@
 #include "K2Node_VariableGet.h"
 #include "K2Node_VariableSet.h"
 #include "Kismet/BlueprintSetLibrary.h"
+#include "Components/PanelWidget.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetArrayLibrary.h"
 #include "Kismet/KismetMathLibrary.h"
@@ -1732,6 +1733,24 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("DiagIdxC"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("DiagTexts"), ChildWidgetArrType);
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("DiagImgs"), ChildWidgetArrType);
+		// Messages list (EventQueue) quest portraits, see PatchEventQueuePortraits.
+		FEdGraphPinType PanelObjType(UEdGraphSchema_K2::PC_Object, NAME_None, UPanelWidget::StaticClass(), EPinContainerType::None, false, FEdGraphTerminalType());
+		FEdGraphPinType Tex2DObjType(UEdGraphSchema_K2::PC_Object, NAME_None, UTexture2D::StaticClass(), EPinContainerType::None, false, FEdGraphTerminalType());
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EQTrackerPanel"), PanelObjType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EQEventPanel"), PanelObjType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EQRows"), ChildWidgetArrType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EQTexts"), ChildWidgetArrType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EQImgs"), ChildWidgetArrType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EQCompletedTex"), TexArrType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EQRowTex"), Tex2DObjType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EQIdxA"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EQIdxB"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EQIdxC"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EQQuestOrdinal"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EQLastCount"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bEQAllDone"), BoolType, TEXT("true"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bEQQuestComplete"), BoolType, TEXT("false"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bEQClawIcon"), BoolType, TEXT("false"));
 
 		auto MakeVarGet = [&](const FName& VarName) -> UEdGraphPin* {
 			UK2Node_VariableGet* N = NewObject<UK2Node_VariableGet>(Graph);
@@ -1860,6 +1879,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UK2Node_CustomEvent* RefreshPortraitOptEvt = MakeCustomEvt(TEXT("RefreshPortraitOption"));
 		UK2Node_CustomEvent* LogPortraitStatsEvt = MakeCustomEvt(TEXT("LogPortraitStats"));
 		UK2Node_CustomEvent* DiagDumpEvt = MakeCustomEvt(TEXT("DiagDumpTargets"));
+		UK2Node_CustomEvent* EventQueueEvt = MakeCustomEvt(TEXT("PatchEventQueuePortraits"));
 		UK2Node_CustomEvent* DispatchEvt = MakeCustomEvt(TEXT("DispatchActiveHouse"));
 		UK2Node_CustomEvent* SaveLoadedEvt = MakeCustomEvt(TEXT("OnSaveLoaded"));
 		UK2Node_CustomEvent* TimerEvt = MakeCustomEvt(TEXT("OnTimerTick"));
@@ -2777,8 +2797,17 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				WExec = FindPinCI(MergeTaxV, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 
 				// Every TargetWidgets entry matched at discovery; the check stays so a renamed widget is dropped.
+				// EventNotif (Messages list) icons are set by PatchEventQueuePortraits, which knows each entry's quest.
+				UK2Node_CallFunction* IsEvNotif = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Contains")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("CurWidgetName")), FindPinCI(IsEvNotif, TEXT("SearchIn"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(IsEvNotif, TEXT("Substring"), EGPD_Input), TEXT("EventNotif"));
+				UK2Node_CallFunction* NotEvNotif = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+				Schema->TryCreateConnection(FindPinCI(IsEvNotif, TEXT("ReturnValue"), EGPD_Output), FindPinCI(NotEvNotif, TEXT("A"), EGPD_Input));
+				UK2Node_CallFunction* WantNotEv = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bWantWidget")), FindPinCI(WantNotEv, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(FindPinCI(NotEvNotif, TEXT("ReturnValue"), EGPD_Output), FindPinCI(WantNotEv, TEXT("B"), EGPD_Input));
 				UK2Node_IfThenElse* WantWBr = MakeBranch();
-				Schema->TryCreateConnection(MakeVarGet(TEXT("bWantWidget")), WantWBr->GetConditionPin());
+				Schema->TryCreateConnection(FindPinCI(WantNotEv, TEXT("ReturnValue"), EGPD_Output), WantWBr->GetConditionPin());
 				WExec->MakeLinkTo(WantWBr->GetExecPin());
 				UEdGraphPin* ScanWExec = WantWBr->GetThenPin();
 
@@ -3044,6 +3073,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			check(Schema->TryCreateConnection(MakeVarGet(TEXT("TempChildWidgets")), FindPinCI(ClrKids, TEXT("TargetArray"), EGPD_Input)));
 			LinkExec(PExec, ClrKids);
 
+			EmitCallSelfEvt(PExec, TEXT("PatchEventQueuePortraits"));
+			// Diagnostic test build: also dump from here, because OnTimerTick freezes while a letter pauses the game.
+			EmitCallSelfEvt(PExec, TEXT("DiagDumpTargets"));
 			EmitCallSelfEvt(PExec, TEXT("UpdateTaxDossier"));
 		}
 
@@ -3594,6 +3626,308 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				JoinExec(LExec, WGone);
 				WExec = LExec;
 			});
+		}
+
+		// --- Wire PatchEventQueuePortraits: Messages-list "Quest Complete" entries get their quest's Claw ---
+		// An EventNotif holds no quest key (only EventType, ToolTip and an eventIcon image), but the EventQueue's
+		// "Quest Complete" entries appear in the same order as the completable quests in HudQuestTracker, and the
+		// tracker entries carry the quest title. So: walk the tracker rows in order, and for each completable one
+		// (every count >= its MaxAsDivVal) push its Claw portrait (or None for a non-Claw quest). Then walk the
+		// EventQueue rows in order and give the k-th "Quest Complete" entry the k-th pushed portrait. Other
+		// entries keep the old rule: a vanilla cat icon becomes the visiting Claw. Each set image is recorded in
+		// PatchedImages so ReassertClawPortraits holds it.
+		{
+			UEdGraphPin* QExec = FindPinCI(EventQueueEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UFunction* EqFindDesc = NaviUiClass->FindFunctionByName(TEXT("FindDecendentsOfClasses"));
+			check(EqFindDesc);
+			FProperty* EqBrushProp = UImage::StaticClass()->FindPropertyByName(TEXT("Brush"));
+			check(EqBrushProp);
+
+			auto StrFn = [&](const TCHAR* Fn) -> UK2Node_CallFunction* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(Fn));
+				check(C);
+				return C;
+			};
+			auto HasSubPin = [&](UEdGraphPin* StrPin, const TCHAR* Sub) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = StrFn(TEXT("Contains"));
+				Schema->TryCreateConnection(StrPin, FindPinCI(C, TEXT("SearchIn"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("Substring"), EGPD_Input), Sub);
+				return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
+			};
+			auto NameEq = [&](UEdGraphPin* ObjPin, const TCHAR* Name) -> UEdGraphPin* {
+				UK2Node_CallFunction* N = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetObjectName")));
+				Schema->TryCreateConnection(ObjPin, FindPinCI(N, TEXT("Object"), EGPD_Input));
+				UK2Node_CallFunction* C = StrFn(TEXT("EqualEqual_StrStr"));
+				Schema->TryCreateConnection(FindPinCI(N, TEXT("ReturnValue"), EGPD_Output), FindPinCI(C, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), Name);
+				return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
+			};
+			auto OrB = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+				UK2Node_CallFunction* O = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanOR")));
+				Schema->TryCreateConnection(A, FindPinCI(O, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(B, FindPinCI(O, TEXT("B"), EGPD_Input));
+				return FindPinCI(O, TEXT("ReturnValue"), EGPD_Output);
+			};
+			auto AndB = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+				UK2Node_CallFunction* O = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+				Schema->TryCreateConnection(A, FindPinCI(O, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(B, FindPinCI(O, TEXT("B"), EGPD_Input));
+				return FindPinCI(O, TEXT("ReturnValue"), EGPD_Output);
+			};
+			auto TextOf = [&](UEdGraphPin*& Exec, UEdGraphPin* TBPin) -> UEdGraphPin* {
+				UK2Node_CallFunction* GetT = MakeCall(Graph, UTextBlock::StaticClass()->FindFunctionByName(TEXT("GetText")));
+				Schema->TryCreateConnection(TBPin, FindPinCI(GetT, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				if (GetT->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, GetT);
+				UK2Node_CallFunction* T2S = MakeCall(Graph, UKismetTextLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_TextToString")));
+				Schema->TryCreateConnection(FindPinCI(GetT, TEXT("ReturnValue"), EGPD_Output), FindPinCI(T2S, TEXT("InText"), EGPD_Input));
+				return FindPinCI(T2S, TEXT("ReturnValue"), EGPD_Output);
+			};
+			auto ToInt = [&](UEdGraphPin* StrPin) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = StrFn(TEXT("Conv_StringToInt"));
+				Schema->TryCreateConnection(StrPin, FindPinCI(C, TEXT("InString"), EGPD_Input));
+				return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
+			};
+			auto EmitCastQ = [&](UEdGraphPin*& Exec, UEdGraphPin* ObjPin, UClass* Cls, UEdGraphPin*& OutFail) -> UEdGraphPin* {
+				UK2Node_DynamicCast* CastN = NewObject<UK2Node_DynamicCast>(Graph);
+				CastN->TargetType = Cls;
+				Graph->AddNode(CastN, false, false);
+				CastN->CreateNewGuid();
+				CastN->PostPlacedNewNode();
+				CastN->SetPurity(false);
+				CastN->AllocateDefaultPins();
+				Schema->TryCreateConnection(ObjPin, FindPinCI(CastN, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+				Exec->MakeLinkTo(FindPinCI(CastN, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+				Exec = FindPinCI(CastN, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
+				OutFail = FindPinCI(CastN, UEdGraphSchema_K2::PN_CastFailed.ToString(), EGPD_Output);
+				UEdGraphPin* Typed = nullptr;
+				for (UEdGraphPin* P : CastN->Pins)
+				{
+					if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { Typed = P; break; }
+				}
+				check(Typed);
+				return Typed;
+			};
+			auto Join = [&](UEdGraphPin*& Exec, UEdGraphPin* Other) {
+				UK2Node_VariableSet* M = MakeMergeSink();
+				UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				Exec->MakeLinkTo(MIn);
+				if (Other) Other->MakeLinkTo(MIn);
+				Exec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			};
+			// Branch on Cond; Body runs on true; both paths rejoin. Exec continues after.
+			auto EmitIf = [&](UEdGraphPin*& Exec, UEdGraphPin* Cond, TFunctionRef<void(UEdGraphPin*&)> Body) {
+				UK2Node_IfThenElse* Br = MakeBranch();
+				Schema->TryCreateConnection(Cond, Br->GetConditionPin());
+				Exec->MakeLinkTo(Br->GetExecPin());
+				UEdGraphPin* T = Br->GetThenPin();
+				Body(T);
+				Exec = T;
+				Join(Exec, Br->GetElsePin());
+			};
+			auto SetVarPin = [&](UEdGraphPin*& Exec, const TCHAR* Var, UEdGraphPin* ValPin, const TCHAR* Literal) {
+				UK2Node_VariableSet* V = MakeVarSet(Var);
+				if (ValPin) Schema->TryCreateConnection(ValPin, FindPinCI(V, Var, EGPD_Input));
+				else Schema->TrySetDefaultValue(*FindPinCI(V, Var, EGPD_Input), Literal);
+				LinkExec(Exec, V);
+			};
+			auto ClearArr = [&](UEdGraphPin*& Exec, const TCHAR* Var) {
+				UK2Node_CallArrayFunction* C = MakeArrayFn(TEXT("Array_Clear"));
+				check(Schema->TryCreateConnection(MakeVarGet(Var), FindPinCI(C, TEXT("TargetArray"), EGPD_Input)));
+				LinkExec(Exec, C);
+			};
+			auto GetParentOf = [&](UEdGraphPin* WPin) -> UEdGraphPin* {
+				UK2Node_CallFunction* GP = MakeCall(Graph, UWidget::StaticClass()->FindFunctionByName(TEXT("GetParent")));
+				Schema->TryCreateConnection(WPin, FindPinCI(GP, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				return FindPinCI(GP, TEXT("ReturnValue"), EGPD_Output);
+			};
+			auto FindDesc = [&](UEdGraphPin*& Exec, UEdGraphPin* Root, const TCHAR* ClassArrVar, const TCHAR* OutVar) {
+				UK2Node_CallFunction* F = MakeCall(Graph, EqFindDesc);
+				Schema->TryCreateConnection(Root, FindPinCI(F, TEXT("searchRoot"), EGPD_Input));
+				Schema->TryCreateConnection(MakeVarGet(ClassArrVar), FindPinCI(F, TEXT("candidateClasses"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(F, TEXT("ignoreHidden"), EGPD_Input), TEXT("false"));
+				if (F->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, F);
+				UK2Node_VariableSet* S = MakeVarSet(OutVar);
+				Schema->TryCreateConnection(FindPinCI(F, TEXT("ReturnValue"), EGPD_Output), FindPinCI(S, OutVar, EGPD_Input));
+				LinkExec(Exec, S);
+			};
+
+			// 1. Find the two panels from the discovered targets.
+			SetVarPin(QExec, TEXT("EQTrackerPanel"), nullptr, TEXT(""));
+			SetVarPin(QExec, TEXT("EQEventPanel"), nullptr, TEXT(""));
+			EmitForEachVarArray(QExec, TEXT("TargetWidgets"), TEXT("EQIdxA"), [&](UEdGraphPin*& WExec, UEdGraphPin* SoftPin) {
+				UEdGraphPin* Gone = nullptr;
+				UEdGraphPin* WPin = EmitResolveSoft(WExec, SoftPin, UUserWidget::StaticClass(), Gone);
+				UK2Node_CallFunction* WN = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetObjectName")));
+				Schema->TryCreateConnection(WPin, FindPinCI(WN, TEXT("Object"), EGPD_Input));
+				UEdGraphPin* WNPin = FindPinCI(WN, TEXT("ReturnValue"), EGPD_Output);
+				// HudQuestTracker rows: HudQuestEntry widgets whose parent panel is inside HudQuestTracker
+				// (TaxQuestTracker is also a HudQuestEntry, but sits directly in BP_PlayHud).
+				UK2Node_CallFunction* O1 = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetOuterObject")));
+				Schema->TryCreateConnection(WPin, FindPinCI(O1, TEXT("Object"), EGPD_Input));
+				UK2Node_CallFunction* O2 = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetOuterObject")));
+				Schema->TryCreateConnection(FindPinCI(O1, TEXT("ReturnValue"), EGPD_Output), FindPinCI(O2, TEXT("Object"), EGPD_Input));
+				UK2Node_CallFunction* ON = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetObjectName")));
+				Schema->TryCreateConnection(FindPinCI(O2, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ON, TEXT("Object"), EGPD_Input));
+				UEdGraphPin* IsRow = AndB(HasSubPin(WNPin, TEXT("HudQuestEntry")), HasSubPin(FindPinCI(ON, TEXT("ReturnValue"), EGPD_Output), TEXT("HudQuestTracker")));
+				EmitIf(WExec, IsRow, [&](UEdGraphPin*& E) { SetVarPin(E, TEXT("EQTrackerPanel"), GetParentOf(WPin), nullptr); });
+				EmitIf(WExec, HasSubPin(WNPin, TEXT("EventNotif")), [&](UEdGraphPin*& E) { SetVarPin(E, TEXT("EQEventPanel"), GetParentOf(WPin), nullptr); });
+				Join(WExec, Gone);
+			});
+
+			// Both panels are needed; otherwise stop here (nothing else to do this pass).
+			UK2Node_CallFunction* TrkOk = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("EQTrackerPanel")), FindPinCI(TrkOk, TEXT("Object"), EGPD_Input));
+			UK2Node_CallFunction* EvOk = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("EQEventPanel")), FindPinCI(EvOk, TEXT("Object"), EGPD_Input));
+			UK2Node_IfThenElse* HaveBr = MakeBranch();
+			Schema->TryCreateConnection(AndB(FindPinCI(TrkOk, TEXT("ReturnValue"), EGPD_Output), FindPinCI(EvOk, TEXT("ReturnValue"), EGPD_Output)), HaveBr->GetConditionPin());
+			QExec->MakeLinkTo(HaveBr->GetExecPin());
+			UEdGraphPin* GoExec = HaveBr->GetThenPin();
+			UEdGraphPin* NoPanels = HaveBr->GetElsePin();
+
+			// 2. Tracker rows in order -> EQCompletedTex (one entry per completable quest).
+			ClearArr(GoExec, TEXT("EQCompletedTex"));
+			{
+				UK2Node_CallFunction* Kids = MakeCall(Graph, UPanelWidget::StaticClass()->FindFunctionByName(TEXT("GetAllChildren")));
+				check(Kids);
+				Schema->TryCreateConnection(MakeVarGet(TEXT("EQTrackerPanel")), FindPinCI(Kids, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				if (Kids->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(GoExec, Kids);
+				UK2Node_VariableSet* SaveRows = MakeVarSet(TEXT("EQRows"));
+				Schema->TryCreateConnection(FindPinCI(Kids, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveRows, TEXT("EQRows"), EGPD_Input));
+				LinkExec(GoExec, SaveRows);
+			}
+			EmitForEachVarArray(GoExec, TEXT("EQRows"), TEXT("EQIdxB"), [&](UEdGraphPin*& RExec, UEdGraphPin* RowPin) {
+				SetVarPin(RExec, TEXT("bEQAllDone"), nullptr, TEXT("true"));
+				SetVarPin(RExec, TEXT("EQRowTex"), nullptr, TEXT(""));
+				FindDesc(RExec, RowPin, TEXT("TextBlockClassArr"), TEXT("EQTexts"));
+				EmitForEachVarArray(RExec, TEXT("EQTexts"), TEXT("EQIdxC"), [&](UEdGraphPin*& TExec, UEdGraphPin* TPin) {
+					UEdGraphPin* NotTB = nullptr;
+					UEdGraphPin* TB = EmitCastQ(TExec, TPin, UTextBlock::StaticClass(), NotTB);
+					UEdGraphPin* Str = TextOf(TExec, TB);
+					// questTitle_1 -> owner portrait
+					EmitIf(TExec, NameEq(TB, TEXT("questTitle_1")), [&](UEdGraphPin*& E) {
+						EmitIf(E, HasSubPin(Str, TEXT("Persiana")), [&](UEdGraphPin*& E2) { SetVarPin(E2, TEXT("EQRowTex"), MakeVarGet(TEXT("PinnedPortrait_0")), nullptr); });
+						EmitIf(E, OrB(HasSubPin(Str, TEXT("Birman")), HasSubPin(Str, TEXT("Admiralty"))), [&](UEdGraphPin*& E2) { SetVarPin(E2, TEXT("EQRowTex"), MakeVarGet(TEXT("PinnedPortrait_1")), nullptr); });
+						EmitIf(E, HasSubPin(Str, TEXT("Maine")), [&](UEdGraphPin*& E2) { SetVarPin(E2, TEXT("EQRowTex"), MakeVarGet(TEXT("PinnedPortrait_2")), nullptr); });
+					});
+					// count, then its MaxAsDivVal: any goal short of its target makes the quest not completable
+					EmitIf(TExec, NameEq(TB, TEXT("count")), [&](UEdGraphPin*& E) { SetVarPin(E, TEXT("EQLastCount"), ToInt(Str), nullptr); });
+					EmitIf(TExec, NameEq(TB, TEXT("MaxAsDivVal")), [&](UEdGraphPin*& E) {
+						UK2Node_CallFunction* Lt = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Less_IntInt")));
+						Schema->TryCreateConnection(MakeVarGet(TEXT("EQLastCount")), FindPinCI(Lt, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(ToInt(Str), FindPinCI(Lt, TEXT("B"), EGPD_Input));
+						EmitIf(E, FindPinCI(Lt, TEXT("ReturnValue"), EGPD_Output), [&](UEdGraphPin*& E2) { SetVarPin(E2, TEXT("bEQAllDone"), nullptr, TEXT("false")); });
+					});
+					Join(TExec, NotTB);
+				});
+				EmitIf(RExec, MakeVarGet(TEXT("bEQAllDone")), [&](UEdGraphPin*& E) {
+					UK2Node_CallArrayFunction* Push = MakeArrayFn(TEXT("Array_Add"));
+					check(Schema->TryCreateConnection(MakeVarGet(TEXT("EQCompletedTex")), FindPinCI(Push, TEXT("TargetArray"), EGPD_Input)));
+					check(Schema->TryCreateConnection(MakeVarGet(TEXT("EQRowTex")), FindPinCI(Push, TEXT("NewItem"), EGPD_Input)));
+					LinkExec(E, Push);
+				});
+			});
+
+			// 3. EventQueue rows in order.
+			SetVarPin(GoExec, TEXT("EQQuestOrdinal"), nullptr, TEXT("0"));
+			{
+				UK2Node_CallFunction* Kids = MakeCall(Graph, UPanelWidget::StaticClass()->FindFunctionByName(TEXT("GetAllChildren")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("EQEventPanel")), FindPinCI(Kids, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				if (Kids->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(GoExec, Kids);
+				UK2Node_VariableSet* SaveRows = MakeVarSet(TEXT("EQRows"));
+				Schema->TryCreateConnection(FindPinCI(Kids, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveRows, TEXT("EQRows"), EGPD_Input));
+				LinkExec(GoExec, SaveRows);
+			}
+			EmitForEachVarArray(GoExec, TEXT("EQRows"), TEXT("EQIdxB"), [&](UEdGraphPin*& RExec, UEdGraphPin* RowPin) {
+				SetVarPin(RExec, TEXT("bEQQuestComplete"), nullptr, TEXT("false"));
+				SetVarPin(RExec, TEXT("EQRowTex"), nullptr, TEXT(""));
+				FindDesc(RExec, RowPin, TEXT("TextBlockClassArr"), TEXT("EQTexts"));
+				EmitForEachVarArray(RExec, TEXT("EQTexts"), TEXT("EQIdxC"), [&](UEdGraphPin*& TExec, UEdGraphPin* TPin) {
+					UEdGraphPin* NotTB = nullptr;
+					UEdGraphPin* TB = EmitCastQ(TExec, TPin, UTextBlock::StaticClass(), NotTB);
+					UEdGraphPin* Str = TextOf(TExec, TB);
+					EmitIf(TExec, AndB(NameEq(TB, TEXT("EventType")), HasSubPin(Str, TEXT("Quest Complete"))), [&](UEdGraphPin*& E) {
+						SetVarPin(E, TEXT("bEQQuestComplete"), nullptr, TEXT("true"));
+					});
+					Join(TExec, NotTB);
+				});
+				// "Quest Complete": take the next completable quest's portrait, if there is one.
+				EmitIf(RExec, MakeVarGet(TEXT("bEQQuestComplete")), [&](UEdGraphPin*& E) {
+					UK2Node_CallArrayFunction* Len = MakeArrayFn(TEXT("Array_Length"));
+					check(Schema->TryCreateConnection(MakeVarGet(TEXT("EQCompletedTex")), FindPinCI(Len, TEXT("TargetArray"), EGPD_Input)));
+					UK2Node_CallFunction* InRange = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Less_IntInt")));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("EQQuestOrdinal")), FindPinCI(InRange, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(FindPinCI(Len, TEXT("ReturnValue"), EGPD_Output), FindPinCI(InRange, TEXT("B"), EGPD_Input));
+					EmitIf(E, FindPinCI(InRange, TEXT("ReturnValue"), EGPD_Output), [&](UEdGraphPin*& E2) {
+						UK2Node_CallArrayFunction* Get = MakeArrayFn(TEXT("Array_Get"));
+						check(Schema->TryCreateConnection(MakeVarGet(TEXT("EQCompletedTex")), FindPinCI(Get, TEXT("TargetArray"), EGPD_Input)));
+						check(Schema->TryCreateConnection(MakeVarGet(TEXT("EQQuestOrdinal")), FindPinCI(Get, TEXT("Index"), EGPD_Input)));
+						SetVarPin(E2, TEXT("EQRowTex"), FindPinCI(Get, TEXT("Item"), EGPD_Output), nullptr);
+					});
+					UK2Node_CallFunction* Inc = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Add_IntInt")));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("EQQuestOrdinal")), FindPinCI(Inc, TEXT("A"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(Inc, TEXT("B"), EGPD_Input), TEXT("1"));
+					SetVarPin(E, TEXT("EQQuestOrdinal"), FindPinCI(Inc, TEXT("ReturnValue"), EGPD_Output), nullptr);
+				});
+
+				// The entry's eventIcon image.
+				FindDesc(RExec, RowPin, TEXT("ImageClassArr"), TEXT("EQImgs"));
+				EmitForEachVarArray(RExec, TEXT("EQImgs"), TEXT("EQIdxC"), [&](UEdGraphPin*& IExec, UEdGraphPin* IPin) {
+					UEdGraphPin* NotImg = nullptr;
+					UEdGraphPin* Img = EmitCastQ(IExec, IPin, UImage::StaticClass(), NotImg);
+					EmitIf(IExec, NameEq(Img, TEXT("eventIcon")), [&](UEdGraphPin*& E) {
+						UK2Node_VariableGet* GB = NewObject<UK2Node_VariableGet>(Graph);
+						GB->VariableReference.SetFromField<FProperty>(EqBrushProp, false);
+						Graph->AddNode(GB, false, false);
+						GB->CreateNewGuid();
+						GB->PostPlacedNewNode();
+						GB->AllocateDefaultPins();
+						Schema->TryCreateConnection(Img, FindPinCI(GB, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+						UK2Node_CallFunction* CurTex = MakeCall(Graph, UWidgetBlueprintLibrary::StaticClass()->FindFunctionByName(TEXT("GetBrushResourceAsTexture2D")));
+						Schema->TryCreateConnection(FindPinCI(GB, TEXT("Brush"), EGPD_Output), FindPinCI(CurTex, TEXT("Brush"), EGPD_Input));
+						UK2Node_CallFunction* CurName = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetObjectName")));
+						Schema->TryCreateConnection(FindPinCI(CurTex, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CurName, TEXT("Object"), EGPD_Input));
+						UEdGraphPin* CurNamePin = FindPinCI(CurName, TEXT("ReturnValue"), EGPD_Output);
+						// A Claw icon: the vanilla cat the game draws, or one of ours from an earlier pass.
+						UEdGraphPin* IsClawIcon = OrB(HasSubPin(CurNamePin, TEXT("Whiskerwood_Cats_")), HasSubPin(CurNamePin, TEXT("T_Portrait_")));
+						SetVarPin(E, TEXT("bEQClawIcon"), IsClawIcon, nullptr);
+						// Non-quest entries with a Claw icon keep the old rule: the visiting Claw.
+						UK2Node_CallFunction* NotQC = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+						Schema->TryCreateConnection(MakeVarGet(TEXT("bEQQuestComplete")), FindPinCI(NotQC, TEXT("A"), EGPD_Input));
+						EmitIf(E, AndB(MakeVarGet(TEXT("bEQClawIcon")), FindPinCI(NotQC, TEXT("ReturnValue"), EGPD_Output)), [&](UEdGraphPin*& E2) {
+							SetVarPin(E2, TEXT("EQRowTex"), MakeVarGet(TEXT("ActivePortraitTex")), nullptr);
+						});
+						// Apply only to Claw icons and only with a portrait to show (a non-Claw quest keeps its own icon).
+						UK2Node_CallFunction* HasTex = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
+						Schema->TryCreateConnection(MakeVarGet(TEXT("EQRowTex")), FindPinCI(HasTex, TEXT("Object"), EGPD_Input));
+						EmitIf(E, AndB(MakeVarGet(TEXT("bEQClawIcon")), FindPinCI(HasTex, TEXT("ReturnValue"), EGPD_Output)), [&](UEdGraphPin*& E2) {
+							UK2Node_CallFunction* SetTex = MakeCall(Graph, UImage::StaticClass()->FindFunctionByName(TEXT("SetBrushFromTexture")));
+							Schema->TryCreateConnection(Img, FindPinCI(SetTex, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+							Schema->TryCreateConnection(MakeVarGet(TEXT("EQRowTex")), FindPinCI(SetTex, TEXT("Texture"), EGPD_Input));
+							Schema->TrySetDefaultValue(*FindPinCI(SetTex, TEXT("bMatchSize"), EGPD_Input), TEXT("false"));
+							LinkExec(E2, SetTex);
+							UK2Node_CallArrayFunction* AddImg = MakeArrayFn(TEXT("Array_Add"));
+							check(Schema->TryCreateConnection(MakeVarGet(TEXT("PatchedImages")), FindPinCI(AddImg, TEXT("TargetArray"), EGPD_Input)));
+							check(Schema->TryCreateConnection(MakeToSoft(Img), FindPinCI(AddImg, TEXT("NewItem"), EGPD_Input)));
+							LinkExec(E2, AddImg);
+							UK2Node_CallArrayFunction* AddTex = MakeArrayFn(TEXT("Array_Add"));
+							check(Schema->TryCreateConnection(MakeVarGet(TEXT("PatchedImageTex")), FindPinCI(AddTex, TEXT("TargetArray"), EGPD_Input)));
+							check(Schema->TryCreateConnection(MakeVarGet(TEXT("EQRowTex")), FindPinCI(AddTex, TEXT("NewItem"), EGPD_Input)));
+							LinkExec(E2, AddTex);
+						});
+					});
+					Join(IExec, NotImg);
+				});
+			});
+
+			// Drop every strong reference this pass took.
+			ClearArr(GoExec, TEXT("EQRows"));
+			ClearArr(GoExec, TEXT("EQTexts"));
+			ClearArr(GoExec, TEXT("EQImgs"));
+			Join(GoExec, NoPanels);
+			SetVarPin(GoExec, TEXT("EQTrackerPanel"), nullptr, TEXT(""));
+			SetVarPin(GoExec, TEXT("EQEventPanel"), nullptr, TEXT(""));
+			SetVarPin(GoExec, TEXT("EQRowTex"), nullptr, TEXT(""));
 		}
 
 		// --- Wire ReassertClawPortraits: cheap per-frame pass over PatchedImages only ---
