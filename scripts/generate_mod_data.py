@@ -187,9 +187,11 @@ for row in BIRMAN_LETTERS:
         h_code = ("p", "b", "t")[owner]
         startup_lines.append(f"WRITE\tMailManLetters\t{row}|p2_key\trc.quest.{h_code}.{q_idx}.body")
         # The VO_<Name>_Q1..5 recordings are generic combat/tribute lines that do not match the live slots' goals
-        # (e.g. VO_Persiana_Q1 says "sink a pirate ship" while slot 1 asks for Fine Tea). Each live slot uses its
-        # Claw's Mission recording instead, and its rc.quest.{h}.{q}.body above is that recording word for word.
-        startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover\t{VOICE_ASSETS[owner]}")
+        # (e.g. VO_Persiana_Q1 says "sink a pirate ship" while slot 1 asks for Fine Tea). Each live slot has its
+        # own recording, VO_<Name>_Slot<N>, which speaks its rc.quest.{h}.{q}.body above word for word.
+        # Voices and styles: VOICE_IDS.md. Re-record a slot whenever its body text changes.
+        slot_vo = f"VO_{CLAW_VO_NAMES[owner]}_Slot{slot}"
+        startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover\t/Game/Mods/RoyalClaws/Audio/{slot_vo}.{slot_vo}")
         startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover_extra\tNone")
     elif row in ("letter.40", "letter.41", "letter.42", "letter.43", "letter.44"):
         q_idx = int(row.split(".")[-1]) - 39
@@ -271,19 +273,19 @@ STATIC_STRINGS = {
     "rc.letter.arrive.tama.title": "Baron Maine Arrives Tomorrow",
     "rc.letter.arrive.tama.p2": "Baron Maine's Blood-Tithe Galleon docks tomorrow. Expect 110% tribute or surrender Whiskers! Craving Coal, Iron Ore, Copper Ore, and Gold Bullion (+45% value; all other goods -10%).",
     "rc.quest.p.title": "Lady Persiana's Royal Commission",
-    "rc.quest.p.1.body": "House Persiana requires your finest craft, little mice. Deliver promptly, and our patronage shall be most generous.",
+    "rc.quest.p.1.body": "Lady Persiana requests 15 Fine Tea for her court salon.",
     "rc.quest.p.2.body": "Bake 20 Jam Pastries for Lady Persiana's coastal gala.",
     "rc.quest.p.3.body": "Deliver 12 Tailored Cloaks for Lady Persiana's silk yacht crew.",
-    "rc.quest.p.4.body": "House Persiana requires your finest craft, little mice. Deliver promptly, and our patronage shall be most generous.",
+    "rc.quest.p.4.body": "Beautify the colony with 12 decorations to impress Lady Persiana.",
     "rc.quest.p.5.body": "Send 8 Gold Bullion to earn Lady Persiana's Golden Seal.",
     "rc.quest.b.title": "Admiral Birman's Fleet Orders",
-    "rc.quest.b.1.body": "By order of the Royal Admiralty, fulfil this requisition on schedule. The Claw Fleet tolerates no delays.",
+    "rc.quest.b.1.body": "Sink 1 Pirate vessel threatening Admiral Birman's shipping lanes.",
     "rc.quest.b.2.body": "Scout and chart 1 Pirate island for Admiral Birman's fleet.",
-    "rc.quest.b.3.body": "By order of the Royal Admiralty, fulfil this requisition on schedule. The Claw Fleet tolerates no delays.",
+    "rc.quest.b.3.body": "Supply 15 Sails for Admiral Birman's Royal Navy fleet repairs.",
     "rc.quest.b.4.body": "Destroy 1 Pirate stronghold for Admiral Birman's Admiralty.",
     "rc.quest.b.5.body": "Deliver 30 Canned Food to victual Admiral Birman's squadron.",
     "rc.quest.t.title": "Baron Maine's Iron Mandate",
-    "rc.quest.t.1.body": "Hear my decree, rodents. Fill my foundries and meet the quota, or pay the blood tithe.",
+    "rc.quest.t.1.body": "Deliver 40 Coal to stoke Baron Maine's foundry furnaces.",
     "rc.quest.t.2.body": "Surrender 15 Steel Bars for Baron Maine's armored hulls.",
     "rc.quest.t.3.body": "Ship 35 Bricks to satisfy Baron Maine's fortress quota.",
     "rc.quest.t.4.body": "Sink 1 Smuggler ship undermining Baron Maine's monopoly.",
