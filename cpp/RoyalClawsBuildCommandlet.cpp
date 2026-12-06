@@ -3387,7 +3387,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// --- Wire DiagDumpTargets (diagnostic test build, called once per OnTimerTick) ---
 		// For each visible TargetWidgets entry not logged before (by object name), and at most DiagMaxWidgets in a
 		// session, logs to modlog.txt:
-		//   [RoyalClaws] Diag: widget=<name> class=<class path> owner=<owning widget> parent=<parent panel>
+		//   [RoyalClaws] Diag: widget=<name> class=<class name> owner=<owning widget> parent=<parent panel>
 		//   [RoyalClaws] Diag:   text=<every descendant UTextBlock, hidden included>
 		//   [RoyalClaws] Diag:   img=<image name> res=<brush resource path> resClass=<resource class>
 		// Purpose: find what identifies the quest behind a Messages-list entry, and what draws the large header
@@ -3407,6 +3407,13 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				UK2Node_CallFunction* C = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(Fn));
 				check(C);
 				check(Schema->TryCreateConnection(ObjPin, FindPinCI(C, TEXT("Object"), EGPD_Input)));
+				return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
+			};
+			// A UClass pin does not connect to a UObject input, so class names go through GetClassDisplayName.
+			auto ClsName = [&](UEdGraphPin* ClassPin) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetClassDisplayName")));
+				check(C);
+				check(Schema->TryCreateConnection(ClassPin, FindPinCI(C, TEXT("Class"), EGPD_Input)));
 				return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
 			};
 			auto Cat = [&](UEdGraphPin* A, const TCHAR* Lit, UEdGraphPin* B) -> UEdGraphPin* {
@@ -3502,7 +3509,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				UK2Node_CallFunction* GetCls = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetObjectClass")));
 				check(GetCls);
 				check(Schema->TryCreateConnection(WPin, FindPinCI(GetCls, TEXT("Object"), EGPD_Input)));
-				UEdGraphPin* ClsPath = SysFn(TEXT("GetPathName"), FindPinCI(GetCls, TEXT("ReturnValue"), EGPD_Output));
+				UEdGraphPin* ClsPath = ClsName(FindPinCI(GetCls, TEXT("ReturnValue"), EGPD_Output));
 				UEdGraphPin* Outer1 = SysFn(TEXT("GetOuterObject"), WPin);
 				UEdGraphPin* Owner = SysFn(TEXT("GetObjectName"), SysFn(TEXT("GetOuterObject"), Outer1));
 				UK2Node_CallFunction* GetPar = MakeCall(Graph, UWidget::StaticClass()->FindFunctionByName(TEXT("GetParent")));
@@ -3570,7 +3577,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UEdGraphPin* IL = Cat(nullptr, TEXT(""), SysFn(TEXT("GetObjectName"), Img));
 					IL = Cat(IL, TEXT(" visible="), FindPinCI(VisStr, TEXT("ReturnValue"), EGPD_Output));
 					IL = Cat(IL, TEXT(" res="), SysFn(TEXT("GetPathName"), ResPin));
-					IL = Cat(IL, TEXT(" resClass="), SysFn(TEXT("GetObjectName"), FindPinCI(ResCls, TEXT("ReturnValue"), EGPD_Output)));
+					IL = Cat(IL, TEXT(" resClass="), ClsName(FindPinCI(ResCls, TEXT("ReturnValue"), EGPD_Output)));
 					EmitLogPin(Graph, Schema, ModApiClass, IExec2, ApiPin, SelfPin, TEXT("[RoyalClaws] Diag:   img "), IL);
 					JoinExec(IExec2, IFail);
 				});
