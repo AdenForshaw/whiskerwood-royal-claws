@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates all data payloads for RoyalClaws v0.1.2:
+"""Generates all data payloads for RoyalClaws v1.2.0:
 Instead of AddDataTableRow on ClawsGiftPools (which UModAPI rejects on FClawsGiftPool),
 each House directly mutates the 3 existing rows in ClawsGiftPools:
   - Persiana: pool_basic (Full 1.0x), pool_medium (Bonus1 1.15x), pool_advanced (Bonus3 1.50x)
@@ -201,24 +201,8 @@ for row in BIRMAN_LETTERS:
 for row in TAMA_LETTERS:
     startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover\t{VOICE_ASSETS[2]}")
 
-PRE_ARRIVAL_LETTERS = [
-    ("letter.royalclaws.arrive.persiana", "claw.persiana", "rc.letter.arrive.persiana.p2", VOICE_ASSETS[0]),
-    ("letter.royalclaws.arrive.birman", "claw.birman", "rc.letter.arrive.birman.p2", VOICE_ASSETS[1]),
-    ("letter.royalclaws.arrive.tama", "claw.tama", "rc.letter.arrive.tama.p2", VOICE_ASSETS[2]),
-]
-# NOTE: ADD_ROW on MailManLetters does not produce a row at runtime (AddDataTableRow leaves the letter table
-# unchanged), so these pre-arrival letters never resolve. The feature is skipped anyway; kept for reference.
-for lid, sender, p2k, vo in PRE_ARRIVAL_LETTERS:
-    startup_lines.extend([
-        f"ADD_ROW\tMailManLetters\t{lid}",
-        f"WRITE\tMailManLetters\t{lid}|ID\t{lid}",
-        f"WRITE\tMailManLetters\t{lid}|sender\t{sender}",
-        f"WRITE\tMailManLetters\t{lid}|p1_key\tstory.common.intro1",
-        f"WRITE\tMailManLetters\t{lid}|p2_key\t{p2k}",
-        f"WRITE\tMailManLetters\t{lid}|p3_key\tstory.common.outro1",
-        f"WRITE\tMailManLetters\t{lid}|p4_key\tNone",
-        f"WRITE\tMailManLetters\t{lid}|voiceover\t{vo}",
-    ])
+# Pre-arrival letters were dropped: ADD_ROW on MailManLetters leaves no row at runtime (see MODDING_LEARNINGS.md),
+# so mod-added letter IDs never resolve. The rows that used to be written here are gone.
 
 (DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
 
@@ -674,4 +658,4 @@ write_house_file(
     },
 )
 
-print("Generated and validated RoyalClaws v0.1.2 data files (direct pool_basic/medium/advanced mutation)!")
+print("Generated and validated RoyalClaws v1.2.0 data files (direct pool_basic/medium/advanced mutation)!")

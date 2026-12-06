@@ -36,27 +36,3 @@ WRITE	MailManLetters	letter.cotton|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama
 WRITE	MailManLetters	letter.extratax|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission.VO_Tama_Mission
 WRITE	MailManLetters	letter.pop2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission.VO_Tama_Mission
 WRITE	MailManLetters	letter.needwork|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission.VO_Tama_Mission
-ADD_ROW	MailManLetters	letter.royalclaws.arrive.persiana
-WRITE	MailManLetters	letter.royalclaws.arrive.persiana|ID	letter.royalclaws.arrive.persiana
-WRITE	MailManLetters	letter.royalclaws.arrive.persiana|sender	claw.persiana
-WRITE	MailManLetters	letter.royalclaws.arrive.persiana|p1_key	story.common.intro1
-WRITE	MailManLetters	letter.royalclaws.arrive.persiana|p2_key	rc.letter.arrive.persiana.p2
-WRITE	MailManLetters	letter.royalclaws.arrive.persiana|p3_key	story.common.outro1
-WRITE	MailManLetters	letter.royalclaws.arrive.persiana|p4_key	None
-WRITE	MailManLetters	letter.royalclaws.arrive.persiana|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Mission.VO_Persiana_Mission
-ADD_ROW	MailManLetters	letter.royalclaws.arrive.birman
-WRITE	MailManLetters	letter.royalclaws.arrive.birman|ID	letter.royalclaws.arrive.birman
-WRITE	MailManLetters	letter.royalclaws.arrive.birman|sender	claw.birman
-WRITE	MailManLetters	letter.royalclaws.arrive.birman|p1_key	story.common.intro1
-WRITE	MailManLetters	letter.royalclaws.arrive.birman|p2_key	rc.letter.arrive.birman.p2
-WRITE	MailManLetters	letter.royalclaws.arrive.birman|p3_key	story.common.outro1
-WRITE	MailManLetters	letter.royalclaws.arrive.birman|p4_key	None
-WRITE	MailManLetters	letter.royalclaws.arrive.birman|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Mission.VO_Birman_Mission
-ADD_ROW	MailManLetters	letter.royalclaws.arrive.tama
-WRITE	MailManLetters	letter.royalclaws.arrive.tama|ID	letter.royalclaws.arrive.tama
-WRITE	MailManLetters	letter.royalclaws.arrive.tama|sender	claw.tama
-WRITE	MailManLetters	letter.royalclaws.arrive.tama|p1_key	story.common.intro1
-WRITE	MailManLetters	letter.royalclaws.arrive.tama|p2_key	rc.letter.arrive.tama.p2
-WRITE	MailManLetters	letter.royalclaws.arrive.tama|p3_key	story.common.outro1
-WRITE	MailManLetters	letter.royalclaws.arrive.tama|p4_key	None
-WRITE	MailManLetters	letter.royalclaws.arrive.tama|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission.VO_Tama_Mission
