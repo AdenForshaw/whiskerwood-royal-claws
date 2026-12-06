@@ -4,3 +4,6 @@ __pycache__/
 RoyalClaws_CloudBundle.zip
 RoyalClaws_UncookedAssets.zip
 scratch_*.txt
+
+# Cooked build output: built on EC2, shipped through the Workshop
+Dist/RoyalClaws/RoyalClaws.pak
