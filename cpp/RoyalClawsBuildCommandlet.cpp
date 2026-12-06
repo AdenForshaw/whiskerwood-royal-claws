@@ -3375,7 +3375,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			LinkExec(OExec, SaveEnabled);
 		}
 
-		// --- Wire LogPortraitStats (every 30 s from OnTimerTick): one modlog.txt line for FPS / leak checks ---
+		// --- Wire LogPortraitStats (every 300 OnTimerTick ticks, about 5 min): one modlog.txt line for FPS / leak checks ---
 		// "[RoyalClaws] Perf: widgets=N targets=N images=N nameCache=N portraits=On|Off". A widget count that keeps
 		// climbing over a session means something is holding orphaned widgets alive again.
 		{
@@ -4253,7 +4253,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UEdGraphPin* ApiPin = nullptr;
 			EmitGetModApi(Graph, ModApiClass, TExec, SelfPin, ApiPin);
 
-			// Step 0: pick up the Portrait Patching option, and write the perf line to modlog.txt every 30 s.
+			// Step 0: pick up the Portrait Patching option, and write the perf line to modlog.txt every 300 timer ticks
+			// (about 5 minutes at normal game speed; the timer follows game speed).
 			EmitCallSelfEvt(TExec, TEXT("RefreshPortraitOption"));
 			{
 				UK2Node_CallFunction* AddLog = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Add_IntInt")));
@@ -4261,7 +4262,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				Schema->TrySetDefaultValue(*FindPinCI(AddLog, TEXT("B"), EGPD_Input), TEXT("1"));
 				UK2Node_CallFunction* ModLog = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Percent_IntInt")));
 				Schema->TryCreateConnection(FindPinCI(AddLog, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ModLog, TEXT("A"), EGPD_Input));
-				Schema->TrySetDefaultValue(*FindPinCI(ModLog, TEXT("B"), EGPD_Input), TEXT("30"));
+				Schema->TrySetDefaultValue(*FindPinCI(ModLog, TEXT("B"), EGPD_Input), TEXT("300"));
 				UK2Node_VariableSet* SaveLog = MakeVarSet(TEXT("WidgetLogTicks"));
 				Schema->TryCreateConnection(FindPinCI(ModLog, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveLog, TEXT("WidgetLogTicks"), EGPD_Input));
 				LinkExec(TExec, SaveLog);
