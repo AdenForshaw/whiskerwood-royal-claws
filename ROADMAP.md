@@ -47,6 +47,8 @@ See `CHANGELOG.md` for the full list.
 
 ## Planned: Visual and Audio Polish
 
+- [ ] **Payment screen header portrait (parked)**
+  - The large portrait at the top of the tribute screen (`Details_FactionDock_New` > `PortraitImage`) stays the vanilla ginger cat with Portrait Patching On (seen 2026-12-07). The pass only swaps `Whiskerwood_Cats_*` textures, so this image probably uses another texture or a material. Next step if picked up: log that image's brush resource name.
 - [ ] **Custom Royal Claws Loading Screen**
   - Replace/augment the loading screen with custom artwork featuring Lady Persiana, Admiral Birman, and Baron Maine.
 - [ ] **House-Specific Audio Cues**
