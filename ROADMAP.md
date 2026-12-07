@@ -31,8 +31,8 @@ See `CHANGELOG.md` for the full list.
 
 ## Planned (Diplomacy, Letters and Blood Tithe Roster)
 
-- [ ] **Pre-Arrival Royal Letters**
-  - Now built as a native notification (`FMailStyleNotif` on `AArcoSystems::m_pendingMailNotifs`), not a `MailManLetters` row. Needs an in-game test.
+- [x] **Pre-Arrival Royal Letters**
+  - Folded into the Royal Envoy notice: a native notification (`FMailStyleNotif` on `AArcoSystems::m_pendingMailNotifs`) with the Claw's signature goods, shown when the next Claw is announced. A day-before letter was tried and dropped as too late to prepare.
 
 - [ ] **Late-Game Diplomacy Path (`DiplomacyUpgrades` / `TechUnlocksV2` / `SystemTunes`)**
   - House-aligned charters and late-game diplomatic perks unlocked at high Claw Standing / Trust.

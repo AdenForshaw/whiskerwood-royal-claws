@@ -3,10 +3,7 @@
 ## Next update (in progress, not cooked)
 
 ### Changed
-- The Royal Envoy notice now opens in the game's own notification window with a Close button, in place of the card in the top right corner. It appears when the next Claw is announced, when the Claw docks and when the mode option changes, and no longer on every save load.
-
-### Added
-- A notice the day before a Claw arrives, naming the goods they crave.
+- The Royal Envoy notice now opens in the game's own notification window with a Close button, in place of the card in the top right corner. It names the Claw's signature goods and appears as soon as the next Claw is announced, so there is the whole visit to prepare. It shows again when the Claw docks and when the mode option changes, and no longer on every save load.
 
 ## 1.2.0 (unreleased)
 

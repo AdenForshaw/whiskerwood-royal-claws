@@ -42,18 +42,12 @@ rc.t.sendcantpay	Double Blood Tithe!
 rc.t.insufficient	CRITICAL: Baron Maine Will Seize 2 Whiskers!
 setting.RoyalClaws-Mode.name	Royal Claws: Rotation Order
 setting.RoyalClaws-Mode.description	Controls how Lady Persiana, Admiral Birman, and Baron Maine rotate across tax visits.
-rc.letter.arrive.persiana.title	Lady Persiana Arrives Tomorrow
-rc.letter.arrive.persiana.p2	My yacht sails on the morrow, little artisans. Craving Cotton, Trinkets, Gold Ore, and Berries (+45% tribute value!).
-rc.letter.arrive.birman.title	Admiral Birman Arrives Tomorrow
-rc.letter.arrive.birman.p2	Admiralty Tax Frigate inbound tomorrow. Inspecting full quotas. High demand for Sails, Canned Food, Bronze Nails, and Fish (+45% value).
-rc.letter.arrive.tama.title	Baron Maine Arrives Tomorrow
-rc.letter.arrive.tama.p2	Baron Maine's Blood-Tithe Galleon docks tomorrow. Expect 110% tribute or surrender Whiskers! Craving Coal, Iron Ore, Copper Ore, and Gold Bullion (+45% value; all other goods -10%).
 rc.envoy.persiana.title	Royal Envoy: Lady Persiana
-rc.envoy.persiana.body	The Benevolent Patroness collects this tax. She asks for 100% of the quota, sends two gifts for 115% or more, and forgives a shortfall. Her rewards: Master Craftsman, Fine Tea, Pastries and Good Weather.
+rc.envoy.persiana.body	Lady Persiana, the Benevolent Patroness, collects the next tax. She prizes Trinkets, Gold Bars, Cotton and Flax, worth 40% more as tribute; other goods are worth 10% less. Pay 115% or more for two gifts. She forgives a shortfall.
 rc.envoy.birman.title	Royal Envoy: Admiral Birman
-rc.envoy.birman.body	The Royal Navy Inspector collects this tax. He wants 100% of the quota, sends two gifts for 125% or more, and punishes a shortfall hard. His rewards: Trained Sailors, Steel, Ordnance and Fair Winds.
+rc.envoy.birman.body	Admiral Birman, the Royal Navy Inspector, collects the next tax. He prizes Sails, Nails, Wood and Canned Food, worth 40% more as tribute; other goods are worth 10% less. Pay 125% or more for two gifts. He punishes a shortfall hard.
 rc.envoy.tama.title	Blood Tithe Warning: Baron Maine
-rc.envoy.tama.body	The Cruel Industrial Tyrant collects this tax and demands 110% tribute. Pay less than 100% and he takes a Blood Tithe of your Whiskers. Pay 140% or more and he grants the Heavy Foundry.
+rc.envoy.tama.body	Baron Maine, the Cruel Industrial Tyrant, collects the next tax and demands 110% tribute. He prizes Coal, Iron Ore, Copper Ore and Tin Ore, worth 40% more; other goods are worth 10% less. Pay under 100% and he takes a Blood Tithe of your Whiskers. Pay 140% or more for the Heavy Foundry.
 rc.quest.p.title	Lady Persiana's Royal Commission
 rc.quest.p.1.body	Darlings, my salon gathers at week's end, and I simply refuse to pour anything common. Send me 15 Fine Tea, properly steeped and promptly delivered. Do not keep me waiting; it is so very ageing.
 rc.quest.p.2.body	Bake 20 Jam Pastries for Lady Persiana's coastal gala.

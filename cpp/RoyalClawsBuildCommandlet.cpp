@@ -832,9 +832,6 @@ namespace
 				// string keys from strings.txt; Key only has to be unique, it is not a MailManLetters row.
 				struct FNoticeDef { const TCHAR* Var; const TCHAR* Key; const TCHAR* Title; const TCHAR* Body; };
 				const FNoticeDef Notices[] = {
-					{ TEXT("PreArrivalNotif_0"), TEXT("letter.royalclaws.arrive.persiana"), TEXT("rc.letter.arrive.persiana.title"), TEXT("rc.letter.arrive.persiana.p2") },
-					{ TEXT("PreArrivalNotif_1"), TEXT("letter.royalclaws.arrive.birman"), TEXT("rc.letter.arrive.birman.title"), TEXT("rc.letter.arrive.birman.p2") },
-					{ TEXT("PreArrivalNotif_2"), TEXT("letter.royalclaws.arrive.tama"), TEXT("rc.letter.arrive.tama.title"), TEXT("rc.letter.arrive.tama.p2") },
 					{ TEXT("EnvoyNotif_0"), TEXT("letter.royalclaws.envoy.persiana"), TEXT("rc.envoy.persiana.title"), TEXT("rc.envoy.persiana.body") },
 					{ TEXT("EnvoyNotif_1"), TEXT("letter.royalclaws.envoy.birman"), TEXT("rc.envoy.birman.title"), TEXT("rc.envoy.birman.body") },
 					{ TEXT("EnvoyNotif_2"), TEXT("letter.royalclaws.envoy.tama"), TEXT("rc.envoy.tama.title"), TEXT("rc.envoy.tama.body") },
@@ -1462,13 +1459,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bRewardScreenOpen"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LiveryLockTicks"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bSaveLoaded"), BoolType, TEXT("false"));
-		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SentPreArrivalForVisit"), BoolType, TEXT("false"));
 		if (MailStyleNotifStruct)
 		{
 			FEdGraphPinType MailNotifType(UEdGraphSchema_K2::PC_Struct, NAME_None, MailStyleNotifStruct, EPinContainerType::None, false, FEdGraphTerminalType());
-			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PreArrivalNotif_0"), MailNotifType);
-			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PreArrivalNotif_1"), MailNotifType);
-			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PreArrivalNotif_2"), MailNotifType);
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EnvoyNotif_0"), MailNotifType);
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EnvoyNotif_1"), MailNotifType);
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EnvoyNotif_2"), MailNotifType);
@@ -4084,120 +4077,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			}
 			check(SysObjPin);
 
-			// Phase 2: Pre-arrival royal letter 1 day before Tax Day (AArcoSystems::GetDaysUntilTaxDay() == 1)
-			FProperty* MailArrProp = ArcoSystemsClass->FindPropertyByName(TEXT("m_pendingMailNotifs"));
-			UFunction* GetDaysFn = ArcoSystemsClass->FindFunctionByName(TEXT("GetDaysUntilTaxDay"));
-			// Array_Add needs a writable reference. Main() clears BlueprintReadOnly on the stand-in property first; if that
-			// ever stops working the guard skips the letter (with a warning) rather than lose the whole cook.
-			const bool bMailArrWritable = MailArrProp && MailArrProp->HasAnyPropertyFlags(CPF_BlueprintVisible) && !MailArrProp->HasAnyPropertyFlags(CPF_BlueprintReadOnly);
-			if (MailStyleNotifStruct && bMailArrWritable && GetDaysFn)
-			{
-				UK2Node_CallFunction* GetDays = MakeCall(Graph, GetDaysFn);
-				Schema->TryCreateConnection(SysObjPin, FindPinCI(GetDays, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
-				UEdGraphPin* DaysPin = FindPinCI(GetDays, TEXT("ReturnValue"), EGPD_Output);
-
-				UK2Node_CallFunction* IsDay1 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
-				Schema->TryCreateConnection(DaysPin, FindPinCI(IsDay1, TEXT("A"), EGPD_Input));
-				Schema->TrySetDefaultValue(*FindPinCI(IsDay1, TEXT("B"), EGPD_Input), TEXT("1"));
-
-				UK2Node_IfThenElse* Day1Br = MakeBranch();
-				Schema->TryCreateConnection(FindPinCI(IsDay1, TEXT("ReturnValue"), EGPD_Output), Day1Br->GetConditionPin());
-				Step3Exec->MakeLinkTo(Day1Br->GetExecPin());
-
-				// Day == 1: if (!SentPreArrivalForVisit) -> push FMailStyleNotif onto m_pendingMailNotifs
-				UEdGraphPin* D1Exec = Day1Br->GetThenPin();
-				UK2Node_CallFunction* NotSent = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
-				Schema->TryCreateConnection(MakeVarGet(TEXT("SentPreArrivalForVisit")), FindPinCI(NotSent, TEXT("A"), EGPD_Input));
-				UK2Node_IfThenElse* SendMailBr = MakeBranch();
-				Schema->TryCreateConnection(FindPinCI(NotSent, TEXT("ReturnValue"), EGPD_Output), SendMailBr->GetConditionPin());
-				D1Exec->MakeLinkTo(SendMailBr->GetExecPin());
-
-				UEdGraphPin* DoSendExec = SendMailBr->GetThenPin();
-				UK2Node_VariableSet* MarkSent = MakeVarSet(TEXT("SentPreArrivalForVisit"));
-				Schema->TrySetDefaultValue(*FindPinCI(MarkSent, TEXT("SentPreArrivalForVisit"), EGPD_Input), TEXT("true"));
-				LinkExec(DoSendExec, MarkSent);
-
-				// Pick PreArrivalNotif_0/1/2 based on DisplayedHouse (0=persiana, 1=birman, 2=tama) and Array_Add to m_pendingMailNotifs
-				UK2Node_VariableGet* GetMailArr = NewObject<UK2Node_VariableGet>(Graph);
-				GetMailArr->VariableReference.SetFromField<FProperty>(MailArrProp, false);
-				Graph->AddNode(GetMailArr, false, false);
-				GetMailArr->CreateNewGuid();
-				GetMailArr->PostPlacedNewNode();
-				GetMailArr->AllocateDefaultPins();
-				Schema->TryCreateConnection(SysObjPin, FindPinCI(GetMailArr, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
-				UEdGraphPin* MailArrOut = FindPinCI(GetMailArr, TEXT("m_pendingMailNotifs"), EGPD_Output);
-
-				auto EmitAddPreArrival = [&](UEdGraphPin*& BranchExec, const FName& NotifVarName) {
-					UK2Node_CallArrayFunction* AddMail = NewObject<UK2Node_CallArrayFunction>(Graph);
-					AddMail->SetFromFunction(UKismetArrayLibrary::StaticClass()->FindFunctionByName(TEXT("Array_Add")));
-					Graph->AddNode(AddMail, false, false);
-					AddMail->CreateNewGuid();
-					AddMail->PostPlacedNewNode();
-					AddMail->AllocateDefaultPins();
-					check(Schema->TryCreateConnection(MailArrOut, FindPinCI(AddMail, TEXT("TargetArray"), EGPD_Input)));
-					check(Schema->TryCreateConnection(MakeVarGet(NotifVarName), FindPinCI(AddMail, TEXT("NewItem"), EGPD_Input)));
-					LinkExec(BranchExec, AddMail);
-				};
-
-				UK2Node_CallFunction* IsH0 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
-				Schema->TryCreateConnection(MakeVarGet(TEXT("DisplayedHouse")), FindPinCI(IsH0, TEXT("A"), EGPD_Input));
-				Schema->TrySetDefaultValue(*FindPinCI(IsH0, TEXT("B"), EGPD_Input), TEXT("0"));
-				UK2Node_IfThenElse* BrH0 = MakeBranch();
-				Schema->TryCreateConnection(FindPinCI(IsH0, TEXT("ReturnValue"), EGPD_Output), BrH0->GetConditionPin());
-				DoSendExec->MakeLinkTo(BrH0->GetExecPin());
-				UEdGraphPin* ExecH0 = BrH0->GetThenPin();
-				EmitAddPreArrival(ExecH0, TEXT("PreArrivalNotif_0"));
-
-				UK2Node_CallFunction* IsH1 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
-				Schema->TryCreateConnection(MakeVarGet(TEXT("DisplayedHouse")), FindPinCI(IsH1, TEXT("A"), EGPD_Input));
-				Schema->TrySetDefaultValue(*FindPinCI(IsH1, TEXT("B"), EGPD_Input), TEXT("1"));
-				UK2Node_IfThenElse* BrH1 = MakeBranch();
-				Schema->TryCreateConnection(FindPinCI(IsH1, TEXT("ReturnValue"), EGPD_Output), BrH1->GetConditionPin());
-				BrH0->GetElsePin()->MakeLinkTo(BrH1->GetExecPin());
-				UEdGraphPin* ExecH1 = BrH1->GetThenPin();
-				EmitAddPreArrival(ExecH1, TEXT("PreArrivalNotif_1"));
-
-				UEdGraphPin* ExecH2 = BrH1->GetElsePin();
-				EmitAddPreArrival(ExecH2, TEXT("PreArrivalNotif_2"));
-
-				UK2Node_VariableSet* MergeSent = MakeVarSet(TEXT("LoopIdxC"));
-				Schema->TrySetDefaultValue(*FindPinCI(MergeSent, TEXT("LoopIdxC"), EGPD_Input), TEXT("0"));
-				UEdGraphPin* MergeSentIn = FindPinCI(MergeSent, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
-				ExecH0->MakeLinkTo(MergeSentIn);
-				ExecH1->MakeLinkTo(MergeSentIn);
-				ExecH2->MakeLinkTo(MergeSentIn);
-				DoSendExec = FindPinCI(MergeSent, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
-				EmitLog(Graph, Schema, ModApiClass, DoSendExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Dispatched pre-arrival royal letter!"));
-
-				// Day != 1: if Days > 1 -> reset SentPreArrivalForVisit = false
-				UEdGraphPin* NotD1Exec = Day1Br->GetElsePin();
-				UK2Node_CallFunction* DaysGt1 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Greater_IntInt")));
-				Schema->TryCreateConnection(DaysPin, FindPinCI(DaysGt1, TEXT("A"), EGPD_Input));
-				Schema->TrySetDefaultValue(*FindPinCI(DaysGt1, TEXT("B"), EGPD_Input), TEXT("1"));
-				UK2Node_IfThenElse* RstMailBr = MakeBranch();
-				Schema->TryCreateConnection(FindPinCI(DaysGt1, TEXT("ReturnValue"), EGPD_Output), RstMailBr->GetConditionPin());
-				NotD1Exec->MakeLinkTo(RstMailBr->GetExecPin());
-				UEdGraphPin* DoRstExec = RstMailBr->GetThenPin();
-				UK2Node_VariableSet* ClearSent = MakeVarSet(TEXT("SentPreArrivalForVisit"));
-				Schema->TrySetDefaultValue(*FindPinCI(ClearSent, TEXT("SentPreArrivalForVisit"), EGPD_Input), TEXT("false"));
-				LinkExec(DoRstExec, ClearSent);
-
-				UK2Node_VariableSet* MergeMail = MakeVarSet(TEXT("LoopIdxC"));
-				Schema->TrySetDefaultValue(*FindPinCI(MergeMail, TEXT("LoopIdxC"), EGPD_Input), TEXT("0"));
-				UEdGraphPin* MergeMailIn = FindPinCI(MergeMail, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
-				SendMailBr->GetElsePin()->MakeLinkTo(MergeMailIn);
-				DoSendExec->MakeLinkTo(MergeMailIn);
-				RstMailBr->GetElsePin()->MakeLinkTo(MergeMailIn);
-				DoRstExec->MakeLinkTo(MergeMailIn);
-				Step3Exec = FindPinCI(MergeMail, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
-				UE_LOG(LogRoyalClawsBuild, Display, TEXT("Wired Pre-Arrival Royal Letters onto AArcoSystems::m_pendingMailNotifs!"));
-			}
-			else
-			{
-				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("Skipping m_pendingMailNotifs pre-arrival wiring (MailStruct=%p Prop=%p BlueprintVisible=%d ReadOnly=%d GetDaysFn=%p)"),
-					MailStyleNotifStruct, MailArrProp, MailArrProp ? MailArrProp->HasAnyPropertyFlags(CPF_BlueprintVisible) : 0,
-					MailArrProp ? MailArrProp->HasAnyPropertyFlags(CPF_BlueprintReadOnly) : 0, GetDaysFn);
-			}
+			// No day-before letter: the Claw's notice, craved goods included, shows when the Claw is announced
+			// (ShowEnvoyCard after rotation), which gives the player the whole visit to prepare.
 
 			UFunction* GetDockedFn = ArcoSystemsClass->FindFunctionByName(TEXT("GetCurrentlyDockedShipInfo"));
 			check(GetDockedFn);
