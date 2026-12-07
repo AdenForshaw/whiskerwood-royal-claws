@@ -1744,6 +1744,29 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	if (!ParseTsvFile(DistDir / TEXT("house0.txt"), HouseCmds[0])) return 1;
 	if (!ParseTsvFile(DistDir / TEXT("house1.txt"), HouseCmds[1])) return 1;
 	if (!ParseTsvFile(DistDir / TEXT("house2.txt"), HouseCmds[2])) return 1;
+	// The reward screen's reroll reads ClawsGiftPools live, and the three pool rows are shared by all Claws
+	// (UModAPI cannot add FClawsGiftPool rows). So the rows a reroll draws from (generationOptions and the
+	// choices_* columns) are split out: a rotation leaves them with the Claw who was just paid, and they move to
+	// the new Claw only when its ship docks (or on save load / mode change, which apply the whole house).
+	TArray<FTsvCommand> HouseRotateCmds[3], GiftChoiceCmds[3];
+	for (int32 h = 0; h < 3; ++h)
+	{
+		for (const FTsvCommand& Cmd : HouseCmds[h])
+		{
+			FString RowId, ColName;
+			const bool bGiftChoice = Cmd.Op == TEXT("WRITE") && Cmd.TableOrLang == TEXT("ClawsGiftPools")
+				&& Cmd.Target.Split(TEXT("|"), &RowId, &ColName)
+				&& (ColName == TEXT("generationOptions") || ColName.StartsWith(TEXT("choices_")));
+			(bGiftChoice ? GiftChoiceCmds[h] : HouseRotateCmds[h]).Add(Cmd);
+		}
+		if (GiftChoiceCmds[h].Num() == 0)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("house%d.txt has no ClawsGiftPools generationOptions/choices_* writes"), h);
+			return 1;
+		}
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Rewards] house%d: %d gift choice writes held until docking, %d applied on rotation"),
+			h, GiftChoiceCmds[h].Num(), HouseRotateCmds[h].Num());
+	}
 	// strings_<code>.txt: the mod's own keys per language, added after the English set. A missing file is skipped:
 	// that language then falls back to English.
 	TArray<FTsvCommand> LocStringCmds;
@@ -2022,6 +2045,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("WasShipDocked"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("IsTaxShipPresent"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bRewardScreenOpen"), BoolType, TEXT("false"));
+		// True only while a post-departure rotation runs ApplyHouseN: keeps the paid Claw's gift choices in ClawsGiftPools.
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bKeepPaidGiftChoices"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LiveryLockTicks"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bSaveLoaded"), BoolType, TEXT("false"));
 		if (MailStyleNotifStruct)
@@ -4342,7 +4367,20 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				FindPinCI(SetHullC, TEXT("TargetHullColor"), EGPD_Input));
 			LinkExec(HExec, SetHullC);
 
-			EmitTsvCommands(Graph, Schema, ModApiClass, HExec, ApiPin, SelfPin, HouseCmds[h]);
+			EmitTsvCommands(Graph, Schema, ModApiClass, HExec, ApiPin, SelfPin, HouseRotateCmds[h]);
+			// Gift choices: skipped during a rotation so rerolls on a late reward screen still offer the paid Claw's gifts.
+			{
+				UK2Node_IfThenElse* KeepBr = MakeBranch();
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bKeepPaidGiftChoices")), KeepBr->GetConditionPin());
+				HExec->MakeLinkTo(KeepBr->GetExecPin());
+				UEdGraphPin* WriteChoicesExec = KeepBr->GetElsePin();
+				EmitTsvCommands(Graph, Schema, ModApiClass, WriteChoicesExec, ApiPin, SelfPin, GiftChoiceCmds[h]);
+				UK2Node_VariableSet* MergeKeep = MakeMergeSink();
+				UEdGraphPin* MergeKeepIn = FindPinCI(MergeKeep, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				WriteChoicesExec->MakeLinkTo(MergeKeepIn);
+				KeepBr->GetThenPin()->MakeLinkTo(MergeKeepIn);
+				HExec = FindPinCI(MergeKeep, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			}
 			EmitCallSelfEvt(HExec, TEXT("ReaddActiveLanguage"));
 
 			UK2Node_CallFunction* SaveNode = MakeModApiCall(Graph, ModApiClass, TEXT("WriteModSaveData"), ApiPin, SelfPin);
@@ -4779,7 +4817,16 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UK2Node_VariableSet* SetNextHouse = MakeVarSet(TEXT("ActiveHouse"));
 			Schema->TryCreateConnection(FindPinCI(PickInt, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetNextHouse, TEXT("ActiveHouse"), EGPD_Input));
 			LinkExec(DoRotExec, SetNextHouse);
+			// The reward screen can open after this rotation (the next-Claw notice may come first), and its rerolls
+			// read ClawsGiftPools live: keep the paid Claw's gift choices until the next tax ship docks.
+			UK2Node_VariableSet* KeepGifts = MakeVarSet(TEXT("bKeepPaidGiftChoices"));
+			Schema->TrySetDefaultValue(*FindPinCI(KeepGifts, TEXT("bKeepPaidGiftChoices"), EGPD_Input), TEXT("true"));
+			LinkExec(DoRotExec, KeepGifts);
 			EmitCallSelfEvt(DoRotExec, TEXT("DispatchActiveHouse"));
+			UK2Node_VariableSet* ReleaseGifts = MakeVarSet(TEXT("bKeepPaidGiftChoices"));
+			Schema->TrySetDefaultValue(*FindPinCI(ReleaseGifts, TEXT("bKeepPaidGiftChoices"), EGPD_Input), TEXT("false"));
+			LinkExec(DoRotExec, ReleaseGifts);
+			EmitLog(Graph, Schema, ModApiClass, DoRotExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Rotated to the next Claw; reward choices stay with the paid Claw until the next tax ship docks"));
 			UK2Node_VariableSet* SetRotPrev = MakeVarSet(TEXT("PreviewTicks"));
 			Schema->TrySetDefaultValue(*FindPinCI(SetRotPrev, TEXT("PreviewTicks"), EGPD_Input), TEXT("8"));
 			LinkExec(DoRotExec, SetRotPrev);

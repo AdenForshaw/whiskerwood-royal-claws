@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1 (unreleased)
+
+### Fixed
+- Rerolling on the reward screen offered gifts from the next Claw when the next Claw notice appeared before the reward screen. Rerolls now always offer gifts from the Claw you just paid; the next Claw's gifts take over when their ship docks.
+
 ## 1.3.0 (2026-12-07)
 
 1.2.1 was never uploaded to the Workshop, so its changes are part of this release.
