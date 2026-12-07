@@ -1531,6 +1531,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 	const FString InputRoot = TEXT("C:/WW/Input");
 	const FString DistDir = InputRoot / TEXT("Dist");
+	// Languages the mod localises. Only codes the game already ships: an unknown code makes the game create a new,
+	// empty language that can show in its language menu.
+	const TArray<FString> LocLangs = { TEXT("de"), TEXT("ja"), TEXT("ko"), TEXT("zh") };
 	const FString PortraitsDir = InputRoot / TEXT("Portraits");
 	const UEdGraphSchema_K2* Schema = GetDefault<UEdGraphSchema_K2>();
 
@@ -1575,7 +1578,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 	// 2b. Import the 3 Claw mission voiceover WAVs into /Game/Mods/RoyalClaws/Audio/
 	const FString AudioDir = InputRoot / TEXT("Audio");
-	const TArray<FString> AudioNames = {
+	TArray<FString> AudioNames = {
 		TEXT("VO_Persiana_Mission"),
 		TEXT("VO_Birman_Mission"),
 		TEXT("VO_Tama_Mission"),
@@ -1585,6 +1588,36 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// One line per live fixed quest slot (FIXED_QUEST_SLOTS in generate_mod_data.py), speaking that slot's letter body.
 		TEXT("VO_Persiana_Slot1"), TEXT("VO_Persiana_Slot2"), TEXT("VO_Birman_Slot3"), TEXT("VO_Birman_Slot4"), TEXT("VO_Tama_Slot5"),
 	};
+	// Per-language voice-over: vo_<code>.txt (MailManLetters voiceover writes) is shipped only for languages with
+	// recordings, and vo_en.txt puts the English lines back. ApplyLanguage in BP_MapLoad runs the one matching the
+	// active language at save load. Every recording a vo_<code>.txt names is imported here.
+	TArray<FString> VoLangs;
+	TMap<FString, TArray<FTsvCommand>> VoCmdsByLang;
+	TArray<FTsvCommand> VoEnCmds;
+	{
+		const FString VoEnFile = DistDir / TEXT("vo_en.txt");
+		if (FPaths::FileExists(VoEnFile) && !ParseTsvFile(VoEnFile, VoEnCmds)) return 1;
+		for (const FString& Lang : LocLangs)
+		{
+			const FString VoFile = DistDir / FString::Printf(TEXT("vo_%s.txt"), *Lang);
+			if (!FPaths::FileExists(VoFile)) continue;
+			TArray<FTsvCommand>& Cmds = VoCmdsByLang.Add(Lang);
+			if (!ParseTsvFile(VoFile, Cmds)) return 1;
+			for (const FTsvCommand& Cmd : Cmds)
+			{
+				FString PkgPath, ObjName;
+				if (Cmd.Op != TEXT("WRITE") || !Cmd.Value.Split(TEXT("."), &PkgPath, &ObjName, ESearchCase::CaseSensitive, ESearchDir::FromEnd)
+					|| PkgPath != TEXT("/Game/Mods/RoyalClaws/Audio/") + ObjName)
+				{
+					UE_LOG(LogRoyalClawsBuild, Error, TEXT("%s: unexpected line %s %s %s"), *VoFile, *Cmd.Op, *Cmd.Target, *Cmd.Value);
+					return 1;
+				}
+				AudioNames.AddUnique(ObjName);
+			}
+			VoLangs.Add(Lang);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Loc] Voice-over for %s: %d letter rows"), *Lang, Cmds.Num());
+		}
+	}
 	TArray<UObject*> ImportedAudio;
 	for (const FString& AName : AudioNames)
 	{
@@ -1676,10 +1709,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	if (!ParseTsvFile(DistDir / TEXT("house0.txt"), HouseCmds[0])) return 1;
 	if (!ParseTsvFile(DistDir / TEXT("house1.txt"), HouseCmds[1])) return 1;
 	if (!ParseTsvFile(DistDir / TEXT("house2.txt"), HouseCmds[2])) return 1;
-	// strings_<code>.txt: the mod's own keys per language, added after the English set. Only codes the game already ships
-	// (an unknown code creates a new, empty language that can show in the game's language menu). A missing file is
-	// skipped: that language then falls back to English.
-	const TArray<FString> LocLangs = { TEXT("de"), TEXT("ja"), TEXT("ko"), TEXT("zh") };
+	// strings_<code>.txt: the mod's own keys per language, added after the English set. A missing file is skipped:
+	// that language then falls back to English.
 	TArray<FTsvCommand> LocStringCmds;
 	for (const FString& Lang : LocLangs)
 	{
@@ -2038,6 +2069,39 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bEQAllDone"), BoolType, TEXT("true"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bEQQuestComplete"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bEQClawIcon"), BoolType, TEXT("false"));
+		// ApplyLanguage (save load): active language code and the game's language list, for the modlog and the VO switch.
+		FEdGraphPinType StrArrType(UEdGraphSchema_K2::PC_String, NAME_None, nullptr, EPinContainerType::Array, false, FEdGraphTerminalType());
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("ActiveLangStr"), StrType, TEXT("unknown"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LangIdStrs"), StrArrType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LangIdx"), IntType, TEXT("0"));
+		// ListLanguageIds' result type is read from the stand-in: a string array is used as is, any other array is
+		// copied into LangIdsRaw and converted element by element.
+		FEdGraphPinType LangListType;
+		bool bLangListUsable = false;
+		if (GLocApi.ListLanguageIds)
+		{
+			for (TFieldIterator<FProperty> It(GLocApi.ListLanguageIds); It && It->HasAnyPropertyFlags(CPF_Parm); ++It)
+			{
+				if (It->HasAnyPropertyFlags(CPF_ReturnParm | CPF_OutParm) && CastField<FArrayProperty>(*It))
+				{
+					bLangListUsable = Schema->ConvertPropertyToPinType(*It, LangListType);
+					break;
+				}
+			}
+			const FName ElemCat = LangListType.PinCategory;
+			if (bLangListUsable && ElemCat != UEdGraphSchema_K2::PC_String && ElemCat != UEdGraphSchema_K2::PC_Name && ElemCat != UEdGraphSchema_K2::PC_Text)
+			{
+				bLangListUsable = false;
+			}
+			if (!bLangListUsable)
+			{
+				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Loc] UModAPI::ListLanguageIds does not return a string, name or text array; the language list is not logged"));
+			}
+			else if (ElemCat != UEdGraphSchema_K2::PC_String)
+			{
+				FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LangIdsRaw"), LangListType);
+			}
+		}
 
 		auto MakeVarGet = [&](const FName& VarName) -> UEdGraphPin* {
 			UK2Node_VariableGet* N = NewObject<UK2Node_VariableGet>(Graph);
@@ -2168,6 +2232,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UK2Node_CustomEvent* EventQueueEvt = MakeCustomEvt(TEXT("PatchEventQueuePortraits"));
 		UK2Node_CustomEvent* DispatchEvt = MakeCustomEvt(TEXT("DispatchActiveHouse"));
 		UK2Node_CustomEvent* ReaddLangEvt = MakeCustomEvt(TEXT("ReaddActiveLanguage"));
+		UK2Node_CustomEvent* ApplyLangEvt = MakeCustomEvt(TEXT("ApplyLanguage"));
 		UK2Node_CustomEvent* SaveLoadedEvt = MakeCustomEvt(TEXT("OnSaveLoaded"));
 		UK2Node_CustomEvent* TimerEvt = MakeCustomEvt(TEXT("OnTimerTick"));
 
@@ -4321,6 +4386,100 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			CreateDel->HandleAnyChange(true);
 		}
 
+		// --- Wire ApplyLanguage (from OnSaveLoaded, after BP_Startup's startup.txt writes):
+		//     1. ActiveLangStr = ULocManager::GetActiveLanguage(), "unknown" if the lookup is missing;
+		//     2. modlog "[RoyalClaws] Language: <active>; languages: <ListLanguageIds>";
+		//     3. VO switch: run vo_<code>.txt when the active language has shipped voice-over, else vo_en.txt;
+		//        modlog "[RoyalClaws] VO language: <code or en>". ---
+		{
+			UEdGraphPin* AExec = FindPinCI(ApplyLangEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UEdGraphPin* SelfPin = nullptr;
+			UEdGraphPin* ApiPin = nullptr;
+			EmitGetModApi(Graph, ModApiClass, AExec, SelfPin, ApiPin);
+
+			UK2Node_VariableSet* SetUnknown = MakeVarSet(TEXT("ActiveLangStr"));
+			Schema->TrySetDefaultValue(*FindPinCI(SetUnknown, TEXT("ActiveLangStr"), EGPD_Input), TEXT("unknown"));
+			LinkExec(AExec, SetUnknown);
+			if (GLocApi.CanReadActive())
+			{
+				UEdGraphPin* LmPin = EmitGetLocManager(Graph, Schema, AExec, SelfPin);
+				UK2Node_IfThenElse* LmBr = MakeBranchNode(Graph, Schema, EmitIsValid(Graph, Schema, LmPin));
+				AExec->MakeLinkTo(LmBr->GetExecPin());
+				UEdGraphPin* ValidExec = LmBr->GetThenPin();
+				UK2Node_CallFunction* GetAct = EmitLocManagerCall(Graph, Schema, GLocApi.GetActiveLanguage, LmPin, SelfPin, ValidExec);
+				UEdGraphPin* ActStr = ConvertStringLike(Graph, Schema, FindFirstOutputDataPin(GetAct), UEdGraphSchema_K2::PC_String);
+				UK2Node_VariableSet* SetAct = MakeVarSet(TEXT("ActiveLangStr"));
+				if (ActStr && Schema->TryCreateConnection(ActStr, FindPinCI(SetAct, TEXT("ActiveLangStr"), EGPD_Input)))
+				{
+					LinkExec(ValidExec, SetAct);
+				}
+				else
+				{
+					UE_LOG(LogRoyalClawsBuild, Error, TEXT("ApplyLanguage: GetActiveLanguage did not connect; the active language logs as unknown"));
+				}
+				UK2Node_VariableSet* MergeAct = MakeMergeSink();
+				UEdGraphPin* MergeActIn = FindPinCI(MergeAct, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				ValidExec->MakeLinkTo(MergeActIn);
+				LmBr->GetElsePin()->MakeLinkTo(MergeActIn);
+				AExec = FindPinCI(MergeAct, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			}
+
+			// The game's language list, as strings in LangIdStrs.
+			UK2Node_CallArrayFunction* ClrLangs = MakeArrayFn(TEXT("Array_Clear"));
+			check(Schema->TryCreateConnection(MakeVarGet(TEXT("LangIdStrs")), FindPinCI(ClrLangs, TEXT("TargetArray"), EGPD_Input)));
+			LinkExec(AExec, ClrLangs);
+			if (bLangListUsable)
+			{
+				UK2Node_CallFunction* ListLangs = MakeModApiCall(Graph, ModApiClass, GLocApi.ListLanguageIds->GetName(), ApiPin, SelfPin);
+				LinkIfImpure(AExec, ListLangs);
+				UEdGraphPin* ListOut = FindFirstOutputDataPin(ListLangs);
+				if (LangListType.PinCategory == UEdGraphSchema_K2::PC_String)
+				{
+					UK2Node_VariableSet* SetLangs = MakeVarSet(TEXT("LangIdStrs"));
+					check(Schema->TryCreateConnection(ListOut, FindPinCI(SetLangs, TEXT("LangIdStrs"), EGPD_Input)));
+					LinkExec(AExec, SetLangs);
+				}
+				else
+				{
+					UK2Node_VariableSet* SetRaw = MakeVarSet(TEXT("LangIdsRaw"));
+					check(Schema->TryCreateConnection(ListOut, FindPinCI(SetRaw, TEXT("LangIdsRaw"), EGPD_Input)));
+					LinkExec(AExec, SetRaw);
+					EmitForEachVarArray(AExec, TEXT("LangIdsRaw"), TEXT("LangIdx"), [&](UEdGraphPin*& BodyExec, UEdGraphPin* ItemPin) {
+						UK2Node_CallArrayFunction* AddLang = MakeArrayFn(TEXT("Array_Add"));
+						check(Schema->TryCreateConnection(MakeVarGet(TEXT("LangIdStrs")), FindPinCI(AddLang, TEXT("TargetArray"), EGPD_Input)));
+						check(Schema->TryCreateConnection(ConvertStringLike(Graph, Schema, ItemPin, UEdGraphSchema_K2::PC_String), FindPinCI(AddLang, TEXT("NewItem"), EGPD_Input)));
+						LinkExec(BodyExec, AddLang);
+					});
+				}
+			}
+			UK2Node_CallFunction* JoinLangs = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("JoinStringArray")));
+			check(Schema->TryCreateConnection(MakeVarGet(TEXT("LangIdStrs")), FindPinCI(JoinLangs, TEXT("SourceArray"), EGPD_Input)));
+			Schema->TrySetDefaultValue(*FindPinCI(JoinLangs, TEXT("Separator"), EGPD_Input), TEXT(", "));
+			UK2Node_CallFunction* CatA = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("ActiveLangStr")), FindPinCI(CatA, TEXT("A"), EGPD_Input));
+			Schema->TrySetDefaultValue(*FindPinCI(CatA, TEXT("B"), EGPD_Input), TEXT("; languages: "));
+			UK2Node_CallFunction* CatB = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+			Schema->TryCreateConnection(FindPinCI(CatA, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CatB, TEXT("A"), EGPD_Input));
+			Schema->TryCreateConnection(FindPinCI(JoinLangs, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CatB, TEXT("B"), EGPD_Input));
+			EmitLogPin(Graph, Schema, ModApiClass, AExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Language: "), FindPinCI(CatB, TEXT("ReturnValue"), EGPD_Output));
+
+			// VO switch, one branch per language with shipped voice-over.
+			for (const FString& Lang : VoLangs)
+			{
+				UK2Node_CallFunction* IsLang = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("ActiveLangStr")), FindPinCI(IsLang, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(IsLang, TEXT("B"), EGPD_Input), Lang);
+				UK2Node_IfThenElse* LangBr = MakeBranchNode(Graph, Schema, FindPinCI(IsLang, TEXT("ReturnValue"), EGPD_Output));
+				AExec->MakeLinkTo(LangBr->GetExecPin());
+				UEdGraphPin* LangExec = LangBr->GetThenPin();
+				EmitTsvCommands(Graph, Schema, ModApiClass, LangExec, ApiPin, SelfPin, VoCmdsByLang[Lang]);
+				EmitLog(Graph, Schema, ModApiClass, LangExec, ApiPin, SelfPin, FString::Printf(TEXT("[RoyalClaws] VO language: %s"), *Lang));
+				AExec = LangBr->GetElsePin();
+			}
+			EmitTsvCommands(Graph, Schema, ModApiClass, AExec, ApiPin, SelfPin, VoEnCmds);
+			EmitLog(Graph, Schema, ModApiClass, AExec, ApiPin, SelfPin, TEXT("[RoyalClaws] VO language: en"));
+		}
+
 		// --- Wire OnSaveLoaded: runs after save mod data is deserialized (restores ActiveHouse without resetting to 0!) ---
 		{
 			UEdGraphPin* LExec = FindPinCI(SaveLoadedEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
@@ -4335,6 +4494,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TrySetDefaultValue(*FindPinCI(MarkLoaded, TEXT("bSaveLoaded"), EGPD_Input), TEXT("true"));
 			LinkExec(LExec, MarkLoaded);
 			EmitCallSelfEvt(LExec, TEXT("RefreshPortraitOption"));
+			EmitCallSelfEvt(LExec, TEXT("ApplyLanguage"));
 
 			UEdGraphPin* SelfPin = nullptr;
 			UEdGraphPin* ApiPin = nullptr;

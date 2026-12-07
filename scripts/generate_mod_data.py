@@ -13,6 +13,7 @@ Uses the exact UE ExportText syntax verified from Whiskerwood's live ClawsGiftPo
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 LOGS_DIR = Path("/Users/aden/Library/Application Support/Epic/Whiskerwood/Saved/logs")
@@ -207,6 +208,43 @@ for row in TAMA_LETTERS:
 # so mod-added letter IDs never resolve. The rows that used to be written here are gone.
 
 (DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
+
+# --- Voice-over per language -----------------------------------------------------------------------------------------
+# startup.txt sets every letter's voiceover to the English recording. At save load BP_MapLoad (ApplyLanguage) runs
+# vo_<code>.txt when the game's active language is <code> and that file was built in, or vo_en.txt otherwise, so a
+# switch back to English also restores the English lines. vo_<code>.txt names VO_<line>_<code>, imported by the
+# commandlet from Audio/VO_<line>_<code>.wav. Only languages listed here ship voice-over.
+VO_LANGS = ("de",)
+# Stand-in recordings: copies of the English WAVs under the language's names, made here when missing, so a German
+# test proves the switch. They are git-ignored (Audio/*_de.wav). Take a code out once its real recordings are in Audio/.
+STAND_IN_VO_LANGS = {"de"}
+AUDIO_DIR = MOD_ROOT / "Audio"
+VO_PREFIX = "/Game/Mods/RoyalClaws/Audio/"
+
+VO_ROWS: list[tuple[str, str]] = []  # (MailManLetters row|voiceover, English asset name)
+for _line in startup_lines:
+    _parts = _line.split("\t")
+    if len(_parts) == 4 and _parts[0] == "WRITE" and _parts[1] == "MailManLetters" and _parts[2].endswith("|voiceover"):
+        _path, _, _obj = _parts[3].rpartition(".")
+        assert _path.startswith(VO_PREFIX) and _path[len(VO_PREFIX):] == _obj, f"Unexpected voiceover path: {_parts[3]}"
+        VO_ROWS.append((_parts[2], _obj))
+assert VO_ROWS, "No voiceover writes found in startup.txt"
+def write_vo_file(lang: str, suffix: str) -> None:
+    lines = [f"# Voice-over for language {lang}: MailManLetters voiceover writes, run at save load by BP_MapLoad."]
+    for target, asset in VO_ROWS:
+        name = asset + suffix
+        if suffix:
+            wav = AUDIO_DIR / f"{name}.wav"
+            if not wav.exists() and lang in STAND_IN_VO_LANGS:
+                shutil.copyfile(AUDIO_DIR / f"{asset}.wav", wav)
+            assert wav.exists(), f"Missing recording for {lang}: {wav}"
+        lines.append(f"WRITE\tMailManLetters\t{target}\t{VO_PREFIX}{name}.{name}")
+    (DIST_DIR / f"vo_{lang}.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+write_vo_file("en", "")
+for _lang in VO_LANGS:
+    write_vo_file(_lang, f"_{_lang}")
 
 STATIC_STRINGS = {
     "reward.persian.master": "Sponsored Master Craftsman",
@@ -755,6 +793,9 @@ write_house_file(
         "debt.sendship": "Pay Blood Tithe",
     },
 )
+
+for _lang in VO_LANGS:
+    assert _lang in LOC_LANGS, f"VO language {_lang} is not in LOC_LANGS (the commandlet only looks for those codes)"
 
 # Translator template: every translatable key with its English text. Generated, so never edit it by hand.
 _unknown = {lang: sorted(set(t) - set(LOC_TEMPLATE)) for lang, t in TRANSLATIONS.items()}
