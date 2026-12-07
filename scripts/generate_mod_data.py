@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates all data payloads for RoyalClaws v1.2.0:
+"""Generates all data payloads for RoyalClaws v1.2.1:
 Instead of AddDataTableRow on ClawsGiftPools (which UModAPI rejects on FClawsGiftPool),
 each House directly mutates the 3 existing rows in ClawsGiftPools:
   - Persiana: pool_basic (Full 1.0x), pool_medium (Bonus1 1.15x), pool_advanced (Bonus3 1.50x)
@@ -664,4 +664,4 @@ write_house_file(
     },
 )
 
-print("Generated and validated RoyalClaws v1.2.0 data files (direct pool_basic/medium/advanced mutation)!")
+print("Generated and validated RoyalClaws v1.2.1 data files (direct pool_basic/medium/advanced mutation)!")

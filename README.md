@@ -2,7 +2,7 @@
 
 A Whiskerwood mod (`RoyalClaws`) that turns the tax collector into three rotating Royal Cat Overlords: **Lady Persiana**, **Admiral Birman** and **Baron Maine**. Each Claw has their own portrait, ship livery, tribute terms, rewards, penalties, mission letters and voice.
 
-Version 1.2.0. Built for Whiskerwood on Unreal Engine 5.8 and tested on macOS.
+Version 1.2.1. Built for Whiskerwood on Unreal Engine 5.8 and tested on macOS.
 
 ## What it does
 
@@ -14,14 +14,15 @@ Version 1.2.0. Built for Whiskerwood on Unreal Engine 5.8 and tested on macOS.
 - **Claw portraits across the interface.** The visiting Claw replaces the vanilla cat on the dock, payment screen, gift supplies, quest tracker, quest log and Messages list. The Upcoming Taxes screen shows a dossier on the next Claw.
 - **Ship liveries.** The tax collector and its escorts sail in the visiting Claw's colours.
 - **Claw missions with voiced letters.** Five fixed mission slots (two for Persiana, two for Birman, one for Maine). Each letter is written and voiced in its Claw's own character.
-- **Royal Envoy card** on load, on a settings change and when the tax ship docks.
+- **Next Claw notice** in the game's own notice window as soon as the next Claw is announced, naming the goods they prize.
 
 ## Settings
 
-Both settings are in the game's Mod Options.
+All three settings are in the game's Mod Options.
 
 - **Royal Claws: Rotation Order.** Cycle (Persiana, then Birman, then Maine), Random Each Ship, or always one Claw.
 - **Royal Claws: Portrait Patching.** On by default. Off stops all portrait swapping, which is useful to check frame rate. The Upcoming Taxes dossier is hidden while it is Off.
+- **Royal Claws: Next Claw Notice.** On by default. Shows a notice naming the next Claw and the goods they prize as soon as they are announced. Off skips it.
 
 ## Installing
 
@@ -35,7 +36,9 @@ Subscribe on the Steam Workshop, or copy the contents of `Dist/RoyalClaws/` (wit
 
 ## Known issues
 
-None known in 1.2.0. Report problems on the Workshop page with your `modlog.txt` (see `BUILDING.md` for where it lives).
+- The large portrait at the top of the tribute screen still shows the vanilla cat.
+
+Report problems on the Workshop page with your `modlog.txt` (see `BUILDING.md` for where it lives).
 
 ## Repository layout
 

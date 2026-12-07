@@ -4292,6 +4292,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		IFileManager::Get().Copy(*DstUPlugin, *SrcUPlugin, true, true);
 	}
 
-	UE_LOG(LogRoyalClawsBuild, Display, TEXT("=== RoyalClaws v1.2.0 Asset, Widget & Blueprint Generation SUCCEEDED! ==="));
+	UE_LOG(LogRoyalClawsBuild, Display, TEXT("=== RoyalClaws v1.2.1 Asset, Widget & Blueprint Generation SUCCEEDED! ==="));
 	return 0;
 }

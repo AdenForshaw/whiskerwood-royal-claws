@@ -4,30 +4,20 @@
 	"publishedfileid"		"3850353765"
 	"contentfolder"		"/Users/aden/general-admin/whiskerwood-royal-claws/Dist/RoyalClaws"
 	"previewfile"		"/Users/aden/general-admin/whiskerwood-royal-claws/Dist/WorkshopPreview_v3.jpg"
-	"changenote"		"[h2]Royal Claws 1.2.0[/h2]
+	"changenote"		"[h2]Royal Claws 1.2.1[/h2]
+
+[h3]Changed[/h3]
+[list]
+[*][b]Next Claw notice.[/b] The Royal Envoy card in the top right corner is replaced by the game's own notice window with a Close button. It names the next Claw and the four goods they prize, and it appears as soon as that Claw is announced, so you have the whole visit to prepare. It no longer pops up when the ship docks or every time you load a save.
+[/list]
 
 [h3]Added[/h3]
 [list]
-[*][b]Signature goods.[/b] Each Claw now prizes four goods worth 40% more as tribute, while everything else is worth 10% less. Lady Persiana wants trinkets, gold bars, cotton and flax. Admiral Birman wants sails, nails, wood and canned food. Baron Maine wants coal, iron ore, copper ore and tin ore.
-[*][b]Fully voiced Claw missions.[/b] Five missions, each with its own letter written and voiced in the Claw's own character.
-[*][b]Claw portraits everywhere.[/b] The right Claw now appears on the quest log, mission cards, the HUD tax tracker and the Messages list. Older messages keep the portrait of the Claw who set them.
-[*][b]New Mod Option: Portrait Patching.[/b] Turn the portrait swaps off if you want to check their effect on your frame rate. The Claw dossier on Upcoming Taxes is hidden while it's off.
+[*][b]New Mod Option: Next Claw Notice.[/b] Turn it off if you would rather not see the notice.
 [/list]
 
 [h3]Fixed[/h3]
 [list]
-[*][b]Big frame-rate drop.[/b] The mod was rescanning the whole interface far too often, and it held on to old UI elements so the slowdown grew the longer you played. Both are fixed.
-[*][b]Lag when a Claw arrives with escort ships[/b] and you open the dock.
-[*]Mission letters that showed blank text or played the wrong voice line.
-[*]Claw missions now load correctly in every save.
-[*]The upcoming tax visitor notification and mission cards showing the generic cat instead of the Claw.
-[*]Older messages switching to the portrait of whichever Claw is visiting now.
-[/list]
-
-[h3]Changed[/h3]
-[list]
-[*]Smaller portrait textures, so the download is smaller.
-[/list]
-
-Thanks to everyone who reported the performance problems."
+[*]Lady Persiana's decorations mission counted every decoration you had already built, so a mid-game colony finished it straight away. It now counts decorations raised after the mission starts.
+[/list]"
 }
