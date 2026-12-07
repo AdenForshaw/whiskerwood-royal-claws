@@ -117,6 +117,7 @@ aws ssm send-command --instance-ids $I --document-name AWS-RunPowerShellScript -
 mkdir -p scratch_dumps/loc_raw
 aws s3 sync "$BUCKET/output/gamepak/loc" scratch_dumps/loc_raw
 aws s3 rm "$BUCKET/gamepak/Whiskerwood-Mac.pak"            # always; the builder deletes its own copy
+aws s3 rm "$BUCKET/output/gamepak" --recursive              # always; the tables are kept locally in scratch_dumps
 aws ec2 stop-instances --instance-ids $I                    # unless a cook follows straight away
 
 python3 scripts/extract_game_loc.py parse scratch_dumps/loc_raw/Whiskerwood/Content/Data/TextDB scratch_dumps De Ja Ko Zh
