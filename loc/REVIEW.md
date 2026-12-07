@@ -9,7 +9,7 @@ The German, Japanese, Korean and Simplified Chinese files in this folder are fir
 1. **Vanilla terms.** Resource names, Whiskers, the Claws, the colony, the tax collector countdown and the shipment buttons follow the game's own Loc_De, Loc_Ja, Loc_Ko and Loc_Zh tables. Words the game doesn't have (Blood Tithe, Admiralty, Trust) are our own.
 2. **Whiskers.** The game's word for its colonists: de Fiepser, ja 髭の民, ko 위스커, zh 鼠鼠.
 3. **Blood Tithe.** de Blutzehnt, ja 血の徴収, ko 피의 십일조, zh 血税. In everyday Chinese, 血税 also means hard-earned taxpayers' money.
-4. **Character voice.** The voiced letters are `rc.quest.p.1`, `p.4`, `b.1`, `b.3` and `t.1`.
+4. **Character voice.** The voiced letters are `rc.quest.p.1`, `p.4`, `b.1`, `b.3` and `t.1`, plus the three Mission lines in `vo_lines.tsv`. A correction to any of them means re-recording that line (`VOICE_IDS.md`).
    - Lady Persiana: gracious and a little condescending. Japanese uses ojousama keigo.
    - Admiral Birman: clipped and naval.
    - Baron Maine: coarse and threatening.

@@ -29,16 +29,40 @@ Swap in the voice and style from the table for the other Claws.
 
 ## Other languages
 
-Each language has its own copy of the 13 letter recordings, named `VO_<line>_<code>.wav` (for example `VO_Persiana_Slot1_de.wav`) and generated with the same voice and style as the English line. Read the translated letter text from `loc/<code>.tsv`, word for word. Gemini TTS reads German, Japanese, Korean and Chinese; check that each custom voice keeps its character in the new language before recording the full set.
+German, Japanese, Korean and Simplified Chinese each have their own copy of the 13 letter recordings, named `VO_<line>_<code>.wav` (for example `VO_Persiana_Slot1_de.wav`), recorded with the same voice and style as the English line. Recorded 2026-12-07 from the draft translations: re-record any line whose text changes after the native-speaker review.
 
-The script lists the lines in `Dist/RoyalClaws/vo_en.txt` and writes `vo_<code>.txt` for each language in `VO_LANGS`, pointing each letter at the `_<code>` recording. At save load the mod runs the active language's `vo_<code>.txt`, or `vo_en.txt` when that language has no recordings, and logs `[RoyalClaws] VO language: <code or en>`.
+What each line says is in `loc/vo_lines.tsv`:
 
-Until real recordings exist, a language on `STAND_IN_VO_LANGS` gets copies of the English WAVs under the `_<code>` names (git-ignored), which proves the switch works. To add a language's recordings:
+- `VO_<Claw>_Slot<N>`: the slot letter, read word for word from `rc.quest.{p,b,t}.N.body` in `loc/<code>.tsv`.
+- `VO_Birman_Q1` to `Q5`: the game's own translation of the vanilla letter they play on (`story.quest.40.quest` to `44`, from its `Loc_<Code>` tables), so the recording matches the letter on screen. `Q4` reads the first three sentences, as the English does.
+- `VO_<Claw>_Mission`: the mod's own line, translated from the English recording. The letters these play on show unrelated vanilla text, in English too.
 
-1. Generate the 13 WAVs, matching loudness as below.
-2. Add the code to `VO_LANGS` and take it off `STAND_IN_VO_LANGS` in `scripts/generate_mod_data.py`.
-3. Remove its stand-in rule from `.gitignore` (for German, `Audio/*_de.wav`) and commit the WAVs.
-4. Regenerate and cook. The build log shows `[Loc] Voice-over for <code>: <n> letter rows`.
+`scripts/generate_vo.py` records them. It passes a language hint (`de-DE`, `ja-JP`, `ko-KR`, `cmn-CN`), matches loudness as below, and waits and retries when the model's rate limit (10 requests a minute) refuses a take:
+
+```bash
+export GEMINI_API_KEY="$(cat ~/.config/royalclaws/gemini_key)"
+python3 scripts/generate_vo.py de ja ko zh                               # all 13 lines per language
+python3 scripts/generate_vo.py ja --lines VO_Birman_Q4 VO_Tama_Slot5     # redo some lines
+unset GEMINI_API_KEY
+```
+
+Check every take by transcribing it in its language with the larger Whisper model, which reads Japanese, Korean and Chinese far better than the default:
+
+```bash
+uvx --from mlx-whisper mlx_whisper Audio/VO_Tama_Slot5_ja.wav --language ja --model mlx-community/whisper-large-v3-turbo
+```
+
+Whisper often mishears the Claws' names and titles (メイン男爵, 缅因男爵) and writes numbers as words, so listen to any line where those differ. The translated lines run from about the same length as the English to about 20% longer.
+
+The script lists the lines in `Dist/RoyalClaws/vo_en.txt` and writes `vo_<code>.txt` for each language in `VO_LANGS`, pointing each letter at the `_<code>` recording; the commandlet imports every recording those files name. At save load the mod runs the active language's `vo_<code>.txt`, or `vo_en.txt` when that language has no recordings, and logs `[RoyalClaws] VO language: <code or en>`.
+
+To add a language:
+
+1. Add its line texts to `loc/vo_lines.tsv` and its hint to `LANGUAGE_HINTS` in `scripts/generate_vo.py`, then record and check the 13 WAVs.
+2. Add the code to `VO_LANGS` in `scripts/generate_mod_data.py`. For a first test before the recordings exist, put it on `STAND_IN_VO_LANGS` instead, which copies the English WAVs under the language's names (git-ignore those copies).
+3. Regenerate and cook. The build log shows `[Loc] Voice-over for <code>: <n> letter rows`.
+
+Each language adds about 6.5 MB of WAV to `Audio/`.
 
 ## Format and loudness
 

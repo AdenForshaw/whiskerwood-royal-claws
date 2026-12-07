@@ -4,10 +4,11 @@
 
 ### Added
 - German, Japanese, Korean and Simplified Chinese text for the whole mod: letters, quest titles, the Royal Envoy notice, the tribute screen, gift choices and the Claw dossier. The text follows the game's own words in each language.
-- Letter voice-over can now switch by language at save load, ready for recordings in each language. The letters still play the English recordings for now.
+- The Claws' letters are voiced in German, Japanese, Korean and Simplified Chinese, with the same voice for each Claw as in English. The language is picked at save load.
 
 ### Fixed
 - In any language other than English, the tax countdown, the docked ship's name and the tribute screen showed the vanilla Tax Collector text instead of the Claw's.
+- In any language other than English, completed Claw missions in the Messages list showed the vanilla portrait instead of the Claw's.
 
 ## 1.2.1 (2026-12-07)
 

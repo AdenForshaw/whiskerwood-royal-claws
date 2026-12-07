@@ -78,7 +78,7 @@ The game has no words for Blood Tithe, Admiralty or Trust; the mod's are de Blut
 - **Baron Maine:** coarse, cruel and threatening. Japanese: rough speech (俺, ～やがった, ～ねえ). Korean: blunt plain speech (～해라, ～지). Chinese: blunt and menacing.
 - German addresses the player as "du", as the game does ("deine Kolonie").
 
-The voiced letters (`rc.quest.p.1`, `p.4`, `b.1`, `b.3`, `t.1`) matter most, as their text is what the recordings will say.
+The voiced letters (`rc.quest.p.1`, `p.4`, `b.1`, `b.3`, `t.1`) matter most, as their text is what the recordings say. The three Mission lines in `loc/vo_lines.tsv` are voiced too.
 
 Watch the length. German runs longest; dossier bullets and button labels should not grow much past the English.
 
@@ -102,4 +102,4 @@ Watch the length. German runs longest; dossier bullets and button labels should 
 
 ## Voice-over
 
-Each Claw letter's recording is switched by language at save load. The recordings for a language are `Audio/VO_<line>_<code>.wav`, one per line in `Dist/RoyalClaws/vo_en.txt` (13 files). Voices, styles and how to generate the recordings are in `VOICE_IDS.md`. When a language's recordings are in `Audio/`, add its code to `VO_LANGS` in the script if it is not there, take it out of `STAND_IN_VO_LANGS`, and remove its stand-in rule from `.gitignore` (for German, `Audio/*_de.wav`).
+Each Claw letter's recording is switched by language at save load. The recordings for a language are `Audio/VO_<line>_<code>.wav`, one per line in `Dist/RoyalClaws/vo_en.txt` (13 files), and all four languages have them. What each recording says is in `loc/vo_lines.tsv`; the slot letters read the voiced `rc.quest.*.body` entries above. When a voiced letter's text changes, re-record that line with `scripts/generate_vo.py`. Voices, styles and checks are in `VOICE_IDS.md`.

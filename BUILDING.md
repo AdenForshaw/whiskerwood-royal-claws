@@ -20,7 +20,7 @@ The commandlet reads the `.txt` files at build time and bakes them into the Blue
 python3 scripts/generate_mod_data.py
 ```
 
-Translations come from `loc/<code>.tsv` (see `TRANSLATING.md`). For each language in `VO_LANGS` the script also needs `Audio/VO_<line>_<code>.wav` for every letter line. For a stand-in language it copies the English WAVs to those names when they are missing (the copies are git-ignored), so run the script before bundling, as the bundle step below does not.
+Translations come from `loc/<code>.tsv` (see `TRANSLATING.md`). For each language in `VO_LANGS` the script also needs `Audio/VO_<line>_<code>.wav` for every letter line. All four languages have real recordings in `Audio/` (made with `scripts/generate_vo.py`, see `VOICE_IDS.md`). For a language on `STAND_IN_VO_LANGS` it copies the English WAVs to those names when they are missing, so run the script before bundling, as the bundle step below does not.
 
 The script reads the game's own data from JSON dumps in `~/Library/Application Support/Epic/Whiskerwood/Saved/logs/` (`Resources.json`, `WorldEffects.json` and others). The game rewrites those dumps every time it starts, so launch Whiskerwood once on the Mac before running the script on a new machine or after a game update. The path is set by `LOGS_DIR` at the top of the script.
 

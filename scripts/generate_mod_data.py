@@ -214,10 +214,11 @@ for row in TAMA_LETTERS:
 # vo_<code>.txt when the game's active language is <code> and that file was built in, or vo_en.txt otherwise, so a
 # switch back to English also restores the English lines. vo_<code>.txt names VO_<line>_<code>, imported by the
 # commandlet from Audio/VO_<line>_<code>.wav. Only languages listed here ship voice-over.
-VO_LANGS = ("de",)
-# Stand-in recordings: copies of the English WAVs under the language's names, made here when missing, so a German
-# test proves the switch. They are git-ignored (Audio/*_de.wav). Take a code out once its real recordings are in Audio/.
-STAND_IN_VO_LANGS = {"de"}
+VO_LANGS = ("de", "ja", "ko", "zh")
+# Stand-in recordings: copies of the English WAVs under a language's names, made here when missing, so a first test of
+# a new language proves the switch before its recordings exist. Git-ignore them (Audio/*_<code>.wav) while in use.
+# Real recordings come from scripts/generate_vo.py (see VOICE_IDS.md).
+STAND_IN_VO_LANGS: set[str] = set()
 AUDIO_DIR = MOD_ROOT / "Audio"
 VO_PREFIX = "/Game/Mods/RoyalClaws/Audio/"
 

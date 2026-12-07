@@ -8,6 +8,3 @@ scratch_*.txt
 # Cooked build output: built on EC2, shipped through the Workshop
 Dist/RoyalClaws/RoyalClaws.pak
 
-# Stand-in German voice-over: copies of the English WAVs made by scripts/generate_mod_data.py
-# (STAND_IN_VO_LANGS). Remove this rule when real German recordings go into Audio/.
-Audio/*_de.wav
