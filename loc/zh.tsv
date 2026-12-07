@@ -1,0 +1,128 @@
+# zh translation of loc/en.tsv. Draft: needs a native speaker's check (see loc/REVIEW.md).
+# key<TAB>text. A line break in the text is written as \n.
+reward.persian.master	受资助的工匠大师
+reward.persian.grandmaster	皇家行会大师
+reward.persian.tea	皇家茶叶与香皂
+reward.persian.banquet	温热烘焙礼篮
+reward.persian.wardrobe	定制冬季华服
+reward.persian.care	药剂师护理箱
+reward.persian.gems	宫廷黄金匣
+reward.birman.sailors	调派的海军水手
+reward.birman.officers	受任的海军军官
+reward.birman.rigging	退役索具
+reward.birman.armory	剩余海军军械
+reward.birman.rations	军需官的航海补给
+reward.birman.commendation	海军部嘉奖
+reward.tama.foundry	铸造厂锭材与煤炭
+reward.tama.hardware	重型工坊货箱
+reward.tama.masonry	采石场与锅炉压舱物
+reward.tama.foreman	契约矿坑工头
+sacrifice.tama.craftsman	血税：交出 1 名学徒工匠
+sacrifice.tama.miner	血税：将 1 名矿工锁上缅因男爵的船桨
+sacrifice.tama.sailor	血税：强征 1 名熟练水手
+sacrifice.tama.laborers	血税：交出 2 名普通须民
+rc.p.sendfull	献上贡品
+rc.p.sendingfull	正在向佩尔西安娜夫人献上贡品
+rc.p.sendbonus	慷慨献礼
+rc.p.sendingbonus	正在赢得佩尔西安娜夫人的青睐
+rc.p.sendpartial	部分（已宽恕）
+rc.p.sendingpartial	佩尔西安娜夫人宽恕了短缺
+rc.b.sendfull	足额发运
+rc.b.sendingfull	正在完成伯曼上将的配额
+rc.b.sendbonus	海军盈余
+rc.b.sendingbonus	正在征用海军部盈余
+rc.b.sendpartial	配额不足（-信任）
+rc.b.sendingpartial	海军部记录了配额短缺
+rc.t.sendfull	安抚男爵
+rc.t.sendingfull	正在满足缅因男爵的贪欲
+rc.t.sendbonus	堆满贡品
+rc.t.sendingbonus	正在贿赂缅因男爵的铸造厂
+rc.t.sendpartial	缴纳血税！
+rc.t.sendingpartial	警告：缅因男爵将掳走 1 名须民！
+rc.t.sendcantpay	双倍血税！
+rc.t.insufficient	危急：缅因男爵将掳走 2 名须民！
+setting.RoyalClaws-Mode.name	Royal Claws：轮换顺序
+setting.RoyalClaws-Mode.description	控制佩尔西安娜夫人、伯曼上将和缅因男爵在各次收税访问中的轮换方式。
+rc.envoy.persiana.title	皇家使节：佩尔西安娜夫人
+rc.envoy.persiana.body	仁慈的赞助人佩尔西安娜夫人将收取下一笔税。她偏爱小饰品、金条、棉花和亚麻，这些作为贡品价值提高 40%；其他货物价值降低 10%。缴纳 115% 或以上可获得两份礼物。她会宽恕短缺。
+rc.envoy.birman.title	皇家使节：伯曼上将
+rc.envoy.birman.body	皇家海军督察伯曼上将将收取下一笔税。他偏爱船帆、钉子、木材和罐头食品，这些作为贡品价值提高 40%；其他货物价值降低 10%。缴纳 125% 或以上可获得两份礼物。他会严惩短缺。
+rc.envoy.tama.title	血税警告：缅因男爵
+rc.envoy.tama.body	残酷的工业暴君缅因男爵将收取下一笔税，并要求 110% 的贡品。他偏爱煤炭、铁矿石、铜矿石和锡矿石，这些价值提高 40%；其他货物价值降低 10%。缴纳不足 100%，他就会抓走须民充作血税。缴纳 140% 或以上可获得重型铸造厂奖励。
+rc.quest.p.title	佩尔西安娜夫人的皇家委托
+rc.quest.p.1.body	亲爱的们，我的沙龙周末就要聚会了，我可绝不肯端出什么寻常之物。送来 15 份上等茶叶，要冲泡得恰到好处，并及时送达。别让我久等；等待可是最催人老的。
+rc.quest.p.2.body	为佩尔西安娜夫人的海滨晚宴烤制 20 份果酱酥饼。
+rc.quest.p.3.body	为佩尔西安娜夫人的丝绸游艇船员送去 12 件定制斗篷。
+rc.quest.p.4.body	我驶过你那小小的殖民地，恕我直言，我不禁皱了眉。建造 12 座配得上淑女目光的装饰物。佩尔西安娜夫人来访时，美丽可不是可有可无的。
+rc.quest.p.5.body	送来 8 份金条，赢得佩尔西安娜夫人的金色印章。
+rc.quest.b.title	伯曼上将的舰队命令
+rc.quest.b.1.body	一艘海盗船正在骚扰我的航线，我绝不容忍。击沉 1 艘海盗船，完成后立即报告。伯曼上将的要求不容打折。
+rc.quest.b.2.body	为伯曼上将的舰队侦察并测绘 1 座海盗岛。
+rc.quest.b.3.body	我的舰队船帆破烂，勉强返航。为皇家海军维修提供 15 面船帆，裁得精准，缝得迅速。没有船帆的舰队，就是没有荣誉的舰队。
+rc.quest.b.4.body	为伯曼上将的海军部摧毁 1 座海盗要塞。
+rc.quest.b.5.body	送去 30 份罐头食品，为伯曼上将的分舰队补给。
+rc.quest.t.title	缅因男爵的铁令
+rc.quest.t.1.body	我的熔炉快凉了，凉掉的熔炉就是在烧我的钱。把 40 份煤炭送到我的铸造厂，动作快点。缅因男爵可不为借口买单。
+rc.quest.t.2.body	为缅因男爵的装甲船体交出 15 根钢锭。
+rc.quest.t.3.body	运送 35 块砖，满足缅因男爵的要塞配额。
+rc.quest.t.4.body	击沉 1 艘破坏缅因男爵垄断的走私船。
+rc.quest.t.5.body	进贡 21 份金条，平息缅因男爵的贪欲。
+rc.claw.p.name	佩尔西安娜夫人
+rc.claw.b.name	伯曼上将
+rc.claw.t.name	缅因男爵
+rc.dossier.header.envoy	利爪王室 • 即将到来的使节
+rc.dossier.header.tithe	利爪王室 • 血税警告
+rc.dossier.heading.thresholds	税额与声望门槛
+rc.dossier.heading.rewards	礼物补给与赞助奖池
+rc.dossier.heading.special	王室法令与修正
+rc.dossier.p.motto	丝绸舰队的仁慈赞助人：奖励繁荣的工坊和有教养的殖民地。
+rc.dossier.p.thresholds	• 100% 全额缴纳：基础礼物池 + 声望提升\n• 115%+ 额外缴纳：中级礼物池（可选 2 份！）\n• 150%+ 大量盈余：高级礼物池\n• 宽容短缺：声望惩罚较轻
+rc.dossier.p.rewards	• 上等茶叶、果酱酥饼、定制斗篷与香皂\n• 受资助的工匠大师（受过教育的须民大师）\n• 行会与工坊赞助 + 好天气祝福
+rc.dossier.p.special	• 香槟金丝绸船帆与雪花石膏船体\n• 温和的税务检查：适合扩建工匠街区。
+rc.dossier.b.motto	皇家海军督察：要求准时完成配额，奖励航海产业。
+rc.dossier.b.thresholds	• 100% 全额缴纳：基础海军补给池\n• 125%+ 盈余：中级海军池（可选 2 份！）\n• 165%+ 舰队过剩：高级海军部奖池\n• 延迟或部分缴税将受严惩
+rc.dossier.b.rewards	• 木板、绳索、罐头食品、钢材与海军军械\n• 熟练水手与造船学徒\n• 顺风与海军部舰队增益
+rc.dossier.b.special	• 海军部蓝宝石船帆与石板海军蓝船体\n• 期望全额出口：抵达前请囤积金条或矿石。
+rc.dossier.t.motto	残酷的工业暴君：从他的铁铸造厂榨取沉重贡品，短缺时便索取血肉。
+rc.dossier.t.thresholds	• 110% 标准贡品：必须达到才能免受惩罚！\n• 140%+ 铸造厂奖励：中级奖池（可选 2 份！）\n• 185%+ 超负荷：高级重型铸造厂奖池\n• <100% 短缺 / 延迟：触发血税！
+rc.dossier.t.rewards	• 煤炭、铁矿石、钢锭、蒸汽零件与工具\n• 重型铸造厂蓝图与工业劳力\n• 超额完成配额时的高产工业货运
+rc.dossier.t.special	• 血税：缴纳不足 100% 将强制献祭殖民地须民！\n• 煤黑黑曜石船帆与焦灼血红船体。
+rc.house.p.dockedship.tax.shipname	佩尔西安娜夫人
+rc.house.p.dockedship.tax.flavorquote	啊，你的小殖民地长得多么可爱……
+rc.house.p.value.tax.shiparriveToday	佩尔西安娜夫人今天抵达！
+rc.house.p.value.tax.shiparriveTomorrow	佩尔西安娜夫人明天抵达
+rc.house.p.value.tax.shiparriveTime	佩尔西安娜夫人 <0> 天后抵达
+rc.house.p.message.taxshiparrived	佩尔西安娜夫人的赞助游艇已经下锚
+rc.house.p.tooltip.title.gifts	佩尔西安娜夫人的赞助
+rc.house.p.tooltip.desc.gifts	佩尔西安娜夫人会以上等物资和工匠大师奖励慷慨的殖民地。
+rc.house.p.debt.inventorydesc	为佩尔西安娜夫人装载贡品。即使只多缴 115% 的小小额外部分，也能赢得她的热情赞助。
+rc.house.p.debt.sendfull	献上贡品
+rc.house.p.debt.sendbonus	慷慨献礼
+rc.house.p.debt.sendpartial	部分发运
+rc.house.p.debt.sendship	发运
+rc.house.b.dockedship.tax.shipname	伯曼上将
+rc.house.b.dockedship.tax.flavorquote	备好你的货单，等候海军部审计。
+rc.house.b.value.tax.shiparriveToday	伯曼上将今天抵达！
+rc.house.b.value.tax.shiparriveTomorrow	伯曼上将明天抵达
+rc.house.b.value.tax.shiparriveTime	伯曼上将 <0> 天后抵达
+rc.house.b.message.taxshiparrived	伯曼上将的皇家征税护卫舰要求检查
+rc.house.b.tooltip.title.gifts	海军部盈余征用
+rc.house.b.tooltip.desc.gifts	伯曼上将批准发放海军物资、熟练水手、优质机械和顺风。
+rc.house.b.debt.inventorydesc	为伯曼上将的检查备好货物。海军部会严厉记录任何短缺。
+rc.house.b.debt.sendfull	足额发运
+rc.house.b.debt.sendbonus	海军盈余
+rc.house.b.debt.sendpartial	部分发运
+rc.house.b.debt.sendship	发运
+rc.house.t.dockedship.tax.shipname	缅因男爵
+rc.house.t.dockedship.tax.flavorquote	装满我的货舱，否则就去填满我的桨座。
+rc.house.t.value.tax.shiparriveToday	缅因男爵今天抵达！
+rc.house.t.value.tax.shiparriveTomorrow	缅因男爵明天抵达
+rc.house.t.value.tax.shiparriveTime	缅因男爵 <0> 天后抵达
+rc.house.t.message.taxshiparrived	缅因男爵的血税大帆船逼近码头！
+rc.house.t.tooltip.title.gifts	缅因男爵的战利品（或血税）
+rc.house.t.tooltip.desc.gifts	警告：缴纳不足 110% 将触发缅因男爵的血税，你必须选出要交出的须民！
+rc.house.t.debt.inventorydesc	缅因男爵要求 110% 的贡品！达不到他的配额，他就会从你的殖民地掳走须民。
+rc.house.t.debt.sendfull	安抚男爵
+rc.house.t.debt.sendbonus	堆满贡品
+rc.house.t.debt.sendpartial	缴纳血税
+rc.house.t.debt.sendship	缴纳血税

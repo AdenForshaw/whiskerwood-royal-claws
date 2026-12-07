@@ -122,19 +122,19 @@ STRING	ko	debt.sendfull	공물 바치기
 STRING	ko	debt.sendbonus	너그러운 헌물
 STRING	ko	debt.sendpartial	일부 발송
 STRING	ko	debt.sendship	발송하기
-STRING	zh	dockedship.tax.shipname	[ZH] Lady Persiana
-STRING	zh	dockedship.tax.flavorquote	[ZH] Ah, how lovely your little colony grows...
-STRING	zh	value.tax.shiparriveToday	[ZH] Lady Persiana arrives Today!
-STRING	zh	value.tax.shiparriveTomorrow	[ZH] Lady Persiana arrives Tomorrow
-STRING	zh	value.tax.shiparriveTime	[ZH] Lady Persiana in <0> Days
-STRING	zh	message.taxshiparrived	[ZH] Lady Persiana's Patronage Yacht has anchored
-STRING	zh	tooltip.title.gifts	[ZH] Patronage of Lady Persiana
-STRING	zh	tooltip.desc.gifts	[ZH] Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
-STRING	zh	debt.inventorydesc	[ZH] Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
-STRING	zh	debt.sendfull	[ZH] Present Tribute
-STRING	zh	debt.sendbonus	[ZH] Generous Offering
-STRING	zh	debt.sendpartial	[ZH] Partial Shipment
-STRING	zh	debt.sendship	[ZH] Send Shipment
+STRING	zh	dockedship.tax.shipname	佩尔西安娜夫人
+STRING	zh	dockedship.tax.flavorquote	啊，你的小殖民地长得多么可爱……
+STRING	zh	value.tax.shiparriveToday	佩尔西安娜夫人今天抵达！
+STRING	zh	value.tax.shiparriveTomorrow	佩尔西安娜夫人明天抵达
+STRING	zh	value.tax.shiparriveTime	佩尔西安娜夫人 <0> 天后抵达
+STRING	zh	message.taxshiparrived	佩尔西安娜夫人的赞助游艇已经下锚
+STRING	zh	tooltip.title.gifts	佩尔西安娜夫人的赞助
+STRING	zh	tooltip.desc.gifts	佩尔西安娜夫人会以上等物资和工匠大师奖励慷慨的殖民地。
+STRING	zh	debt.inventorydesc	为佩尔西安娜夫人装载贡品。即使只多缴 115% 的小小额外部分，也能赢得她的热情赞助。
+STRING	zh	debt.sendfull	献上贡品
+STRING	zh	debt.sendbonus	慷慨献礼
+STRING	zh	debt.sendpartial	部分发运
+STRING	zh	debt.sendship	发运
 STRING	fr	dockedship.tax.shipname	Lady Persiana
 STRING	fr	dockedship.tax.flavorquote	Ah, how lovely your little colony grows...
 STRING	fr	value.tax.shiparriveToday	Lady Persiana arrives Today!

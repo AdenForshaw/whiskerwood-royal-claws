@@ -122,19 +122,19 @@ STRING	ko	debt.sendfull	남작 달래기
 STRING	ko	debt.sendbonus	공물 쌓기
 STRING	ko	debt.sendpartial	피의 십일조 바치기
 STRING	ko	debt.sendship	피의 십일조 바치기
-STRING	zh	dockedship.tax.shipname	[ZH] Baron Maine
-STRING	zh	dockedship.tax.flavorquote	[ZH] Fill my hold — or fill my oar-benches.
-STRING	zh	value.tax.shiparriveToday	[ZH] Baron Maine arrives Today!
-STRING	zh	value.tax.shiparriveTomorrow	[ZH] Baron Maine arrives Tomorrow
-STRING	zh	value.tax.shiparriveTime	[ZH] Baron Maine in <0> Days
-STRING	zh	message.taxshiparrived	[ZH] Baron Maine's Blood-Tithe Galleon looms at the docks!
-STRING	zh	tooltip.title.gifts	[ZH] Baron Maine's Spoils (or Blood Tithe)
-STRING	zh	tooltip.desc.gifts	[ZH] WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!
-STRING	zh	debt.inventorydesc	[ZH] Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.
-STRING	zh	debt.sendfull	[ZH] Appease the Baron
-STRING	zh	debt.sendbonus	[ZH] Heap Tribute
-STRING	zh	debt.sendpartial	[ZH] Pay Blood Tithe
-STRING	zh	debt.sendship	[ZH] Pay Blood Tithe
+STRING	zh	dockedship.tax.shipname	缅因男爵
+STRING	zh	dockedship.tax.flavorquote	装满我的货舱，否则就去填满我的桨座。
+STRING	zh	value.tax.shiparriveToday	缅因男爵今天抵达！
+STRING	zh	value.tax.shiparriveTomorrow	缅因男爵明天抵达
+STRING	zh	value.tax.shiparriveTime	缅因男爵 <0> 天后抵达
+STRING	zh	message.taxshiparrived	缅因男爵的血税大帆船逼近码头！
+STRING	zh	tooltip.title.gifts	缅因男爵的战利品（或血税）
+STRING	zh	tooltip.desc.gifts	警告：缴纳不足 110% 将触发缅因男爵的血税，你必须选出要交出的须民！
+STRING	zh	debt.inventorydesc	缅因男爵要求 110% 的贡品！达不到他的配额，他就会从你的殖民地掳走须民。
+STRING	zh	debt.sendfull	安抚男爵
+STRING	zh	debt.sendbonus	堆满贡品
+STRING	zh	debt.sendpartial	缴纳血税
+STRING	zh	debt.sendship	缴纳血税
 STRING	fr	dockedship.tax.shipname	Baron Maine
 STRING	fr	dockedship.tax.flavorquote	Fill my hold — or fill my oar-benches.
 STRING	fr	value.tax.shiparriveToday	Baron Maine arrives Today!

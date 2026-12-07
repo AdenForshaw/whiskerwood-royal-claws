@@ -122,19 +122,19 @@ STRING	ko	debt.sendfull	할당량 전량 발송
 STRING	ko	debt.sendbonus	해군 잉여
 STRING	ko	debt.sendpartial	일부 발송
 STRING	ko	debt.sendship	발송하기
-STRING	zh	dockedship.tax.shipname	[ZH] Admiral Birman
-STRING	zh	dockedship.tax.flavorquote	[ZH] Have your manifests ready for Admiralty audit.
-STRING	zh	value.tax.shiparriveToday	[ZH] Admiral Birman arrives Today!
-STRING	zh	value.tax.shiparriveTomorrow	[ZH] Admiral Birman arrives Tomorrow
-STRING	zh	value.tax.shiparriveTime	[ZH] Admiral Birman in <0> Days
-STRING	zh	message.taxshiparrived	[ZH] Admiral Birman's Royal Tax Frigate demands inspection
-STRING	zh	tooltip.title.gifts	[ZH] Admiralty Surplus Requisition
-STRING	zh	tooltip.desc.gifts	[ZH] Admiral Birman authorizes naval stores, trained Sailors, Quality Machinery, and Fair Sailing Winds.
-STRING	zh	debt.inventorydesc	[ZH] Stage cargo for Admiral Birman's inspection. Shortfalls are logged harshly by the Admiralty.
-STRING	zh	debt.sendfull	[ZH] Dispatch Full Quota
-STRING	zh	debt.sendbonus	[ZH] Naval Surplus
-STRING	zh	debt.sendpartial	[ZH] Partial Shipment
-STRING	zh	debt.sendship	[ZH] Send Shipment
+STRING	zh	dockedship.tax.shipname	伯曼上将
+STRING	zh	dockedship.tax.flavorquote	备好你的货单，等候海军部审计。
+STRING	zh	value.tax.shiparriveToday	伯曼上将今天抵达！
+STRING	zh	value.tax.shiparriveTomorrow	伯曼上将明天抵达
+STRING	zh	value.tax.shiparriveTime	伯曼上将 <0> 天后抵达
+STRING	zh	message.taxshiparrived	伯曼上将的皇家征税护卫舰要求检查
+STRING	zh	tooltip.title.gifts	海军部盈余征用
+STRING	zh	tooltip.desc.gifts	伯曼上将批准发放海军物资、熟练水手、优质机械和顺风。
+STRING	zh	debt.inventorydesc	为伯曼上将的检查备好货物。海军部会严厉记录任何短缺。
+STRING	zh	debt.sendfull	足额发运
+STRING	zh	debt.sendbonus	海军盈余
+STRING	zh	debt.sendpartial	部分发运
+STRING	zh	debt.sendship	发运
 STRING	fr	dockedship.tax.shipname	Admiral Birman
 STRING	fr	dockedship.tax.flavorquote	Have your manifests ready for Admiralty audit.
 STRING	fr	value.tax.shiparriveToday	Admiral Birman arrives Today!
