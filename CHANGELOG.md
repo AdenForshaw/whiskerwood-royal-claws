@@ -1,25 +1,21 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 (2026-12-07)
+
+1.2.1 was never uploaded to the Workshop, so its changes are part of this release.
 
 ### Added
-- German, Japanese, Korean and Simplified Chinese text for the whole mod: letters, quest titles, the Royal Envoy notice, the tribute screen, gift choices and the Claw dossier. The text follows the game's own words in each language.
+- German, Japanese, Korean and Simplified Chinese text for the whole mod: letters, quest titles, the next Claw notice, the tribute screen, gift choices and the Claw dossier. The text follows the game's own words in each language. In the game's other languages the mod stays in English.
 - The Claws' letters are voiced in German, Japanese, Korean and Simplified Chinese, with the same voice for each Claw as in English. The language is picked at save load.
-
-### Fixed
-- In any language other than English, the tax countdown, the docked ship's name and the tribute screen showed the vanilla Tax Collector text instead of the Claw's.
-- In any language other than English, completed Claw missions in the Messages list showed the vanilla portrait instead of the Claw's.
-
-## 1.2.1 (2026-12-07)
+- Mod Option "Royal Claws: Next Claw Notice" (On by default) to turn the notice off.
 
 ### Changed
 - The Royal Envoy notice now opens in the game's own notification window with a Close button, in place of the card in the top right corner. It names the Claw's signature goods and appears as soon as the next Claw is announced, so there is the whole visit to prepare. It also shows when the rotation option changes, but no longer when the ship docks or on every save load.
 
-### Added
-- Mod Option "Royal Claws: Next Claw Notice" (On by default) to turn the notice off.
-
 ### Fixed
 - Lady Persiana's decorations mission counted every decoration already built, so a mid-game colony finished it at once. It now counts decorations raised after the mission starts.
+- In any language other than English, the tax countdown, the docked ship's name and the tribute screen showed the vanilla Tax Collector text instead of the Claw's.
+- In any language other than English, completed Claw missions in the Messages list showed the vanilla portrait instead of the Claw's.
 
 ## 1.2.0 (2026-12-06)
 
