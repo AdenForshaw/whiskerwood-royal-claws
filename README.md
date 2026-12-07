@@ -2,7 +2,7 @@
 
 A Whiskerwood mod (`RoyalClaws`) that turns the tax collector into three rotating Royal Cat Overlords: **Lady Persiana**, **Admiral Birman** and **Baron Maine**. Each Claw has their own portrait, ship livery, tribute terms, rewards, penalties, mission letters and voice.
 
-Version 1.3.0. Built for Whiskerwood on Unreal Engine 5.8 and tested on macOS.
+Version 1.3.1. Built for Whiskerwood on Unreal Engine 5.8 and tested on macOS.
 
 ## What it does
 
