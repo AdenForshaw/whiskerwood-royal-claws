@@ -79,6 +79,41 @@ DEFINE_LOG_CATEGORY_STATIC(LogRoyalClawsBuild, Log, All);
 
 namespace
 {
+	// Text the quest-card portrait matchers look for, per Claw (0 Persiana, 1 Birman, 2 Maine): the English name
+	// plus the form each translation uses in loc/<code>.tsv (de keeps the English names). Japanese and Korean use the
+	// title too, as their bare "Maine" also means "main". Keep in step with the name table in TRANSLATING.md.
+	const TCHAR* const ClawMatchNames0[] = {
+		TEXT("Persiana"),
+		TEXT("\u30DA\u30EB\u30B7\u30A2\u30CA"), // ja ペルシアナ
+		TEXT("\uD398\uB974\uC2DC\uC544\uB098"), // ko 페르시아나
+		TEXT("\u4F69\u5C14\u897F\u5B89\u5A1C"), // zh 佩尔西安娜
+	};
+	const TCHAR* const ClawMatchNames1[] = {
+		TEXT("Birman"),
+		TEXT("Admiralty"),
+		TEXT("\u30D0\u30FC\u30DE\u30F3"), // ja バーマン
+		TEXT("\uBC84\uB9CC"), // ko 버만
+		TEXT("\u4F2F\u66FC"), // zh 伯曼
+	};
+	const TCHAR* const ClawMatchNames2[] = {
+		TEXT("Maine"),
+		TEXT("\u30E1\u30A4\u30F3\u7537\u7235"), // ja メイン男爵
+		TEXT("\uBA54\uC778 \uB0A8\uC791"), // ko 메인 남작
+		TEXT("\u7F05\u56E0"), // zh 缅因
+	};
+
+	// ORs Has(name) over one Claw's match names, so a translated title finds the same portrait as the English one.
+	template <typename FHas, typename FOr, size_t N>
+	UEdGraphPin* AnyClawName(const TCHAR* const (&Names)[N], FHas&& Has, FOr&& Or)
+	{
+		UEdGraphPin* Result = Has(Names[0]);
+		for (size_t i = 1; i < N; ++i)
+		{
+			Result = Or(Result, Has(Names[i]));
+		}
+		return Result;
+	}
+
 	struct FTsvCommand
 	{
 		FString Op;
@@ -3315,9 +3350,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("Substring"), EGPD_Input), Sub);
 						return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
 					};
-					UEdGraphPin* HasP = MakeHasSub(TEXT("Persiana"));
-					UEdGraphPin* HasB = MakeOrW(MakeHasSub(TEXT("Birman")), MakeHasSub(TEXT("Admiralty")));
-					UEdGraphPin* HasT = MakeHasSub(TEXT("Maine"));
+					UEdGraphPin* HasP = AnyClawName(ClawMatchNames0, MakeHasSub, MakeOrW);
+					UEdGraphPin* HasB = AnyClawName(ClawMatchNames1, MakeHasSub, MakeOrW);
+					UEdGraphPin* HasT = AnyClawName(ClawMatchNames2, MakeHasSub, MakeOrW);
 
 					UK2Node_IfThenElse* PBr = MakeBranch();
 					Schema->TryCreateConnection(HasP, PBr->GetConditionPin());
@@ -4044,9 +4079,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UEdGraphPin* Str = TextOf(TExec, TB);
 					// questTitle_1 -> owner portrait
 					EmitIf(TExec, NameEq(TB, TEXT("questTitle_1")), [&](UEdGraphPin*& E) {
-						EmitIf(E, HasSubPin(Str, TEXT("Persiana")), [&](UEdGraphPin*& E2) { SetVarPin(E2, TEXT("EQRowTex"), MakeVarGet(TEXT("PinnedPortrait_0")), nullptr); });
-						EmitIf(E, OrB(HasSubPin(Str, TEXT("Birman")), HasSubPin(Str, TEXT("Admiralty"))), [&](UEdGraphPin*& E2) { SetVarPin(E2, TEXT("EQRowTex"), MakeVarGet(TEXT("PinnedPortrait_1")), nullptr); });
-						EmitIf(E, HasSubPin(Str, TEXT("Maine")), [&](UEdGraphPin*& E2) { SetVarPin(E2, TEXT("EQRowTex"), MakeVarGet(TEXT("PinnedPortrait_2")), nullptr); });
+						auto HasInStr = [&](const TCHAR* Sub) { return HasSubPin(Str, Sub); };
+						EmitIf(E, AnyClawName(ClawMatchNames0, HasInStr, OrB), [&](UEdGraphPin*& E2) { SetVarPin(E2, TEXT("EQRowTex"), MakeVarGet(TEXT("PinnedPortrait_0")), nullptr); });
+						EmitIf(E, AnyClawName(ClawMatchNames1, HasInStr, OrB), [&](UEdGraphPin*& E2) { SetVarPin(E2, TEXT("EQRowTex"), MakeVarGet(TEXT("PinnedPortrait_1")), nullptr); });
+						EmitIf(E, AnyClawName(ClawMatchNames2, HasInStr, OrB), [&](UEdGraphPin*& E2) { SetVarPin(E2, TEXT("EQRowTex"), MakeVarGet(TEXT("PinnedPortrait_2")), nullptr); });
 					});
 					// count, then its MaxAsDivVal: any goal short of its target makes the quest not completable
 					EmitIf(TExec, NameEq(TB, TEXT("count")), [&](UEdGraphPin*& E) { SetVarPin(E, TEXT("EQLastCount"), ToInt(Str), nullptr); });

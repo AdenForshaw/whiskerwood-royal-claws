@@ -14,7 +14,7 @@ Each language has one file, `loc/<code>.tsv`, for example `loc/de.tsv`. To start
 - Lines starting with `#` and empty lines are ignored.
 - A line break inside the text is written as `\n`. Do not use a real tab inside the text.
 - Keep placeholders such as `<0>` (a number the game fills in) exactly as they are.
-- Keep the Claws' names (Persiana, Birman, Maine) and the word Admiralty recognisable in the text: the mod finds the Claw on quest cards by those names.
+- Write each Claw's name exactly as in the table below, and keep it in the quest titles (`rc.quest.<p|b|t>.title`): the mod finds the Claw's portrait for a quest card by looking for that name in the title.
 - Save as UTF-8.
 
 Example:
@@ -25,6 +25,19 @@ rc.dossier.heading.thresholds	STEUER- & ANSEHENSSCHWELLEN
 ```
 
 A key you leave out, or delete, falls back to English in the game once the language is taken off the stand-in list (below). The script warns about keys in your file that the mod no longer uses.
+
+## Claw names
+
+One form per Claw per language, used in every string. The quest-card portrait matcher looks for the text in the "matched" column, so a new language or a changed name also needs a change to `ClawMatchNames0..2` in `cpp/RoyalClawsBuildCommandlet.cpp` and a new cook.
+
+| Language | Lady Persiana | Admiral Birman | Baron Maine | Matched |
+| :--- | :--- | :--- | :--- | :--- |
+| `en`, `de` | Lady Persiana | Admiral Birman | Baron Maine | Persiana / Birman, Admiralty / Maine |
+| `ja` | レディ・ペルシアナ | バーマン提督 | メイン男爵 | ペルシアナ / バーマン / メイン男爵 |
+| `ko` | 레이디 페르시아나 | 버만 제독 | 메인 남작 | 페르시아나 / 버만 / 메인 남작 |
+| `zh` | 佩尔西安娜夫人 | 伯曼上将 | 缅因男爵 | 佩尔西安娜 / 伯曼 / 缅因 |
+
+Japanese and Korean match the name with its title, as メイン and 메인 alone also mean "main" and appear in vanilla text. The names follow the cat breeds the Claws are named after (Persian, Birman, Maine Coon) where those have an established local form.
 
 ## Which keys are which
 
