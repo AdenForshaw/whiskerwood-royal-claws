@@ -85,8 +85,8 @@ WRITE	Loc_En	debt.sendship|Value	Send Shipment
 STRING	en	debt.sendship	Send Shipment
 STRING	de	dockedship.tax.shipname	Lady Persiana
 STRING	de	dockedship.tax.flavorquote	Ach, wie hübsch deine kleine Kolonie gedeiht ...
-STRING	de	value.tax.shiparriveToday	Lady Persiana kommt heute!
-STRING	de	value.tax.shiparriveTomorrow	Lady Persiana kommt morgen
+STRING	de	value.tax.shiparriveToday	Lady Persiana trifft heute ein!
+STRING	de	value.tax.shiparriveTomorrow	Lady Persiana trifft morgen ein
 STRING	de	value.tax.shiparriveTime	Lady Persiana in <0> Tagen
 STRING	de	message.taxshiparrived	Lady Persianas Gönnerjacht hat Anker geworfen
 STRING	de	tooltip.title.gifts	Lady Persianas Gunst
@@ -94,21 +94,21 @@ STRING	de	tooltip.desc.gifts	Lady Persiana belohnt großzügige Kolonien mit fei
 STRING	de	debt.inventorydesc	Lade Tribut für Lady Persiana. Schon ein bescheidener Bonus von 115 % bringt dir ihre warme Gunst.
 STRING	de	debt.sendfull	Tribut überreichen
 STRING	de	debt.sendbonus	Großzügige Gabe
-STRING	de	debt.sendpartial	Teillieferung
-STRING	de	debt.sendship	Lieferung senden
+STRING	de	debt.sendpartial	Teillieferung schicken
+STRING	de	debt.sendship	Lieferung schicken
 STRING	ja	dockedship.tax.shipname	レディ・ペルシアナ
-STRING	ja	dockedship.tax.flavorquote	まあ、あなたの小さなコロニー、なんて素敵に育っていますこと…
-STRING	ja	value.tax.shiparriveToday	レディ・ペルシアナが本日到着！
-STRING	ja	value.tax.shiparriveTomorrow	レディ・ペルシアナが明日到着
+STRING	ja	dockedship.tax.flavorquote	まあ、あなたの小さな入植地、なんて素敵に育っていますこと…
+STRING	ja	value.tax.shiparriveToday	レディ・ペルシアナは今日到着する！
+STRING	ja	value.tax.shiparriveTomorrow	レディ・ペルシアナは明日到着する
 STRING	ja	value.tax.shiparriveTime	レディ・ペルシアナまであと<0>日
 STRING	ja	message.taxshiparrived	レディ・ペルシアナの後援ヨットが錨を下ろしました
 STRING	ja	tooltip.title.gifts	レディ・ペルシアナの後援
-STRING	ja	tooltip.desc.gifts	レディ・ペルシアナは気前のよいコロニーに上質な物資と名工を授けます。
+STRING	ja	tooltip.desc.gifts	レディ・ペルシアナは気前のよい入植地に上質な物資と名工を授けます。
 STRING	ja	debt.inventorydesc	レディ・ペルシアナへの献上品を積み込みましょう。控えめな115%のボーナスでも温かいご寵愛が得られます。
 STRING	ja	debt.sendfull	献上品を贈る
 STRING	ja	debt.sendbonus	気前のよい贈り物
-STRING	ja	debt.sendpartial	一部を発送
-STRING	ja	debt.sendship	発送する
+STRING	ja	debt.sendpartial	部分的な出荷
+STRING	ja	debt.sendship	出荷
 STRING	ko	dockedship.tax.shipname	레이디 페르시아나
 STRING	ko	dockedship.tax.flavorquote	어머, 당신의 작은 식민지가 참 예쁘게 자라고 있네요...
 STRING	ko	value.tax.shiparriveToday	레이디 페르시아나 오늘 도착!
@@ -120,21 +120,21 @@ STRING	ko	tooltip.desc.gifts	레이디 페르시아나는 너그러운 식민지
 STRING	ko	debt.inventorydesc	레이디 페르시아나께 바칠 공물을 실으세요. 소박한 115% 보너스만으로도 따뜻한 후원을 받습니다.
 STRING	ko	debt.sendfull	공물 바치기
 STRING	ko	debt.sendbonus	너그러운 헌물
-STRING	ko	debt.sendpartial	일부 발송
-STRING	ko	debt.sendship	발송하기
+STRING	ko	debt.sendpartial	일부 화물 발송
+STRING	ko	debt.sendship	화물 발송
 STRING	zh	dockedship.tax.shipname	佩尔西安娜夫人
-STRING	zh	dockedship.tax.flavorquote	啊，你的小殖民地长得多么可爱……
-STRING	zh	value.tax.shiparriveToday	佩尔西安娜夫人今天抵达！
-STRING	zh	value.tax.shiparriveTomorrow	佩尔西安娜夫人明天抵达
-STRING	zh	value.tax.shiparriveTime	佩尔西安娜夫人 <0> 天后抵达
+STRING	zh	dockedship.tax.flavorquote	啊，你的小聚居地长得多么可爱……
+STRING	zh	value.tax.shiparriveToday	佩尔西安娜夫人今日抵达！
+STRING	zh	value.tax.shiparriveTomorrow	佩尔西安娜夫人明日抵达
+STRING	zh	value.tax.shiparriveTime	佩尔西安娜夫人将于<0>天后抵达
 STRING	zh	message.taxshiparrived	佩尔西安娜夫人的赞助游艇已经下锚
 STRING	zh	tooltip.title.gifts	佩尔西安娜夫人的赞助
-STRING	zh	tooltip.desc.gifts	佩尔西安娜夫人会以上等物资和工匠大师奖励慷慨的殖民地。
+STRING	zh	tooltip.desc.gifts	佩尔西安娜夫人会以上等物资和工匠大师奖励慷慨的聚居地。
 STRING	zh	debt.inventorydesc	为佩尔西安娜夫人装载贡品。即使只多缴 115% 的小小额外部分，也能赢得她的热情赞助。
 STRING	zh	debt.sendfull	献上贡品
 STRING	zh	debt.sendbonus	慷慨献礼
-STRING	zh	debt.sendpartial	部分发运
-STRING	zh	debt.sendship	发运
+STRING	zh	debt.sendpartial	发送部分货物
+STRING	zh	debt.sendship	发送货物
 STRING	fr	dockedship.tax.shipname	Lady Persiana
 STRING	fr	dockedship.tax.flavorquote	Ah, how lovely your little colony grows...
 STRING	fr	value.tax.shiparriveToday	Lady Persiana arrives Today!

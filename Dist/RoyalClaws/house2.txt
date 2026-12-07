@@ -85,8 +85,8 @@ WRITE	Loc_En	debt.sendship|Value	Pay Blood Tithe
 STRING	en	debt.sendship	Pay Blood Tithe
 STRING	de	dockedship.tax.shipname	Baron Maine
 STRING	de	dockedship.tax.flavorquote	Füll meinen Laderaum, oder füll meine Ruderbänke.
-STRING	de	value.tax.shiparriveToday	Baron Maine kommt heute!
-STRING	de	value.tax.shiparriveTomorrow	Baron Maine kommt morgen
+STRING	de	value.tax.shiparriveToday	Baron Maine trifft heute ein!
+STRING	de	value.tax.shiparriveTomorrow	Baron Maine trifft morgen ein
 STRING	de	value.tax.shiparriveTime	Baron Maine in <0> Tagen
 STRING	de	message.taxshiparrived	Baron Maines Blutzehnt-Galeone ragt am Hafen auf!
 STRING	de	tooltip.title.gifts	Baron Maines Beute (oder Blutzehnt)
@@ -98,13 +98,13 @@ STRING	de	debt.sendpartial	Blutzehnt zahlen
 STRING	de	debt.sendship	Blutzehnt zahlen
 STRING	ja	dockedship.tax.shipname	メイン男爵
 STRING	ja	dockedship.tax.flavorquote	船倉を満たせ。さもなくば、櫂の座席を満たしてもらう。
-STRING	ja	value.tax.shiparriveToday	メイン男爵が本日到着！
-STRING	ja	value.tax.shiparriveTomorrow	メイン男爵が明日到着
+STRING	ja	value.tax.shiparriveToday	メイン男爵は今日到着する！
+STRING	ja	value.tax.shiparriveTomorrow	メイン男爵は明日到着する
 STRING	ja	value.tax.shiparriveTime	メイン男爵まであと<0>日
 STRING	ja	message.taxshiparrived	メイン男爵の血の徴収ガレオン船が港に迫る！
 STRING	ja	tooltip.title.gifts	メイン男爵の戦利品（または血の徴収）
-STRING	ja	tooltip.desc.gifts	警告：110%未満の納付でメイン男爵の血の徴収が発動します。差し出すウィスカーを選ばねばなりません！
-STRING	ja	debt.inventorydesc	メイン男爵は110%の貢ぎ物を要求！規定量に届かなければ、コロニーからウィスカーを連れ去ります。
+STRING	ja	tooltip.desc.gifts	警告：110%未満の納付でメイン男爵の血の徴収が発動します。差し出す髭の民を選ばねばなりません！
+STRING	ja	debt.inventorydesc	メイン男爵は110%の貢ぎ物を要求！規定量に届かなければ、入植地から髭の民を連れ去ります。
 STRING	ja	debt.sendfull	男爵をなだめる
 STRING	ja	debt.sendbonus	貢ぎ物を山と積む
 STRING	ja	debt.sendpartial	血の徴収を払う
@@ -124,13 +124,13 @@ STRING	ko	debt.sendpartial	피의 십일조 바치기
 STRING	ko	debt.sendship	피의 십일조 바치기
 STRING	zh	dockedship.tax.shipname	缅因男爵
 STRING	zh	dockedship.tax.flavorquote	装满我的货舱，否则就去填满我的桨座。
-STRING	zh	value.tax.shiparriveToday	缅因男爵今天抵达！
-STRING	zh	value.tax.shiparriveTomorrow	缅因男爵明天抵达
-STRING	zh	value.tax.shiparriveTime	缅因男爵 <0> 天后抵达
+STRING	zh	value.tax.shiparriveToday	缅因男爵今日抵达！
+STRING	zh	value.tax.shiparriveTomorrow	缅因男爵明日抵达
+STRING	zh	value.tax.shiparriveTime	缅因男爵将于<0>天后抵达
 STRING	zh	message.taxshiparrived	缅因男爵的血税大帆船逼近码头！
 STRING	zh	tooltip.title.gifts	缅因男爵的战利品（或血税）
-STRING	zh	tooltip.desc.gifts	警告：缴纳不足 110% 将触发缅因男爵的血税，你必须选出要交出的须民！
-STRING	zh	debt.inventorydesc	缅因男爵要求 110% 的贡品！达不到他的配额，他就会从你的殖民地掳走须民。
+STRING	zh	tooltip.desc.gifts	警告：缴纳不足 110% 将触发缅因男爵的血税，你必须选出要交出的鼠鼠！
+STRING	zh	debt.inventorydesc	缅因男爵要求 110% 的贡品！达不到他的配额，他就会从你的聚居地掳走鼠鼠。
 STRING	zh	debt.sendfull	安抚男爵
 STRING	zh	debt.sendbonus	堆满贡品
 STRING	zh	debt.sendpartial	缴纳血税

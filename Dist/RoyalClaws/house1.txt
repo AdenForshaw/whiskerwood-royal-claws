@@ -85,30 +85,30 @@ WRITE	Loc_En	debt.sendship|Value	Send Shipment
 STRING	en	debt.sendship	Send Shipment
 STRING	de	dockedship.tax.shipname	Admiral Birman
 STRING	de	dockedship.tax.flavorquote	Halte deine Frachtlisten für die Prüfung der Admiralität bereit.
-STRING	de	value.tax.shiparriveToday	Admiral Birman kommt heute!
-STRING	de	value.tax.shiparriveTomorrow	Admiral Birman kommt morgen
+STRING	de	value.tax.shiparriveToday	Admiral Birman trifft heute ein!
+STRING	de	value.tax.shiparriveTomorrow	Admiral Birman trifft morgen ein
 STRING	de	value.tax.shiparriveTime	Admiral Birman in <0> Tagen
 STRING	de	message.taxshiparrived	Admiral Birmans königliche Steuerfregatte verlangt eine Inspektion
 STRING	de	tooltip.title.gifts	Requirierter Überschuss der Admiralität
-STRING	de	tooltip.desc.gifts	Admiral Birman bewilligt Marinevorräte, ausgebildete Seeleute, hochwertige Maschinen und günstige Segelwinde.
+STRING	de	tooltip.desc.gifts	Admiral Birman bewilligt Marinevorräte, ausgebildete Seeleute, hochwertige Maschinenteile und günstige Segelwinde.
 STRING	de	debt.inventorydesc	Stelle Fracht für Admiral Birmans Inspektion bereit. Fehlmengen vermerkt die Admiralität streng.
 STRING	de	debt.sendfull	Volle Quote entsenden
 STRING	de	debt.sendbonus	Marineüberschuss
-STRING	de	debt.sendpartial	Teillieferung
-STRING	de	debt.sendship	Lieferung senden
+STRING	de	debt.sendpartial	Teillieferung schicken
+STRING	de	debt.sendship	Lieferung schicken
 STRING	ja	dockedship.tax.shipname	バーマン提督
 STRING	ja	dockedship.tax.flavorquote	海軍本部の監査に備え、積荷目録を用意しておけ。
-STRING	ja	value.tax.shiparriveToday	バーマン提督が本日到着！
-STRING	ja	value.tax.shiparriveTomorrow	バーマン提督が明日到着
+STRING	ja	value.tax.shiparriveToday	バーマン提督は今日到着する！
+STRING	ja	value.tax.shiparriveTomorrow	バーマン提督は明日到着する
 STRING	ja	value.tax.shiparriveTime	バーマン提督まであと<0>日
 STRING	ja	message.taxshiparrived	バーマン提督の王立徴税フリゲートが査察を要求しています
 STRING	ja	tooltip.title.gifts	海軍本部の余剰徴発
-STRING	ja	tooltip.desc.gifts	バーマン提督は海軍物資、熟練の水夫、高品質の機械、航海の順風を支給します。
+STRING	ja	tooltip.desc.gifts	バーマン提督は海軍物資、熟練の船員、高品質の機械、航海の順風を支給します。
 STRING	ja	debt.inventorydesc	バーマン提督の査察に向けて積荷を準備しましょう。不足は海軍本部に厳しく記録されます。
 STRING	ja	debt.sendfull	規定量を全量発送
 STRING	ja	debt.sendbonus	海軍余剰
-STRING	ja	debt.sendpartial	一部を発送
-STRING	ja	debt.sendship	発送する
+STRING	ja	debt.sendpartial	部分的な出荷
+STRING	ja	debt.sendship	出荷
 STRING	ko	dockedship.tax.shipname	버만 제독
 STRING	ko	dockedship.tax.flavorquote	해군본부 감사에 대비해 화물 목록을 준비해 두게.
 STRING	ko	value.tax.shiparriveToday	버만 제독 오늘 도착!
@@ -116,25 +116,25 @@ STRING	ko	value.tax.shiparriveTomorrow	버만 제독 내일 도착
 STRING	ko	value.tax.shiparriveTime	버만 제독 <0>일 후 도착
 STRING	ko	message.taxshiparrived	버만 제독의 왕립 징세 프리깃이 검사를 요구합니다
 STRING	ko	tooltip.title.gifts	해군본부 잉여 징발
-STRING	ko	tooltip.desc.gifts	버만 제독은 해군 보급품, 숙련 선원, 고품질 기계, 순조로운 바람을 승인합니다.
+STRING	ko	tooltip.desc.gifts	버만 제독은 해군 보급품, 숙련 선원, 고품질 설비, 순조로운 바람을 승인합니다.
 STRING	ko	debt.inventorydesc	버만 제독의 검사를 위해 화물을 준비하세요. 미달분은 해군본부가 엄하게 기록합니다.
 STRING	ko	debt.sendfull	할당량 전량 발송
 STRING	ko	debt.sendbonus	해군 잉여
-STRING	ko	debt.sendpartial	일부 발송
-STRING	ko	debt.sendship	발송하기
+STRING	ko	debt.sendpartial	일부 화물 발송
+STRING	ko	debt.sendship	화물 발송
 STRING	zh	dockedship.tax.shipname	伯曼上将
 STRING	zh	dockedship.tax.flavorquote	备好你的货单，等候海军部审计。
-STRING	zh	value.tax.shiparriveToday	伯曼上将今天抵达！
-STRING	zh	value.tax.shiparriveTomorrow	伯曼上将明天抵达
-STRING	zh	value.tax.shiparriveTime	伯曼上将 <0> 天后抵达
+STRING	zh	value.tax.shiparriveToday	伯曼上将今日抵达！
+STRING	zh	value.tax.shiparriveTomorrow	伯曼上将明日抵达
+STRING	zh	value.tax.shiparriveTime	伯曼上将将于<0>天后抵达
 STRING	zh	message.taxshiparrived	伯曼上将的皇家征税护卫舰要求检查
 STRING	zh	tooltip.title.gifts	海军部盈余征用
-STRING	zh	tooltip.desc.gifts	伯曼上将批准发放海军物资、熟练水手、优质机械和顺风。
+STRING	zh	tooltip.desc.gifts	伯曼上将批准发放海军物资、熟练水手、优质机械设备和顺风。
 STRING	zh	debt.inventorydesc	为伯曼上将的检查备好货物。海军部会严厉记录任何短缺。
 STRING	zh	debt.sendfull	足额发运
 STRING	zh	debt.sendbonus	海军盈余
-STRING	zh	debt.sendpartial	部分发运
-STRING	zh	debt.sendship	发运
+STRING	zh	debt.sendpartial	发送部分货物
+STRING	zh	debt.sendship	发送货物
 STRING	fr	dockedship.tax.shipname	Admiral Birman
 STRING	fr	dockedship.tax.flavorquote	Have your manifests ready for Admiralty audit.
 STRING	fr	value.tax.shiparriveToday	Admiral Birman arrives Today!

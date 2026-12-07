@@ -45,13 +45,13 @@ setting.RoyalClaws-Mode.description	Legt fest, wie sich Lady Persiana, Admiral B
 rc.envoy.persiana.title	Königliche Gesandte: Lady Persiana
 rc.envoy.persiana.body	Lady Persiana, die gütige Gönnerin, treibt die nächste Steuer ein. Sie schätzt Tand, Goldbarren, Baumwolle und Flachs, die als Tribut 40 % mehr wert sind; andere Waren sind 10 % weniger wert. Zahle 115 % oder mehr für zwei Geschenke. Einen Fehlbetrag verzeiht sie.
 rc.envoy.birman.title	Königlicher Gesandter: Admiral Birman
-rc.envoy.birman.body	Admiral Birman, Inspektor der Königlichen Marine, treibt die nächste Steuer ein. Er schätzt Segel, Nägel, Holz und Konserven, die als Tribut 40 % mehr wert sind; andere Waren sind 10 % weniger wert. Zahle 125 % oder mehr für zwei Geschenke. Einen Fehlbetrag bestraft er hart.
+rc.envoy.birman.body	Admiral Birman, Inspektor der Königlichen Marine, treibt die nächste Steuer ein. Er schätzt Segel, Nägel, Holz und Dosennahrung, die als Tribut 40 % mehr wert sind; andere Waren sind 10 % weniger wert. Zahle 125 % oder mehr für zwei Geschenke. Einen Fehlbetrag bestraft er hart.
 rc.envoy.tama.title	Blutzehnt-Warnung: Baron Maine
 rc.envoy.tama.body	Baron Maine, der grausame Industrietyrann, treibt die nächste Steuer ein und verlangt 110 % Tribut. Er schätzt Kohle, Eisenerz, Kupfererz und Zinnerz, die 40 % mehr wert sind; andere Waren sind 10 % weniger wert. Zahlst du unter 100 %, nimmt er einen Blutzehnt von deinen Fiepsern. Zahle 140 % oder mehr für die Schwere Gießerei.
 rc.quest.p.title	Lady Persianas königlicher Auftrag
 rc.quest.p.1.body	Ihr Lieben, mein Salon trifft sich am Wochenende, und ich weigere mich schlicht, etwas Gewöhnliches auszuschenken. Schick mir 15 Feinen Tee, ordentlich aufgebrüht und pünktlich geliefert. Lass mich nicht warten; das lässt einen so schrecklich altern.
-rc.quest.p.2.body	Backe 20 Marmeladengebäck für Lady Persianas Küstengala.
-rc.quest.p.3.body	Liefere 12 maßgeschneiderte Umhänge für die Besatzung von Lady Persianas Seidenjacht.
+rc.quest.p.2.body	Backe 20 Fruchtpasteten für Lady Persianas Küstengala.
+rc.quest.p.3.body	Liefere 12 geschneiderte Umhänge für die Besatzung von Lady Persianas Seidenjacht.
 rc.quest.p.4.body	Ich bin an deiner kleinen Kolonie vorbeigesegelt und, verzeih mir, ich bin zusammengezuckt. Errichte 12 Dekorationen, die eines Damenblicks würdig sind. Schönheit ist Pflicht, wenn Lady Persiana zu Besuch kommt.
 rc.quest.p.5.body	Schick 8 Goldbarren, um Lady Persianas Goldenes Siegel zu verdienen.
 rc.quest.b.title	Admiral Birmans Flottenbefehle
@@ -59,7 +59,7 @@ rc.quest.b.1.body	Ein Piratenschiff bedrängt meine Schifffahrtswege, und das du
 rc.quest.b.2.body	Erkunde und kartiere 1 Pirateninsel für Admiral Birmans Flotte.
 rc.quest.b.3.body	Meine Flotte humpelt mit zerfetzter Leinwand heim. Liefere 15 Segel für die Reparaturen der Königlichen Marine, sauber geschnitten und schnell genäht. Eine Flotte ohne Segel ist eine Flotte ohne Ehre.
 rc.quest.b.4.body	Zerstöre 1 Piratenfestung für Admiral Birmans Admiralität.
-rc.quest.b.5.body	Liefere 30 Konserven zur Verpflegung von Admiral Birmans Geschwader.
+rc.quest.b.5.body	Liefere 30 Dosennahrung zur Verpflegung von Admiral Birmans Geschwader.
 rc.quest.t.title	Baron Maines eisernes Mandat
 rc.quest.t.1.body	Meine Hochöfen erkalten, und kalte Hochöfen kosten mich Geld. Liefere 40 Kohle an meine Gießereien, und zwar flott. Baron Maine bezahlt keine Ausreden.
 rc.quest.t.2.body	Liefere 15 Stahlbarren für Baron Maines gepanzerte Rümpfe ab.
@@ -69,20 +69,20 @@ rc.quest.t.5.body	Entrichte 21 Goldbarren, um Baron Maines Gier zu besänftigen.
 rc.claw.p.name	Lady Persiana
 rc.claw.b.name	Admiral Birman
 rc.claw.t.name	Baron Maine
-rc.dossier.header.envoy	KÖNIGSHAUS DER KLAUE • KOMMENDER GESANDTER
-rc.dossier.header.tithe	KÖNIGSHAUS DER KLAUE • BLUTZEHNT-WARNUNG
+rc.dossier.header.envoy	KÖNIGSHAUS DER KRALLEN • KOMMENDER GESANDTER
+rc.dossier.header.tithe	KÖNIGSHAUS DER KRALLEN • BLUTZEHNT-WARNUNG
 rc.dossier.heading.thresholds	STEUER- & ANSEHENSSCHWELLEN
 rc.dossier.heading.rewards	GESCHENKGÜTER & GUNSTPOOLS
 rc.dossier.heading.special	HAUSERLASS & MODIFIKATOREN
 rc.dossier.p.motto	Gütige Gönnerin der Seidenflotte: belohnt blühende Werkstätten und kultivierte Kolonien.
 rc.dossier.p.thresholds	• 100 % Volle Zahlung: Basis-Geschenkpool + Ansehen\n• 115 %+ Bonus: Mittlerer Geschenkpool (2 zur Wahl!)\n• 150 %+ Großer Überschuss: Großer Geschenkpool\n• Nachsichtig bei Fehlbeträgen: milde Ansehensstrafen
-rc.dossier.p.rewards	• Feiner Tee, Marmeladengebäck, Umhänge & Seife\n• Geförderter Handwerksmeister (gebildeter Meister-Fiepser)\n• Gilden- & Werkstattgunst + Segen für gutes Wetter
+rc.dossier.p.rewards	• Feiner Tee, Fruchtpasteten, Umhänge & Seife\n• Geförderter Handwerksmeister (gebildeter Meister-Fiepser)\n• Gilden- & Werkstattgunst + Segen für gutes Wetter
 rc.dossier.p.special	• Champagnergoldene Seidensegel & Alabasterrümpfe\n• Sanfte Steuerprüfungen: ideal für wachsende Handwerksviertel.
 rc.dossier.b.motto	Inspektor der Königlichen Marine: verlangt pünktliche Quoten und belohnt die Seefahrt.
 rc.dossier.b.thresholds	• 100 % Volle Zahlung: Basis-Marinepool\n• 125 %+ Überschuss: Mittlerer Marinepool (2 zur Wahl!)\n• 165 %+ Flottenüberschuss: Großer Admiralitätspool\n• Strenge Strafen bei später oder teilweiser Zahlung
-rc.dossier.b.rewards	• Bretter, Seile, Konserven, Stahl & Marinegeschütze\n• Ausgebildete Seeleute & Schiffbaulehrlinge\n• Günstige Winde & Flottenboni der Admiralität
+rc.dossier.b.rewards	• Planken, Seile, Dosennahrung, Stahl & Marinegeschütze\n• Ausgebildete Seeleute & Schiffbaulehrlinge\n• Günstige Winde & Flottenboni der Admiralität
 rc.dossier.b.special	• Saphirsegel der Admiralität & schieferblaue Rümpfe\n• Erwartet volle Exporte: lagere vor der Ankunft Barren oder Erz ein.
 rc.dossier.t.motto	Grausamer Industrietyrann: presst schweren Tribut aus seinen Eisengießereien und fordert Fleisch für Fehlbeträge.
 rc.dossier.t.thresholds	• 110 % Standardtribut: Pflicht, um Strafe zu vermeiden!\n• 140 %+ Gießereibonus: Mittlerer Pool (2 zur Wahl!)\n• 185 %+ Volllast: Großer Schwergießerei-Pool\n• <100 % Fehlbetrag / Verspätung: LÖST BLUTZEHNT AUS!
-rc.dossier.t.rewards	• Kohle, Eisenerz, Stahlbarren, Dampfteile & Werkzeug\n• Baupläne der Schweren Gießerei & Industriearbeiter\n• Ergiebige Industrielieferungen bei übererfüllter Quote
+rc.dossier.t.rewards	• Kohle, Eisenerz, Stahlbarren, Dampfteile & Metallwerkzeug\n• Baupläne der Schweren Gießerei & Industriearbeiter\n• Ergiebige Industrielieferungen bei übererfüllter Quote
 rc.dossier.t.special	• BLUTZEHNT: Unter 100 % erzwingt ein Fiepser-Opfer!\n• Rußschwarze Obsidiansegel & versengte blutrote Rümpfe.
