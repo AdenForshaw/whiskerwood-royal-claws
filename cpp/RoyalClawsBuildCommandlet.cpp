@@ -2103,6 +2103,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EQLastCount"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bEQAllDone"), BoolType, TEXT("true"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bEQQuestComplete"), BoolType, TEXT("false"));
+		// The game's own word for "Quest Complete" (vanilla key event.questComplete) in the active language.
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EQQuestCompleteWord"), StrType, TEXT("Quest Complete"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bEQClawIcon"), BoolType, TEXT("false"));
 		// ApplyLanguage (save load): active language code and the game's language list, for the modlog and the VO switch.
 		FEdGraphPinType StrArrType(UEdGraphSchema_K2::PC_String, NAME_None, nullptr, EPinContainerType::Array, false, FEdGraphTerminalType());
@@ -4104,6 +4106,39 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 			// 3. EventQueue rows in order.
 			SetVarPin(GoExec, TEXT("EQQuestOrdinal"), nullptr, TEXT("0"));
+			// The entry's EventType shows the game's word for vanilla key event.questComplete, which is "Quest Complete"
+			// only in English (de "Quest abgeschlossen"; ja, ko and zh in MODDING_LEARNINGS.md section 6). Read the
+			// active language's word each pass; the English text is matched as well, so English works without it.
+			SetVarPin(GoExec, TEXT("EQQuestCompleteWord"), nullptr, TEXT("Quest Complete"));
+			if (GLocApi.CanReadWords())
+			{
+				UEdGraphPin* QcSelf = FindPinCI(MakeSelf(Graph), UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Output);
+				UEdGraphPin* LmPin = EmitGetLocManager(Graph, Schema, GoExec, QcSelf);
+				if (LmPin)
+				{
+					EmitIf(GoExec, EmitIsValid(Graph, Schema, LmPin), [&](UEdGraphPin*& E) {
+						UK2Node_CallFunction* Has = EmitLocManagerCall(Graph, Schema, GLocApi.HasKey, LmPin, QcSelf, E);
+						if (UEdGraphPin* KeyPin = FindParamPin(Has, { UEdGraphSchema_K2::PC_Name, UEdGraphSchema_K2::PC_String })) Schema->TrySetDefaultValue(*KeyPin, TEXT("event.questComplete"));
+						EmitIf(E, FindFirstOutputDataPin(Has), [&](UEdGraphPin*& E2) {
+							UK2Node_CallFunction* Word = EmitLocManagerCall(Graph, Schema, GLocApi.GetWordFromKey, LmPin, QcSelf, E2);
+							if (UEdGraphPin* KeyPin = FindParamPin(Word, { UEdGraphSchema_K2::PC_Name, UEdGraphSchema_K2::PC_String })) Schema->TrySetDefaultValue(*KeyPin, TEXT("event.questComplete"));
+							UEdGraphPin* WordStr = ConvertStringLike(Graph, Schema, FindFirstOutputDataPin(Word), UEdGraphSchema_K2::PC_String);
+							if (!WordStr)
+							{
+								UE_LOG(LogRoyalClawsBuild, Error, TEXT("event.questComplete: GetWordFromKey has no usable return value; Messages portraits match English only"));
+								return;
+							}
+							UK2Node_CallFunction* NotEmpty = StrFn(TEXT("NotEqual_StrStr"));
+							Schema->TryCreateConnection(WordStr, FindPinCI(NotEmpty, TEXT("A"), EGPD_Input));
+							Schema->TrySetDefaultValue(*FindPinCI(NotEmpty, TEXT("B"), EGPD_Input), TEXT(""));
+							EmitIf(E2, FindPinCI(NotEmpty, TEXT("ReturnValue"), EGPD_Output), [&](UEdGraphPin*& E3) {
+								SetVarPin(E3, TEXT("EQQuestCompleteWord"), WordStr, nullptr);
+							});
+						});
+					});
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Loc] Messages portraits match the active language's event.questComplete=1"));
+				}
+			}
 			{
 				UK2Node_CallFunction* Kids = MakeCall(Graph, UPanelWidget::StaticClass()->FindFunctionByName(TEXT("GetAllChildren")));
 				Schema->TryCreateConnection(MakeVarGet(TEXT("EQEventPanel")), FindPinCI(Kids, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
@@ -4120,7 +4155,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UEdGraphPin* NotTB = nullptr;
 					UEdGraphPin* TB = EmitCastQ(TExec, TPin, UTextBlock::StaticClass(), NotTB);
 					UEdGraphPin* Str = TextOf(TExec, TB);
-					EmitIf(TExec, AndB(NameEq(TB, TEXT("EventType")), HasSubPin(Str, TEXT("Quest Complete"))), [&](UEdGraphPin*& E) {
+					UK2Node_CallFunction* HasWord = StrFn(TEXT("Contains"));
+					Schema->TryCreateConnection(Str, FindPinCI(HasWord, TEXT("SearchIn"), EGPD_Input));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("EQQuestCompleteWord")), FindPinCI(HasWord, TEXT("Substring"), EGPD_Input));
+					UEdGraphPin* IsQc = OrB(HasSubPin(Str, TEXT("Quest Complete")), FindPinCI(HasWord, TEXT("ReturnValue"), EGPD_Output));
+					EmitIf(TExec, AndB(NameEq(TB, TEXT("EventType")), IsQc), [&](UEdGraphPin*& E) {
 						SetVarPin(E, TEXT("bEQQuestComplete"), nullptr, TEXT("true"));
 					});
 					Join(TExec, NotTB);
