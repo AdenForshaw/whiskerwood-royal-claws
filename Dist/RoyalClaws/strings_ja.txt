@@ -1,88 +1,88 @@
 [[Key,ja Value]]
-reward.persian.master	[JA] Sponsored Master Craftsman
-reward.persian.grandmaster	[JA] Royal Guild Master
-reward.persian.tea	[JA] Royal Tea & Soaps
-reward.persian.banquet	[JA] Warm Bakery Hampers
-reward.persian.wardrobe	[JA] Tailored Winter Finery
-reward.persian.care	[JA] Apothecary Care Chest
-reward.persian.gems	[JA] Courtly Gold Casket
-reward.birman.sailors	[JA] Transferred Navy Deckhand
-reward.birman.officers	[JA] Commissioned Naval Officer
-reward.birman.rigging	[JA] Decommissioned Rigging
-reward.birman.armory	[JA] Surplus Naval Ordnance
-reward.birman.rations	[JA] Quartermaster's Sea Stores
-reward.birman.commendation	[JA] Admiralty Commendation
-reward.tama.foundry	[JA] Foundry Ingots & Coal
-reward.tama.hardware	[JA] Heavy Workshop Crates
-reward.tama.masonry	[JA] Quarry & Boiler Ballast
-reward.tama.foreman	[JA] Indentured Pit Foreman
-sacrifice.tama.craftsman	[JA] BLOOD TITHE: Surrender 1 Apprentice Artisan
-sacrifice.tama.miner	[JA] BLOOD TITHE: Chain 1 Miner to Maine's Oars
-sacrifice.tama.sailor	[JA] BLOOD TITHE: Press-Gang 1 Trained Sailor
-sacrifice.tama.laborers	[JA] BLOOD TITHE: Surrender 2 Common Whiskers
-rc.p.sendfull	[JA] Present Tribute
-rc.p.sendingfull	[JA] Presenting Tribute to Lady Persiana
-rc.p.sendbonus	[JA] Generous Offering
-rc.p.sendingbonus	[JA] Earning Lady Persiana's Patronage
-rc.p.sendpartial	[JA] Partial (Forgiven)
-rc.p.sendingpartial	[JA] Lady Persiana Excuses Shortfall
-rc.b.sendfull	[JA] Dispatch Full Quota
-rc.b.sendingfull	[JA] Meeting Admiral Birman's Quota
-rc.b.sendbonus	[JA] Naval Surplus
-rc.b.sendingbonus	[JA] Requisitioning Admiralty Surplus
-rc.b.sendpartial	[JA] Short Quota (-Trust)
-rc.b.sendingpartial	[JA] Admiralty Logs Quota Shortfall
-rc.t.sendfull	[JA] Appease the Baron
-rc.t.sendingfull	[JA] Satisfying Baron Maine's Greed
-rc.t.sendbonus	[JA] Heap Tribute
-rc.t.sendingbonus	[JA] Bribing Baron Maine's Foundry
-rc.t.sendpartial	[JA] Pay Blood Tithe!
-rc.t.sendingpartial	[JA] WARNING: Baron Maine Will Seize 1 Whisker!
-rc.t.sendcantpay	[JA] Double Blood Tithe!
-rc.t.insufficient	[JA] CRITICAL: Baron Maine Will Seize 2 Whiskers!
-setting.RoyalClaws-Mode.name	[JA] Royal Claws: Rotation Order
-setting.RoyalClaws-Mode.description	[JA] Controls how Lady Persiana, Admiral Birman, and Baron Maine rotate across tax visits.
-rc.envoy.persiana.title	[JA] Royal Envoy: Lady Persiana
-rc.envoy.persiana.body	[JA] Lady Persiana, the Benevolent Patroness, collects the next tax. She prizes Trinkets, Gold Bars, Cotton and Flax, worth 40% more as tribute; other goods are worth 10% less. Pay 115% or more for two gifts. She forgives a shortfall.
-rc.envoy.birman.title	[JA] Royal Envoy: Admiral Birman
-rc.envoy.birman.body	[JA] Admiral Birman, the Royal Navy Inspector, collects the next tax. He prizes Sails, Nails, Wood and Canned Food, worth 40% more as tribute; other goods are worth 10% less. Pay 125% or more for two gifts. He punishes a shortfall hard.
-rc.envoy.tama.title	[JA] Blood Tithe Warning: Baron Maine
-rc.envoy.tama.body	[JA] Baron Maine, the Cruel Industrial Tyrant, collects the next tax and demands 110% tribute. He prizes Coal, Iron Ore, Copper Ore and Tin Ore, worth 40% more; other goods are worth 10% less. Pay under 100% and he takes a Blood Tithe of your Whiskers. Pay 140% or more for the Heavy Foundry.
-rc.quest.p.title	[JA] Lady Persiana's Royal Commission
-rc.quest.p.1.body	[JA] Darlings, my salon gathers at week's end, and I simply refuse to pour anything common. Send me 15 Fine Tea, properly steeped and promptly delivered. Do not keep me waiting; it is so very ageing.
-rc.quest.p.2.body	[JA] Bake 20 Jam Pastries for Lady Persiana's coastal gala.
-rc.quest.p.3.body	[JA] Deliver 12 Tailored Cloaks for Lady Persiana's silk yacht crew.
-rc.quest.p.4.body	[JA] I sailed past your little colony and, forgive me, I winced. Raise 12 decorations worthy of a lady's gaze. Beauty is not optional when Lady Persiana visits.
-rc.quest.p.5.body	[JA] Send 8 Gold Bullion to earn Lady Persiana's Golden Seal.
-rc.quest.b.title	[JA] Admiral Birman's Fleet Orders
-rc.quest.b.1.body	[JA] A pirate vessel is harrying my shipping lanes, and I will not tolerate it. Sink 1 Pirate ship and report the moment it is done. Admiral Birman expects nothing less.
-rc.quest.b.2.body	[JA] Scout and chart 1 Pirate island for Admiral Birman's fleet.
-rc.quest.b.3.body	[JA] My fleet limps home with its canvas in tatters. Supply 15 Sails for the Royal Navy's repairs, cut true and stitched fast. A fleet without sails is a fleet without honour.
-rc.quest.b.4.body	[JA] Destroy 1 Pirate stronghold for Admiral Birman's Admiralty.
-rc.quest.b.5.body	[JA] Deliver 30 Canned Food to victual Admiral Birman's squadron.
-rc.quest.t.title	[JA] Baron Maine's Iron Mandate
-rc.quest.t.1.body	[JA] My furnaces are going cold, and cold furnaces cost me money. Deliver 40 Coal to my foundries, and be quick about it. Baron Maine does not pay for excuses.
-rc.quest.t.2.body	[JA] Surrender 15 Steel Bars for Baron Maine's armored hulls.
-rc.quest.t.3.body	[JA] Ship 35 Bricks to satisfy Baron Maine's fortress quota.
-rc.quest.t.4.body	[JA] Sink 1 Smuggler ship undermining Baron Maine's monopoly.
-rc.quest.t.5.body	[JA] Tribute 21 Gold Bullion to appease Baron Maine's greed.
-rc.claw.p.name	[JA] Lady Persiana
-rc.claw.b.name	[JA] Admiral Birman
-rc.claw.t.name	[JA] Baron Maine
-rc.dossier.header.envoy	[JA] ROYAL HOUSE OF THE CLAW • UPCOMING ENVOY
-rc.dossier.header.tithe	[JA] ROYAL HOUSE OF THE CLAW • BLOOD TITHE WARNING
-rc.dossier.heading.thresholds	[JA] TAX & STANDING THRESHOLDS
-rc.dossier.heading.rewards	[JA] GIFT SUPPLIES & PATRONAGE POOLS
-rc.dossier.heading.special	[JA] HOUSE DECREE & MODIFIERS
-rc.dossier.p.motto	[JA] Benevolent Patroness of the Silk Fleet — rewards flourishing workshops and cultured colonies.
-rc.dossier.p.thresholds	[JA] • 100% Full Payment: Basic Gift Pool + Standing Gain\n• 115%+ Bonus Payment: Medium Gift Pool (2 Choices!)\n• 150%+ Grand Surplus: Advanced Gift Pool\n• Forgiving on Shortfalls: Mild standing penalties
-rc.dossier.p.rewards	[JA] • Fine Tea, Jam Pastries, Tailored Cloaks & Soap\n• Sponsored Master Craftsman (Educated Master Whisker)\n• Guild & Workshop Patronage + Good Weather Blessings
-rc.dossier.p.special	[JA] • Champagne-Gold Silk Sails & Alabaster Hulls\n• Gentle tax inspections — ideal for expanding artisan districts.
-rc.dossier.b.motto	[JA] Royal Navy Inspector — demands punctual quotas and rewards maritime industry.
-rc.dossier.b.thresholds	[JA] • 100% Full Payment: Basic Naval Supply Pool\n• 125%+ Surplus: Medium Naval Pool (2 Choices!)\n• 165%+ Fleet Excess: Advanced Admiralty Pool\n• Strict Penalties on late or partial tax deliveries
-rc.dossier.b.rewards	[JA] • Planks, Rope, Canned Food, Steel & Naval Ordnance\n• Trained Sailors & Shipwright Apprentices\n• Fair Winds & Admiralty Fleet Buffs
-rc.dossier.b.special	[JA] • Royal Admiralty Sapphire Sails & Slate-Navy Hulls\n• Expects full exports — stock surplus bullion or ore before arrival.
-rc.dossier.t.motto	[JA] Cruel Industrial Tyrant — extracts heavy tribute from his iron foundries and demands flesh for shortfalls.
-rc.dossier.t.thresholds	[JA] • 110% Standard Tribute: Required to avoid punishment!\n• 140%+ Foundry Bonus: Medium Pool (2 Choices!)\n• 185%+ Overdrive: Advanced Heavy Foundry Pool\n• <100% Shortfall / Late: TRIGGERS BLOOD TITHE!
-rc.dossier.t.rewards	[JA] • Coal, Iron Ore, Steel Ingots, Steam Parts & Tools\n• Heavy Foundry Blueprints & Industrial Workforce\n• High-yield industrial shipments when quotas are exceeded
-rc.dossier.t.special	[JA] • BLOOD TITHE: Paying <100% forces a Colony Whisker Sacrifice!\n• Soot-Black Obsidian Sails & Scorched Blood-Crimson Hulls.
+reward.persian.master	後援を受けた名工
+reward.persian.grandmaster	王立ギルドマスター
+reward.persian.tea	王室の紅茶と石鹸
+reward.persian.banquet	焼きたてパンの詰め合わせ
+reward.persian.wardrobe	仕立ての冬の晴れ着
+reward.persian.care	薬師の手当て箱
+reward.persian.gems	宮廷の金の小箱
+reward.birman.sailors	転属の海軍甲板員
+reward.birman.officers	任官した海軍士官
+reward.birman.rigging	退役艦の索具
+reward.birman.armory	余剰の海軍兵装
+reward.birman.rations	主計長の航海糧食
+reward.birman.commendation	海軍本部の表彰
+reward.tama.foundry	鋳造所のインゴットと石炭
+reward.tama.hardware	重工房の木箱
+reward.tama.masonry	採石場とボイラーのバラスト
+reward.tama.foreman	年季奉公の坑夫頭
+sacrifice.tama.craftsman	血の徴収：見習い職人を1人差し出す
+sacrifice.tama.miner	血の徴収：坑夫1人をメイン男爵の櫂に繋ぐ
+sacrifice.tama.sailor	血の徴収：熟練の水夫1人を強制徴用
+sacrifice.tama.laborers	血の徴収：ウィスカー2人を差し出す
+rc.p.sendfull	献上品を贈る
+rc.p.sendingfull	レディ・ペルシアナへ献上中
+rc.p.sendbonus	気前のよい贈り物
+rc.p.sendingbonus	レディ・ペルシアナのご寵愛を獲得中
+rc.p.sendpartial	一部（ご容赦）
+rc.p.sendingpartial	レディ・ペルシアナが不足をお許しに
+rc.b.sendfull	規定量を全量発送
+rc.b.sendingfull	バーマン提督の規定量を充足中
+rc.b.sendbonus	海軍余剰
+rc.b.sendingbonus	海軍本部の余剰を徴発中
+rc.b.sendpartial	規定量不足（-信頼）
+rc.b.sendingpartial	海軍本部が不足を記録
+rc.t.sendfull	男爵をなだめる
+rc.t.sendingfull	メイン男爵の強欲を満たし中
+rc.t.sendbonus	貢ぎ物を山と積む
+rc.t.sendingbonus	メイン男爵の鋳造所を買収中
+rc.t.sendpartial	血の徴収を払え！
+rc.t.sendingpartial	警告：メイン男爵がウィスカーを1人連れ去る！
+rc.t.sendcantpay	血の徴収が倍に！
+rc.t.insufficient	危険：メイン男爵がウィスカーを2人連れ去る！
+setting.RoyalClaws-Mode.name	Royal Claws：巡回順
+setting.RoyalClaws-Mode.description	レディ・ペルシアナ、バーマン提督、メイン男爵が徴税の訪問をどの順に巡回するかを設定します。
+rc.envoy.persiana.title	王室使節：レディ・ペルシアナ
+rc.envoy.persiana.body	慈悲深き後援者レディ・ペルシアナが次の税を徴収します。小物、金の延べ棒、綿花、亜麻を好み、これらは献上品としての価値が40%上がります。その他の品は10%下がります。115%以上を納めると贈り物を二つ選べます。不足は許してくれます。
+rc.envoy.birman.title	王室使節：バーマン提督
+rc.envoy.birman.body	王立海軍監察官バーマン提督が次の税を徴収します。帆、釘、木材、缶詰を好み、これらは献上品としての価値が40%上がります。その他の品は10%下がります。125%以上を納めると贈り物を二つ選べます。不足には厳罰を科します。
+rc.envoy.tama.title	血の徴収警告：メイン男爵
+rc.envoy.tama.body	残酷な産業の暴君メイン男爵が次の税を徴収し、110%の貢ぎ物を要求します。石炭、鉄鉱石、銅鉱石、スズ鉱石を好み、これらは価値が40%上がります。その他の品は10%下がります。100%未満なら、血の徴収としてウィスカーを連れ去ります。140%以上を納めると重鋳造所の報酬が得られます。
+rc.quest.p.title	レディ・ペルシアナの王室依頼
+rc.quest.p.1.body	皆さま、週末にわたくしのサロンが開かれますの。ありふれたものをお出しするなんて、到底できませんわ。上質な紅茶を15、きちんと淹れて、すぐに届けてくださいな。待たせないでちょうだい。待つのはとても老けますのよ。
+rc.quest.p.2.body	レディ・ペルシアナの海辺の祝宴のために、ジャムペストリーを20焼いてください。
+rc.quest.p.3.body	レディ・ペルシアナの絹のヨットの乗組員に、仕立てのクロークを12届けてください。
+rc.quest.p.4.body	あなたの小さなコロニーのそばを通りましたけれど、ごめんなさい、思わず顔をしかめてしまいましたわ。淑女の目にかなう装飾を12建ててくださいな。レディ・ペルシアナが訪れるなら、美しさは欠かせませんのよ。
+rc.quest.p.5.body	金の延べ棒を8送り、レディ・ペルシアナの金の印章を得てください。
+rc.quest.b.title	バーマン提督の艦隊命令
+rc.quest.b.1.body	海賊船が我が航路を荒らしている。断じて許さん。海賊船を1隻沈め、済み次第報告せよ。バーマン提督はそれ以下を認めん。
+rc.quest.b.2.body	バーマン提督の艦隊のため、海賊の島を1つ偵察し、海図に記せ。
+rc.quest.b.3.body	我が艦隊は帆を引き裂かれ、やっとの思いで帰港した。王立海軍の修理用に帆を15、正確に裁ち、速やかに縫って納めよ。帆なき艦隊は誇りなき艦隊だ。
+rc.quest.b.4.body	バーマン提督の海軍本部のため、海賊の要塞を1つ破壊せよ。
+rc.quest.b.5.body	バーマン提督の戦隊の糧食として、缶詰を30届けよ。
+rc.quest.t.title	メイン男爵の鉄の勅令
+rc.quest.t.1.body	俺の炉が冷えてきやがった。冷えた炉は金を食う。石炭を40、俺の鋳造所に届けろ。さっさとしろ。メイン男爵は言い訳に金は払わねえ。
+rc.quest.t.2.body	メイン男爵の装甲船体のため、鋼鉄の延べ棒を15差し出せ。
+rc.quest.t.3.body	メイン男爵の要塞ノルマを満たすため、レンガを35出荷せよ。
+rc.quest.t.4.body	メイン男爵の独占を脅かす密輸船を1隻沈めよ。
+rc.quest.t.5.body	メイン男爵の強欲をなだめるため、金の延べ棒を21献上せよ。
+rc.claw.p.name	レディ・ペルシアナ
+rc.claw.b.name	バーマン提督
+rc.claw.t.name	メイン男爵
+rc.dossier.header.envoy	爪の王家 • 次の使節
+rc.dossier.header.tithe	爪の王家 • 血の徴収警告
+rc.dossier.heading.thresholds	税と評価の基準
+rc.dossier.heading.rewards	贈り物と後援の報酬
+rc.dossier.heading.special	王家の布告と補正
+rc.dossier.p.motto	絹の艦隊の慈悲深き後援者。栄える工房と教養あるコロニーに報いる。
+rc.dossier.p.thresholds	• 100% 全額納付：基本の贈り物 + 評価上昇\n• 115%以上 ボーナス：中級の贈り物（2つ選択！）\n• 150%以上 大幅超過：上級の贈り物\n• 不足に寛容：評価の減少は軽い
+rc.dossier.p.rewards	• 上質な紅茶、ジャムペストリー、クローク、石鹸\n• 後援を受けた名工（教育を受けた熟練ウィスカー）\n• ギルドと工房の後援 + 好天の祝福
+rc.dossier.p.special	• シャンパンゴールドの絹の帆と雪花石膏の船体\n• 穏やかな税査察。職人街の拡大に最適。
+rc.dossier.b.motto	王立海軍監察官。期限どおりの規定量を求め、海運業に報いる。
+rc.dossier.b.thresholds	• 100% 全額納付：基本の海軍補給\n• 125%以上 超過：中級の海軍補給（2つ選択！）\n• 165%以上 艦隊余剰：上級の海軍本部補給\n• 遅延・一部納付には厳罰
+rc.dossier.b.rewards	• 板材、ロープ、缶詰、鋼鉄、海軍兵装\n• 熟練の水夫と船大工見習い\n• 順風と海軍本部の艦隊強化
+rc.dossier.b.special	• 海軍本部のサファイアの帆とスレートネイビーの船体\n• 全量の輸出を期待。到着前に延べ棒か鉱石を蓄えておくこと。
+rc.dossier.t.motto	残酷な産業の暴君。鉄の鋳造所から重い貢ぎ物を搾り取り、不足には血肉を求める。
+rc.dossier.t.thresholds	• 110% 標準の貢ぎ物：罰を避けるには必須！\n• 140%以上 鋳造所ボーナス：中級の報酬（2つ選択！）\n• 185%以上 全開稼働：上級の重鋳造所報酬\n• 100%未満・遅延：血の徴収が発動！
+rc.dossier.t.rewards	• 石炭、鉄鉱石、鋼鉄インゴット、蒸気部品、道具\n• 重鋳造所の設計図と産業労働力\n• 規定量を超えれば高収益の産業物資
+rc.dossier.t.special	• 血の徴収：100%未満の納付でウィスカーの犠牲を強制！\n• 煤けた黒曜石の帆と焦げた血紅の船体。

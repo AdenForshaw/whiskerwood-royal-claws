@@ -96,19 +96,19 @@ STRING	de	debt.sendfull	Den Baron besänftigen
 STRING	de	debt.sendbonus	Tribut aufhäufen
 STRING	de	debt.sendpartial	Blutzehnt zahlen
 STRING	de	debt.sendship	Blutzehnt zahlen
-STRING	ja	dockedship.tax.shipname	[JA] Baron Maine
-STRING	ja	dockedship.tax.flavorquote	[JA] Fill my hold — or fill my oar-benches.
-STRING	ja	value.tax.shiparriveToday	[JA] Baron Maine arrives Today!
-STRING	ja	value.tax.shiparriveTomorrow	[JA] Baron Maine arrives Tomorrow
-STRING	ja	value.tax.shiparriveTime	[JA] Baron Maine in <0> Days
-STRING	ja	message.taxshiparrived	[JA] Baron Maine's Blood-Tithe Galleon looms at the docks!
-STRING	ja	tooltip.title.gifts	[JA] Baron Maine's Spoils (or Blood Tithe)
-STRING	ja	tooltip.desc.gifts	[JA] WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!
-STRING	ja	debt.inventorydesc	[JA] Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.
-STRING	ja	debt.sendfull	[JA] Appease the Baron
-STRING	ja	debt.sendbonus	[JA] Heap Tribute
-STRING	ja	debt.sendpartial	[JA] Pay Blood Tithe
-STRING	ja	debt.sendship	[JA] Pay Blood Tithe
+STRING	ja	dockedship.tax.shipname	メイン男爵
+STRING	ja	dockedship.tax.flavorquote	船倉を満たせ。さもなくば、櫂の座席を満たしてもらう。
+STRING	ja	value.tax.shiparriveToday	メイン男爵が本日到着！
+STRING	ja	value.tax.shiparriveTomorrow	メイン男爵が明日到着
+STRING	ja	value.tax.shiparriveTime	メイン男爵まであと<0>日
+STRING	ja	message.taxshiparrived	メイン男爵の血の徴収ガレオン船が港に迫る！
+STRING	ja	tooltip.title.gifts	メイン男爵の戦利品（または血の徴収）
+STRING	ja	tooltip.desc.gifts	警告：110%未満の納付でメイン男爵の血の徴収が発動します。差し出すウィスカーを選ばねばなりません！
+STRING	ja	debt.inventorydesc	メイン男爵は110%の貢ぎ物を要求！規定量に届かなければ、コロニーからウィスカーを連れ去ります。
+STRING	ja	debt.sendfull	男爵をなだめる
+STRING	ja	debt.sendbonus	貢ぎ物を山と積む
+STRING	ja	debt.sendpartial	血の徴収を払う
+STRING	ja	debt.sendship	血の徴収を払う
 STRING	ko	dockedship.tax.shipname	[KO] Baron Maine
 STRING	ko	dockedship.tax.flavorquote	[KO] Fill my hold — or fill my oar-benches.
 STRING	ko	value.tax.shiparriveToday	[KO] Baron Maine arrives Today!

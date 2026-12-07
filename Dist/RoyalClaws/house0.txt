@@ -96,19 +96,19 @@ STRING	de	debt.sendfull	Tribut überreichen
 STRING	de	debt.sendbonus	Großzügige Gabe
 STRING	de	debt.sendpartial	Teillieferung
 STRING	de	debt.sendship	Lieferung senden
-STRING	ja	dockedship.tax.shipname	[JA] Lady Persiana
-STRING	ja	dockedship.tax.flavorquote	[JA] Ah, how lovely your little colony grows...
-STRING	ja	value.tax.shiparriveToday	[JA] Lady Persiana arrives Today!
-STRING	ja	value.tax.shiparriveTomorrow	[JA] Lady Persiana arrives Tomorrow
-STRING	ja	value.tax.shiparriveTime	[JA] Lady Persiana in <0> Days
-STRING	ja	message.taxshiparrived	[JA] Lady Persiana's Patronage Yacht has anchored
-STRING	ja	tooltip.title.gifts	[JA] Patronage of Lady Persiana
-STRING	ja	tooltip.desc.gifts	[JA] Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
-STRING	ja	debt.inventorydesc	[JA] Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
-STRING	ja	debt.sendfull	[JA] Present Tribute
-STRING	ja	debt.sendbonus	[JA] Generous Offering
-STRING	ja	debt.sendpartial	[JA] Partial Shipment
-STRING	ja	debt.sendship	[JA] Send Shipment
+STRING	ja	dockedship.tax.shipname	レディ・ペルシアナ
+STRING	ja	dockedship.tax.flavorquote	まあ、あなたの小さなコロニー、なんて素敵に育っていますこと…
+STRING	ja	value.tax.shiparriveToday	レディ・ペルシアナが本日到着！
+STRING	ja	value.tax.shiparriveTomorrow	レディ・ペルシアナが明日到着
+STRING	ja	value.tax.shiparriveTime	レディ・ペルシアナまであと<0>日
+STRING	ja	message.taxshiparrived	レディ・ペルシアナの後援ヨットが錨を下ろしました
+STRING	ja	tooltip.title.gifts	レディ・ペルシアナの後援
+STRING	ja	tooltip.desc.gifts	レディ・ペルシアナは気前のよいコロニーに上質な物資と名工を授けます。
+STRING	ja	debt.inventorydesc	レディ・ペルシアナへの献上品を積み込みましょう。控えめな115%のボーナスでも温かいご寵愛が得られます。
+STRING	ja	debt.sendfull	献上品を贈る
+STRING	ja	debt.sendbonus	気前のよい贈り物
+STRING	ja	debt.sendpartial	一部を発送
+STRING	ja	debt.sendship	発送する
 STRING	ko	dockedship.tax.shipname	[KO] Lady Persiana
 STRING	ko	dockedship.tax.flavorquote	[KO] Ah, how lovely your little colony grows...
 STRING	ko	value.tax.shiparriveToday	[KO] Lady Persiana arrives Today!

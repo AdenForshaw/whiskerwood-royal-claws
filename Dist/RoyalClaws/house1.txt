@@ -96,19 +96,19 @@ STRING	de	debt.sendfull	Volle Quote entsenden
 STRING	de	debt.sendbonus	Marineüberschuss
 STRING	de	debt.sendpartial	Teillieferung
 STRING	de	debt.sendship	Lieferung senden
-STRING	ja	dockedship.tax.shipname	[JA] Admiral Birman
-STRING	ja	dockedship.tax.flavorquote	[JA] Have your manifests ready for Admiralty audit.
-STRING	ja	value.tax.shiparriveToday	[JA] Admiral Birman arrives Today!
-STRING	ja	value.tax.shiparriveTomorrow	[JA] Admiral Birman arrives Tomorrow
-STRING	ja	value.tax.shiparriveTime	[JA] Admiral Birman in <0> Days
-STRING	ja	message.taxshiparrived	[JA] Admiral Birman's Royal Tax Frigate demands inspection
-STRING	ja	tooltip.title.gifts	[JA] Admiralty Surplus Requisition
-STRING	ja	tooltip.desc.gifts	[JA] Admiral Birman authorizes naval stores, trained Sailors, Quality Machinery, and Fair Sailing Winds.
-STRING	ja	debt.inventorydesc	[JA] Stage cargo for Admiral Birman's inspection. Shortfalls are logged harshly by the Admiralty.
-STRING	ja	debt.sendfull	[JA] Dispatch Full Quota
-STRING	ja	debt.sendbonus	[JA] Naval Surplus
-STRING	ja	debt.sendpartial	[JA] Partial Shipment
-STRING	ja	debt.sendship	[JA] Send Shipment
+STRING	ja	dockedship.tax.shipname	バーマン提督
+STRING	ja	dockedship.tax.flavorquote	海軍本部の監査に備え、積荷目録を用意しておけ。
+STRING	ja	value.tax.shiparriveToday	バーマン提督が本日到着！
+STRING	ja	value.tax.shiparriveTomorrow	バーマン提督が明日到着
+STRING	ja	value.tax.shiparriveTime	バーマン提督まであと<0>日
+STRING	ja	message.taxshiparrived	バーマン提督の王立徴税フリゲートが査察を要求しています
+STRING	ja	tooltip.title.gifts	海軍本部の余剰徴発
+STRING	ja	tooltip.desc.gifts	バーマン提督は海軍物資、熟練の水夫、高品質の機械、航海の順風を支給します。
+STRING	ja	debt.inventorydesc	バーマン提督の査察に向けて積荷を準備しましょう。不足は海軍本部に厳しく記録されます。
+STRING	ja	debt.sendfull	規定量を全量発送
+STRING	ja	debt.sendbonus	海軍余剰
+STRING	ja	debt.sendpartial	一部を発送
+STRING	ja	debt.sendship	発送する
 STRING	ko	dockedship.tax.shipname	[KO] Admiral Birman
 STRING	ko	dockedship.tax.flavorquote	[KO] Have your manifests ready for Admiralty audit.
 STRING	ko	value.tax.shiparriveToday	[KO] Admiral Birman arrives Today!
