@@ -47,6 +47,8 @@ See `CHANGELOG.md` for the full list.
 
 ## Planned: Visual and Audio Polish
 
+- [ ] **In-game version display**
+  - Add "Royal Claws <version>" to the Portrait Patching option description and a "[RoyalClaws] v<version> loaded" modlog line on save load, both from one version constant. Deferred from 1.2.1.
 - [ ] **Payment screen header portrait (parked)**
   - The large portrait at the top of the tribute screen (`Details_FactionDock_New` > `PortraitImage`) stays the vanilla ginger cat with Portrait Patching On (seen 2026-12-07). The pass only swaps `Whiskerwood_Cats_*` textures, so this image probably uses another texture or a material. Next step if picked up: log that image's brush resource name.
 - [ ] **Custom Royal Claws Loading Screen**
