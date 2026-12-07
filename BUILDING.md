@@ -6,7 +6,7 @@ The mod's Blueprints, widgets and asset imports are not made by hand in the edit
 
 | Step | Where | What |
 | :--- | :--- | :--- |
-| 1. Generate data | Mac | `scripts/generate_mod_data.py` writes `startup.txt`, `strings.txt`, `house0..2.txt` and validates them. |
+| 1. Generate data | Mac | `scripts/generate_mod_data.py` writes `startup.txt`, `strings.txt`, `strings_<code>.txt`, `vo_<code>.txt`, `house0..2.txt` and `loc/en.tsv`, and validates them. |
 | 2. Upload | Mac | Bundle the sources and sync them to the S3 `input/` prefix. |
 | 3. Build and cook | EC2 | Compile the editor with the commandlet, run it, cook, upload the pak to S3 `output/`. |
 | 4. Install | Mac | Download the pak, stop the builder, run `scripts/install_to_game.sh`. |
@@ -20,11 +20,14 @@ The commandlet reads the `.txt` files at build time and bakes them into the Blue
 python3 scripts/generate_mod_data.py
 ```
 
+For each language in `VO_LANGS` the script also needs `Audio/VO_<line>_<code>.wav` for every letter line. For a stand-in language it copies the English WAVs to those names when they are missing (the copies are git-ignored), so run the script before bundling, as the bundle step below does not.
+
 The script reads the game's own data from JSON dumps in `~/Library/Application Support/Epic/Whiskerwood/Saved/logs/` (`Resources.json`, `WorldEffects.json` and others). The game rewrites those dumps every time it starts, so launch Whiskerwood once on the Mac before running the script on a new machine or after a game update. The path is set by `LOGS_DIR` at the top of the script.
 
 Things you will edit most often in the script:
 
-- `STATIC_STRINGS`: every player-facing string, including the Claw letters (`rc.quest.{p,b,t}.N.body`).
+- `STATIC_STRINGS`: every player-facing string, including the Claw letters (`rc.quest.{p,b,t}.N.body`) and the Upcoming Taxes dossier (`rc.dossier.*`, `rc.claw.*`).
+- `LOC_LANGS`, `STAND_IN_LANGS`, `VO_LANGS` and `STAND_IN_VO_LANGS`: which languages get strings and voice-over, and which still use stand-ins. Translations come from `loc/<code>.tsv`; see `TRANSLATING.md`.
 - `FIXED_QUEST_SLOTS`: which Claw owns each of the five radiant quest slots (see below).
 - `*_SIGNATURE_MULT` and the signature goods lists: tribute values.
 
@@ -91,7 +94,7 @@ The mod logs to `~/Library/Application Support/Epic/Whiskerwood/Saved/logs/modlo
 iconv -f UTF-16LE -t UTF-8 ~/Library/Application\ Support/Epic/Whiskerwood/Saved/logs/modlog.txt | grep RoyalClaws
 ```
 
-`scripts/watch_modlog.sh` follows it live. The `[RoyalClaws] Perf:` line (about every 5 minutes) gives widget, target and image counts for checking frame-rate problems.
+`scripts/watch_modlog.sh` follows it live. On each save load the mod logs `[RoyalClaws] Language: <code>; languages: <list>` and `[RoyalClaws] VO language: <code or en>`. To test a language, switch the game to it, load a save and check those lines; while stand-ins are on, the mod's text shows with a `[DE] ` (and so on) prefix. In the cook output, the `[Loc]` lines say which localisation steps the builder could wire. The `[RoyalClaws] Perf:` line (about every 5 minutes) gives widget, target and image counts for checking frame-rate problems.
 
 ## Fixed quest slots
 

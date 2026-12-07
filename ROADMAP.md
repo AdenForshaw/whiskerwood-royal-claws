@@ -39,9 +39,12 @@ See `CHANGELOG.md` for the full list.
 - [ ] **Named-Mouse Blood Tithe Roster (Method B)**
   - Upgrade Baron Maine's underpayment penalty from pool cards to an interactive `UAgentSelector` roster so the player must choose a specific named colony Whisker to surrender.
 - [ ] **Localisation: Chinese, Japanese, Korean and German (text and voice)**
-  - Text: the game ships `Loc_En` plus 14 other `Loc_*` tables, but the mod writes only to `en` / `Loc_En` (13 vanilla overrides and 68 of its own keys). The dossier text and a Claw title are hard-coded in the commandlet.
-  - Voice: vanilla has no localised voice-over, so at startup rewrite each letter's `voiceover` cell to `VO_*_zh`, `VO_*_ja`, `VO_*_ko` or `VO_*_de` by the game's active language (`GetActiveLanguage` / `HasLanguage` seen in the binary, not yet confirmed callable from Blueprint; Unreal's `GetCurrentLanguage` as the fallback). 92 WAVs (23 lines x 4), roughly 40 to 50 MB.
-  - Order: build the language switch with English stand-ins, translate and native-check the text, record last. Check CJK glyphs render in the mod's widgets.
+  - Plumbing built on branch `localisation` (2026-12-07), not yet cooked or tested in game. Details in `MODDING_LEARNINGS.md` section 6 and `TRANSLATING.md`.
+  - Text: `strings_<code>.txt` per language, baked as one `AddNewStrings` per language (`dev`, `en`, `de`, `ja`, `ko`, `zh`), then the active language is re-added so the game rebuilds its word map. The 13 vanilla house overrides are added per language too, because `Loc_De` and the others hide `Loc_En`. Untranslated text is a `[DE] `, `[JA] `, `[KO] ` or `[ZH] ` stand-in for now.
+  - Dossier and dock medallion: their text moved to `rc.dossier.*` and `rc.claw.*` keys, with the English baked in and the active language swapped in at runtime only when the key exists.
+  - Voice: at save load `ApplyLanguage` rewrites each letter's `voiceover` cell from `vo_<code>.txt` when the active language has recordings, else from `vo_en.txt`. German stand-ins (copies of the English WAVs) only for now. 13 recordings per language (the lines the letters use), about 6.5 MB each.
+  - Next: cook, then test in German (expect `[DE] ` text and, in modlog, `[RoyalClaws] Language: de; languages: ...` and `[RoyalClaws] VO language: de`). Then translate and native-check the text, record the voice last, and check CJK glyphs render in the mod's widgets.
+  - Still English: Mod Settings option names and values (the mode value is compared as a string).
 
 ---
 
