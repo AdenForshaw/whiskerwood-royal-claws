@@ -351,7 +351,7 @@ ENGLISH_OVERRIDE_LANGS = ("fr", "it", "es", "es-mx", "pt", "ru", "pl", "tr", "cs
 # Languages with no finished translation get a visible stand-in, the English text prefixed with "[DE] " etc., so a
 # test in that language proves its layer loads. Take a code out once loc/<code>.tsv is complete: keys it still lacks
 # are then left out of strings_<code>.txt and fall back to English in game. See TRANSLATING.md.
-STAND_IN_LANGS: set[str] = {"de", "ja", "ko", "zh"}
+STAND_IN_LANGS: set[str] = set()
 LOC_DIR = MOD_ROOT / "loc"
 
 
