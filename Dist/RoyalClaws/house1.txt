@@ -83,19 +83,19 @@ WRITE	Loc_En	debt.sendpartial|Value	Partial Shipment
 STRING	en	debt.sendpartial	Partial Shipment
 WRITE	Loc_En	debt.sendship|Value	Send Shipment
 STRING	en	debt.sendship	Send Shipment
-STRING	de	dockedship.tax.shipname	[DE] Admiral Birman
-STRING	de	dockedship.tax.flavorquote	[DE] Have your manifests ready for Admiralty audit.
-STRING	de	value.tax.shiparriveToday	[DE] Admiral Birman arrives Today!
-STRING	de	value.tax.shiparriveTomorrow	[DE] Admiral Birman arrives Tomorrow
-STRING	de	value.tax.shiparriveTime	[DE] Admiral Birman in <0> Days
-STRING	de	message.taxshiparrived	[DE] Admiral Birman's Royal Tax Frigate demands inspection
-STRING	de	tooltip.title.gifts	[DE] Admiralty Surplus Requisition
-STRING	de	tooltip.desc.gifts	[DE] Admiral Birman authorizes naval stores, trained Sailors, Quality Machinery, and Fair Sailing Winds.
-STRING	de	debt.inventorydesc	[DE] Stage cargo for Admiral Birman's inspection. Shortfalls are logged harshly by the Admiralty.
-STRING	de	debt.sendfull	[DE] Dispatch Full Quota
-STRING	de	debt.sendbonus	[DE] Naval Surplus
-STRING	de	debt.sendpartial	[DE] Partial Shipment
-STRING	de	debt.sendship	[DE] Send Shipment
+STRING	de	dockedship.tax.shipname	Admiral Birman
+STRING	de	dockedship.tax.flavorquote	Halte deine Frachtlisten für die Prüfung der Admiralität bereit.
+STRING	de	value.tax.shiparriveToday	Admiral Birman kommt heute!
+STRING	de	value.tax.shiparriveTomorrow	Admiral Birman kommt morgen
+STRING	de	value.tax.shiparriveTime	Admiral Birman in <0> Tagen
+STRING	de	message.taxshiparrived	Admiral Birmans königliche Steuerfregatte verlangt eine Inspektion
+STRING	de	tooltip.title.gifts	Requirierter Überschuss der Admiralität
+STRING	de	tooltip.desc.gifts	Admiral Birman bewilligt Marinevorräte, ausgebildete Seeleute, hochwertige Maschinen und günstige Segelwinde.
+STRING	de	debt.inventorydesc	Stelle Fracht für Admiral Birmans Inspektion bereit. Fehlmengen vermerkt die Admiralität streng.
+STRING	de	debt.sendfull	Volle Quote entsenden
+STRING	de	debt.sendbonus	Marineüberschuss
+STRING	de	debt.sendpartial	Teillieferung
+STRING	de	debt.sendship	Lieferung senden
 STRING	ja	dockedship.tax.shipname	[JA] Admiral Birman
 STRING	ja	dockedship.tax.flavorquote	[JA] Have your manifests ready for Admiralty audit.
 STRING	ja	value.tax.shiparriveToday	[JA] Admiral Birman arrives Today!

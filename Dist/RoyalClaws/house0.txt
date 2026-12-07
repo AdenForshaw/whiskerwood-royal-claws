@@ -83,19 +83,19 @@ WRITE	Loc_En	debt.sendpartial|Value	Partial Shipment
 STRING	en	debt.sendpartial	Partial Shipment
 WRITE	Loc_En	debt.sendship|Value	Send Shipment
 STRING	en	debt.sendship	Send Shipment
-STRING	de	dockedship.tax.shipname	[DE] Lady Persiana
-STRING	de	dockedship.tax.flavorquote	[DE] Ah, how lovely your little colony grows...
-STRING	de	value.tax.shiparriveToday	[DE] Lady Persiana arrives Today!
-STRING	de	value.tax.shiparriveTomorrow	[DE] Lady Persiana arrives Tomorrow
-STRING	de	value.tax.shiparriveTime	[DE] Lady Persiana in <0> Days
-STRING	de	message.taxshiparrived	[DE] Lady Persiana's Patronage Yacht has anchored
-STRING	de	tooltip.title.gifts	[DE] Patronage of Lady Persiana
-STRING	de	tooltip.desc.gifts	[DE] Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
-STRING	de	debt.inventorydesc	[DE] Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
-STRING	de	debt.sendfull	[DE] Present Tribute
-STRING	de	debt.sendbonus	[DE] Generous Offering
-STRING	de	debt.sendpartial	[DE] Partial Shipment
-STRING	de	debt.sendship	[DE] Send Shipment
+STRING	de	dockedship.tax.shipname	Lady Persiana
+STRING	de	dockedship.tax.flavorquote	Ach, wie hübsch deine kleine Kolonie gedeiht ...
+STRING	de	value.tax.shiparriveToday	Lady Persiana kommt heute!
+STRING	de	value.tax.shiparriveTomorrow	Lady Persiana kommt morgen
+STRING	de	value.tax.shiparriveTime	Lady Persiana in <0> Tagen
+STRING	de	message.taxshiparrived	Lady Persianas Gönnerjacht hat Anker geworfen
+STRING	de	tooltip.title.gifts	Lady Persianas Gunst
+STRING	de	tooltip.desc.gifts	Lady Persiana belohnt großzügige Kolonien mit feinen Vorräten und Handwerksmeistern.
+STRING	de	debt.inventorydesc	Lade Tribut für Lady Persiana. Schon ein bescheidener Bonus von 115 % bringt dir ihre warme Gunst.
+STRING	de	debt.sendfull	Tribut überreichen
+STRING	de	debt.sendbonus	Großzügige Gabe
+STRING	de	debt.sendpartial	Teillieferung
+STRING	de	debt.sendship	Lieferung senden
 STRING	ja	dockedship.tax.shipname	[JA] Lady Persiana
 STRING	ja	dockedship.tax.flavorquote	[JA] Ah, how lovely your little colony grows...
 STRING	ja	value.tax.shiparriveToday	[JA] Lady Persiana arrives Today!
