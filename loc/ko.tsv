@@ -1,0 +1,128 @@
+# ko translation of loc/en.tsv. Draft: needs a native speaker's check (see loc/REVIEW.md).
+# key<TAB>text. A line break in the text is written as \n.
+reward.persian.master	후원받은 장인
+reward.persian.grandmaster	왕립 길드 마스터
+reward.persian.tea	왕실 차와 비누
+reward.persian.banquet	따끈한 빵 바구니
+reward.persian.wardrobe	맞춤 겨울 예복
+reward.persian.care	약제사의 구급 상자
+reward.persian.gems	궁정 황금 함
+reward.birman.sailors	전속된 해군 갑판원
+reward.birman.officers	임관한 해군 장교
+reward.birman.rigging	퇴역 함선 삭구
+reward.birman.armory	잉여 해군 병기
+reward.birman.rations	보급관의 항해 식량
+reward.birman.commendation	해군본부 표창
+reward.tama.foundry	주조소 주괴와 석탄
+reward.tama.hardware	중공방 상자
+reward.tama.masonry	채석장 및 보일러 밸러스트
+reward.tama.foreman	계약 노역 갱도 감독
+sacrifice.tama.craftsman	피의 십일조: 견습 장인 1명을 넘겨라
+sacrifice.tama.miner	피의 십일조: 광부 1명을 메인 남작의 노에 묶어라
+sacrifice.tama.sailor	피의 십일조: 숙련 선원 1명 강제 징용
+sacrifice.tama.laborers	피의 십일조: 평범한 위스커 2명을 넘겨라
+rc.p.sendfull	공물 바치기
+rc.p.sendingfull	레이디 페르시아나께 공물을 바치는 중
+rc.p.sendbonus	너그러운 헌물
+rc.p.sendingbonus	레이디 페르시아나의 후원을 얻는 중
+rc.p.sendpartial	일부 (용서됨)
+rc.p.sendingpartial	레이디 페르시아나가 부족분을 용서함
+rc.b.sendfull	할당량 전량 발송
+rc.b.sendingfull	버만 제독의 할당량 충족 중
+rc.b.sendbonus	해군 잉여
+rc.b.sendingbonus	해군본부 잉여 징발 중
+rc.b.sendpartial	할당량 미달 (-신뢰)
+rc.b.sendingpartial	해군본부가 미달을 기록함
+rc.t.sendfull	남작 달래기
+rc.t.sendingfull	메인 남작의 탐욕을 채우는 중
+rc.t.sendbonus	공물 쌓기
+rc.t.sendingbonus	메인 남작의 주조소 매수 중
+rc.t.sendpartial	피의 십일조를 바쳐라!
+rc.t.sendingpartial	경고: 메인 남작이 위스커 1명을 끌고 갑니다!
+rc.t.sendcantpay	피의 십일조 두 배!
+rc.t.insufficient	위급: 메인 남작이 위스커 2명을 끌고 갑니다!
+setting.RoyalClaws-Mode.name	Royal Claws: 순환 순서
+setting.RoyalClaws-Mode.description	레이디 페르시아나, 버만 제독, 메인 남작이 세금 방문마다 어떤 순서로 돌아가며 오는지 정합니다.
+rc.envoy.persiana.title	왕실 사절: 레이디 페르시아나
+rc.envoy.persiana.body	자비로운 후원자 레이디 페르시아나가 다음 세금을 징수합니다. 장신구, 금괴, 목화, 아마를 선호하며, 이 물품들은 공물로서 가치가 40% 높아집니다. 다른 물품은 10% 낮아집니다. 115% 이상 내면 선물 두 개를 받습니다. 부족분은 용서해 줍니다.
+rc.envoy.birman.title	왕실 사절: 버만 제독
+rc.envoy.birman.body	왕립 해군 감찰관 버만 제독이 다음 세금을 징수합니다. 돛, 못, 목재, 통조림을 선호하며, 이 물품들은 공물로서 가치가 40% 높아집니다. 다른 물품은 10% 낮아집니다. 125% 이상 내면 선물 두 개를 받습니다. 부족분은 엄하게 처벌합니다.
+rc.envoy.tama.title	피의 십일조 경고: 메인 남작
+rc.envoy.tama.body	잔혹한 산업 폭군 메인 남작이 다음 세금을 징수하며 110%의 공물을 요구합니다. 석탄, 철광석, 구리 광석, 주석 광석을 선호하며, 이 물품들은 가치가 40% 높아집니다. 다른 물품은 10% 낮아집니다. 100% 미만을 내면 위스커를 피의 십일조로 끌고 갑니다. 140% 이상 내면 중주조소 보상을 받습니다.
+rc.quest.p.title	레이디 페르시아나의 왕실 의뢰
+rc.quest.p.1.body	여러분, 주말에 제 살롱 모임이 열린답니다. 평범한 것을 내놓는 건 저로선 도저히 못 할 일이에요. 고급 차 15개를 제대로 우려서 서둘러 보내 주세요. 저를 기다리게 하지 마세요. 기다리는 건 사람을 너무 늙게 만들거든요.
+rc.quest.p.2.body	레이디 페르시아나의 해안 연회를 위해 잼 페이스트리 20개를 구우세요.
+rc.quest.p.3.body	레이디 페르시아나의 비단 요트 선원들을 위해 맞춤 망토 12개를 배달하세요.
+rc.quest.p.4.body	당신의 작은 식민지를 지나가다가, 미안하지만 그만 얼굴을 찌푸리고 말았어요. 숙녀의 눈에 걸맞은 장식물 12개를 세워 주세요. 레이디 페르시아나가 방문할 때 아름다움은 선택이 아니랍니다.
+rc.quest.p.5.body	금괴 8개를 보내 레이디 페르시아나의 황금 인장을 얻으세요.
+rc.quest.b.title	버만 제독의 함대 명령
+rc.quest.b.1.body	해적선 한 척이 내 항로를 어지럽히고 있다. 용납하지 않겠다. 해적선 1척을 격침하고 즉시 보고하라. 버만 제독은 그 이하를 기대하지 않는다.
+rc.quest.b.2.body	버만 제독의 함대를 위해 해적 섬 1곳을 정찰하고 해도에 기록하라.
+rc.quest.b.3.body	내 함대가 돛이 갈가리 찢긴 채 겨우 귀항했다. 왕립 해군 수리용 돛 15개를 정확히 재단하고 신속히 꿰매어 보급하라. 돛 없는 함대는 명예 없는 함대다.
+rc.quest.b.4.body	버만 제독의 해군본부를 위해 해적 요새 1곳을 파괴하라.
+rc.quest.b.5.body	버만 제독의 전대에 식량으로 통조림 30개를 배달하라.
+rc.quest.t.title	메인 남작의 철의 칙령
+rc.quest.t.1.body	내 용광로가 식어 가고 있다. 식은 용광로는 돈을 잡아먹지. 석탄 40개를 내 주조소로 가져와라. 꾸물대지 마라. 메인 남작은 변명에 돈을 주지 않는다.
+rc.quest.t.2.body	메인 남작의 장갑 선체를 위해 강철 주괴 15개를 바쳐라.
+rc.quest.t.3.body	메인 남작의 요새 할당량을 채우도록 벽돌 35개를 선적하라.
+rc.quest.t.4.body	메인 남작의 독점을 위협하는 밀수선 1척을 격침하라.
+rc.quest.t.5.body	메인 남작의 탐욕을 달래도록 금괴 21개를 바쳐라.
+rc.claw.p.name	레이디 페르시아나
+rc.claw.b.name	버만 제독
+rc.claw.t.name	메인 남작
+rc.dossier.header.envoy	발톱 왕가 • 다가오는 사절
+rc.dossier.header.tithe	발톱 왕가 • 피의 십일조 경고
+rc.dossier.heading.thresholds	세금 및 평판 기준
+rc.dossier.heading.rewards	선물 보급품 및 후원 보상
+rc.dossier.heading.special	왕가 칙령 및 보정
+rc.dossier.p.motto	비단 함대의 자비로운 후원자. 번성하는 공방과 교양 있는 식민지에 보상합니다.
+rc.dossier.p.thresholds	• 100% 전액 납부: 기본 선물 + 평판 상승\n• 115% 이상 보너스: 중급 선물 (2개 선택!)\n• 150% 이상 대규모 초과: 상급 선물\n• 부족분에 관대함: 가벼운 평판 감소
+rc.dossier.p.rewards	• 고급 차, 잼 페이스트리, 망토, 비누\n• 후원받은 장인 (교육받은 숙련 위스커)\n• 길드 및 공방 후원 + 좋은 날씨의 축복
+rc.dossier.p.special	• 샴페인 골드 비단 돛과 설화석고 선체\n• 온화한 세금 감찰: 장인 구역 확장에 이상적.
+rc.dossier.b.motto	왕립 해군 감찰관. 기한 내 할당량을 요구하고 해운업에 보상합니다.
+rc.dossier.b.thresholds	• 100% 전액 납부: 기본 해군 보급\n• 125% 이상 초과: 중급 해군 보급 (2개 선택!)\n• 165% 이상 함대 잉여: 상급 해군본부 보급\n• 지연 또는 일부 납부 시 엄중한 처벌
+rc.dossier.b.rewards	• 판자, 밧줄, 통조림, 강철, 해군 병기\n• 숙련 선원과 조선공 견습생\n• 순풍과 해군본부 함대 강화
+rc.dossier.b.special	• 해군본부 사파이어 돛과 슬레이트 네이비 선체\n• 전량 수출을 기대함: 도착 전에 주괴나 광석을 비축할 것.
+rc.dossier.t.motto	잔혹한 산업 폭군. 철 주조소에서 무거운 공물을 짜내고 부족분엔 피와 살을 요구합니다.
+rc.dossier.t.thresholds	• 110% 표준 공물: 처벌을 피하려면 필수!\n• 140% 이상 주조소 보너스: 중급 보상 (2개 선택!)\n• 185% 이상 전력 가동: 상급 중주조소 보상\n• 100% 미만 / 지연: 피의 십일조 발동!
+rc.dossier.t.rewards	• 석탄, 철광석, 강철 주괴, 증기 부품, 도구\n• 중주조소 설계도와 산업 노동력\n• 할당량 초과 시 고수익 산업 물자
+rc.dossier.t.special	• 피의 십일조: 100% 미만 납부 시 위스커 희생 강제!\n• 그을린 흑요석 돛과 검붉게 탄 선체.
+rc.house.p.dockedship.tax.shipname	레이디 페르시아나
+rc.house.p.dockedship.tax.flavorquote	어머, 당신의 작은 식민지가 참 예쁘게 자라고 있네요...
+rc.house.p.value.tax.shiparriveToday	레이디 페르시아나 오늘 도착!
+rc.house.p.value.tax.shiparriveTomorrow	레이디 페르시아나 내일 도착
+rc.house.p.value.tax.shiparriveTime	레이디 페르시아나 <0>일 후 도착
+rc.house.p.message.taxshiparrived	레이디 페르시아나의 후원 요트가 닻을 내렸습니다
+rc.house.p.tooltip.title.gifts	레이디 페르시아나의 후원
+rc.house.p.tooltip.desc.gifts	레이디 페르시아나는 너그러운 식민지에 고급 물자와 장인을 내려 줍니다.
+rc.house.p.debt.inventorydesc	레이디 페르시아나께 바칠 공물을 실으세요. 소박한 115% 보너스만으로도 따뜻한 후원을 받습니다.
+rc.house.p.debt.sendfull	공물 바치기
+rc.house.p.debt.sendbonus	너그러운 헌물
+rc.house.p.debt.sendpartial	일부 발송
+rc.house.p.debt.sendship	발송하기
+rc.house.b.dockedship.tax.shipname	버만 제독
+rc.house.b.dockedship.tax.flavorquote	해군본부 감사에 대비해 화물 목록을 준비해 두게.
+rc.house.b.value.tax.shiparriveToday	버만 제독 오늘 도착!
+rc.house.b.value.tax.shiparriveTomorrow	버만 제독 내일 도착
+rc.house.b.value.tax.shiparriveTime	버만 제독 <0>일 후 도착
+rc.house.b.message.taxshiparrived	버만 제독의 왕립 징세 프리깃이 검사를 요구합니다
+rc.house.b.tooltip.title.gifts	해군본부 잉여 징발
+rc.house.b.tooltip.desc.gifts	버만 제독은 해군 보급품, 숙련 선원, 고품질 기계, 순조로운 바람을 승인합니다.
+rc.house.b.debt.inventorydesc	버만 제독의 검사를 위해 화물을 준비하세요. 미달분은 해군본부가 엄하게 기록합니다.
+rc.house.b.debt.sendfull	할당량 전량 발송
+rc.house.b.debt.sendbonus	해군 잉여
+rc.house.b.debt.sendpartial	일부 발송
+rc.house.b.debt.sendship	발송하기
+rc.house.t.dockedship.tax.shipname	메인 남작
+rc.house.t.dockedship.tax.flavorquote	내 화물칸을 채워라. 아니면 내 노 젓는 자리를 채우든가.
+rc.house.t.value.tax.shiparriveToday	메인 남작 오늘 도착!
+rc.house.t.value.tax.shiparriveTomorrow	메인 남작 내일 도착
+rc.house.t.value.tax.shiparriveTime	메인 남작 <0>일 후 도착
+rc.house.t.message.taxshiparrived	메인 남작의 피의 십일조 갤리언선이 부두에 다가옵니다!
+rc.house.t.tooltip.title.gifts	메인 남작의 전리품 (또는 피의 십일조)
+rc.house.t.tooltip.desc.gifts	경고: 110% 미만을 내면 메인 남작의 피의 십일조가 발동합니다. 넘겨줄 위스커를 골라야 합니다!
+rc.house.t.debt.inventorydesc	메인 남작은 110%의 공물을 요구합니다! 할당량을 못 채우면 식민지에서 위스커를 끌고 갑니다.
+rc.house.t.debt.sendfull	남작 달래기
+rc.house.t.debt.sendbonus	공물 쌓기
+rc.house.t.debt.sendpartial	피의 십일조 바치기
+rc.house.t.debt.sendship	피의 십일조 바치기

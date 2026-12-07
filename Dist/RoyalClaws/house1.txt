@@ -109,19 +109,19 @@ STRING	ja	debt.sendfull	規定量を全量発送
 STRING	ja	debt.sendbonus	海軍余剰
 STRING	ja	debt.sendpartial	一部を発送
 STRING	ja	debt.sendship	発送する
-STRING	ko	dockedship.tax.shipname	[KO] Admiral Birman
-STRING	ko	dockedship.tax.flavorquote	[KO] Have your manifests ready for Admiralty audit.
-STRING	ko	value.tax.shiparriveToday	[KO] Admiral Birman arrives Today!
-STRING	ko	value.tax.shiparriveTomorrow	[KO] Admiral Birman arrives Tomorrow
-STRING	ko	value.tax.shiparriveTime	[KO] Admiral Birman in <0> Days
-STRING	ko	message.taxshiparrived	[KO] Admiral Birman's Royal Tax Frigate demands inspection
-STRING	ko	tooltip.title.gifts	[KO] Admiralty Surplus Requisition
-STRING	ko	tooltip.desc.gifts	[KO] Admiral Birman authorizes naval stores, trained Sailors, Quality Machinery, and Fair Sailing Winds.
-STRING	ko	debt.inventorydesc	[KO] Stage cargo for Admiral Birman's inspection. Shortfalls are logged harshly by the Admiralty.
-STRING	ko	debt.sendfull	[KO] Dispatch Full Quota
-STRING	ko	debt.sendbonus	[KO] Naval Surplus
-STRING	ko	debt.sendpartial	[KO] Partial Shipment
-STRING	ko	debt.sendship	[KO] Send Shipment
+STRING	ko	dockedship.tax.shipname	버만 제독
+STRING	ko	dockedship.tax.flavorquote	해군본부 감사에 대비해 화물 목록을 준비해 두게.
+STRING	ko	value.tax.shiparriveToday	버만 제독 오늘 도착!
+STRING	ko	value.tax.shiparriveTomorrow	버만 제독 내일 도착
+STRING	ko	value.tax.shiparriveTime	버만 제독 <0>일 후 도착
+STRING	ko	message.taxshiparrived	버만 제독의 왕립 징세 프리깃이 검사를 요구합니다
+STRING	ko	tooltip.title.gifts	해군본부 잉여 징발
+STRING	ko	tooltip.desc.gifts	버만 제독은 해군 보급품, 숙련 선원, 고품질 기계, 순조로운 바람을 승인합니다.
+STRING	ko	debt.inventorydesc	버만 제독의 검사를 위해 화물을 준비하세요. 미달분은 해군본부가 엄하게 기록합니다.
+STRING	ko	debt.sendfull	할당량 전량 발송
+STRING	ko	debt.sendbonus	해군 잉여
+STRING	ko	debt.sendpartial	일부 발송
+STRING	ko	debt.sendship	발송하기
 STRING	zh	dockedship.tax.shipname	[ZH] Admiral Birman
 STRING	zh	dockedship.tax.flavorquote	[ZH] Have your manifests ready for Admiralty audit.
 STRING	zh	value.tax.shiparriveToday	[ZH] Admiral Birman arrives Today!

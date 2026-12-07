@@ -109,19 +109,19 @@ STRING	ja	debt.sendfull	献上品を贈る
 STRING	ja	debt.sendbonus	気前のよい贈り物
 STRING	ja	debt.sendpartial	一部を発送
 STRING	ja	debt.sendship	発送する
-STRING	ko	dockedship.tax.shipname	[KO] Lady Persiana
-STRING	ko	dockedship.tax.flavorquote	[KO] Ah, how lovely your little colony grows...
-STRING	ko	value.tax.shiparriveToday	[KO] Lady Persiana arrives Today!
-STRING	ko	value.tax.shiparriveTomorrow	[KO] Lady Persiana arrives Tomorrow
-STRING	ko	value.tax.shiparriveTime	[KO] Lady Persiana in <0> Days
-STRING	ko	message.taxshiparrived	[KO] Lady Persiana's Patronage Yacht has anchored
-STRING	ko	tooltip.title.gifts	[KO] Patronage of Lady Persiana
-STRING	ko	tooltip.desc.gifts	[KO] Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
-STRING	ko	debt.inventorydesc	[KO] Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
-STRING	ko	debt.sendfull	[KO] Present Tribute
-STRING	ko	debt.sendbonus	[KO] Generous Offering
-STRING	ko	debt.sendpartial	[KO] Partial Shipment
-STRING	ko	debt.sendship	[KO] Send Shipment
+STRING	ko	dockedship.tax.shipname	레이디 페르시아나
+STRING	ko	dockedship.tax.flavorquote	어머, 당신의 작은 식민지가 참 예쁘게 자라고 있네요...
+STRING	ko	value.tax.shiparriveToday	레이디 페르시아나 오늘 도착!
+STRING	ko	value.tax.shiparriveTomorrow	레이디 페르시아나 내일 도착
+STRING	ko	value.tax.shiparriveTime	레이디 페르시아나 <0>일 후 도착
+STRING	ko	message.taxshiparrived	레이디 페르시아나의 후원 요트가 닻을 내렸습니다
+STRING	ko	tooltip.title.gifts	레이디 페르시아나의 후원
+STRING	ko	tooltip.desc.gifts	레이디 페르시아나는 너그러운 식민지에 고급 물자와 장인을 내려 줍니다.
+STRING	ko	debt.inventorydesc	레이디 페르시아나께 바칠 공물을 실으세요. 소박한 115% 보너스만으로도 따뜻한 후원을 받습니다.
+STRING	ko	debt.sendfull	공물 바치기
+STRING	ko	debt.sendbonus	너그러운 헌물
+STRING	ko	debt.sendpartial	일부 발송
+STRING	ko	debt.sendship	발송하기
 STRING	zh	dockedship.tax.shipname	[ZH] Lady Persiana
 STRING	zh	dockedship.tax.flavorquote	[ZH] Ah, how lovely your little colony grows...
 STRING	zh	value.tax.shiparriveToday	[ZH] Lady Persiana arrives Today!

@@ -109,19 +109,19 @@ STRING	ja	debt.sendfull	男爵をなだめる
 STRING	ja	debt.sendbonus	貢ぎ物を山と積む
 STRING	ja	debt.sendpartial	血の徴収を払う
 STRING	ja	debt.sendship	血の徴収を払う
-STRING	ko	dockedship.tax.shipname	[KO] Baron Maine
-STRING	ko	dockedship.tax.flavorquote	[KO] Fill my hold — or fill my oar-benches.
-STRING	ko	value.tax.shiparriveToday	[KO] Baron Maine arrives Today!
-STRING	ko	value.tax.shiparriveTomorrow	[KO] Baron Maine arrives Tomorrow
-STRING	ko	value.tax.shiparriveTime	[KO] Baron Maine in <0> Days
-STRING	ko	message.taxshiparrived	[KO] Baron Maine's Blood-Tithe Galleon looms at the docks!
-STRING	ko	tooltip.title.gifts	[KO] Baron Maine's Spoils (or Blood Tithe)
-STRING	ko	tooltip.desc.gifts	[KO] WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!
-STRING	ko	debt.inventorydesc	[KO] Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.
-STRING	ko	debt.sendfull	[KO] Appease the Baron
-STRING	ko	debt.sendbonus	[KO] Heap Tribute
-STRING	ko	debt.sendpartial	[KO] Pay Blood Tithe
-STRING	ko	debt.sendship	[KO] Pay Blood Tithe
+STRING	ko	dockedship.tax.shipname	메인 남작
+STRING	ko	dockedship.tax.flavorquote	내 화물칸을 채워라. 아니면 내 노 젓는 자리를 채우든가.
+STRING	ko	value.tax.shiparriveToday	메인 남작 오늘 도착!
+STRING	ko	value.tax.shiparriveTomorrow	메인 남작 내일 도착
+STRING	ko	value.tax.shiparriveTime	메인 남작 <0>일 후 도착
+STRING	ko	message.taxshiparrived	메인 남작의 피의 십일조 갤리언선이 부두에 다가옵니다!
+STRING	ko	tooltip.title.gifts	메인 남작의 전리품 (또는 피의 십일조)
+STRING	ko	tooltip.desc.gifts	경고: 110% 미만을 내면 메인 남작의 피의 십일조가 발동합니다. 넘겨줄 위스커를 골라야 합니다!
+STRING	ko	debt.inventorydesc	메인 남작은 110%의 공물을 요구합니다! 할당량을 못 채우면 식민지에서 위스커를 끌고 갑니다.
+STRING	ko	debt.sendfull	남작 달래기
+STRING	ko	debt.sendbonus	공물 쌓기
+STRING	ko	debt.sendpartial	피의 십일조 바치기
+STRING	ko	debt.sendship	피의 십일조 바치기
 STRING	zh	dockedship.tax.shipname	[ZH] Baron Maine
 STRING	zh	dockedship.tax.flavorquote	[ZH] Fill my hold — or fill my oar-benches.
 STRING	zh	value.tax.shiparriveToday	[ZH] Baron Maine arrives Today!
