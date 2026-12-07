@@ -135,6 +135,162 @@ STRING	zh	debt.sendfull	[ZH] Present Tribute
 STRING	zh	debt.sendbonus	[ZH] Generous Offering
 STRING	zh	debt.sendpartial	[ZH] Partial Shipment
 STRING	zh	debt.sendship	[ZH] Send Shipment
+STRING	fr	dockedship.tax.shipname	Lady Persiana
+STRING	fr	dockedship.tax.flavorquote	Ah, how lovely your little colony grows...
+STRING	fr	value.tax.shiparriveToday	Lady Persiana arrives Today!
+STRING	fr	value.tax.shiparriveTomorrow	Lady Persiana arrives Tomorrow
+STRING	fr	value.tax.shiparriveTime	Lady Persiana in <0> Days
+STRING	fr	message.taxshiparrived	Lady Persiana's Patronage Yacht has anchored
+STRING	fr	tooltip.title.gifts	Patronage of Lady Persiana
+STRING	fr	tooltip.desc.gifts	Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
+STRING	fr	debt.inventorydesc	Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
+STRING	fr	debt.sendfull	Present Tribute
+STRING	fr	debt.sendbonus	Generous Offering
+STRING	fr	debt.sendpartial	Partial Shipment
+STRING	fr	debt.sendship	Send Shipment
+STRING	it	dockedship.tax.shipname	Lady Persiana
+STRING	it	dockedship.tax.flavorquote	Ah, how lovely your little colony grows...
+STRING	it	value.tax.shiparriveToday	Lady Persiana arrives Today!
+STRING	it	value.tax.shiparriveTomorrow	Lady Persiana arrives Tomorrow
+STRING	it	value.tax.shiparriveTime	Lady Persiana in <0> Days
+STRING	it	message.taxshiparrived	Lady Persiana's Patronage Yacht has anchored
+STRING	it	tooltip.title.gifts	Patronage of Lady Persiana
+STRING	it	tooltip.desc.gifts	Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
+STRING	it	debt.inventorydesc	Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
+STRING	it	debt.sendfull	Present Tribute
+STRING	it	debt.sendbonus	Generous Offering
+STRING	it	debt.sendpartial	Partial Shipment
+STRING	it	debt.sendship	Send Shipment
+STRING	es	dockedship.tax.shipname	Lady Persiana
+STRING	es	dockedship.tax.flavorquote	Ah, how lovely your little colony grows...
+STRING	es	value.tax.shiparriveToday	Lady Persiana arrives Today!
+STRING	es	value.tax.shiparriveTomorrow	Lady Persiana arrives Tomorrow
+STRING	es	value.tax.shiparriveTime	Lady Persiana in <0> Days
+STRING	es	message.taxshiparrived	Lady Persiana's Patronage Yacht has anchored
+STRING	es	tooltip.title.gifts	Patronage of Lady Persiana
+STRING	es	tooltip.desc.gifts	Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
+STRING	es	debt.inventorydesc	Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
+STRING	es	debt.sendfull	Present Tribute
+STRING	es	debt.sendbonus	Generous Offering
+STRING	es	debt.sendpartial	Partial Shipment
+STRING	es	debt.sendship	Send Shipment
+STRING	es-mx	dockedship.tax.shipname	Lady Persiana
+STRING	es-mx	dockedship.tax.flavorquote	Ah, how lovely your little colony grows...
+STRING	es-mx	value.tax.shiparriveToday	Lady Persiana arrives Today!
+STRING	es-mx	value.tax.shiparriveTomorrow	Lady Persiana arrives Tomorrow
+STRING	es-mx	value.tax.shiparriveTime	Lady Persiana in <0> Days
+STRING	es-mx	message.taxshiparrived	Lady Persiana's Patronage Yacht has anchored
+STRING	es-mx	tooltip.title.gifts	Patronage of Lady Persiana
+STRING	es-mx	tooltip.desc.gifts	Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
+STRING	es-mx	debt.inventorydesc	Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
+STRING	es-mx	debt.sendfull	Present Tribute
+STRING	es-mx	debt.sendbonus	Generous Offering
+STRING	es-mx	debt.sendpartial	Partial Shipment
+STRING	es-mx	debt.sendship	Send Shipment
+STRING	pt	dockedship.tax.shipname	Lady Persiana
+STRING	pt	dockedship.tax.flavorquote	Ah, how lovely your little colony grows...
+STRING	pt	value.tax.shiparriveToday	Lady Persiana arrives Today!
+STRING	pt	value.tax.shiparriveTomorrow	Lady Persiana arrives Tomorrow
+STRING	pt	value.tax.shiparriveTime	Lady Persiana in <0> Days
+STRING	pt	message.taxshiparrived	Lady Persiana's Patronage Yacht has anchored
+STRING	pt	tooltip.title.gifts	Patronage of Lady Persiana
+STRING	pt	tooltip.desc.gifts	Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
+STRING	pt	debt.inventorydesc	Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
+STRING	pt	debt.sendfull	Present Tribute
+STRING	pt	debt.sendbonus	Generous Offering
+STRING	pt	debt.sendpartial	Partial Shipment
+STRING	pt	debt.sendship	Send Shipment
+STRING	ru	dockedship.tax.shipname	Lady Persiana
+STRING	ru	dockedship.tax.flavorquote	Ah, how lovely your little colony grows...
+STRING	ru	value.tax.shiparriveToday	Lady Persiana arrives Today!
+STRING	ru	value.tax.shiparriveTomorrow	Lady Persiana arrives Tomorrow
+STRING	ru	value.tax.shiparriveTime	Lady Persiana in <0> Days
+STRING	ru	message.taxshiparrived	Lady Persiana's Patronage Yacht has anchored
+STRING	ru	tooltip.title.gifts	Patronage of Lady Persiana
+STRING	ru	tooltip.desc.gifts	Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
+STRING	ru	debt.inventorydesc	Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
+STRING	ru	debt.sendfull	Present Tribute
+STRING	ru	debt.sendbonus	Generous Offering
+STRING	ru	debt.sendpartial	Partial Shipment
+STRING	ru	debt.sendship	Send Shipment
+STRING	pl	dockedship.tax.shipname	Lady Persiana
+STRING	pl	dockedship.tax.flavorquote	Ah, how lovely your little colony grows...
+STRING	pl	value.tax.shiparriveToday	Lady Persiana arrives Today!
+STRING	pl	value.tax.shiparriveTomorrow	Lady Persiana arrives Tomorrow
+STRING	pl	value.tax.shiparriveTime	Lady Persiana in <0> Days
+STRING	pl	message.taxshiparrived	Lady Persiana's Patronage Yacht has anchored
+STRING	pl	tooltip.title.gifts	Patronage of Lady Persiana
+STRING	pl	tooltip.desc.gifts	Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
+STRING	pl	debt.inventorydesc	Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
+STRING	pl	debt.sendfull	Present Tribute
+STRING	pl	debt.sendbonus	Generous Offering
+STRING	pl	debt.sendpartial	Partial Shipment
+STRING	pl	debt.sendship	Send Shipment
+STRING	tr	dockedship.tax.shipname	Lady Persiana
+STRING	tr	dockedship.tax.flavorquote	Ah, how lovely your little colony grows...
+STRING	tr	value.tax.shiparriveToday	Lady Persiana arrives Today!
+STRING	tr	value.tax.shiparriveTomorrow	Lady Persiana arrives Tomorrow
+STRING	tr	value.tax.shiparriveTime	Lady Persiana in <0> Days
+STRING	tr	message.taxshiparrived	Lady Persiana's Patronage Yacht has anchored
+STRING	tr	tooltip.title.gifts	Patronage of Lady Persiana
+STRING	tr	tooltip.desc.gifts	Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
+STRING	tr	debt.inventorydesc	Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
+STRING	tr	debt.sendfull	Present Tribute
+STRING	tr	debt.sendbonus	Generous Offering
+STRING	tr	debt.sendpartial	Partial Shipment
+STRING	tr	debt.sendship	Send Shipment
+STRING	cs	dockedship.tax.shipname	Lady Persiana
+STRING	cs	dockedship.tax.flavorquote	Ah, how lovely your little colony grows...
+STRING	cs	value.tax.shiparriveToday	Lady Persiana arrives Today!
+STRING	cs	value.tax.shiparriveTomorrow	Lady Persiana arrives Tomorrow
+STRING	cs	value.tax.shiparriveTime	Lady Persiana in <0> Days
+STRING	cs	message.taxshiparrived	Lady Persiana's Patronage Yacht has anchored
+STRING	cs	tooltip.title.gifts	Patronage of Lady Persiana
+STRING	cs	tooltip.desc.gifts	Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
+STRING	cs	debt.inventorydesc	Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
+STRING	cs	debt.sendfull	Present Tribute
+STRING	cs	debt.sendbonus	Generous Offering
+STRING	cs	debt.sendpartial	Partial Shipment
+STRING	cs	debt.sendship	Send Shipment
+STRING	hu	dockedship.tax.shipname	Lady Persiana
+STRING	hu	dockedship.tax.flavorquote	Ah, how lovely your little colony grows...
+STRING	hu	value.tax.shiparriveToday	Lady Persiana arrives Today!
+STRING	hu	value.tax.shiparriveTomorrow	Lady Persiana arrives Tomorrow
+STRING	hu	value.tax.shiparriveTime	Lady Persiana in <0> Days
+STRING	hu	message.taxshiparrived	Lady Persiana's Patronage Yacht has anchored
+STRING	hu	tooltip.title.gifts	Patronage of Lady Persiana
+STRING	hu	tooltip.desc.gifts	Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
+STRING	hu	debt.inventorydesc	Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
+STRING	hu	debt.sendfull	Present Tribute
+STRING	hu	debt.sendbonus	Generous Offering
+STRING	hu	debt.sendpartial	Partial Shipment
+STRING	hu	debt.sendship	Send Shipment
+STRING	ua	dockedship.tax.shipname	Lady Persiana
+STRING	ua	dockedship.tax.flavorquote	Ah, how lovely your little colony grows...
+STRING	ua	value.tax.shiparriveToday	Lady Persiana arrives Today!
+STRING	ua	value.tax.shiparriveTomorrow	Lady Persiana arrives Tomorrow
+STRING	ua	value.tax.shiparriveTime	Lady Persiana in <0> Days
+STRING	ua	message.taxshiparrived	Lady Persiana's Patronage Yacht has anchored
+STRING	ua	tooltip.title.gifts	Patronage of Lady Persiana
+STRING	ua	tooltip.desc.gifts	Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
+STRING	ua	debt.inventorydesc	Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
+STRING	ua	debt.sendfull	Present Tribute
+STRING	ua	debt.sendbonus	Generous Offering
+STRING	ua	debt.sendpartial	Partial Shipment
+STRING	ua	debt.sendship	Send Shipment
+STRING	zh-tw	dockedship.tax.shipname	Lady Persiana
+STRING	zh-tw	dockedship.tax.flavorquote	Ah, how lovely your little colony grows...
+STRING	zh-tw	value.tax.shiparriveToday	Lady Persiana arrives Today!
+STRING	zh-tw	value.tax.shiparriveTomorrow	Lady Persiana arrives Tomorrow
+STRING	zh-tw	value.tax.shiparriveTime	Lady Persiana in <0> Days
+STRING	zh-tw	message.taxshiparrived	Lady Persiana's Patronage Yacht has anchored
+STRING	zh-tw	tooltip.title.gifts	Patronage of Lady Persiana
+STRING	zh-tw	tooltip.desc.gifts	Lady Persiana rewards generous colonies with fine provisions and Master Craftsmen.
+STRING	zh-tw	debt.inventorydesc	Load tribute for Lady Persiana. Even a modest 115% bonus earns her warm patronage.
+STRING	zh-tw	debt.sendfull	Present Tribute
+STRING	zh-tw	debt.sendbonus	Generous Offering
+STRING	zh-tw	debt.sendpartial	Partial Shipment
+STRING	zh-tw	debt.sendship	Send Shipment
 WRITE	ResourceLookup	advancedRations|baseTradeValue	31
 WRITE	ResourceLookup	basicRations|baseTradeValue	12
 WRITE	ResourceLookup	bedding|baseTradeValue	31

@@ -135,6 +135,162 @@ STRING	zh	debt.sendfull	[ZH] Appease the Baron
 STRING	zh	debt.sendbonus	[ZH] Heap Tribute
 STRING	zh	debt.sendpartial	[ZH] Pay Blood Tithe
 STRING	zh	debt.sendship	[ZH] Pay Blood Tithe
+STRING	fr	dockedship.tax.shipname	Baron Maine
+STRING	fr	dockedship.tax.flavorquote	Fill my hold — or fill my oar-benches.
+STRING	fr	value.tax.shiparriveToday	Baron Maine arrives Today!
+STRING	fr	value.tax.shiparriveTomorrow	Baron Maine arrives Tomorrow
+STRING	fr	value.tax.shiparriveTime	Baron Maine in <0> Days
+STRING	fr	message.taxshiparrived	Baron Maine's Blood-Tithe Galleon looms at the docks!
+STRING	fr	tooltip.title.gifts	Baron Maine's Spoils (or Blood Tithe)
+STRING	fr	tooltip.desc.gifts	WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!
+STRING	fr	debt.inventorydesc	Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.
+STRING	fr	debt.sendfull	Appease the Baron
+STRING	fr	debt.sendbonus	Heap Tribute
+STRING	fr	debt.sendpartial	Pay Blood Tithe
+STRING	fr	debt.sendship	Pay Blood Tithe
+STRING	it	dockedship.tax.shipname	Baron Maine
+STRING	it	dockedship.tax.flavorquote	Fill my hold — or fill my oar-benches.
+STRING	it	value.tax.shiparriveToday	Baron Maine arrives Today!
+STRING	it	value.tax.shiparriveTomorrow	Baron Maine arrives Tomorrow
+STRING	it	value.tax.shiparriveTime	Baron Maine in <0> Days
+STRING	it	message.taxshiparrived	Baron Maine's Blood-Tithe Galleon looms at the docks!
+STRING	it	tooltip.title.gifts	Baron Maine's Spoils (or Blood Tithe)
+STRING	it	tooltip.desc.gifts	WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!
+STRING	it	debt.inventorydesc	Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.
+STRING	it	debt.sendfull	Appease the Baron
+STRING	it	debt.sendbonus	Heap Tribute
+STRING	it	debt.sendpartial	Pay Blood Tithe
+STRING	it	debt.sendship	Pay Blood Tithe
+STRING	es	dockedship.tax.shipname	Baron Maine
+STRING	es	dockedship.tax.flavorquote	Fill my hold — or fill my oar-benches.
+STRING	es	value.tax.shiparriveToday	Baron Maine arrives Today!
+STRING	es	value.tax.shiparriveTomorrow	Baron Maine arrives Tomorrow
+STRING	es	value.tax.shiparriveTime	Baron Maine in <0> Days
+STRING	es	message.taxshiparrived	Baron Maine's Blood-Tithe Galleon looms at the docks!
+STRING	es	tooltip.title.gifts	Baron Maine's Spoils (or Blood Tithe)
+STRING	es	tooltip.desc.gifts	WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!
+STRING	es	debt.inventorydesc	Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.
+STRING	es	debt.sendfull	Appease the Baron
+STRING	es	debt.sendbonus	Heap Tribute
+STRING	es	debt.sendpartial	Pay Blood Tithe
+STRING	es	debt.sendship	Pay Blood Tithe
+STRING	es-mx	dockedship.tax.shipname	Baron Maine
+STRING	es-mx	dockedship.tax.flavorquote	Fill my hold — or fill my oar-benches.
+STRING	es-mx	value.tax.shiparriveToday	Baron Maine arrives Today!
+STRING	es-mx	value.tax.shiparriveTomorrow	Baron Maine arrives Tomorrow
+STRING	es-mx	value.tax.shiparriveTime	Baron Maine in <0> Days
+STRING	es-mx	message.taxshiparrived	Baron Maine's Blood-Tithe Galleon looms at the docks!
+STRING	es-mx	tooltip.title.gifts	Baron Maine's Spoils (or Blood Tithe)
+STRING	es-mx	tooltip.desc.gifts	WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!
+STRING	es-mx	debt.inventorydesc	Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.
+STRING	es-mx	debt.sendfull	Appease the Baron
+STRING	es-mx	debt.sendbonus	Heap Tribute
+STRING	es-mx	debt.sendpartial	Pay Blood Tithe
+STRING	es-mx	debt.sendship	Pay Blood Tithe
+STRING	pt	dockedship.tax.shipname	Baron Maine
+STRING	pt	dockedship.tax.flavorquote	Fill my hold — or fill my oar-benches.
+STRING	pt	value.tax.shiparriveToday	Baron Maine arrives Today!
+STRING	pt	value.tax.shiparriveTomorrow	Baron Maine arrives Tomorrow
+STRING	pt	value.tax.shiparriveTime	Baron Maine in <0> Days
+STRING	pt	message.taxshiparrived	Baron Maine's Blood-Tithe Galleon looms at the docks!
+STRING	pt	tooltip.title.gifts	Baron Maine's Spoils (or Blood Tithe)
+STRING	pt	tooltip.desc.gifts	WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!
+STRING	pt	debt.inventorydesc	Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.
+STRING	pt	debt.sendfull	Appease the Baron
+STRING	pt	debt.sendbonus	Heap Tribute
+STRING	pt	debt.sendpartial	Pay Blood Tithe
+STRING	pt	debt.sendship	Pay Blood Tithe
+STRING	ru	dockedship.tax.shipname	Baron Maine
+STRING	ru	dockedship.tax.flavorquote	Fill my hold — or fill my oar-benches.
+STRING	ru	value.tax.shiparriveToday	Baron Maine arrives Today!
+STRING	ru	value.tax.shiparriveTomorrow	Baron Maine arrives Tomorrow
+STRING	ru	value.tax.shiparriveTime	Baron Maine in <0> Days
+STRING	ru	message.taxshiparrived	Baron Maine's Blood-Tithe Galleon looms at the docks!
+STRING	ru	tooltip.title.gifts	Baron Maine's Spoils (or Blood Tithe)
+STRING	ru	tooltip.desc.gifts	WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!
+STRING	ru	debt.inventorydesc	Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.
+STRING	ru	debt.sendfull	Appease the Baron
+STRING	ru	debt.sendbonus	Heap Tribute
+STRING	ru	debt.sendpartial	Pay Blood Tithe
+STRING	ru	debt.sendship	Pay Blood Tithe
+STRING	pl	dockedship.tax.shipname	Baron Maine
+STRING	pl	dockedship.tax.flavorquote	Fill my hold — or fill my oar-benches.
+STRING	pl	value.tax.shiparriveToday	Baron Maine arrives Today!
+STRING	pl	value.tax.shiparriveTomorrow	Baron Maine arrives Tomorrow
+STRING	pl	value.tax.shiparriveTime	Baron Maine in <0> Days
+STRING	pl	message.taxshiparrived	Baron Maine's Blood-Tithe Galleon looms at the docks!
+STRING	pl	tooltip.title.gifts	Baron Maine's Spoils (or Blood Tithe)
+STRING	pl	tooltip.desc.gifts	WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!
+STRING	pl	debt.inventorydesc	Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.
+STRING	pl	debt.sendfull	Appease the Baron
+STRING	pl	debt.sendbonus	Heap Tribute
+STRING	pl	debt.sendpartial	Pay Blood Tithe
+STRING	pl	debt.sendship	Pay Blood Tithe
+STRING	tr	dockedship.tax.shipname	Baron Maine
+STRING	tr	dockedship.tax.flavorquote	Fill my hold — or fill my oar-benches.
+STRING	tr	value.tax.shiparriveToday	Baron Maine arrives Today!
+STRING	tr	value.tax.shiparriveTomorrow	Baron Maine arrives Tomorrow
+STRING	tr	value.tax.shiparriveTime	Baron Maine in <0> Days
+STRING	tr	message.taxshiparrived	Baron Maine's Blood-Tithe Galleon looms at the docks!
+STRING	tr	tooltip.title.gifts	Baron Maine's Spoils (or Blood Tithe)
+STRING	tr	tooltip.desc.gifts	WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!
+STRING	tr	debt.inventorydesc	Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.
+STRING	tr	debt.sendfull	Appease the Baron
+STRING	tr	debt.sendbonus	Heap Tribute
+STRING	tr	debt.sendpartial	Pay Blood Tithe
+STRING	tr	debt.sendship	Pay Blood Tithe
+STRING	cs	dockedship.tax.shipname	Baron Maine
+STRING	cs	dockedship.tax.flavorquote	Fill my hold — or fill my oar-benches.
+STRING	cs	value.tax.shiparriveToday	Baron Maine arrives Today!
+STRING	cs	value.tax.shiparriveTomorrow	Baron Maine arrives Tomorrow
+STRING	cs	value.tax.shiparriveTime	Baron Maine in <0> Days
+STRING	cs	message.taxshiparrived	Baron Maine's Blood-Tithe Galleon looms at the docks!
+STRING	cs	tooltip.title.gifts	Baron Maine's Spoils (or Blood Tithe)
+STRING	cs	tooltip.desc.gifts	WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!
+STRING	cs	debt.inventorydesc	Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.
+STRING	cs	debt.sendfull	Appease the Baron
+STRING	cs	debt.sendbonus	Heap Tribute
+STRING	cs	debt.sendpartial	Pay Blood Tithe
+STRING	cs	debt.sendship	Pay Blood Tithe
+STRING	hu	dockedship.tax.shipname	Baron Maine
+STRING	hu	dockedship.tax.flavorquote	Fill my hold — or fill my oar-benches.
+STRING	hu	value.tax.shiparriveToday	Baron Maine arrives Today!
+STRING	hu	value.tax.shiparriveTomorrow	Baron Maine arrives Tomorrow
+STRING	hu	value.tax.shiparriveTime	Baron Maine in <0> Days
+STRING	hu	message.taxshiparrived	Baron Maine's Blood-Tithe Galleon looms at the docks!
+STRING	hu	tooltip.title.gifts	Baron Maine's Spoils (or Blood Tithe)
+STRING	hu	tooltip.desc.gifts	WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!
+STRING	hu	debt.inventorydesc	Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.
+STRING	hu	debt.sendfull	Appease the Baron
+STRING	hu	debt.sendbonus	Heap Tribute
+STRING	hu	debt.sendpartial	Pay Blood Tithe
+STRING	hu	debt.sendship	Pay Blood Tithe
+STRING	ua	dockedship.tax.shipname	Baron Maine
+STRING	ua	dockedship.tax.flavorquote	Fill my hold — or fill my oar-benches.
+STRING	ua	value.tax.shiparriveToday	Baron Maine arrives Today!
+STRING	ua	value.tax.shiparriveTomorrow	Baron Maine arrives Tomorrow
+STRING	ua	value.tax.shiparriveTime	Baron Maine in <0> Days
+STRING	ua	message.taxshiparrived	Baron Maine's Blood-Tithe Galleon looms at the docks!
+STRING	ua	tooltip.title.gifts	Baron Maine's Spoils (or Blood Tithe)
+STRING	ua	tooltip.desc.gifts	WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!
+STRING	ua	debt.inventorydesc	Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.
+STRING	ua	debt.sendfull	Appease the Baron
+STRING	ua	debt.sendbonus	Heap Tribute
+STRING	ua	debt.sendpartial	Pay Blood Tithe
+STRING	ua	debt.sendship	Pay Blood Tithe
+STRING	zh-tw	dockedship.tax.shipname	Baron Maine
+STRING	zh-tw	dockedship.tax.flavorquote	Fill my hold — or fill my oar-benches.
+STRING	zh-tw	value.tax.shiparriveToday	Baron Maine arrives Today!
+STRING	zh-tw	value.tax.shiparriveTomorrow	Baron Maine arrives Tomorrow
+STRING	zh-tw	value.tax.shiparriveTime	Baron Maine in <0> Days
+STRING	zh-tw	message.taxshiparrived	Baron Maine's Blood-Tithe Galleon looms at the docks!
+STRING	zh-tw	tooltip.title.gifts	Baron Maine's Spoils (or Blood Tithe)
+STRING	zh-tw	tooltip.desc.gifts	WARNING: Paying under 110% triggers Baron Maine's Blood Tithe — you must choose Whiskers to surrender!
+STRING	zh-tw	debt.inventorydesc	Baron Maine demands 110% tribute! Fail his quota and he will seize Whiskers from your colony.
+STRING	zh-tw	debt.sendfull	Appease the Baron
+STRING	zh-tw	debt.sendbonus	Heap Tribute
+STRING	zh-tw	debt.sendpartial	Pay Blood Tithe
+STRING	zh-tw	debt.sendship	Pay Blood Tithe
 WRITE	ResourceLookup	advancedRations|baseTradeValue	31
 WRITE	ResourceLookup	basicRations|baseTradeValue	12
 WRITE	ResourceLookup	bedding|baseTradeValue	31

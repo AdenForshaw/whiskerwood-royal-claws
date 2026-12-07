@@ -344,6 +344,10 @@ STATIC_STRINGS = {
 # for that code. Use only codes the game already ships: an unknown code makes the game create a new, empty language
 # that can show up in its language menu (see MODDING_LEARNINGS.md). A key missing from a language falls back to English.
 LOC_LANGS = ("de", "ja", "ko", "zh")
+# The game's other languages, as UModAPI::ListLanguageIds reports them (modlog "[RoyalClaws] Language:" line). The mod
+# has no translation for them, so its own keys fall back to English, but the house overrides replace vanilla keys that
+# each of these languages also defines. Each gets the English override, or its vanilla line would hide ours.
+ENGLISH_OVERRIDE_LANGS = ("fr", "it", "es", "es-mx", "pt", "ru", "pl", "tr", "cs", "hu", "ua", "zh-tw")
 # Languages with no finished translation get a visible stand-in, the English text prefixed with "[DE] " etc., so a
 # test in that language proves its layer loads. Take a code out once loc/<code>.tsv is complete: keys it still lacks
 # are then left out of strings_<code>.txt and fall back to English in game. See TRANSLATING.md.
@@ -548,6 +552,9 @@ def write_house_file(
             lv = localised(lang, f"rc.house.{house_code}.{sk}", sv)
             if lv is not None:
                 lines.append(f"STRING\t{lang}\t{sk}\t{escape_loc(lv)}")
+    for lang in ENGLISH_OVERRIDE_LANGS:
+        for sk, sv in ui_strings.items():
+            lines.append(f"STRING\t{lang}\t{sk}\t{escape_loc(sv)}")
     claw_short = ("Persiana", "Birman", "Tama")[house_idx]
 
     # Signature goods at the Claw's premium, everything else at the discount
