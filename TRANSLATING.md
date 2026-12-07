@@ -1,6 +1,6 @@
 # Translating Royal Houses of the Claw
 
-The mod's text is available in German (`de`), Japanese (`ja`), Korean (`ko`) and Chinese (`zh`). These are the game's own language codes; the mod uses no others. Until a translation is in, the mod shows the English text with a prefix such as `[DE] `, which proves the language loads.
+The mod's text is translated into German (`de`), Japanese (`ja`), Korean (`ko`) and Simplified Chinese (`zh`). These are the game's own language codes. The current files are drafts awaiting a native speaker's check: see `loc/REVIEW.md`. In the game's other languages the mod's text is English, and the house overrides are written in English for each of them (`ENGLISH_OVERRIDE_LANGS`). A language on `STAND_IN_LANGS` shows the English text with a prefix such as `[DE] `, which proves its layer loads; the list is empty now.
 
 ## The file you edit
 
