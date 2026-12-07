@@ -38,9 +38,9 @@ See `CHANGELOG.md` for the full list.
   - House-aligned charters and late-game diplomatic perks unlocked at high Claw Standing / Trust.
 - [ ] **Named-Mouse Blood Tithe Roster (Method B)**
   - Upgrade Baron Maine's underpayment penalty from pool cards to an interactive `UAgentSelector` roster so the player must choose a specific named colony Whisker to surrender.
-- [ ] **Chinese and Russian localisation (text and voice)**
+- [ ] **Localisation: Chinese, Japanese, Korean and German (text and voice)**
   - Text: the game ships `Loc_En` plus 14 other `Loc_*` tables, but the mod writes only to `en` / `Loc_En` (13 vanilla overrides and 68 of its own keys). The dossier text and a Claw title are hard-coded in the commandlet.
-  - Voice: vanilla has no localised voice-over, so at startup rewrite each letter's `voiceover` cell to `VO_*_zh` or `VO_*_ru` by the game's active language (`GetActiveLanguage` / `HasLanguage` seen in the binary, not yet confirmed callable from Blueprint; Unreal's `GetCurrentLanguage` as the fallback). 46 WAVs, about 20 to 25 MB.
+  - Voice: vanilla has no localised voice-over, so at startup rewrite each letter's `voiceover` cell to `VO_*_zh`, `VO_*_ja`, `VO_*_ko` or `VO_*_de` by the game's active language (`GetActiveLanguage` / `HasLanguage` seen in the binary, not yet confirmed callable from Blueprint; Unreal's `GetCurrentLanguage` as the fallback). 92 WAVs (23 lines x 4), roughly 40 to 50 MB.
   - Order: build the language switch with English stand-ins, translate and native-check the text, record last. Check CJK glyphs render in the mod's widgets.
 
 ---
