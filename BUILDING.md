@@ -20,7 +20,7 @@ The commandlet reads the `.txt` files at build time and bakes them into the Blue
 python3 scripts/generate_mod_data.py
 ```
 
-For each language in `VO_LANGS` the script also needs `Audio/VO_<line>_<code>.wav` for every letter line. For a stand-in language it copies the English WAVs to those names when they are missing (the copies are git-ignored), so run the script before bundling, as the bundle step below does not.
+Translations come from `loc/<code>.tsv` (see `TRANSLATING.md`). For each language in `VO_LANGS` the script also needs `Audio/VO_<line>_<code>.wav` for every letter line. For a stand-in language it copies the English WAVs to those names when they are missing (the copies are git-ignored), so run the script before bundling, as the bundle step below does not.
 
 The script reads the game's own data from JSON dumps in `~/Library/Application Support/Epic/Whiskerwood/Saved/logs/` (`Resources.json`, `WorldEffects.json` and others). The game rewrites those dumps every time it starts, so launch Whiskerwood once on the Mac before running the script on a new machine or after a game update. The path is set by `LOGS_DIR` at the top of the script.
 
@@ -95,6 +95,35 @@ iconv -f UTF-16LE -t UTF-8 ~/Library/Application\ Support/Epic/Whiskerwood/Saved
 ```
 
 `scripts/watch_modlog.sh` follows it live. On each save load the mod logs `[RoyalClaws] Language: <code>; languages: <list>` and `[RoyalClaws] VO language: <code or en>`. To test a language, switch the game to it, load a save and check those lines; while stand-ins are on, the mod's text shows with a `[DE] ` (and so on) prefix. In the cook output, the `[Loc]` lines say which localisation steps the builder could wire. The `[RoyalClaws] Perf:` line (about every 5 minutes) gives widget, target and image counts for checking frame-rate problems.
+
+## The game's own text tables
+
+Translations should use the game's own words. The game only dumps `Loc_En.json`, so the other languages come out of its pak. The builder's UnrealPak does the extraction (`scripts/ec2_loc_extract_params.json`), and `scripts/extract_game_loc.py` turns the files into JSON. Nothing is cooked, and the game pak must never be left in S3.
+
+```bash
+export AWS_PROFILE=whiskerwood AWS_REGION=ap-southeast-2
+I=i-0230ad6fb6024befb
+BUCKET=s3://whiskerwood-mod-build-579919531545-ap2
+PAK=$(ls ~/Library/Application\ Support/Steam/steamapps/common/Whiskerwood/*/Contents/UE/Whiskerwood/Content/Paks/Whiskerwood-Mac.pak)
+
+aws ec2 start-instances --instance-ids $I
+aws s3 rm "$BUCKET/output/gamepak" --recursive
+aws s3 cp "$PAK" "$BUCKET/gamepak/Whiskerwood-Mac.pak"      # about 4 GB, about 10 minutes
+# wait for SSM Online as in the cook steps, then:
+aws ssm send-command --instance-ids $I --document-name AWS-RunPowerShellScript --timeout-seconds 3600 \
+  --parameters file://scripts/ec2_loc_extract_params.json --query Command.CommandId --output text
+# poll until Success; the output lists every Loc_* file and ends with LOC_EXTRACT_DONE
+
+mkdir -p scratch_dumps/loc_raw
+aws s3 sync "$BUCKET/output/gamepak/loc" scratch_dumps/loc_raw
+aws s3 rm "$BUCKET/gamepak/Whiskerwood-Mac.pak"            # always; the builder deletes its own copy
+aws ec2 stop-instances --instance-ids $I                    # unless a cook follows straight away
+
+python3 scripts/extract_game_loc.py parse scratch_dumps/loc_raw/Whiskerwood/Content/Data/TextDB scratch_dumps De Ja Ko Zh
+python3 scripts/extract_game_loc.py look scratch_dumps "Fine Tea" "Whisker" "~Tax Collector"
+```
+
+`scratch_dumps/` is not committed. Repeat the extraction after a game update, as the game's wording can change. `look` prints the English value and the de, ja, ko and zh translations for every key whose English is the term (or contains it, with a leading `~`).
 
 ## Fixed quest slots
 

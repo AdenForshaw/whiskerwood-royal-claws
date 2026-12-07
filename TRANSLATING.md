@@ -48,12 +48,58 @@ Japanese and Korean match the name with its title, as メイン and 메인 alone
 - `rc.house.<p|b|t>.<key>`: text that replaces a vanilla line while that Claw is collecting (ship name, arrival messages, tribute screen). `p` is Lady Persiana, `b` Admiral Birman, `t` Baron Maine.
 - `setting.*`: Mod Settings text. The option names and values in the Mod Settings list itself stay English for now.
 
+## Use the game's own words
+
+Resource names, the colonists, the Claws, the colony and the tax collector's lines already have translations in the game. Use them, so the mod reads like part of the game. Extract the game's tables as in `BUILDING.md` ("The game's own text tables"), then look terms up:
+
+```bash
+python3 scripts/extract_game_loc.py look scratch_dumps "Fine Tea" "Whisker" "~Tax Collector"
+```
+
+Terms the drafts follow:
+
+| English | de | ja | ko | zh |
+| :--- | :--- | :--- | :--- | :--- |
+| Whiskers (colonists) | Fiepser | 髭の民 | 위스커 | 鼠鼠 |
+| the Claws | Krallen | 爪の主 | 발톱 일족 | 猫大人 |
+| colony | Kolonie | 入植地 | 식민지 | 聚居地 |
+| Trinkets | Tand | 装身具 | 장신구 | 小玩意儿 |
+| Gold Bullion | Goldbarren | 金地金 | 금괴 | 金锭 |
+| Fine Tea | Feiner Tee | 高級茶 | 고급 차 | 精品茶 |
+| Canned Food | Dosennahrung | 缶詰食品 | 통조림 음식 | 罐头食品 |
+| Tax Collector in <0> Days | Steuereintreiber in <0> Tagen | 徴税人の到着まで<0>日 | 세금선 <0>일 후 도착 | 税收官将于<0>天后抵达 |
+
+The game has no words for Blood Tithe, Admiralty or Trust; the mod's are de Blutzehnt, ja 血の徴収, ko 피의 십일조, zh 血税. The letters' greeting ("Dear Acting Tail," and so on) is the game's own line, and the mod's letter text follows it.
+
+## Character voice
+
+- **Lady Persiana:** gracious, warm and a little condescending. Japanese: refined ojousama keigo (～ですわ, ～ですのよ). Korean: soft polite speech (～요, ～답니다). Chinese: elegant but natural.
+- **Admiral Birman:** clipped, strict naval orders. Japanese: curt military register (～せよ, ～ん). Korean: command form (～하라). Chinese: short, formal sentences.
+- **Baron Maine:** coarse, cruel and threatening. Japanese: rough speech (俺, ～やがった, ～ねえ). Korean: blunt plain speech (～해라, ～지). Chinese: blunt and menacing.
+- German addresses the player as "du", as the game does ("deine Kolonie").
+
+The voiced letters (`rc.quest.p.1`, `p.4`, `b.1`, `b.3`, `t.1`) matter most, as their text is what the recordings will say.
+
+Watch the length. German runs longest; dossier bullets and button labels should not grow much past the English.
+
+## Native-speaker review
+
+`loc/REVIEW.tsv` holds every key with the English, all four translations and a note on any uncertain or idiomatic choice. A reviewer reads it in a spreadsheet and makes corrections in `loc/<code>.tsv`. `loc/REVIEW.md` lists what to check first. After corrections, regenerate the sheet so it matches the files again.
+
+## Adding a language
+
+1. Check its code is in the game's own list (the `[RoyalClaws] Language:` line in the mod log). Never use a code the game does not ship: it creates a new, empty language in the game's menu.
+2. Add the code to `LOC_LANGS` in `scripts/generate_mod_data.py`, remove it from `ENGLISH_OVERRIDE_LANGS`, and put it on `STAND_IN_LANGS` for a first test.
+3. Add it to `LocLangs` in `cpp/RoyalClawsBuildCommandlet.cpp`, so the commandlet loads `strings_<code>.txt`.
+4. Write `loc/<code>.tsv`, using the game's own words, and add the Claws' names to the table above and to `ClawMatchNames0..2` in the commandlet.
+5. Take the code off `STAND_IN_LANGS`, regenerate, cook and test.
+
 ## After translating
 
-1. In `scripts/generate_mod_data.py`, take the language's code out of `STAND_IN_LANGS`, so untranslated keys fall back to English instead of showing a prefix.
+1. Make sure the language's code is not on `STAND_IN_LANGS` in `scripts/generate_mod_data.py`, so untranslated keys fall back to English instead of showing a prefix.
 2. Run `python3 scripts/generate_mod_data.py`. It writes `Dist/RoyalClaws/strings_<code>.txt` and the language's lines in `house0..2.txt`.
-3. Cook and test as in `BUILDING.md`. Check that the text fits the dossier and the buttons, and for Chinese, Japanese and Korean that every character renders.
+3. Cook and test as in `BUILDING.md`. Check that the text fits the dossier and the buttons, that quest cards show the Claw portraits, and for Chinese, Japanese and Korean that every character renders.
 
 ## Voice-over
 
-Each Claw letter's recording is switched by language at save load. The recordings for a language are `Audio/VO_<line>_<code>.wav`, one per line in `Dist/RoyalClaws/vo_en.txt` (13 files). Voices and styles are in `VOICE_IDS.md`. When a language's recordings are in `Audio/`, add its code to `VO_LANGS` in the script if it is not there, take it out of `STAND_IN_VO_LANGS`, and remove its stand-in rule from `.gitignore` (for German, `Audio/*_de.wav`).
+Each Claw letter's recording is switched by language at save load. The recordings for a language are `Audio/VO_<line>_<code>.wav`, one per line in `Dist/RoyalClaws/vo_en.txt` (13 files). Voices, styles and how to generate the recordings are in `VOICE_IDS.md`. When a language's recordings are in `Audio/`, add its code to `VO_LANGS` in the script if it is not there, take it out of `STAND_IN_VO_LANGS`, and remove its stand-in rule from `.gitignore` (for German, `Audio/*_de.wav`).

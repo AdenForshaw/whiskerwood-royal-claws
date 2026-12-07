@@ -27,6 +27,19 @@ unset GEMINI_API_KEY
 
 Swap in the voice and style from the table for the other Claws.
 
+## Other languages
+
+Each language has its own copy of the 13 letter recordings, named `VO_<line>_<code>.wav` (for example `VO_Persiana_Slot1_de.wav`) and generated with the same voice and style as the English line. Read the translated letter text from `loc/<code>.tsv`, word for word. Gemini TTS reads German, Japanese, Korean and Chinese; check that each custom voice keeps its character in the new language before recording the full set.
+
+The script lists the lines in `Dist/RoyalClaws/vo_en.txt` and writes `vo_<code>.txt` for each language in `VO_LANGS`, pointing each letter at the `_<code>` recording. At save load the mod runs the active language's `vo_<code>.txt`, or `vo_en.txt` when that language has no recordings, and logs `[RoyalClaws] VO language: <code or en>`.
+
+Until real recordings exist, a language on `STAND_IN_VO_LANGS` gets copies of the English WAVs under the `_<code>` names (git-ignored), which proves the switch works. To add a language's recordings:
+
+1. Generate the 13 WAVs, matching loudness as below.
+2. Add the code to `VO_LANGS` and take it off `STAND_IN_VO_LANGS` in `scripts/generate_mod_data.py`.
+3. Remove its stand-in rule from `.gitignore` (for German, `Audio/*_de.wav`) and commit the WAVs.
+4. Regenerate and cook. The build log shows `[Loc] Voice-over for <code>: <n> letter rows`.
+
 ## Format and loudness
 
 The game files are 24 kHz, mono, 16-bit PCM WAV. Match each new line's mean loudness to its Claw's existing recordings, so lines do not jump in volume:

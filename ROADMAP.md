@@ -43,9 +43,16 @@ See `CHANGELOG.md` for the full list.
   - Text: `strings_<code>.txt` per language, baked as one `AddNewStrings` per language (`dev`, `en`, `de`, `ja`, `ko`, `zh`), then the active language is re-added so the game rebuilds its word map. The 13 vanilla house overrides are added per language too, because `Loc_De` and the others hide `Loc_En`. The overrides are also written in English for the game's 12 other languages, so they show there too.
   - Dossier and dock medallion: their text moved to `rc.dossier.*` and `rc.claw.*` keys, with the English baked in and the active language swapped in at runtime only when the key exists.
   - Voice: at save load `ApplyLanguage` rewrites each letter's `voiceover` cell from `vo_<code>.txt` when the active language has recordings, else from `vo_en.txt`. German stand-ins (copies of the English WAVs) only for now. 13 recordings per language (the lines the letters use), about 6.5 MB each.
-  - Draft translations for all four languages are in `loc/<code>.tsv`, with a side-by-side review sheet in `loc/REVIEW.tsv`. The quest-card portrait matcher also knows the translated Claw names.
-  - Next: cook and check in each language (text fit, CJK glyphs in the mod's widgets, quest-card portraits), have native speakers review, then record the voice.
-  - Still English: Mod Settings option names and values (the mode value is compared as a string).
+  - [x] Plumbing, cooked and tested in German with stand-ins.
+  - [x] Draft translations for all four languages in `loc/<code>.tsv`, aligned with the game's own words (extracted from its `Loc_*` tables), with a side-by-side review sheet in `loc/REVIEW.tsv`.
+  - [x] Quest-card portraits match the translated Claw names. House overrides written in English for the game's 12 untranslated languages.
+  - [x] Translated build cooked (2026-12-07), in testing.
+  - [ ] Fixes from the in-game read-through (text fit, CJK glyphs in the dossier and medallion, quest-card portraits in each language).
+  - [ ] Messages portraits outside English: match the translated `Quest Complete` text (see `MODDING_LEARNINGS.md` section 6).
+  - [ ] Native-speaker review of each language (`loc/REVIEW.md`).
+  - [ ] Voice: 13 recordings per language with the Gemini voices in `VOICE_IDS.md` (key in `~/.config/royalclaws/gemini_key`), read from the reviewed text. Then add each language to `VO_LANGS`.
+  - [ ] Mod Settings option names and values are still English (the mode value is compared as a string, so they need option IDs first).
+  - [ ] Release: changelog, version, Workshop upload (see `BUILDING.md`).
 
 ---
 

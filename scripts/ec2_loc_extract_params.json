@@ -1,0 +1,17 @@
+{
+ "commands": [
+  "$ErrorActionPreference = \"Continue\"",
+  "$aws = \"C:\\Program Files\\Amazon\\AWSCLIV2\\aws.exe\"",
+  "New-Item -ItemType Directory -Force C:\\WW\\GamePak | Out-Null",
+  "& $aws s3 cp s3://whiskerwood-mod-build-579919531545-ap2/gamepak/Whiskerwood-Mac.pak C:\\WW\\GamePak\\Whiskerwood-Mac.pak --region ap-southeast-2 --only-show-errors",
+  "Write-Output (\"PAK_BYTES=\" + (Get-Item C:\\WW\\GamePak\\Whiskerwood-Mac.pak).Length)",
+  "if (Test-Path C:\\WW\\LocExtract) { Remove-Item C:\\WW\\LocExtract -Recurse -Force }",
+  "$up = \"C:\\WW\\Engine58\\Engine\\Binaries\\Win64\\UnrealPak.exe\"",
+  "& $up C:\\WW\\GamePak\\Whiskerwood-Mac.pak -Extract C:\\WW\\LocExtract \"-Filter=*TextDB/Loc_*\" > C:\\WW\\loc_extract_log.txt 2>&1",
+  "Write-Output (\"EXTRACT_EXIT=\" + $LASTEXITCODE)",
+  "Get-ChildItem C:\\WW\\LocExtract -Recurse -File | ForEach-Object { Write-Output (\"FILE \" + $_.FullName.Substring(15) + \" \" + $_.Length) }",
+  "& $aws s3 sync C:\\WW\\LocExtract s3://whiskerwood-mod-build-579919531545-ap2/output/gamepak/loc --region ap-southeast-2 --only-show-errors",
+  "Remove-Item C:\\WW\\GamePak\\Whiskerwood-Mac.pak -Force",
+  "Write-Output \"LOC_EXTRACT_DONE\""
+ ]
+}
