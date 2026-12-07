@@ -83,6 +83,58 @@ WRITE	Loc_En	debt.sendpartial|Value	Partial Shipment
 STRING	en	debt.sendpartial	Partial Shipment
 WRITE	Loc_En	debt.sendship|Value	Send Shipment
 STRING	en	debt.sendship	Send Shipment
+STRING	de	dockedship.tax.shipname	[DE] Admiral Birman
+STRING	de	dockedship.tax.flavorquote	[DE] Have your manifests ready for Admiralty audit.
+STRING	de	value.tax.shiparriveToday	[DE] Admiral Birman arrives Today!
+STRING	de	value.tax.shiparriveTomorrow	[DE] Admiral Birman arrives Tomorrow
+STRING	de	value.tax.shiparriveTime	[DE] Admiral Birman in <0> Days
+STRING	de	message.taxshiparrived	[DE] Admiral Birman's Royal Tax Frigate demands inspection
+STRING	de	tooltip.title.gifts	[DE] Admiralty Surplus Requisition
+STRING	de	tooltip.desc.gifts	[DE] Admiral Birman authorizes naval stores, trained Sailors, Quality Machinery, and Fair Sailing Winds.
+STRING	de	debt.inventorydesc	[DE] Stage cargo for Admiral Birman's inspection. Shortfalls are logged harshly by the Admiralty.
+STRING	de	debt.sendfull	[DE] Dispatch Full Quota
+STRING	de	debt.sendbonus	[DE] Naval Surplus
+STRING	de	debt.sendpartial	[DE] Partial Shipment
+STRING	de	debt.sendship	[DE] Send Shipment
+STRING	ja	dockedship.tax.shipname	[JA] Admiral Birman
+STRING	ja	dockedship.tax.flavorquote	[JA] Have your manifests ready for Admiralty audit.
+STRING	ja	value.tax.shiparriveToday	[JA] Admiral Birman arrives Today!
+STRING	ja	value.tax.shiparriveTomorrow	[JA] Admiral Birman arrives Tomorrow
+STRING	ja	value.tax.shiparriveTime	[JA] Admiral Birman in <0> Days
+STRING	ja	message.taxshiparrived	[JA] Admiral Birman's Royal Tax Frigate demands inspection
+STRING	ja	tooltip.title.gifts	[JA] Admiralty Surplus Requisition
+STRING	ja	tooltip.desc.gifts	[JA] Admiral Birman authorizes naval stores, trained Sailors, Quality Machinery, and Fair Sailing Winds.
+STRING	ja	debt.inventorydesc	[JA] Stage cargo for Admiral Birman's inspection. Shortfalls are logged harshly by the Admiralty.
+STRING	ja	debt.sendfull	[JA] Dispatch Full Quota
+STRING	ja	debt.sendbonus	[JA] Naval Surplus
+STRING	ja	debt.sendpartial	[JA] Partial Shipment
+STRING	ja	debt.sendship	[JA] Send Shipment
+STRING	ko	dockedship.tax.shipname	[KO] Admiral Birman
+STRING	ko	dockedship.tax.flavorquote	[KO] Have your manifests ready for Admiralty audit.
+STRING	ko	value.tax.shiparriveToday	[KO] Admiral Birman arrives Today!
+STRING	ko	value.tax.shiparriveTomorrow	[KO] Admiral Birman arrives Tomorrow
+STRING	ko	value.tax.shiparriveTime	[KO] Admiral Birman in <0> Days
+STRING	ko	message.taxshiparrived	[KO] Admiral Birman's Royal Tax Frigate demands inspection
+STRING	ko	tooltip.title.gifts	[KO] Admiralty Surplus Requisition
+STRING	ko	tooltip.desc.gifts	[KO] Admiral Birman authorizes naval stores, trained Sailors, Quality Machinery, and Fair Sailing Winds.
+STRING	ko	debt.inventorydesc	[KO] Stage cargo for Admiral Birman's inspection. Shortfalls are logged harshly by the Admiralty.
+STRING	ko	debt.sendfull	[KO] Dispatch Full Quota
+STRING	ko	debt.sendbonus	[KO] Naval Surplus
+STRING	ko	debt.sendpartial	[KO] Partial Shipment
+STRING	ko	debt.sendship	[KO] Send Shipment
+STRING	zh	dockedship.tax.shipname	[ZH] Admiral Birman
+STRING	zh	dockedship.tax.flavorquote	[ZH] Have your manifests ready for Admiralty audit.
+STRING	zh	value.tax.shiparriveToday	[ZH] Admiral Birman arrives Today!
+STRING	zh	value.tax.shiparriveTomorrow	[ZH] Admiral Birman arrives Tomorrow
+STRING	zh	value.tax.shiparriveTime	[ZH] Admiral Birman in <0> Days
+STRING	zh	message.taxshiparrived	[ZH] Admiral Birman's Royal Tax Frigate demands inspection
+STRING	zh	tooltip.title.gifts	[ZH] Admiralty Surplus Requisition
+STRING	zh	tooltip.desc.gifts	[ZH] Admiral Birman authorizes naval stores, trained Sailors, Quality Machinery, and Fair Sailing Winds.
+STRING	zh	debt.inventorydesc	[ZH] Stage cargo for Admiral Birman's inspection. Shortfalls are logged harshly by the Admiralty.
+STRING	zh	debt.sendfull	[ZH] Dispatch Full Quota
+STRING	zh	debt.sendbonus	[ZH] Naval Surplus
+STRING	zh	debt.sendpartial	[ZH] Partial Shipment
+STRING	zh	debt.sendship	[ZH] Send Shipment
 WRITE	ResourceLookup	advancedRations|baseTradeValue	31
 WRITE	ResourceLookup	basicRations|baseTradeValue	12
 WRITE	ResourceLookup	bedding|baseTradeValue	31

@@ -1,0 +1,68 @@
+[[Key,ja Value]]
+reward.persian.master	[JA] Sponsored Master Craftsman
+reward.persian.grandmaster	[JA] Royal Guild Master
+reward.persian.tea	[JA] Royal Tea & Soaps
+reward.persian.banquet	[JA] Warm Bakery Hampers
+reward.persian.wardrobe	[JA] Tailored Winter Finery
+reward.persian.care	[JA] Apothecary Care Chest
+reward.persian.gems	[JA] Courtly Gold Casket
+reward.birman.sailors	[JA] Transferred Navy Deckhand
+reward.birman.officers	[JA] Commissioned Naval Officer
+reward.birman.rigging	[JA] Decommissioned Rigging
+reward.birman.armory	[JA] Surplus Naval Ordnance
+reward.birman.rations	[JA] Quartermaster's Sea Stores
+reward.birman.commendation	[JA] Admiralty Commendation
+reward.tama.foundry	[JA] Foundry Ingots & Coal
+reward.tama.hardware	[JA] Heavy Workshop Crates
+reward.tama.masonry	[JA] Quarry & Boiler Ballast
+reward.tama.foreman	[JA] Indentured Pit Foreman
+sacrifice.tama.craftsman	[JA] BLOOD TITHE: Surrender 1 Apprentice Artisan
+sacrifice.tama.miner	[JA] BLOOD TITHE: Chain 1 Miner to Maine's Oars
+sacrifice.tama.sailor	[JA] BLOOD TITHE: Press-Gang 1 Trained Sailor
+sacrifice.tama.laborers	[JA] BLOOD TITHE: Surrender 2 Common Whiskers
+rc.p.sendfull	[JA] Present Tribute
+rc.p.sendingfull	[JA] Presenting Tribute to Lady Persiana
+rc.p.sendbonus	[JA] Generous Offering
+rc.p.sendingbonus	[JA] Earning Lady Persiana's Patronage
+rc.p.sendpartial	[JA] Partial (Forgiven)
+rc.p.sendingpartial	[JA] Lady Persiana Excuses Shortfall
+rc.b.sendfull	[JA] Dispatch Full Quota
+rc.b.sendingfull	[JA] Meeting Admiral Birman's Quota
+rc.b.sendbonus	[JA] Naval Surplus
+rc.b.sendingbonus	[JA] Requisitioning Admiralty Surplus
+rc.b.sendpartial	[JA] Short Quota (-Trust)
+rc.b.sendingpartial	[JA] Admiralty Logs Quota Shortfall
+rc.t.sendfull	[JA] Appease the Baron
+rc.t.sendingfull	[JA] Satisfying Baron Maine's Greed
+rc.t.sendbonus	[JA] Heap Tribute
+rc.t.sendingbonus	[JA] Bribing Baron Maine's Foundry
+rc.t.sendpartial	[JA] Pay Blood Tithe!
+rc.t.sendingpartial	[JA] WARNING: Baron Maine Will Seize 1 Whisker!
+rc.t.sendcantpay	[JA] Double Blood Tithe!
+rc.t.insufficient	[JA] CRITICAL: Baron Maine Will Seize 2 Whiskers!
+setting.RoyalClaws-Mode.name	[JA] Royal Claws: Rotation Order
+setting.RoyalClaws-Mode.description	[JA] Controls how Lady Persiana, Admiral Birman, and Baron Maine rotate across tax visits.
+rc.envoy.persiana.title	[JA] Royal Envoy: Lady Persiana
+rc.envoy.persiana.body	[JA] Lady Persiana, the Benevolent Patroness, collects the next tax. She prizes Trinkets, Gold Bars, Cotton and Flax, worth 40% more as tribute; other goods are worth 10% less. Pay 115% or more for two gifts. She forgives a shortfall.
+rc.envoy.birman.title	[JA] Royal Envoy: Admiral Birman
+rc.envoy.birman.body	[JA] Admiral Birman, the Royal Navy Inspector, collects the next tax. He prizes Sails, Nails, Wood and Canned Food, worth 40% more as tribute; other goods are worth 10% less. Pay 125% or more for two gifts. He punishes a shortfall hard.
+rc.envoy.tama.title	[JA] Blood Tithe Warning: Baron Maine
+rc.envoy.tama.body	[JA] Baron Maine, the Cruel Industrial Tyrant, collects the next tax and demands 110% tribute. He prizes Coal, Iron Ore, Copper Ore and Tin Ore, worth 40% more; other goods are worth 10% less. Pay under 100% and he takes a Blood Tithe of your Whiskers. Pay 140% or more for the Heavy Foundry.
+rc.quest.p.title	[JA] Lady Persiana's Royal Commission
+rc.quest.p.1.body	[JA] Darlings, my salon gathers at week's end, and I simply refuse to pour anything common. Send me 15 Fine Tea, properly steeped and promptly delivered. Do not keep me waiting; it is so very ageing.
+rc.quest.p.2.body	[JA] Bake 20 Jam Pastries for Lady Persiana's coastal gala.
+rc.quest.p.3.body	[JA] Deliver 12 Tailored Cloaks for Lady Persiana's silk yacht crew.
+rc.quest.p.4.body	[JA] I sailed past your little colony and, forgive me, I winced. Raise 12 decorations worthy of a lady's gaze. Beauty is not optional when Lady Persiana visits.
+rc.quest.p.5.body	[JA] Send 8 Gold Bullion to earn Lady Persiana's Golden Seal.
+rc.quest.b.title	[JA] Admiral Birman's Fleet Orders
+rc.quest.b.1.body	[JA] A pirate vessel is harrying my shipping lanes, and I will not tolerate it. Sink 1 Pirate ship and report the moment it is done. Admiral Birman expects nothing less.
+rc.quest.b.2.body	[JA] Scout and chart 1 Pirate island for Admiral Birman's fleet.
+rc.quest.b.3.body	[JA] My fleet limps home with its canvas in tatters. Supply 15 Sails for the Royal Navy's repairs, cut true and stitched fast. A fleet without sails is a fleet without honour.
+rc.quest.b.4.body	[JA] Destroy 1 Pirate stronghold for Admiral Birman's Admiralty.
+rc.quest.b.5.body	[JA] Deliver 30 Canned Food to victual Admiral Birman's squadron.
+rc.quest.t.title	[JA] Baron Maine's Iron Mandate
+rc.quest.t.1.body	[JA] My furnaces are going cold, and cold furnaces cost me money. Deliver 40 Coal to my foundries, and be quick about it. Baron Maine does not pay for excuses.
+rc.quest.t.2.body	[JA] Surrender 15 Steel Bars for Baron Maine's armored hulls.
+rc.quest.t.3.body	[JA] Ship 35 Bricks to satisfy Baron Maine's fortress quota.
+rc.quest.t.4.body	[JA] Sink 1 Smuggler ship undermining Baron Maine's monopoly.
+rc.quest.t.5.body	[JA] Tribute 21 Gold Bullion to appease Baron Maine's greed.

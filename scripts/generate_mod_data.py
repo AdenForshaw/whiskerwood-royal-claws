@@ -10,6 +10,8 @@ each House directly mutates the 3 existing rows in ClawsGiftPools:
 Uses the exact UE ExportText syntax verified from Whiskerwood's live ClawsGiftPools.json dump.
 """
 
+from __future__ import annotations
+
 import json
 from pathlib import Path
 
@@ -275,10 +277,68 @@ STATIC_STRINGS = {
     "rc.quest.t.4.body": "Sink 1 Smuggler ship undermining Baron Maine's monopoly.",
     "rc.quest.t.5.body": "Tribute 21 Gold Bullion to appease Baron Maine's greed.",
 }
+
+# --- Localisation ---------------------------------------------------------------------------------------------------
+# The commandlet bakes strings.txt into AddNewStrings for "dev" and "en", and each strings_<code>.txt into AddNewStrings
+# for that code. Use only codes the game already ships: an unknown code makes the game create a new, empty language
+# that can show up in its language menu (see MODDING_LEARNINGS.md). A key missing from a language falls back to English.
+LOC_LANGS = ("de", "ja", "ko", "zh")
+# Languages with no finished translation get a visible stand-in, the English text prefixed with "[DE] " etc., so a
+# test in that language proves its layer loads. Take a code out once loc/<code>.tsv is complete: keys it still lacks
+# are then left out of strings_<code>.txt and fall back to English in game. See TRANSLATING.md.
+STAND_IN_LANGS = {"de", "ja", "ko", "zh"}
+LOC_DIR = MOD_ROOT / "loc"
+
+
+def escape_loc(value: str) -> str:
+    """Strings files are one entry per line, tab separated: a line break is written as the two characters \\n and
+    the commandlet turns it back into a real line break before baking it."""
+    assert "\t" not in value and "\r" not in value, f"Tab or carriage return in string: {value!r}"
+    assert "\\n" not in value, f"Literal backslash-n in string (it would become a line break): {value!r}"
+    return value.replace("\n", "\\n")
+
+
+def load_translations(lang: str) -> dict[str, str]:
+    path = LOC_DIR / f"{lang}.tsv"
+    if not path.exists():
+        return {}
+    out: dict[str, str] = {}
+    for n, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not raw.strip() or raw.startswith("#"):
+            continue
+        key, sep, value = raw.partition("\t")
+        assert sep, f"{path.name} line {n}: expected key<TAB>value"
+        out[key.strip()] = value.replace("\\n", "\n")
+    return out
+
+
+TRANSLATIONS = {lang: load_translations(lang) for lang in LOC_LANGS}
+# Every translatable key and its English text, in the order the mod uses them. Written to loc/en.tsv at the end.
+LOC_TEMPLATE: dict[str, str] = {}
+
+
+def localised(lang: str, key: str, english: str) -> str | None:
+    """The text for key in lang: the translation if there is one, else a stand-in, else None (English fallback)."""
+    LOC_TEMPLATE.setdefault(key, english)
+    if key in TRANSLATIONS[lang]:
+        return TRANSLATIONS[lang][key]
+    if lang in STAND_IN_LANGS:
+        return f"[{lang.upper()}] {english}"
+    return None
+
+
 strings_lines = ["[[Key,English Value]]"]
 for k, v in STATIC_STRINGS.items():
-    strings_lines.append(f"{k}\t{v}")
+    strings_lines.append(f"{k}\t{escape_loc(v)}")
 (DIST_DIR / "strings.txt").write_text("\n".join(strings_lines) + "\n", encoding="utf-8")
+
+for _lang in LOC_LANGS:
+    _lines = [f"[[Key,{_lang} Value]]"]
+    for k, v in STATIC_STRINGS.items():
+        lv = localised(_lang, k, v)
+        if lv is not None:
+            _lines.append(f"{k}\t{escape_loc(lv)}")
+    (DIST_DIR / f"strings_{_lang}.txt").write_text("\n".join(_lines) + "\n", encoding="utf-8")
 
 
 VANILLA_BASE_TRADE_VALUES: dict[str, int] = {
@@ -414,10 +474,19 @@ def write_house_file(
     for row_id, cols in thresholds.items():
         for col, val in cols.items():
             lines.append(f"WRITE\tTaxPaymentThresholds\t{row_id}|{col}\t{val}")
-    for sk, sv in ui_strings.items():
-        lines.append(f"WRITE\tLoc_En\t{sk}|Value\t{sv}")
-        lines.append(f"STRING\ten\t{sk}\t{sv}")
     house_idx = 0 if filename == "house0.txt" else (1 if filename == "house1.txt" else 2)
+    for sk, sv in ui_strings.items():
+        lines.append(f"WRITE\tLoc_En\t{sk}|Value\t{escape_loc(sv)}")
+        lines.append(f"STRING\ten\t{sk}\t{escape_loc(sv)}")
+    # These keys are vanilla ones, so each language ships its own value in Loc_<code>, which sits above the English
+    # layer and would hide the Loc_En write and the en string under that language. Add them per language as well.
+    # Translators see them as rc.house.<p|b|t>.<vanilla key>, because the same key has a different value per Claw.
+    house_code = ("p", "b", "t")[house_idx]
+    for lang in LOC_LANGS:
+        for sk, sv in ui_strings.items():
+            lv = localised(lang, f"rc.house.{house_code}.{sk}", sv)
+            if lv is not None:
+                lines.append(f"STRING\t{lang}\t{sk}\t{escape_loc(lv)}")
     claw_short = ("Persiana", "Birman", "Tama")[house_idx]
 
     # Signature goods at the Claw's premium, everything else at the discount
@@ -663,5 +732,18 @@ write_house_file(
         "debt.sendship": "Pay Blood Tithe",
     },
 )
+
+# Translator template: every translatable key with its English text. Generated, so never edit it by hand.
+_unknown = {lang: sorted(set(t) - set(LOC_TEMPLATE)) for lang, t in TRANSLATIONS.items()}
+for _lang, _keys in _unknown.items():
+    if _keys:
+        print(f"Warning: loc/{_lang}.tsv has keys the mod no longer uses: {', '.join(_keys)}")
+LOC_DIR.mkdir(exist_ok=True)
+_tmpl = [
+    "# Generated by scripts/generate_mod_data.py: do not edit. Copy to loc/<code>.tsv and translate (see TRANSLATING.md).",
+    "# key<TAB>English text. A line break in the text is written as \\n.",
+]
+_tmpl += [f"{k}\t{escape_loc(v)}" for k, v in LOC_TEMPLATE.items()]
+(LOC_DIR / "en.tsv").write_text("\n".join(_tmpl) + "\n", encoding="utf-8")
 
 print("Generated and validated RoyalClaws v1.2.1 data files (direct pool_basic/medium/advanced mutation)!")

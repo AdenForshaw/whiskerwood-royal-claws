@@ -190,7 +190,9 @@ namespace
 		OutApiPin = FindPinCI(GetApi, TEXT("ReturnValue"), EGPD_Output);
 	}
 
-	bool ParseTsvFile(const FString& FilePath, TArray<FTsvCommand>& OutCmds)
+	// Two-column lines (key<TAB>value, as in strings.txt and strings_<code>.txt) become STRING commands for DefaultLang.
+	// A line break inside a value is written as the two characters \n, because each command is one line.
+	bool ParseTsvFile(const FString& FilePath, TArray<FTsvCommand>& OutCmds, const FString& DefaultLang = TEXT("en"))
 	{
 		FString Content;
 		if (!FFileHelper::LoadFileToString(Content, *FilePath))
@@ -211,11 +213,11 @@ namespace
 			Line.ParseIntoArray(Parts, TEXT("\t"), false);
 			if (Parts.Num() >= 4)
 			{
-				OutCmds.Add({ Parts[0], Parts[1], Parts[2], Parts[3] });
+				OutCmds.Add({ Parts[0], Parts[1], Parts[2], Parts[3].Replace(TEXT("\\n"), TEXT("\n")) });
 			}
 			else if (Parts.Num() == 2)
 			{
-				OutCmds.Add({ TEXT("STRING"), TEXT("en"), Parts[0], Parts[1] });
+				OutCmds.Add({ TEXT("STRING"), DefaultLang, Parts[0], Parts[1].Replace(TEXT("\\n"), TEXT("\n")) });
 			}
 		}
 		return true;
@@ -299,6 +301,31 @@ namespace
 			TEXT("SystemTunes"), TEXT("/Game/Data/SystemTunes.SystemTunes"));
 	}
 
+	// One AddNewStrings call per language. "en" also goes to "dev", as before. The game rebuilds its word map only when
+	// langId is the active language, so after a batch the caller runs ReaddActiveLanguage (see WireReaddActiveLanguage).
+	UK2Node_MakeMap* MakeStringMapInto(UEdGraph* Graph, const UEdGraphSchema_K2* Schema, UEdGraphPin* MapInPin, int32 NumPairs,
+		TArray<UEdGraphPin*>& OutKeyPins, TArray<UEdGraphPin*>& OutValPins)
+	{
+		UK2Node_MakeMap* MakeMap = NewObject<UK2Node_MakeMap>(Graph);
+		MakeMap->NumInputs = 1;
+		Graph->AddNode(MakeMap, false, false);
+		MakeMap->CreateNewGuid();
+		MakeMap->PostPlacedNewNode();
+		MakeMap->AllocateDefaultPins();
+
+		UEdGraphPin* MapOutPin = MakeMap->GetOutputPin();
+		const bool bConnected = Schema->TryCreateConnection(MapOutPin, MapInPin);
+		check(bConnected);
+
+		for (int32 i = 1; i < NumPairs; ++i)
+		{
+			MakeMap->AddInputPin();
+		}
+		MakeMap->GetKeyAndValuePins(OutKeyPins, OutValPins);
+		check(OutKeyPins.Num() == NumPairs && OutValPins.Num() == NumPairs);
+		return MakeMap;
+	}
+
 	void EmitAddStringsBatch(
 		UEdGraph* Graph,
 		const UEdGraphSchema_K2* Schema,
@@ -306,36 +333,27 @@ namespace
 		UEdGraphPin*& TailExec,
 		UEdGraphPin* ModApiPin,
 		UEdGraphPin* SelfPin,
+		const FString& Lang,
 		const TArray<TPair<FString, FString>>& StringPairs)
 	{
 		if (StringPairs.Num() == 0) return;
 
-		for (const FString& Lang : { FString(TEXT("dev")), FString(TEXT("en")) })
+		TArray<FString> LangIds;
+		if (Lang == TEXT("en"))
+		{
+			LangIds = { TEXT("dev"), TEXT("en") };
+		}
+		else
+		{
+			LangIds = { Lang };
+		}
+		for (const FString& LangId : LangIds)
 		{
 			UK2Node_CallFunction* AddStr = MakeModApiCall(Graph, ModApiClass, TEXT("AddNewStrings"), ModApiPin, SelfPin);
-			Schema->TrySetDefaultValue(*FindPinCI(AddStr, TEXT("langId"), EGPD_Input), Lang);
-			UEdGraphPin* MapInPin = FindPinCI(AddStr, TEXT("idStringPairs"), EGPD_Input);
-
-			UK2Node_MakeMap* MakeMap = NewObject<UK2Node_MakeMap>(Graph);
-			MakeMap->NumInputs = 1;
-			Graph->AddNode(MakeMap, false, false);
-			MakeMap->CreateNewGuid();
-			MakeMap->PostPlacedNewNode();
-			MakeMap->AllocateDefaultPins();
-
-			UEdGraphPin* MapOutPin = MakeMap->GetOutputPin();
-			const bool bConnected = Schema->TryCreateConnection(MapOutPin, MapInPin);
-			check(bConnected);
-
-			for (int32 i = 1; i < StringPairs.Num(); ++i)
-			{
-				MakeMap->AddInputPin();
-			}
+			Schema->TrySetDefaultValue(*FindPinCI(AddStr, TEXT("langId"), EGPD_Input), LangId);
 
 			TArray<UEdGraphPin*> KeyPins, ValPins;
-			MakeMap->GetKeyAndValuePins(KeyPins, ValPins);
-			check(KeyPins.Num() == StringPairs.Num() && ValPins.Num() == StringPairs.Num());
-
+			MakeStringMapInto(Graph, Schema, FindPinCI(AddStr, TEXT("idStringPairs"), EGPD_Input), StringPairs.Num(), KeyPins, ValPins);
 			for (int32 i = 0; i < StringPairs.Num(); ++i)
 			{
 				Schema->TrySetDefaultValue(*KeyPins[i], StringPairs[i].Key);
@@ -355,7 +373,10 @@ namespace
 		UEdGraphPin* SelfPin,
 		const TArray<FTsvCommand>& Cmds)
 	{
-		TArray<TPair<FString, FString>> StringsBatch;
+		// STRING commands are grouped by language and added once per language after the table writes. English goes
+		// first, so the other languages always layer over a complete English set.
+		TArray<FString> LangOrder = { TEXT("en") };
+		TMap<FString, TArray<TPair<FString, FString>>> StringsByLang;
 		for (const FTsvCommand& Cmd : Cmds)
 		{
 			if (Cmd.Op == TEXT("ADD_ROW"))
@@ -380,10 +401,17 @@ namespace
 			}
 			else if (Cmd.Op == TEXT("STRING"))
 			{
-				StringsBatch.Add({ Cmd.Target, Cmd.Value });
+				LangOrder.AddUnique(Cmd.TableOrLang);
+				StringsByLang.FindOrAdd(Cmd.TableOrLang).Add({ Cmd.Target, Cmd.Value });
 			}
 		}
-		EmitAddStringsBatch(Graph, Schema, ModApiClass, TailExec, ModApiPin, SelfPin, StringsBatch);
+		for (const FString& Lang : LangOrder)
+		{
+			if (const TArray<TPair<FString, FString>>* Pairs = StringsByLang.Find(Lang))
+			{
+				EmitAddStringsBatch(Graph, Schema, ModApiClass, TailExec, ModApiPin, SelfPin, Lang, *Pairs);
+			}
+		}
 	}
 
 	void EmitLog(
@@ -419,6 +447,235 @@ namespace
 		Schema->TryCreateConnection(FindPinCI(Concat, TEXT("ReturnValue"), EGPD_Output), FindPinCI(LogNode, TEXT("Msg"), EGPD_Input));
 		Schema->TrySetDefaultValue(*FindPinCI(LogNode, TEXT("doPrependDate"), EGPD_Input), TEXT("true"));
 		LinkExec(TailExec, LogNode);
+	}
+
+	// ---- Game localisation API --------------------------------------------------------------------------------
+	// UBackbone::GetLocManager(worldContext) -> ULocManager, then GetActiveLanguage() / GetWordFromKey(key) / HasKey(key),
+	// and UModAPI::ListLanguageIds(worldContext). Main looks them up on the builder's stand-in classes. Any of them can be
+	// missing there: every use checks and falls back (English text stays, a build-log warning says what was skipped),
+	// so a missing stand-in never fails the build.
+	struct FLocApi
+	{
+		UFunction* GetLocManager = nullptr;     // static, on UBackbone
+		UFunction* GetActiveLanguage = nullptr; // on ULocManager
+		UFunction* GetWordFromKey = nullptr;    // on ULocManager
+		UFunction* HasKey = nullptr;            // on ULocManager
+		UFunction* ListLanguageIds = nullptr;   // on UModAPI
+		bool CanReadActive() const { return GetLocManager && GetActiveLanguage; }
+		bool CanReadWords() const { return GetLocManager && GetWordFromKey && HasKey; }
+	};
+	FLocApi GLocApi;
+
+	FString DescribeFunction(const UFunction* Fn)
+	{
+		TArray<FString> Params;
+		FString Ret = TEXT("void");
+		for (TFieldIterator<FProperty> It(Fn); It && It->HasAnyPropertyFlags(CPF_Parm); ++It)
+		{
+			if (It->HasAnyPropertyFlags(CPF_ReturnParm)) Ret = It->GetCPPType();
+			else Params.Add(FString::Printf(TEXT("%s %s"), *It->GetCPPType(), *It->GetName()));
+		}
+		return FString::Printf(TEXT("%s %s::%s(%s) static=%d pure=%d callable=%d"), *Ret, *Fn->GetOwnerClass()->GetName(), *Fn->GetName(),
+			*FString::Join(Params, TEXT(", ")), Fn->HasAnyFunctionFlags(FUNC_Static) ? 1 : 0,
+			Fn->HasAnyFunctionFlags(FUNC_BlueprintPure) ? 1 : 0, Fn->HasAnyFunctionFlags(FUNC_BlueprintCallable) ? 1 : 0);
+	}
+
+	UEdGraphPin* FindFirstOutputDataPin(UEdGraphNode* Node)
+	{
+		if (UEdGraphPin* Ret = Node->FindPin(UEdGraphSchema_K2::PN_ReturnValue, EGPD_Output)) return Ret;
+		for (UEdGraphPin* P : Node->Pins)
+		{
+			if (P && P->Direction == EGPD_Output && P->PinType.PinCategory != UEdGraphSchema_K2::PC_Exec) return P;
+		}
+		return nullptr;
+	}
+
+	// First input data pin of one of the given categories that is not the target (self) pin.
+	UEdGraphPin* FindParamPin(UEdGraphNode* Node, std::initializer_list<FName> Categories)
+	{
+		for (UEdGraphPin* P : Node->Pins)
+		{
+			if (!P || P->Direction != EGPD_Input || P->PinName == UEdGraphSchema_K2::PN_Self) continue;
+			for (const FName& Cat : Categories)
+			{
+				if (P->PinType.PinCategory == Cat) return P;
+			}
+		}
+		return nullptr;
+	}
+
+	void LinkIfImpure(UEdGraphPin*& TailExec, UK2Node_CallFunction* Node)
+	{
+		if (Node->FindPin(UEdGraphSchema_K2::PN_Execute, EGPD_Input))
+		{
+			LinkExec(TailExec, Node);
+		}
+	}
+
+	UK2Node_IfThenElse* MakeBranchNode(UEdGraph* Graph, const UEdGraphSchema_K2* Schema, UEdGraphPin* CondPin)
+	{
+		UK2Node_IfThenElse* B = NewObject<UK2Node_IfThenElse>(Graph);
+		Graph->AddNode(B, false, false);
+		B->CreateNewGuid();
+		B->PostPlacedNewNode();
+		B->AllocateDefaultPins();
+		// A branch whose condition failed to connect must not run its Then side (the default would be true).
+		Schema->TrySetDefaultValue(*B->GetConditionPin(), TEXT("false"));
+		if (!CondPin || !Schema->TryCreateConnection(CondPin, B->GetConditionPin()))
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("Branch condition did not connect; its Then side will never run"));
+		}
+		return B;
+	}
+
+	UK2Node_CustomEvent* MakeCustomEventNode(UEdGraph* Graph, const FName& EvtName)
+	{
+		UK2Node_CustomEvent* E = NewObject<UK2Node_CustomEvent>(Graph);
+		E->CustomFunctionName = EvtName;
+		Graph->AddNode(E, false, false);
+		E->CreateNewGuid();
+		E->PostPlacedNewNode();
+		E->AllocateDefaultPins();
+		return E;
+	}
+
+	// Calls a custom event of this Blueprint. The skeleton must have been compiled after the event node was added.
+	void EmitCallSelfFunction(UBlueprint* BP, UEdGraph* Graph, UEdGraphPin*& ExecPin, const FName& EvtName)
+	{
+		UFunction* StubFn = BP->SkeletonGeneratedClass ? BP->SkeletonGeneratedClass->FindFunctionByName(EvtName) : nullptr;
+		checkf(StubFn, TEXT("Custom event %s not on the skeleton of %s"), *EvtName.ToString(), *BP->GetName());
+		LinkExec(ExecPin, MakeCall(Graph, StubFn));
+	}
+
+	// Converts between string, name and text pins with the Kismet conversion functions. Returns Src when it already has
+	// the wanted category, nullptr (and an error) when there is no conversion.
+	UEdGraphPin* ConvertStringLike(UEdGraph* Graph, const UEdGraphSchema_K2* Schema, UEdGraphPin* Src, const FName& WantCat)
+	{
+		if (!Src) return nullptr;
+		const FName Have = Src->PinType.PinCategory;
+		if (Have == WantCat) return Src;
+		UClass* Lib = nullptr;
+		const TCHAR* FnName = nullptr;
+		if (Have == UEdGraphSchema_K2::PC_Name && WantCat == UEdGraphSchema_K2::PC_String) { Lib = UKismetStringLibrary::StaticClass(); FnName = TEXT("Conv_NameToString"); }
+		else if (Have == UEdGraphSchema_K2::PC_String && WantCat == UEdGraphSchema_K2::PC_Name) { Lib = UKismetStringLibrary::StaticClass(); FnName = TEXT("Conv_StringToName"); }
+		else if (Have == UEdGraphSchema_K2::PC_String && WantCat == UEdGraphSchema_K2::PC_Text) { Lib = UKismetTextLibrary::StaticClass(); FnName = TEXT("Conv_StringToText"); }
+		else if (Have == UEdGraphSchema_K2::PC_Name && WantCat == UEdGraphSchema_K2::PC_Text) { Lib = UKismetTextLibrary::StaticClass(); FnName = TEXT("Conv_NameToText"); }
+		else if (Have == UEdGraphSchema_K2::PC_Text && WantCat == UEdGraphSchema_K2::PC_String) { Lib = UKismetTextLibrary::StaticClass(); FnName = TEXT("Conv_TextToString"); }
+		if (!Lib)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("No conversion from pin category %s to %s"), *Have.ToString(), *WantCat.ToString());
+			return nullptr;
+		}
+		UK2Node_CallFunction* Conv = MakeCall(Graph, Lib->FindFunctionByName(FnName));
+		UEdGraphPin* In = FindParamPin(Conv, { Have });
+		if (!In || !Schema->TryCreateConnection(Src, In))
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("%s: input did not connect"), FnName);
+			return nullptr;
+		}
+		return FindFirstOutputDataPin(Conv);
+	}
+
+	// UBackbone::GetLocManager(worldContext). Only call when GLocApi.GetLocManager is set.
+	UEdGraphPin* EmitGetLocManager(UEdGraph* Graph, const UEdGraphSchema_K2* Schema, UEdGraphPin*& TailExec, UEdGraphPin* WorldCtxPin)
+	{
+		UK2Node_CallFunction* GetLm = MakeCall(Graph, GLocApi.GetLocManager);
+		if (UEdGraphPin* CtxPin = FindParamPin(GetLm, { UEdGraphSchema_K2::PC_Object }))
+		{
+			if (!Schema->TryCreateConnection(WorldCtxPin, CtxPin))
+			{
+				UE_LOG(LogRoyalClawsBuild, Error, TEXT("GetLocManager: world context did not connect"));
+			}
+		}
+		LinkIfImpure(TailExec, GetLm);
+		return FindFirstOutputDataPin(GetLm);
+	}
+
+	// A ULocManager call on LocMgrPin. A static variant is given the world context instead.
+	UK2Node_CallFunction* EmitLocManagerCall(UEdGraph* Graph, const UEdGraphSchema_K2* Schema, UFunction* Fn,
+		UEdGraphPin* LocMgrPin, UEdGraphPin* WorldCtxPin, UEdGraphPin*& TailExec)
+	{
+		UK2Node_CallFunction* N = MakeCall(Graph, Fn);
+		if (Fn->HasAnyFunctionFlags(FUNC_Static))
+		{
+			if (UEdGraphPin* CtxPin = FindParamPin(N, { UEdGraphSchema_K2::PC_Object })) Schema->TryCreateConnection(WorldCtxPin, CtxPin);
+		}
+		else if (UEdGraphPin* Target = N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input); !LocMgrPin || !Target || !Schema->TryCreateConnection(LocMgrPin, Target))
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("%s: LocManager target did not connect"), *Fn->GetName());
+		}
+		LinkIfImpure(TailExec, N);
+		return N;
+	}
+
+	UEdGraphPin* EmitIsValid(UEdGraph* Graph, const UEdGraphSchema_K2* Schema, UEdGraphPin* ObjPin)
+	{
+		UK2Node_CallFunction* IsVal = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
+		if (!ObjPin || !Schema->TryCreateConnection(ObjPin, FindPinCI(IsVal, TEXT("Object"), EGPD_Input)))
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("IsValid: object did not connect"));
+		}
+		return FindPinCI(IsVal, TEXT("ReturnValue"), EGPD_Output);
+	}
+
+	// Body of the ReaddActiveLanguage custom event. AddNewStrings rebuilds the game's word map (root > dev > en > active,
+	// later wins) only when its langId is the active language. After the mod has added dev, en, de, ja, ko and zh, a
+	// player on any other language (or on dev) would otherwise have no rebuild, and the mod's keys would show raw. So
+	// this adds one harmless key, rc.lang.active, to the active language, which triggers the rebuild.
+	void WireReaddActiveLanguage(UEdGraph* Graph, const UEdGraphSchema_K2* Schema, UClass* ModApiClass, UK2Node_CustomEvent* Evt)
+	{
+		UEdGraphPin* Exec = FindPinCI(Evt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+		UEdGraphPin* SelfPin = nullptr;
+		UEdGraphPin* ApiPin = nullptr;
+		EmitGetModApi(Graph, ModApiClass, Exec, SelfPin, ApiPin);
+		if (!GLocApi.CanReadActive())
+		{
+			EmitLog(Graph, Schema, ModApiClass, Exec, ApiPin, SelfPin,
+				TEXT("[RoyalClaws] Language: built without ULocManager::GetActiveLanguage, so the active language is not re-added"));
+			return;
+		}
+		UEdGraphPin* LmPin = EmitGetLocManager(Graph, Schema, Exec, SelfPin);
+		UK2Node_IfThenElse* LmBr = MakeBranchNode(Graph, Schema, EmitIsValid(Graph, Schema, LmPin));
+		Exec->MakeLinkTo(LmBr->GetExecPin());
+		Exec = LmBr->GetThenPin();
+
+		UK2Node_CallFunction* GetAct = EmitLocManagerCall(Graph, Schema, GLocApi.GetActiveLanguage, LmPin, SelfPin, Exec);
+		UEdGraphPin* ActRaw = FindFirstOutputDataPin(GetAct);
+		UEdGraphPin* ActStr = ConvertStringLike(Graph, Schema, ActRaw, UEdGraphSchema_K2::PC_String);
+		if (!ActRaw || !ActStr)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("ReaddActiveLanguage: GetActiveLanguage has no usable return value; skipped"));
+			return;
+		}
+
+		// Never add to "None" or "": AddNewStrings would create that language.
+		UK2Node_CallFunction* NotNone = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
+		Schema->TryCreateConnection(ActStr, FindPinCI(NotNone, TEXT("A"), EGPD_Input));
+		Schema->TrySetDefaultValue(*FindPinCI(NotNone, TEXT("B"), EGPD_Input), TEXT("None"));
+		UK2Node_CallFunction* NotEmpty = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
+		Schema->TryCreateConnection(ActStr, FindPinCI(NotEmpty, TEXT("A"), EGPD_Input));
+		Schema->TrySetDefaultValue(*FindPinCI(NotEmpty, TEXT("B"), EGPD_Input), TEXT(""));
+		UK2Node_CallFunction* Both = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+		Schema->TryCreateConnection(FindPinCI(NotNone, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Both, TEXT("A"), EGPD_Input));
+		Schema->TryCreateConnection(FindPinCI(NotEmpty, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Both, TEXT("B"), EGPD_Input));
+		UK2Node_IfThenElse* NameBr = MakeBranchNode(Graph, Schema, FindPinCI(Both, TEXT("ReturnValue"), EGPD_Output));
+		Exec->MakeLinkTo(NameBr->GetExecPin());
+		Exec = NameBr->GetThenPin();
+
+		UK2Node_CallFunction* AddStr = MakeModApiCall(Graph, ModApiClass, TEXT("AddNewStrings"), ApiPin, SelfPin);
+		UEdGraphPin* LangPin = FindPinCI(AddStr, TEXT("langId"), EGPD_Input);
+		UEdGraphPin* LangSrc = LangPin ? ConvertStringLike(Graph, Schema, ActRaw, LangPin->PinType.PinCategory) : nullptr;
+		if (!LangSrc || !Schema->TryCreateConnection(LangSrc, LangPin))
+		{
+			// Never link it: an unconnected langId would add to "None" and create that language.
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("ReaddActiveLanguage: active language did not connect to AddNewStrings.langId; skipped"));
+			return;
+		}
+		TArray<UEdGraphPin*> KeyPins, ValPins;
+		MakeStringMapInto(Graph, Schema, FindPinCI(AddStr, TEXT("idStringPairs"), EGPD_Input), 1, KeyPins, ValPins);
+		Schema->TrySetDefaultValue(*KeyPins[0], TEXT("rc.lang.active"));
+		Schema->TryCreateConnection(ActStr, ValPins[0]);
+		LinkExec(Exec, AddStr);
 	}
 
 	bool SaveAssetPackage(UPackage* Pkg, UObject* Asset)
@@ -901,6 +1158,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	UClass* SpatialDockNotifClass = nullptr;
 	UClass* ArcoWidgetBaseClass = nullptr;
 	UClass* NaviUiClass = nullptr;
+	UClass* BackboneClass = nullptr;   // optional: localisation, see FLocApi
+	UClass* LocManagerClass = nullptr; // optional: localisation, see FLocApi
 	for (TObjectIterator<UClass> It; It; ++It)
 	{
 		const FString CName = It->GetName();
@@ -912,6 +1171,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		else if (CName == TEXT("UI_SpatialDockNotification")) SpatialDockNotifClass = *It;
 		else if (CName == TEXT("ArcoWidgetBase")) ArcoWidgetBaseClass = *It;
 		else if (CName == TEXT("NaviUi")) NaviUiClass = *It;
+		else if (CName == TEXT("Backbone") && !BackboneClass) BackboneClass = *It;
+		else if (CName == TEXT("LocManager") && !LocManagerClass) LocManagerClass = *It;
 	}
 	UScriptStruct* DockedShipStruct = nullptr;
 	UScriptStruct* HudActionStruct = nullptr;
@@ -932,6 +1193,37 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	UE_LOG(LogRoyalClawsBuild, Display, TEXT("Found ModAPI=%s, Boat=%s, NauticalShip=%s, FactionDock=%s, SpatialNotif=%s"),
 		*ModApiClass->GetPathName(), *BoatClass->GetPathName(), *NauticalShipClass->GetPathName(),
 		*FactionDockClass->GetPathName(), *SpatialDockNotifClass->GetPathName());
+
+	// Localisation API (optional). A missing class or function is logged and its feature skipped; the build goes on.
+	{
+		auto Usable = [](UFunction* Fn) { return Fn && Fn->HasAnyFunctionFlags(FUNC_BlueprintCallable | FUNC_BlueprintPure); };
+		auto Find = [&Usable](UClass* Cls, const TCHAR* Name) -> UFunction*
+		{
+			UFunction* Fn = Cls ? Cls->FindFunctionByName(Name) : nullptr;
+			if (Fn) UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Loc] %s"), *DescribeFunction(Fn));
+			if (!Usable(Fn))
+			{
+				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Loc] %s::%s not found or not Blueprint-callable on the builder; its localisation step is skipped"),
+					Cls ? *Cls->GetName() : TEXT("<missing class>"), Name);
+				return nullptr;
+			}
+			return Fn;
+		};
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Loc] Backbone=%s LocManager=%s"),
+			BackboneClass ? *BackboneClass->GetPathName() : TEXT("<missing>"), LocManagerClass ? *LocManagerClass->GetPathName() : TEXT("<missing>"));
+		GLocApi.GetLocManager = Find(BackboneClass, TEXT("GetLocManager"));
+		if (GLocApi.GetLocManager && (!GLocApi.GetLocManager->HasAnyFunctionFlags(FUNC_Static) || !CastField<FObjectProperty>(GLocApi.GetLocManager->GetReturnProperty())))
+		{
+			UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Loc] UBackbone::GetLocManager is not a static function returning an object; localisation lookups are skipped"));
+			GLocApi.GetLocManager = nullptr;
+		}
+		GLocApi.GetActiveLanguage = Find(LocManagerClass, TEXT("GetActiveLanguage"));
+		GLocApi.GetWordFromKey = Find(LocManagerClass, TEXT("GetWordFromKey"));
+		GLocApi.HasKey = Find(LocManagerClass, TEXT("HasKey"));
+		GLocApi.ListLanguageIds = Find(ModApiClass, TEXT("ListLanguageIds"));
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Loc] re-add active language=%d, widget text from keys=%d, language list=%d"),
+			GLocApi.CanReadActive() ? 1 : 0, GLocApi.CanReadWords() ? 1 : 0, GLocApi.ListLanguageIds ? 1 : 0);
+	}
 
 	// AArcoSystems::m_pendingMailNotifs is BlueprintReadOnly on the builder's Suzie stand-in, which makes the
 	// Blueprint compiler refuse Array_Add on it. The flag is an editor-time rule only: the cooked graph adds to
@@ -1225,6 +1517,21 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	if (!ParseTsvFile(DistDir / TEXT("house0.txt"), HouseCmds[0])) return 1;
 	if (!ParseTsvFile(DistDir / TEXT("house1.txt"), HouseCmds[1])) return 1;
 	if (!ParseTsvFile(DistDir / TEXT("house2.txt"), HouseCmds[2])) return 1;
+	// strings_<code>.txt: the mod's own keys per language, added after the English set. Only codes the game already ships
+	// (an unknown code creates a new, empty language that can show in the game's language menu). A missing file is
+	// skipped: that language then falls back to English.
+	const TArray<FString> LocLangs = { TEXT("de"), TEXT("ja"), TEXT("ko"), TEXT("zh") };
+	TArray<FTsvCommand> LocStringCmds;
+	for (const FString& Lang : LocLangs)
+	{
+		const FString LangFile = DistDir / FString::Printf(TEXT("strings_%s.txt"), *Lang);
+		if (!FPaths::FileExists(LangFile))
+		{
+			UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Loc] %s not found; %s falls back to English"), *LangFile, *Lang);
+			continue;
+		}
+		if (!ParseTsvFile(LangFile, LocStringCmds, Lang)) return 1;
+	}
 	{
 		TArray<FString> QLines;
 		if (!FFileHelper::LoadFileToStringArray(QLines, *(DistDir / TEXT("quests_manifest.tsv"))))
@@ -1279,7 +1586,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UEdGraph* Graph = nullptr;
 		UEdGraphPin* TailExec = nullptr;
 		UBlueprint* BP = CreateCleanActorBP(TEXT("/Game/Mods/RoyalClaws/BP_Startup"), TEXT("BP_Startup"), Graph, TailExec);
+		UK2Node_CustomEvent* ReaddLangEvt = MakeCustomEventNode(Graph, TEXT("ReaddActiveLanguage"));
 		PinPortraitsToCDO(BP, ImportedTextures);
+		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+		FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::RegenerateSkeletonOnly | EBlueprintCompileOptions::SkipGarbageCollection);
+		WireReaddActiveLanguage(Graph, Schema, ModApiClass, ReaddLangEvt);
 
 		UEdGraphPin* SelfPin = nullptr;
 		UEdGraphPin* ApiPin = nullptr;
@@ -1288,6 +1599,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		EmitRegisterAllFourTables(Graph, Schema, ModApiClass, TailExec, ApiPin, SelfPin);
 		EmitTsvCommands(Graph, Schema, ModApiClass, TailExec, ApiPin, SelfPin, StartupCmds);
 		EmitTsvCommands(Graph, Schema, ModApiClass, TailExec, ApiPin, SelfPin, StringCmds);
+		EmitTsvCommands(Graph, Schema, ModApiClass, TailExec, ApiPin, SelfPin, LocStringCmds);
 
 		// Pre-apply House 0 (or pinned option) right inside BP_Startup so level init caches our modified TaxPaymentThresholds!
 		UK2Node_CallFunction* ReadOpt = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModOptionValue"), ApiPin, SelfPin);
@@ -1314,6 +1626,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UEdGraphPin* TB = BrB->GetThenPin();
 		EmitTsvCommands(Graph, Schema, ModApiClass, TB, ApiPin, SelfPin, HouseCmds[1]);
 		EmitTsvCommands(Graph, Schema, ModApiClass, TB, ApiPin, SelfPin, QuestSlotCmds);
+		EmitCallSelfFunction(BP, Graph, TB, TEXT("ReaddActiveLanguage"));
 		EmitLog(Graph, Schema, ModApiClass, TB, ApiPin, SelfPin, TEXT("[RoyalClaws] BP_Startup pre-seeded House 1 (Admiral Birman)"));
 
 		UK2Node_CallFunction* IsT = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
@@ -1325,11 +1638,13 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UEdGraphPin* TT = BrT->GetThenPin();
 		EmitTsvCommands(Graph, Schema, ModApiClass, TT, ApiPin, SelfPin, HouseCmds[2]);
 		EmitTsvCommands(Graph, Schema, ModApiClass, TT, ApiPin, SelfPin, QuestSlotCmds);
+		EmitCallSelfFunction(BP, Graph, TT, TEXT("ReaddActiveLanguage"));
 		EmitLog(Graph, Schema, ModApiClass, TT, ApiPin, SelfPin, TEXT("[RoyalClaws] BP_Startup pre-seeded House 2 (Baron Maine)"));
 
 		UEdGraphPin* TP = BrT->GetElsePin();
 		EmitTsvCommands(Graph, Schema, ModApiClass, TP, ApiPin, SelfPin, HouseCmds[0]);
 		EmitTsvCommands(Graph, Schema, ModApiClass, TP, ApiPin, SelfPin, QuestSlotCmds);
+		EmitCallSelfFunction(BP, Graph, TP, TEXT("ReaddActiveLanguage"));
 		EmitLog(Graph, Schema, ModApiClass, TP, ApiPin, SelfPin, TEXT("[RoyalClaws] BP_Startup pre-seeded House 0 (Lady Persiana)"));
 
 		if (!CompileAndSaveBP(BP, &ImportedTextures)) return 1;
@@ -1693,6 +2008,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UK2Node_CustomEvent* LogPortraitStatsEvt = MakeCustomEvt(TEXT("LogPortraitStats"));
 		UK2Node_CustomEvent* EventQueueEvt = MakeCustomEvt(TEXT("PatchEventQueuePortraits"));
 		UK2Node_CustomEvent* DispatchEvt = MakeCustomEvt(TEXT("DispatchActiveHouse"));
+		UK2Node_CustomEvent* ReaddLangEvt = MakeCustomEvt(TEXT("ReaddActiveLanguage"));
 		UK2Node_CustomEvent* SaveLoadedEvt = MakeCustomEvt(TEXT("OnSaveLoaded"));
 		UK2Node_CustomEvent* TimerEvt = MakeCustomEvt(TEXT("OnTimerTick"));
 
@@ -1706,6 +2022,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
 		FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::RegenerateSkeletonOnly | EBlueprintCompileOptions::SkipGarbageCollection);
+
+		// --- Wire ReaddActiveLanguage: rebuilds the game's word map after ApplyHouseN adds the house strings ---
+		WireReaddActiveLanguage(Graph, Schema, ModApiClass, ReaddLangEvt);
 
 		// --- Wire HideEnvoyCard: if (IsValid(ActiveCardWidget)) { ActiveCardWidget->RemoveFromParent(); ActiveCardWidget = nullptr; } ---
 		{
@@ -3725,6 +4044,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			LinkExec(HExec, SetHullC);
 
 			EmitTsvCommands(Graph, Schema, ModApiClass, HExec, ApiPin, SelfPin, HouseCmds[h]);
+			EmitCallSelfEvt(HExec, TEXT("ReaddActiveLanguage"));
 
 			UK2Node_CallFunction* SaveNode = MakeModApiCall(Graph, ModApiClass, TEXT("WriteModSaveData"), ApiPin, SelfPin);
 			Schema->TrySetDefaultValue(*FindPinCI(SaveNode, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
