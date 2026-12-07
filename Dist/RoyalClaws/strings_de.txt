@@ -66,3 +66,23 @@ rc.quest.t.2.body	[DE] Surrender 15 Steel Bars for Baron Maine's armored hulls.
 rc.quest.t.3.body	[DE] Ship 35 Bricks to satisfy Baron Maine's fortress quota.
 rc.quest.t.4.body	[DE] Sink 1 Smuggler ship undermining Baron Maine's monopoly.
 rc.quest.t.5.body	[DE] Tribute 21 Gold Bullion to appease Baron Maine's greed.
+rc.claw.p.name	[DE] Lady Persiana
+rc.claw.b.name	[DE] Admiral Birman
+rc.claw.t.name	[DE] Baron Maine
+rc.dossier.header.envoy	[DE] ROYAL HOUSE OF THE CLAW • UPCOMING ENVOY
+rc.dossier.header.tithe	[DE] ROYAL HOUSE OF THE CLAW • BLOOD TITHE WARNING
+rc.dossier.heading.thresholds	[DE] TAX & STANDING THRESHOLDS
+rc.dossier.heading.rewards	[DE] GIFT SUPPLIES & PATRONAGE POOLS
+rc.dossier.heading.special	[DE] HOUSE DECREE & MODIFIERS
+rc.dossier.p.motto	[DE] Benevolent Patroness of the Silk Fleet — rewards flourishing workshops and cultured colonies.
+rc.dossier.p.thresholds	[DE] • 100% Full Payment: Basic Gift Pool + Standing Gain\n• 115%+ Bonus Payment: Medium Gift Pool (2 Choices!)\n• 150%+ Grand Surplus: Advanced Gift Pool\n• Forgiving on Shortfalls: Mild standing penalties
+rc.dossier.p.rewards	[DE] • Fine Tea, Jam Pastries, Tailored Cloaks & Soap\n• Sponsored Master Craftsman (Educated Master Whisker)\n• Guild & Workshop Patronage + Good Weather Blessings
+rc.dossier.p.special	[DE] • Champagne-Gold Silk Sails & Alabaster Hulls\n• Gentle tax inspections — ideal for expanding artisan districts.
+rc.dossier.b.motto	[DE] Royal Navy Inspector — demands punctual quotas and rewards maritime industry.
+rc.dossier.b.thresholds	[DE] • 100% Full Payment: Basic Naval Supply Pool\n• 125%+ Surplus: Medium Naval Pool (2 Choices!)\n• 165%+ Fleet Excess: Advanced Admiralty Pool\n• Strict Penalties on late or partial tax deliveries
+rc.dossier.b.rewards	[DE] • Planks, Rope, Canned Food, Steel & Naval Ordnance\n• Trained Sailors & Shipwright Apprentices\n• Fair Winds & Admiralty Fleet Buffs
+rc.dossier.b.special	[DE] • Royal Admiralty Sapphire Sails & Slate-Navy Hulls\n• Expects full exports — stock surplus bullion or ore before arrival.
+rc.dossier.t.motto	[DE] Cruel Industrial Tyrant — extracts heavy tribute from his iron foundries and demands flesh for shortfalls.
+rc.dossier.t.thresholds	[DE] • 110% Standard Tribute: Required to avoid punishment!\n• 140%+ Foundry Bonus: Medium Pool (2 Choices!)\n• 185%+ Overdrive: Advanced Heavy Foundry Pool\n• <100% Shortfall / Late: TRIGGERS BLOOD TITHE!
+rc.dossier.t.rewards	[DE] • Coal, Iron Ore, Steel Ingots, Steam Parts & Tools\n• Heavy Foundry Blueprints & Industrial Workforce\n• High-yield industrial shipments when quotas are exceeded
+rc.dossier.t.special	[DE] • BLOOD TITHE: Paying <100% forces a Colony Whisker Sacrifice!\n• Soot-Black Obsidian Sails & Scorched Blood-Crimson Hulls.

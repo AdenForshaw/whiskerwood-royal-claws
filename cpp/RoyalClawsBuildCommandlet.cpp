@@ -45,6 +45,7 @@
 #include "K2Node_DynamicCast.h"
 #include "K2Node_EnumEquality.h"
 #include "K2Node_Event.h"
+#include "K2Node_ExecutionSequence.h"
 #include "K2Node_IfThenElse.h"
 #include "K2Node_MakeArray.h"
 #include "K2Node_MakeMap.h"
@@ -691,18 +692,115 @@ namespace
 		return bOk;
 	}
 
+	// Widget text from string keys. Each (TextBlock variable, key) pair is set to GetWordFromKey(key), but only when
+	// HasKey(key) is true and the word is not empty, so the English default baked into the widget stays whenever the key,
+	// the LocManager or the builder's loc stand-ins are missing: the text can never go blank or show a missing-key marker.
+	// GateVar, if set, is a bool member set to true once the LocManager is found (for events that fire repeatedly).
+	void EmitWidgetTextFromKeys(UEdGraph* G, const UEdGraphSchema_K2* K2, UEdGraphPin* StartExec,
+		const TArray<TPair<FName, FString>>& WidgetKeys, const FName& GateVar = NAME_None)
+	{
+		if (!GLocApi.CanReadWords() || WidgetKeys.Num() == 0) return;
+		UEdGraphPin* SelfPin = FindPinCI(MakeSelf(G), UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Output);
+		UEdGraphPin* Exec = StartExec;
+		UEdGraphPin* LmPin = EmitGetLocManager(G, K2, Exec, SelfPin);
+		if (!LmPin) return;
+		UK2Node_IfThenElse* LmBr = MakeBranchNode(G, K2, EmitIsValid(G, K2, LmPin));
+		Exec->MakeLinkTo(LmBr->GetExecPin());
+		Exec = LmBr->GetThenPin();
+		if (!GateVar.IsNone())
+		{
+			UK2Node_VariableSet* SetGate = NewObject<UK2Node_VariableSet>(G);
+			SetGate->VariableReference.SetSelfMember(GateVar);
+			G->AddNode(SetGate, false, false);
+			SetGate->CreateNewGuid();
+			SetGate->PostPlacedNewNode();
+			SetGate->AllocateDefaultPins();
+			K2->TrySetDefaultValue(*FindPinCI(SetGate, GateVar.ToString(), EGPD_Input), TEXT("true"));
+			LinkExec(Exec, SetGate);
+		}
+
+		// One sequence output per text, so a key that is missing skips only its own text.
+		UK2Node_ExecutionSequence* Seq = NewObject<UK2Node_ExecutionSequence>(G);
+		G->AddNode(Seq, false, false);
+		Seq->CreateNewGuid();
+		Seq->PostPlacedNewNode();
+		Seq->AllocateDefaultPins();
+		while (!Seq->GetThenPinGivenIndex(WidgetKeys.Num() - 1))
+		{
+			Seq->AddInputPin();
+		}
+		Exec->MakeLinkTo(Seq->GetExecPin());
+
+		for (int32 i = 0; i < WidgetKeys.Num(); ++i)
+		{
+			const FName& WName = WidgetKeys[i].Key;
+			const FString& Key = WidgetKeys[i].Value;
+			UEdGraphPin* E = Seq->GetThenPinGivenIndex(i);
+
+			UK2Node_CallFunction* Has = EmitLocManagerCall(G, K2, GLocApi.HasKey, LmPin, SelfPin, E);
+			if (UEdGraphPin* KeyPin = FindParamPin(Has, { UEdGraphSchema_K2::PC_Name, UEdGraphSchema_K2::PC_String })) K2->TrySetDefaultValue(*KeyPin, Key);
+			UK2Node_IfThenElse* HasBr = MakeBranchNode(G, K2, FindFirstOutputDataPin(Has));
+			E->MakeLinkTo(HasBr->GetExecPin());
+			E = HasBr->GetThenPin();
+
+			UK2Node_CallFunction* Word = EmitLocManagerCall(G, K2, GLocApi.GetWordFromKey, LmPin, SelfPin, E);
+			if (UEdGraphPin* KeyPin = FindParamPin(Word, { UEdGraphSchema_K2::PC_Name, UEdGraphSchema_K2::PC_String })) K2->TrySetDefaultValue(*KeyPin, Key);
+			UEdGraphPin* WordRaw = FindFirstOutputDataPin(Word);
+			UEdGraphPin* WordStr = ConvertStringLike(G, K2, WordRaw, UEdGraphSchema_K2::PC_String);
+			UEdGraphPin* WordText = ConvertStringLike(G, K2, WordRaw, UEdGraphSchema_K2::PC_Text);
+			if (!WordStr || !WordText)
+			{
+				UE_LOG(LogRoyalClawsBuild, Error, TEXT("%s: GetWordFromKey has no usable return value; %s keeps its English text"), *Key, *WName.ToString());
+				continue;
+			}
+			UK2Node_CallFunction* NotEmpty = MakeCall(G, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
+			K2->TryCreateConnection(WordStr, FindPinCI(NotEmpty, TEXT("A"), EGPD_Input));
+			K2->TrySetDefaultValue(*FindPinCI(NotEmpty, TEXT("B"), EGPD_Input), TEXT(""));
+			UK2Node_IfThenElse* WordBr = MakeBranchNode(G, K2, FindPinCI(NotEmpty, TEXT("ReturnValue"), EGPD_Output));
+			E->MakeLinkTo(WordBr->GetExecPin());
+			E = WordBr->GetThenPin();
+
+			UK2Node_VariableGet* GetW = NewObject<UK2Node_VariableGet>(G);
+			GetW->VariableReference.SetSelfMember(WName);
+			G->AddNode(GetW, false, false);
+			GetW->CreateNewGuid();
+			GetW->PostPlacedNewNode();
+			GetW->AllocateDefaultPins();
+			UEdGraphPin* WPin = FindPinCI(GetW, WName.ToString(), EGPD_Output);
+
+			UK2Node_CallFunction* SetT = MakeCall(G, UTextBlock::StaticClass()->FindFunctionByName(TEXT("SetText")));
+			if (!WPin || !K2->TryCreateConnection(WPin, FindPinCI(SetT, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input))
+				|| !K2->TryCreateConnection(WordText, FindPinCI(SetT, TEXT("InText"), EGPD_Input)))
+			{
+				UE_LOG(LogRoyalClawsBuild, Error, TEXT("%s: SetText did not connect; %s keeps its English text"), *Key, *WName.ToString());
+				continue;
+			}
+			LinkExec(E, SetT);
+		}
+	}
+
 	UWidgetBlueprint* CreateTaxDossierWidget(
 		const FString& PkgPath,
 		const FString& AssetName,
 		UTexture2D* PortraitTex,
 		const FLinearColor& AccentColor,
-		const FString& HeaderStr,
-		const FString& NameStr,
-		const FString& MottoStr,
-		const FString& ThresholdsStr,
-		const FString& RewardsStr,
-		const FString& SpecialStr)
+		const TMap<FString, FString>& EnglishByKey,
+		const FString& HeaderKey,
+		const FString& ClawCode)
 	{
+		// Every text is a string key from strings.txt. Its English value is the widget's design-time text, and
+		// Construct swaps in the active language's value (EmitWidgetTextFromKeys).
+		TArray<TPair<FName, FString>> LocKeys;
+		bool bMissingKey = false;
+		auto English = [&](const FString& Key) -> FString
+		{
+			if (const FString* V = EnglishByKey.Find(Key)) return *V;
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("%s: string key %s is not in strings.txt"), *AssetName, *Key);
+			bMissingKey = true;
+			return Key;
+		};
+		const FString HouseKey = FString::Printf(TEXT("rc.dossier.%s."), *ClawCode);
+
 		UPackage* Pkg = CreatePackage(*PkgPath);
 		UWidgetBlueprintFactory* Factory = NewObject<UWidgetBlueprintFactory>();
 		Factory->ParentClass = UUserWidget::StaticClass();
@@ -772,9 +870,11 @@ namespace
 		TitleSlot->SetVerticalAlignment(VAlign_Center);
 		TitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
-		auto AddTxt = [&](UVerticalBox* Parent, const FName& WName, const FString& Str, int32 FontSize, const FLinearColor& ColTint, float BottomPad) {
+		auto AddTxt = [&](UVerticalBox* Parent, const FName& WName, const FString& Key, int32 FontSize, const FLinearColor& ColTint, float BottomPad) {
 			UTextBlock* T = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), WName);
-			T->SetText(FText::FromString(Str));
+			T->bIsVariable = true;
+			T->SetText(FText::FromString(English(Key)));
+			LocKeys.Add({ WName, Key });
 			FSlateFontInfo F = T->GetFont();
 			F.Size = FontSize;
 			T->SetFont(F);
@@ -786,22 +886,61 @@ namespace
 			return T;
 		};
 
-		AddTxt(TitleCol, TEXT("HeaderTxt"), HeaderStr, 11, AccentColor, 4.f);
-		AddTxt(TitleCol, TEXT("NameTxt"), NameStr, 20, FLinearColor(0.98f, 0.96f, 0.90f, 1.0f), 8.f);
-		AddTxt(TitleCol, TEXT("MottoTxt"), MottoStr, 12, FLinearColor(0.84f, 0.82f, 0.76f, 1.0f), 0.f);
+		AddTxt(TitleCol, TEXT("HeaderTxt"), HeaderKey, 11, AccentColor, 4.f);
+		AddTxt(TitleCol, TEXT("NameTxt"), FString::Printf(TEXT("rc.claw.%s.name"), *ClawCode), 20, FLinearColor(0.98f, 0.96f, 0.90f, 1.0f), 8.f);
+		AddTxt(TitleCol, TEXT("MottoTxt"), HouseKey + TEXT("motto"), 12, FLinearColor(0.84f, 0.82f, 0.76f, 1.0f), 0.f);
 
 		// Body Sections
 		const FLinearColor GoldCol(0.88f, 0.74f, 0.42f, 1.0f);
 		const FLinearColor BodyCol(0.90f, 0.89f, 0.85f, 1.0f);
-		AddTxt(MainCol, TEXT("ThreshHdr"), TEXT("TAX & STANDING THRESHOLDS"), 12, GoldCol, 4.f);
-		AddTxt(MainCol, TEXT("ThreshTxt"), ThresholdsStr, 11, BodyCol, 12.f);
-		AddTxt(MainCol, TEXT("RewardsHdr"), TEXT("GIFT SUPPLIES & PATRONAGE POOLS"), 12, GoldCol, 4.f);
-		AddTxt(MainCol, TEXT("RewardsTxt"), RewardsStr, 11, BodyCol, 12.f);
-		AddTxt(MainCol, TEXT("SpecialHdr"), TEXT("HOUSE DECREE & MODIFIERS"), 12, AccentColor, 4.f);
-		AddTxt(MainCol, TEXT("SpecialTxt"), SpecialStr, 11, BodyCol, 0.f);
+		AddTxt(MainCol, TEXT("ThreshHdr"), TEXT("rc.dossier.heading.thresholds"), 12, GoldCol, 4.f);
+		AddTxt(MainCol, TEXT("ThreshTxt"), HouseKey + TEXT("thresholds"), 11, BodyCol, 12.f);
+		AddTxt(MainCol, TEXT("RewardsHdr"), TEXT("rc.dossier.heading.rewards"), 12, GoldCol, 4.f);
+		AddTxt(MainCol, TEXT("RewardsTxt"), HouseKey + TEXT("rewards"), 11, BodyCol, 12.f);
+		AddTxt(MainCol, TEXT("SpecialHdr"), TEXT("rc.dossier.heading.special"), 12, AccentColor, 4.f);
+		AddTxt(MainCol, TEXT("SpecialTxt"), HouseKey + TEXT("special"), 11, BodyCol, 0.f);
+		if (bMissingKey) return nullptr;
 
 		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
 		FKismetEditorUtilities::CompileBlueprint(WBP, EBlueprintCompileOptions::SkipGarbageCollection);
+
+		// Construct: swap in the active language's text. The widget is created each time the Upcoming Taxes screen
+		// opens, so a language change shows on the next open. The factory may already have placed a disabled
+		// Construct node; reuse it rather than add a second one.
+		if (GLocApi.CanReadWords())
+		{
+			UEdGraph* EvGraph = FBlueprintEditorUtils::FindEventGraph(WBP);
+			const UEdGraphSchema_K2* K2 = GetDefault<UEdGraphSchema_K2>();
+			UK2Node_Event* ConstructEvt = FBlueprintEditorUtils::FindOverrideForFunction(WBP, UUserWidget::StaticClass(), FName(TEXT("Construct")));
+			if (!ConstructEvt && EvGraph)
+			{
+				ConstructEvt = NewObject<UK2Node_Event>(EvGraph);
+				ConstructEvt->EventReference.SetExternalMember(FName(TEXT("Construct")), UUserWidget::StaticClass());
+				ConstructEvt->bOverrideFunction = true;
+				EvGraph->AddNode(ConstructEvt, false, false);
+				ConstructEvt->CreateNewGuid();
+				ConstructEvt->PostPlacedNewNode();
+				ConstructEvt->AllocateDefaultPins();
+			}
+			if (ConstructEvt && EvGraph)
+			{
+				ConstructEvt->SetEnabledState(ENodeEnabledState::Enabled, false);
+				ConstructEvt->NodeComment.Empty();
+				ConstructEvt->bCommentBubbleVisible = false;
+				UEdGraphPin* CExec = FindPinCI(ConstructEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				EmitWidgetTextFromKeys(ConstructEvt->GetGraph(), K2, CExec, LocKeys);
+				FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
+				FKismetEditorUtilities::CompileBlueprint(WBP, EBlueprintCompileOptions::SkipGarbageCollection);
+			}
+			else
+			{
+				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("%s: no event graph for Construct; the dossier stays in English"), *AssetName);
+			}
+		}
+		else
+		{
+			UE_LOG(LogRoyalClawsBuild, Warning, TEXT("%s: built without the loc lookups; the dossier stays in English"), *AssetName);
+		}
 		if (WBP->Status == BS_Error)
 		{
 			UE_LOG(LogRoyalClawsBuild, Error, TEXT("WidgetBlueprint %s compiled with errors!"), *AssetName);
@@ -819,7 +958,8 @@ namespace
 		UScriptStruct* HudActionStruct,
 		UTexture2D* PortraitTex,
 		const FLinearColor& AccentColor,
-		const FString& ShortNameStr)
+		const FString& ShortNameStr,
+		const FString& ShortNameKey)
 	{
 		UPackage* Pkg = CreatePackage(*PkgPath);
 		UWidgetBlueprintFactory* Factory = NewObject<UWidgetBlueprintFactory>();
@@ -829,6 +969,9 @@ namespace
 
 		FEdGraphPinType ArcoWidgetObjType(UEdGraphSchema_K2::PC_Object, NAME_None, ArcoWidgetBaseClass, EPinContainerType::None, false, FEdGraphTerminalType());
 		FBlueprintEditorUtils::AddMemberVariable(WBP, TEXT("ForwardTargetWidget"), ArcoWidgetObjType);
+		// Set once the Claw name has been looked up in the active language (see UpdateShipInfo below).
+		FEdGraphPinType GateBoolType(UEdGraphSchema_K2::PC_Boolean, NAME_None, nullptr, EPinContainerType::None, false, FEdGraphTerminalType());
+		FBlueprintEditorUtils::AddMemberVariable(WBP, TEXT("bNameLocalised"), GateBoolType, TEXT("false"));
 
 		UWidgetTree* Tree = WBP->WidgetTree;
 		check(Tree);
@@ -896,6 +1039,7 @@ namespace
 		Pill->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 
 		UTextBlock* NameTxt = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ShortNameTxt"));
+		NameTxt->bIsVariable = true;
 		NameTxt->SetText(FText::FromString(ShortNameStr));
 		{
 			FSlateFontInfo F = NameTxt->GetFont();
@@ -960,6 +1104,25 @@ namespace
 			K2->TryCreateConnection(FindPinCI(GetBar, TEXT("DepartBar"), EGPD_Output), FindPinCI(SetPct, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
 			K2->TryCreateConnection(FindPinCI(UpdEvt, TEXT("percentTimeLeft"), EGPD_Output), FindPinCI(SetPct, TEXT("InPercent"), EGPD_Input));
 			K2->TryCreateConnection(FindPinCI(UpdEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output), FindPinCI(SetPct, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+
+			// 1b. Once per widget: the Claw name in the active language (English stays if the key is missing).
+			// UpdateShipInfo rather than Construct, so the parent class's own Construct is left alone.
+			if (GLocApi.CanReadWords())
+			{
+				UK2Node_VariableGet* GetGate = NewObject<UK2Node_VariableGet>(EvGraph);
+				GetGate->VariableReference.SetSelfMember(TEXT("bNameLocalised"));
+				EvGraph->AddNode(GetGate, false, false);
+				GetGate->CreateNewGuid();
+				GetGate->PostPlacedNewNode();
+				GetGate->AllocateDefaultPins();
+				UK2Node_CallFunction* NotDone = MakeCall(EvGraph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+				K2->TryCreateConnection(FindPinCI(GetGate, TEXT("bNameLocalised"), EGPD_Output), FindPinCI(NotDone, TEXT("A"), EGPD_Input));
+				UK2Node_IfThenElse* GateBr = MakeBranchNode(EvGraph, K2, FindPinCI(NotDone, TEXT("ReturnValue"), EGPD_Output));
+				FindPinCI(SetPct, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output)->MakeLinkTo(GateBr->GetExecPin());
+				TArray<TPair<FName, FString>> NameKey;
+				NameKey.Add(TPair<FName, FString>(FName(TEXT("ShortNameTxt")), ShortNameKey));
+				EmitWidgetTextFromKeys(EvGraph, K2, GateBr->GetThenPin(), NameKey, FName(TEXT("bNameLocalised")));
+			}
 
 			// 2. ClickBtn.OnClicked -> ForwardTargetWidget->HudAction(action="openFactionPort")
 			UK2Node_ComponentBoundEvent* ClickEvt = NewObject<UK2Node_ComponentBoundEvent>(EvGraph);
@@ -1455,38 +1618,34 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	// 3. The Royal Envoy notice uses the game's own notification modal (FMailStyleNotif on
 	//    AArcoSystems::m_pendingMailNotifs, see ShowEnvoyCard), so no envoy widget is built.
 
-	// 3a. Create the 3 Upcoming Taxes Dossier WidgetBlueprints (WBP_TaxDossier_Persiana / Birman / Tama)
+	// 3a. Create the 3 Upcoming Taxes Dossier WidgetBlueprints (WBP_TaxDossier_Persiana / Birman / Tama).
+	//     Their text comes from string keys in strings.txt (rc.claw.*, rc.dossier.*): English is baked in, other
+	//     languages are swapped in at Construct.
+	TMap<FString, FString> EnglishByKey;
+	{
+		TArray<FTsvCommand> EnCmds;
+		if (!ParseTsvFile(DistDir / TEXT("strings.txt"), EnCmds)) return 1;
+		for (const FTsvCommand& C : EnCmds)
+		{
+			if (C.Op == TEXT("STRING")) EnglishByKey.Add(C.Target, C.Value);
+		}
+	}
 	UWidgetBlueprint* TaxDossiers[3] = { nullptr, nullptr, nullptr };
 	TaxDossiers[0] = CreateTaxDossierWidget(
 		TEXT("/Game/Mods/RoyalClaws/WBP_TaxDossier_Persiana"), TEXT("WBP_TaxDossier_Persiana"),
 		CastChecked<UTexture2D>(ImportedTextures[0]),
 		FLinearColor(0.76f, 0.65f, 0.92f, 1.0f),
-		TEXT("ROYAL HOUSE OF THE CLAW • UPCOMING ENVOY"),
-		TEXT("Lady Persiana"),
-		TEXT("Benevolent Patroness of the Silk Fleet — rewards flourishing workshops and cultured colonies."),
-		TEXT("• 100% Full Payment: Basic Gift Pool + Standing Gain\n• 115%+ Bonus Payment: Medium Gift Pool (2 Choices!)\n• 150%+ Grand Surplus: Advanced Gift Pool\n• Forgiving on Shortfalls: Mild standing penalties"),
-		TEXT("• Fine Tea, Jam Pastries, Tailored Cloaks & Soap\n• Sponsored Master Craftsman (Educated Master Whisker)\n• Guild & Workshop Patronage + Good Weather Blessings"),
-		TEXT("• Champagne-Gold Silk Sails & Alabaster Hulls\n• Gentle tax inspections — ideal for expanding artisan districts."));
+		EnglishByKey, TEXT("rc.dossier.header.envoy"), TEXT("p"));
 	TaxDossiers[1] = CreateTaxDossierWidget(
 		TEXT("/Game/Mods/RoyalClaws/WBP_TaxDossier_Birman"), TEXT("WBP_TaxDossier_Birman"),
 		CastChecked<UTexture2D>(ImportedTextures[1]),
 		FLinearColor(0.35f, 0.72f, 0.88f, 1.0f),
-		TEXT("ROYAL HOUSE OF THE CLAW • UPCOMING ENVOY"),
-		TEXT("Admiral Birman"),
-		TEXT("Royal Navy Inspector — demands punctual quotas and rewards maritime industry."),
-		TEXT("• 100% Full Payment: Basic Naval Supply Pool\n• 125%+ Surplus: Medium Naval Pool (2 Choices!)\n• 165%+ Fleet Excess: Advanced Admiralty Pool\n• Strict Penalties on late or partial tax deliveries"),
-		TEXT("• Planks, Rope, Canned Food, Steel & Naval Ordnance\n• Trained Sailors & Shipwright Apprentices\n• Fair Winds & Admiralty Fleet Buffs"),
-		TEXT("• Royal Admiralty Sapphire Sails & Slate-Navy Hulls\n• Expects full exports — stock surplus bullion or ore before arrival."));
+		EnglishByKey, TEXT("rc.dossier.header.envoy"), TEXT("b"));
 	TaxDossiers[2] = CreateTaxDossierWidget(
 		TEXT("/Game/Mods/RoyalClaws/WBP_TaxDossier_Tama"), TEXT("WBP_TaxDossier_Tama"),
 		CastChecked<UTexture2D>(ImportedTextures[2]),
 		FLinearColor(0.92f, 0.22f, 0.18f, 1.0f),
-		TEXT("ROYAL HOUSE OF THE CLAW • BLOOD TITHE WARNING"),
-		TEXT("Baron Maine"),
-		TEXT("Cruel Industrial Tyrant — extracts heavy tribute from his iron foundries and demands flesh for shortfalls."),
-		TEXT("• 110% Standard Tribute: Required to avoid punishment!\n• 140%+ Foundry Bonus: Medium Pool (2 Choices!)\n• 185%+ Overdrive: Advanced Heavy Foundry Pool\n• <100% Shortfall / Late: TRIGGERS BLOOD TITHE!"),
-		TEXT("• Coal, Iron Ore, Steel Ingots, Steam Parts & Tools\n• Heavy Foundry Blueprints & Industrial Workforce\n• High-yield industrial shipments when quotas are exceeded"),
-		TEXT("• BLOOD TITHE: Paying <100% forces a Colony Whisker Sacrifice!\n• Soot-Black Obsidian Sails & Scorched Blood-Crimson Hulls."));
+		EnglishByKey, TEXT("rc.dossier.header.tithe"), TEXT("t"));
 	if (!TaxDossiers[0] || !TaxDossiers[1] || !TaxDossiers[2]) return 1;
 
 	// 3b. Create the 3 Spatial Dock Medallion WidgetBlueprints (WBP_DockMedallion_Persiana / Birman / Tama)
@@ -1496,19 +1655,19 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		SpatialDockNotifClass, ArcoWidgetBaseClass, HudActionStruct,
 		CastChecked<UTexture2D>(ImportedTextures[0]),
 		FLinearColor(0.95f, 0.80f, 0.42f, 1.0f),
-		TEXT("Lady Persiana"));
+		EnglishByKey.FindRef(TEXT("rc.claw.p.name")), TEXT("rc.claw.p.name"));
 	DockMedallions[1] = CreateDockMedallionWidget(
 		TEXT("/Game/Mods/RoyalClaws/WBP_DockMedallion_Birman"), TEXT("WBP_DockMedallion_Birman"),
 		SpatialDockNotifClass, ArcoWidgetBaseClass, HudActionStruct,
 		CastChecked<UTexture2D>(ImportedTextures[1]),
 		FLinearColor(0.28f, 0.68f, 0.95f, 1.0f),
-		TEXT("Admiral Birman"));
+		EnglishByKey.FindRef(TEXT("rc.claw.b.name")), TEXT("rc.claw.b.name"));
 	DockMedallions[2] = CreateDockMedallionWidget(
 		TEXT("/Game/Mods/RoyalClaws/WBP_DockMedallion_Tama"), TEXT("WBP_DockMedallion_Tama"),
 		SpatialDockNotifClass, ArcoWidgetBaseClass, HudActionStruct,
 		CastChecked<UTexture2D>(ImportedTextures[2]),
 		FLinearColor(0.92f, 0.24f, 0.16f, 1.0f),
-		TEXT("Baron Maine"));
+		EnglishByKey.FindRef(TEXT("rc.claw.t.name")), TEXT("rc.claw.t.name"));
 	if (!DockMedallions[0] || !DockMedallions[1] || !DockMedallions[2]) return 1;
 
 	TArray<FTsvCommand> StartupCmds, StringCmds, HouseCmds[3], QuestSlotCmds;
