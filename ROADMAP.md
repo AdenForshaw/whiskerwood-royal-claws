@@ -46,8 +46,7 @@ See `CHANGELOG.md` for the full list.
   - [x] Plumbing, cooked and tested in German with stand-ins.
   - [x] Draft translations for all four languages in `loc/<code>.tsv`, aligned with the game's own words (extracted from its `Loc_*` tables), with a side-by-side review sheet in `loc/REVIEW.tsv`.
   - [x] Quest-card portraits match the translated Claw names. House overrides written in English for the game's 12 untranslated languages.
-  - [x] Translated build cooked (2026-12-07), in testing.
-  - [ ] Fixes from the in-game read-through (text fit, CJK glyphs in the dossier and medallion, quest-card portraits in each language).
+  - [x] Translated build cooked and tested in all four languages (2026-12-07): text renders and fits, quest cards show the Claw portraits, letters play the English recordings as expected.
   - [ ] Messages portraits outside English: match the translated `Quest Complete` text (see `MODDING_LEARNINGS.md` section 6).
   - [ ] Native-speaker review of each language (`loc/REVIEW.md`).
   - [ ] Voice: 13 recordings per language with the Gemini voices in `VOICE_IDS.md` (key in `~/.config/royalclaws/gemini_key`), read from the reviewed text. Then add each language to `VO_LANGS`.
