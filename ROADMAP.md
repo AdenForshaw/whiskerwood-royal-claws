@@ -31,8 +31,8 @@ See `CHANGELOG.md` for the full list.
 
 ## Planned (Diplomacy, Letters and Blood Tithe Roster)
 
-- [ ] **Pre-Arrival Royal Letters (`MailManLetters`)**
-  - Blocked: `ADD_ROW` on `MailManLetters` creates no row at runtime, so a mod-added letter never opens (see `MODDING_LEARNINGS.md`). Needs another route, such as reusing a spare vanilla letter row.
+- [ ] **Pre-Arrival Royal Letters**
+  - Now built as a native notification (`FMailStyleNotif` on `AArcoSystems::m_pendingMailNotifs`), not a `MailManLetters` row. Needs an in-game test.
 
 - [ ] **Late-Game Diplomacy Path (`DiplomacyUpgrades` / `TechUnlocksV2` / `SystemTunes`)**
   - House-aligned charters and late-game diplomatic perks unlocked at high Claw Standing / Trust.

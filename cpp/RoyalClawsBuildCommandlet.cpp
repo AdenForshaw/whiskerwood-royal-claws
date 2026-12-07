@@ -434,167 +434,6 @@ namespace
 		return bOk;
 	}
 
-	UWidgetBlueprint* CreateEnvoyCardWidget(
-		const FString& PkgPath,
-		const FString& AssetName,
-		UTexture2D* PortraitTex,
-		const FLinearColor& AccentColor,
-		const FString& HeaderStr,
-		const FString& NameStr,
-		const FString& DescStr)
-	{
-		UPackage* Pkg = CreatePackage(*PkgPath);
-		UWidgetBlueprintFactory* Factory = NewObject<UWidgetBlueprintFactory>();
-		Factory->ParentClass = UUserWidget::StaticClass();
-		UWidgetBlueprint* WBP = CastChecked<UWidgetBlueprint>(
-			Factory->FactoryCreateNew(UWidgetBlueprint::StaticClass(), Pkg, FName(*AssetName), RF_Public | RF_Standalone, nullptr, GWarn));
-
-		UWidgetTree* Tree = WBP->WidgetTree;
-		check(Tree);
-
-		UCanvasPanel* Root = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("RootCanvas"));
-		Root->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		Tree->RootWidget = Root;
-
-		UBorder* OuterFrame = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("OuterFrame"));
-		OuterFrame->SetBrushColor(AccentColor);
-		OuterFrame->SetPadding(FMargin(3.f));
-		OuterFrame->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-
-		UCanvasPanelSlot* CSlot = Root->AddChildToCanvas(OuterFrame);
-		CSlot->SetAnchors(FAnchors(1.0f, 0.0f, 1.0f, 0.0f));
-		CSlot->SetAlignment(FVector2D(1.0f, 0.0f));
-		CSlot->SetPosition(FVector2D(-24.f, 88.f));
-		CSlot->SetAutoSize(true);
-
-		UBorder* InnerBg = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("InnerBg"));
-		InnerBg->SetBrushColor(FLinearColor(0.035f, 0.035f, 0.045f, 0.94f));
-		InnerBg->SetPadding(FMargin(12.f));
-		InnerBg->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		OuterFrame->SetContent(InnerBg);
-
-		UHorizontalBox* Row = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("MainRow"));
-		Row->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		InnerBg->SetContent(Row);
-
-		USizeBox* PBox = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PortraitBox"));
-		PBox->SetWidthOverride(112.f);
-		PBox->SetHeightOverride(112.f);
-		PBox->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-
-		UImage* PImg = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("PortraitImg"));
-		FSlateBrush Brush;
-		Brush.SetResourceObject(PortraitTex);
-		Brush.ImageSize = FVector2D(112.f, 112.f);
-		Brush.DrawAs = ESlateBrushDrawType::Image;
-		PImg->SetBrush(Brush);
-		PImg->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		PBox->SetContent(PImg);
-
-		UHorizontalBoxSlot* ImgSlot = Row->AddChildToHorizontalBox(PBox);
-		ImgSlot->SetPadding(FMargin(0.f, 0.f, 14.f, 0.f));
-		ImgSlot->SetVerticalAlignment(VAlign_Center);
-
-		UVerticalBox* Col = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("TextCol"));
-		Col->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		UHorizontalBoxSlot* ColSlot = Row->AddChildToHorizontalBox(Col);
-		ColSlot->SetVerticalAlignment(VAlign_Center);
-
-		auto AddTxt = [&](const FName& WName, const FString& Str, int32 FontSize, const FLinearColor& ColTint, float BottomPad) {
-			UTextBlock* T = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), WName);
-			T->SetText(FText::FromString(Str));
-			FSlateFontInfo F = T->GetFont();
-			F.Size = FontSize;
-			T->SetFont(F);
-			T->SetColorAndOpacity(FSlateColor(ColTint));
-			T->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-			UVerticalBoxSlot* VSlot = Col->AddChildToVerticalBox(T);
-			VSlot->SetPadding(FMargin(0.f, 0.f, 0.f, BottomPad));
-			return T;
-		};
-
-		AddTxt(TEXT("HeaderTxt"), HeaderStr, 9, AccentColor, 3.f);
-		AddTxt(TEXT("NameTxt"), NameStr, 14, FLinearColor(0.98f, 0.96f, 0.90f, 1.0f), 5.f);
-		AddTxt(TEXT("DescTxt"), DescStr, 10, FLinearColor(0.85f, 0.83f, 0.78f, 1.0f), 0.f);
-
-		// --- Close (X) button, top-right of the card ---
-		USizeBox* CloseBox = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("CloseBox"));
-		CloseBox->SetWidthOverride(22.f);
-		CloseBox->SetHeightOverride(22.f);
-		UButton* CloseBtn = Tree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("CloseBtn"));
-		CloseBtn->bIsVariable = true;
-		CloseBtn->SetBackgroundColor(FLinearColor(AccentColor.R * 0.5f, AccentColor.G * 0.5f, AccentColor.B * 0.5f, 0.9f));
-		CloseBtn->SetToolTipText(FText::FromString(TEXT("Dismiss")));
-		CloseBtn->SetVisibility(ESlateVisibility::Visible);
-		UTextBlock* CloseTxt = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("CloseTxt"));
-		CloseTxt->SetText(FText::FromString(TEXT("X")));
-		{
-			FSlateFontInfo F = CloseTxt->GetFont();
-			F.Size = 10;
-			CloseTxt->SetFont(F);
-		}
-		CloseTxt->SetColorAndOpacity(FSlateColor(FLinearColor(0.98f, 0.96f, 0.90f, 1.0f)));
-		CloseTxt->SetVisibility(ESlateVisibility::HitTestInvisible);
-		if (UButtonSlot* BSlot = Cast<UButtonSlot>(CloseBtn->AddChild(CloseTxt)))
-		{
-			BSlot->SetPadding(FMargin(0.f));
-			BSlot->SetHorizontalAlignment(HAlign_Center);
-			BSlot->SetVerticalAlignment(VAlign_Center);
-		}
-		CloseBox->SetContent(CloseBtn);
-		UHorizontalBoxSlot* CloseSlot = Row->AddChildToHorizontalBox(CloseBox);
-		CloseSlot->SetPadding(FMargin(10.f, 0.f, 0.f, 0.f));
-		CloseSlot->SetVerticalAlignment(VAlign_Top);
-
-		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
-		FKismetEditorUtilities::CompileBlueprint(WBP, EBlueprintCompileOptions::SkipGarbageCollection);
-
-		// --- Wire CloseBtn.OnClicked -> RemoveFromParent (self) ---
-		{
-			UEdGraph* EvGraph = FBlueprintEditorUtils::FindEventGraph(WBP);
-			UClass* Skel = WBP->SkeletonGeneratedClass ? WBP->SkeletonGeneratedClass.Get() : WBP->GeneratedClass.Get();
-			FObjectProperty* BtnProp = Skel ? FindFProperty<FObjectProperty>(Skel, TEXT("CloseBtn")) : nullptr;
-			FMulticastDelegateProperty* ClickProp = FindFProperty<FMulticastDelegateProperty>(UButton::StaticClass(), TEXT("OnClicked"));
-			if (EvGraph && BtnProp && ClickProp)
-			{
-				UK2Node_ComponentBoundEvent* ClickEvt = NewObject<UK2Node_ComponentBoundEvent>(EvGraph);
-				ClickEvt->InitializeComponentBoundEventParams(BtnProp, ClickProp);
-				EvGraph->AddNode(ClickEvt, false, false);
-				ClickEvt->CreateNewGuid();
-				ClickEvt->PostPlacedNewNode();
-				ClickEvt->AllocateDefaultPins();
-
-				UK2Node_CallFunction* RemoveNode = NewObject<UK2Node_CallFunction>(EvGraph);
-				RemoveNode->SetFromFunction(UWidget::StaticClass()->FindFunctionByName(TEXT("RemoveFromParent")));
-				EvGraph->AddNode(RemoveNode, false, false);
-				RemoveNode->CreateNewGuid();
-				RemoveNode->PostPlacedNewNode();
-				RemoveNode->AllocateDefaultPins();
-
-				const UEdGraphSchema_K2* K2 = GetDefault<UEdGraphSchema_K2>();
-				K2->TryCreateConnection(
-					FindPinCI(ClickEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output),
-					FindPinCI(RemoveNode, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
-				UE_LOG(LogRoyalClawsBuild, Display, TEXT("%s: wired CloseBtn.OnClicked -> RemoveFromParent"), *AssetName);
-
-				FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
-				FKismetEditorUtilities::CompileBlueprint(WBP, EBlueprintCompileOptions::SkipGarbageCollection);
-			}
-			else
-			{
-				UE_LOG(LogRoyalClawsBuild, Error, TEXT("%s: could not wire close button (graph=%d prop=%d delegate=%d)"), *AssetName, EvGraph != nullptr, BtnProp != nullptr, ClickProp != nullptr);
-				return nullptr;
-			}
-		}
-		if (WBP->Status == BS_Error)
-		{
-			UE_LOG(LogRoyalClawsBuild, Error, TEXT("WidgetBlueprint %s compiled with errors!"), *AssetName);
-			return nullptr;
-		}
-		if (!SaveAssetPackage(Pkg, WBP)) return nullptr;
-		return WBP;
-	}
-
 	UWidgetBlueprint* CreateTaxDossierWidget(
 		const FString& PkgPath,
 		const FString& AssetName,
@@ -989,24 +828,20 @@ namespace
 						Prop->SetObjectPropertyValue_InContainer(CDO, (*OptionalPinnedTextures)[i]);
 					}
 				}
-				const TCHAR* LetterKeys[3] = {
-					TEXT("letter.royalclaws.arrive.persiana"),
-					TEXT("letter.royalclaws.arrive.birman"),
-					TEXT("letter.royalclaws.arrive.tama"),
+				// Notices shown in the game's own modal (title, Claw icon, body, Close). customTitle and customText are
+				// string keys from strings.txt; Key only has to be unique, it is not a MailManLetters row.
+				struct FNoticeDef { const TCHAR* Var; const TCHAR* Key; const TCHAR* Title; const TCHAR* Body; };
+				const FNoticeDef Notices[] = {
+					{ TEXT("PreArrivalNotif_0"), TEXT("letter.royalclaws.arrive.persiana"), TEXT("rc.letter.arrive.persiana.title"), TEXT("rc.letter.arrive.persiana.p2") },
+					{ TEXT("PreArrivalNotif_1"), TEXT("letter.royalclaws.arrive.birman"), TEXT("rc.letter.arrive.birman.title"), TEXT("rc.letter.arrive.birman.p2") },
+					{ TEXT("PreArrivalNotif_2"), TEXT("letter.royalclaws.arrive.tama"), TEXT("rc.letter.arrive.tama.title"), TEXT("rc.letter.arrive.tama.p2") },
+					{ TEXT("EnvoyNotif_0"), TEXT("letter.royalclaws.envoy.persiana"), TEXT("rc.envoy.persiana.title"), TEXT("rc.envoy.persiana.body") },
+					{ TEXT("EnvoyNotif_1"), TEXT("letter.royalclaws.envoy.birman"), TEXT("rc.envoy.birman.title"), TEXT("rc.envoy.birman.body") },
+					{ TEXT("EnvoyNotif_2"), TEXT("letter.royalclaws.envoy.tama"), TEXT("rc.envoy.tama.title"), TEXT("rc.envoy.tama.body") },
 				};
-				const TCHAR* LetterTitles[3] = {
-					TEXT("rc.letter.arrive.persiana.title"),
-					TEXT("rc.letter.arrive.birman.title"),
-					TEXT("rc.letter.arrive.tama.title"),
-				};
-				const TCHAR* LetterBodies[3] = {
-					TEXT("rc.letter.arrive.persiana.p2"),
-					TEXT("rc.letter.arrive.birman.p2"),
-					TEXT("rc.letter.arrive.tama.p2"),
-				};
-				for (int32 i = 0; i < 3; ++i)
+				for (const FNoticeDef& N : Notices)
 				{
-					const FName NotifVar(*FString::Printf(TEXT("PreArrivalNotif_%d"), i));
+					const FName NotifVar(N.Var);
 					if (FStructProperty* SP = FindFProperty<FStructProperty>(BP->GeneratedClass, NotifVar))
 					{
 						void* StructPtr = SP->ContainerPtrToValuePtr<void>(CDO);
@@ -1022,11 +857,11 @@ namespace
 							}
 						}
 						if (FProperty* PKey = SP->Struct->FindPropertyByName(TEXT("Key")))
-							PKey->ImportText_Direct(LetterKeys[i], PKey->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
+							PKey->ImportText_Direct(N.Key, PKey->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
 						if (FProperty* PTitle = SP->Struct->FindPropertyByName(TEXT("customTitle")))
-							PTitle->ImportText_Direct(LetterTitles[i], PTitle->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
+							PTitle->ImportText_Direct(N.Title, PTitle->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
 						if (FProperty* PText = SP->Struct->FindPropertyByName(TEXT("customText")))
-							PText->ImportText_Direct(LetterBodies[i], PText->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
+							PText->ImportText_Direct(N.Body, PText->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
 						if (FProperty* PIcon = SP->Struct->FindPropertyByName(TEXT("customIconKey")))
 							PIcon->ImportText_Direct(TEXT("portrait_claws"), PIcon->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
 					}
@@ -1100,6 +935,19 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	UE_LOG(LogRoyalClawsBuild, Display, TEXT("Found ModAPI=%s, Boat=%s, NauticalShip=%s, FactionDock=%s, SpatialNotif=%s"),
 		*ModApiClass->GetPathName(), *BoatClass->GetPathName(), *NauticalShipClass->GetPathName(),
 		*FactionDockClass->GetPathName(), *SpatialDockNotifClass->GetPathName());
+
+	// AArcoSystems::m_pendingMailNotifs is BlueprintReadOnly on the builder's Suzie stand-in, which makes the
+	// Blueprint compiler refuse Array_Add on it. The flag is an editor-time rule only: the cooked graph adds to
+	// the array through a plain property reference, which the game runs fine (Gemini's 4 Dec build, which had no
+	// read-only check, showed the pre-arrival modal in game). Clear it on the stand-in so the notices compile.
+	if (FProperty* MailQueueProp = ArcoSystemsClass->FindPropertyByName(TEXT("m_pendingMailNotifs")))
+	{
+		if (MailQueueProp->HasAnyPropertyFlags(CPF_BlueprintReadOnly))
+		{
+			MailQueueProp->ClearPropertyFlags(CPF_BlueprintReadOnly);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("Cleared BlueprintReadOnly on the AArcoSystems::m_pendingMailNotifs stand-in so the mod can queue notices"));
+		}
+	}
 
 	// Diagnostic only: the tribute screen lists the goods in the native
 	// FTaxTradeInformation::supportedResources. Dump how that struct and any class
@@ -1315,30 +1163,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		ImportedAudio.Add(FoundWave);
 	}
 
-	// 3. Create the 3 Royal Envoy HUD Portrait Card WidgetBlueprints (WBP_Envoy_0, WBP_Envoy_1, WBP_Envoy_2)
-	UWidgetBlueprint* EnvoyCards[3] = { nullptr, nullptr, nullptr };
-	EnvoyCards[0] = CreateEnvoyCardWidget(
-		TEXT("/Game/Mods/RoyalClaws/WBP_Envoy_Persiana"), TEXT("WBP_Envoy_Persiana"),
-		CastChecked<UTexture2D>(ImportedTextures[0]),
-		FLinearColor(0.76f, 0.65f, 0.92f, 1.0f),
-		TEXT("ROYAL HOUSE OF THE CLAW • ACTIVE ENVOY"),
-		TEXT("Lady Persiana (Benevolent Patroness)"),
-		TEXT("100% Full • 115%+ Bonus (2 Gifts) • Forgiving on Shortfalls\nRewards: Master Craftsman, Fine Tea, Pastries & Good Weather"));
-	EnvoyCards[1] = CreateEnvoyCardWidget(
-		TEXT("/Game/Mods/RoyalClaws/WBP_Envoy_Birman"), TEXT("WBP_Envoy_Birman"),
-		CastChecked<UTexture2D>(ImportedTextures[1]),
-		FLinearColor(0.35f, 0.72f, 0.88f, 1.0f),
-		TEXT("ROYAL HOUSE OF THE CLAW • ACTIVE ENVOY"),
-		TEXT("Admiral Birman (Royal Navy Inspector)"),
-		TEXT("100% Quota • 125%+ Surplus (2 Gifts) • Strict Penalties\nRewards: Trained Sailors, Steel, Ordnance & Fair Winds"));
-	EnvoyCards[2] = CreateEnvoyCardWidget(
-		TEXT("/Game/Mods/RoyalClaws/WBP_Envoy_Tama"), TEXT("WBP_Envoy_Tama"),
-		CastChecked<UTexture2D>(ImportedTextures[2]),
-		FLinearColor(0.92f, 0.22f, 0.18f, 1.0f),
-		TEXT("ROYAL HOUSE OF THE CLAW • BLOOD TITHE WARNING"),
-		TEXT("Baron Maine (Cruel Industrial Tyrant)"),
-		TEXT("DEMANDS 110% TRIBUTE! Paying <100% triggers BLOOD TITHE\n(Forces Colony Whisker Sacrifice!) • 140%+ Bonus: Heavy Foundry"));
-	if (!EnvoyCards[0] || !EnvoyCards[1] || !EnvoyCards[2]) return 1;
+	// 3. The Royal Envoy notice uses the game's own notification modal (FMailStyleNotif on
+	//    AArcoSystems::m_pendingMailNotifs, see ShowEnvoyCard), so no envoy widget is built.
 
 	// 3a. Create the 3 Upcoming Taxes Dossier WidgetBlueprints (WBP_TaxDossier_Persiana / Birman / Tama)
 	UWidgetBlueprint* TaxDossiers[3] = { nullptr, nullptr, nullptr };
@@ -1589,7 +1415,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	//    - Immediate BeginPlay setup (0s delay!) + 10s preview of active Envoy HUD Card on load
 	//    - Instant live response when changing RoyalClaws-Mode in Settings (LastModeOption check every 1.0s)
 	//    - Exact harbor Tax Ship detection via AArcoSystems::GetCurrentlyDockedShipInfo() (shipType == TAX_SHIP && shipState == AT_DOCK)
-	//    - Keeps WBP_Envoy_X HUD Portrait Card visible whenever Tax Ship is AT_DOCK or PreviewTicks > 0!
+	//    - Queues the Claw envoy notice in the native modal when a Claw is announced, docks, or the mode option changes
 	{
 		UEdGraph* Graph = nullptr;
 		UEdGraphPin* BeginThen = nullptr;
@@ -1643,6 +1469,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PreArrivalNotif_0"), MailNotifType);
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PreArrivalNotif_1"), MailNotifType);
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PreArrivalNotif_2"), MailNotifType);
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EnvoyNotif_0"), MailNotifType);
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EnvoyNotif_1"), MailNotifType);
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EnvoyNotif_2"), MailNotifType);
 		}
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LastModeOption"), StrType, TEXT(""));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("ActiveCardWidget"), WidgetObjType);
@@ -1987,53 +1816,91 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			EmitSpawnDossier(T2, TaxDossiers[2]);
 		}
 
-		// --- Wire ShowEnvoyCard: HideEnvoyCard -> spawn WBP_Envoy_[DisplayedHouse] -> AddToViewport(50) ---
+		// --- Wire ShowEnvoyCard: queue EnvoyNotif_[DisplayedHouse] on AArcoSystems::m_pendingMailNotifs, so the game
+		//     shows the envoy in its own notification modal (title, Claw icon, body, Close) instead of a custom card ---
 		{
 			UEdGraphPin* SExec = FindPinCI(ShowCardEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
-			EmitCallSelfEvt(SExec, TEXT("HideEnvoyCard"));
 			UEdGraphPin* SelfPin = FindPinCI(MakeSelf(Graph), UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Output);
+			FProperty* EnvMailProp = ArcoSystemsClass->FindPropertyByName(TEXT("m_pendingMailNotifs"));
+			const bool bEnvMailWritable = EnvMailProp && EnvMailProp->HasAnyPropertyFlags(CPF_BlueprintVisible) && !EnvMailProp->HasAnyPropertyFlags(CPF_BlueprintReadOnly);
+			if (MailStyleNotifStruct && bEnvMailWritable)
+			{
+				UK2Node_CallFunction* GetSys = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetActorOfClass")));
+				Schema->TryCreateConnection(SelfPin, FindPinCI(GetSys, TEXT("WorldContextObject"), EGPD_Input));
+				FindPinCI(GetSys, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
+				if (GetSys->FindPin(UEdGraphSchema_K2::PN_Execute))
+				{
+					LinkExec(SExec, GetSys);
+				}
 
-			UK2Node_CallFunction* GetPC = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetPlayerController")));
-			Schema->TryCreateConnection(SelfPin, FindPinCI(GetPC, TEXT("WorldContextObject"), EGPD_Input));
-			Schema->TrySetDefaultValue(*FindPinCI(GetPC, TEXT("PlayerIndex"), EGPD_Input), TEXT("0"));
+				UK2Node_DynamicCast* CastSys = NewObject<UK2Node_DynamicCast>(Graph);
+				CastSys->TargetType = ArcoSystemsClass;
+				Graph->AddNode(CastSys, false, false);
+				CastSys->CreateNewGuid();
+				CastSys->PostPlacedNewNode();
+				CastSys->SetPurity(false);
+				CastSys->AllocateDefaultPins();
+				check(Schema->TryCreateConnection(FindPinCI(GetSys, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CastSys, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input)));
+				SExec->MakeLinkTo(FindPinCI(CastSys, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+				SExec = FindPinCI(CastSys, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
 
-			auto EmitSpawnCard = [&](UEdGraphPin*& BranchExec, UWidgetBlueprint* CardWbp) {
-				UK2Node_CallFunction* CreateW = MakeCall(Graph, UWidgetBlueprintLibrary::StaticClass()->FindFunctionByName(TEXT("Create")));
-				Schema->TryCreateConnection(SelfPin, FindPinCI(CreateW, TEXT("WorldContextObject"), EGPD_Input));
-				Schema->TryCreateConnection(FindPinCI(GetPC, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CreateW, TEXT("OwningPlayer"), EGPD_Input));
-				UEdGraphPin* ClassPin = FindPinCI(CreateW, TEXT("WidgetType"), EGPD_Input);
-				ClassPin->DefaultObject = CardWbp->GeneratedClass;
-				LinkExec(BranchExec, CreateW);
+				UEdGraphPin* EnvSysPin = nullptr;
+				for (UEdGraphPin* P : CastSys->Pins)
+				{
+					if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object)
+					{
+						EnvSysPin = P;
+						break;
+					}
+				}
+				check(EnvSysPin);
 
-				UK2Node_VariableSet* SetW = MakeVarSet(TEXT("ActiveCardWidget"));
-				Schema->TryCreateConnection(FindPinCI(CreateW, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetW, TEXT("ActiveCardWidget"), EGPD_Input));
-				LinkExec(BranchExec, SetW);
+				UK2Node_VariableGet* GetEnvMailArr = NewObject<UK2Node_VariableGet>(Graph);
+				GetEnvMailArr->VariableReference.SetFromField<FProperty>(EnvMailProp, false);
+				Graph->AddNode(GetEnvMailArr, false, false);
+				GetEnvMailArr->CreateNewGuid();
+				GetEnvMailArr->PostPlacedNewNode();
+				GetEnvMailArr->AllocateDefaultPins();
+				Schema->TryCreateConnection(EnvSysPin, FindPinCI(GetEnvMailArr, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				UEdGraphPin* EnvMailArrOut = FindPinCI(GetEnvMailArr, TEXT("m_pendingMailNotifs"), EGPD_Output);
 
-				UK2Node_CallFunction* AddVP = MakeCall(Graph, UUserWidget::StaticClass()->FindFunctionByName(TEXT("AddToViewport")));
-				Schema->TryCreateConnection(MakeVarGet(TEXT("ActiveCardWidget")), FindPinCI(AddVP, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
-				Schema->TrySetDefaultValue(*FindPinCI(AddVP, TEXT("ZOrder"), EGPD_Input), TEXT("50"));
-				LinkExec(BranchExec, AddVP);
-			};
+				auto EmitAddEnvoy = [&](UEdGraphPin*& BranchExec, const FName& NotifVarName) {
+					UK2Node_CallArrayFunction* AddMail = NewObject<UK2Node_CallArrayFunction>(Graph);
+					AddMail->SetFromFunction(UKismetArrayLibrary::StaticClass()->FindFunctionByName(TEXT("Array_Add")));
+					Graph->AddNode(AddMail, false, false);
+					AddMail->CreateNewGuid();
+					AddMail->PostPlacedNewNode();
+					AddMail->AllocateDefaultPins();
+					check(Schema->TryCreateConnection(EnvMailArrOut, FindPinCI(AddMail, TEXT("TargetArray"), EGPD_Input)));
+					check(Schema->TryCreateConnection(MakeVarGet(NotifVarName), FindPinCI(AddMail, TEXT("NewItem"), EGPD_Input)));
+					LinkExec(BranchExec, AddMail);
+				};
 
-			UK2Node_CallFunction* Eq0 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
-			Schema->TryCreateConnection(MakeVarGet(TEXT("DisplayedHouse")), FindPinCI(Eq0, TEXT("A"), EGPD_Input));
-			Schema->TrySetDefaultValue(*FindPinCI(Eq0, TEXT("B"), EGPD_Input), TEXT("0"));
-			UK2Node_IfThenElse* Br0 = MakeBranch();
-			Schema->TryCreateConnection(FindPinCI(Eq0, TEXT("ReturnValue"), EGPD_Output), Br0->GetConditionPin());
-			SExec->MakeLinkTo(Br0->GetExecPin());
-			UEdGraphPin* T0 = Br0->GetThenPin();
-			EmitSpawnCard(T0, EnvoyCards[0]);
+				UK2Node_CallFunction* Eq0 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("DisplayedHouse")), FindPinCI(Eq0, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(Eq0, TEXT("B"), EGPD_Input), TEXT("0"));
+				UK2Node_IfThenElse* Br0 = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(Eq0, TEXT("ReturnValue"), EGPD_Output), Br0->GetConditionPin());
+				SExec->MakeLinkTo(Br0->GetExecPin());
+				UEdGraphPin* T0 = Br0->GetThenPin();
+				EmitAddEnvoy(T0, TEXT("EnvoyNotif_0"));
 
-			UK2Node_CallFunction* Eq1 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
-			Schema->TryCreateConnection(MakeVarGet(TEXT("DisplayedHouse")), FindPinCI(Eq1, TEXT("A"), EGPD_Input));
-			Schema->TrySetDefaultValue(*FindPinCI(Eq1, TEXT("B"), EGPD_Input), TEXT("1"));
-			UK2Node_IfThenElse* Br1 = MakeBranch();
-			Schema->TryCreateConnection(FindPinCI(Eq1, TEXT("ReturnValue"), EGPD_Output), Br1->GetConditionPin());
-			Br0->GetElsePin()->MakeLinkTo(Br1->GetExecPin());
-			UEdGraphPin* T1 = Br1->GetThenPin();
-			EmitSpawnCard(T1, EnvoyCards[1]);
-			UEdGraphPin* T2 = Br1->GetElsePin();
-			EmitSpawnCard(T2, EnvoyCards[2]);
+				UK2Node_CallFunction* Eq1 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("DisplayedHouse")), FindPinCI(Eq1, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(Eq1, TEXT("B"), EGPD_Input), TEXT("1"));
+				UK2Node_IfThenElse* Br1 = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(Eq1, TEXT("ReturnValue"), EGPD_Output), Br1->GetConditionPin());
+				Br0->GetElsePin()->MakeLinkTo(Br1->GetExecPin());
+				UEdGraphPin* T1 = Br1->GetThenPin();
+				EmitAddEnvoy(T1, TEXT("EnvoyNotif_1"));
+				UEdGraphPin* T2 = Br1->GetElsePin();
+				EmitAddEnvoy(T2, TEXT("EnvoyNotif_2"));
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("Wired ShowEnvoyCard onto the native notification modal (m_pendingMailNotifs)"));
+			}
+			else
+			{
+				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("ShowEnvoyCard has no native modal (MailStruct=%p Prop=%p): the envoy notice is skipped"), MailStyleNotifStruct, EnvMailProp);
+			}
 		}
 
 		// --- Wire UpdateShipLivery: paints both Harbor BP_TaxBarge (Sails + Hull) and Ocean BP_Ship_TaxCollector + Claw escorts ---
@@ -3989,11 +3856,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 			EmitCallSelfEvt(LExec, TEXT("DispatchActiveHouse"));
 
-			UK2Node_VariableSet* SetPrev = MakeVarSet(TEXT("PreviewTicks"));
-			Schema->TrySetDefaultValue(*FindPinCI(SetPrev, TEXT("PreviewTicks"), EGPD_Input), TEXT("10"));
-			LinkExec(LExec, SetPrev);
-
-			EmitCallSelfEvt(LExec, TEXT("ShowEnvoyCard"));
+			// No envoy notice on save load: the native modal pauses the game, and a pop-up on every load would nag.
+			// It still appears when a new Claw is announced, when the Claw docks and when the mode option changes.
 
 			UK2Node_CallFunction* SetTimer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
 			Schema->TryCreateConnection(SelfPin, FindPinCI(SetTimer, TEXT("Object"), EGPD_Input));
@@ -4223,8 +4087,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			// Phase 2: Pre-arrival royal letter 1 day before Tax Day (AArcoSystems::GetDaysUntilTaxDay() == 1)
 			FProperty* MailArrProp = ArcoSystemsClass->FindPropertyByName(TEXT("m_pendingMailNotifs"));
 			UFunction* GetDaysFn = ArcoSystemsClass->FindFunctionByName(TEXT("GetDaysUntilTaxDay"));
-			// Array_Add needs a writable reference: a BlueprintReadOnly array would fail the Blueprint compile on the builder,
-			// so skip the feature (with a warning) rather than lose the whole cook.
+			// Array_Add needs a writable reference. Main() clears BlueprintReadOnly on the stand-in property first; if that
+			// ever stops working the guard skips the letter (with a warning) rather than lose the whole cook.
 			const bool bMailArrWritable = MailArrProp && MailArrProp->HasAnyPropertyFlags(CPF_BlueprintVisible) && !MailArrProp->HasAnyPropertyFlags(CPF_BlueprintReadOnly);
 			if (MailStyleNotifStruct && bMailArrWritable && GetDaysFn)
 			{
@@ -4493,7 +4357,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		Pal->bIsRuntimeLabel = false;
 		for (UObject* Obj : ImportedTextures) Pal->ExplicitAssets.Add(Obj);
 		for (UObject* Obj : ImportedAudio) Pal->ExplicitAssets.Add(Obj);
-		for (int32 i = 0; i < 3; ++i) Pal->ExplicitAssets.Add(EnvoyCards[i]);
 		for (int32 i = 0; i < 3; ++i) Pal->ExplicitAssets.Add(TaxDossiers[i]);
 		for (int32 i = 0; i < 3; ++i) Pal->ExplicitAssets.Add(DockMedallions[i]);
 		Pal->PostEditChange();
