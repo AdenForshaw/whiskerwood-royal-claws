@@ -9,6 +9,7 @@
 0	2	goal1_key	None
 0	2	goal1_count	12
 0	2	successAction1	reward_influence_small
+0	2	useLocalTracking	true
 1	3	questTitle	rc.quest.b.title
 1	3	goal1_type	SinkShip
 1	3	goal1_key	pirate

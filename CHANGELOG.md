@@ -8,6 +8,9 @@
 ### Added
 - Mod Option "Royal Claws: Next Claw Notice" (On by default) to turn the notice off.
 
+### Fixed
+- Lady Persiana's decorations mission counted every decoration already built, so a mid-game colony finished it at once. It now counts decorations raised after the mission starts.
+
 ## 1.2.0 (unreleased)
 
 ### Added

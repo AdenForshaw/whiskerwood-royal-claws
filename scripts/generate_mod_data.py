@@ -440,6 +440,8 @@ def write_house_file(
     (DIST_DIR / filename).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+LOCAL_TRACKING_GOALS = {"decorCount", "pathDecorCount"}
+
 # Generate quests_manifest.tsv (consumed by RoyalClawsBuildCommandlet: written once into Quests_Lookup at startup)
 quest_manifest_lines = ["# OWNER_HOUSE\tSLOT\tCOL\tVALUE"]
 for slot, h_idx, q_idx in FIXED_QUEST_SLOTS:
@@ -454,6 +456,10 @@ for slot, h_idx, q_idx in FIXED_QUEST_SLOTS:
         f"{h_idx}\t{slot}\tgoal1_count\t{g_cnt}",
         f"{h_idx}\t{slot}\tsuccessAction1\t{succ_act}",
     ])
+    # Count goals that measure the colony's running total (decorations) from when the quest starts, as the vanilla
+    # quest.decorations row does, so a mid-game colony that already has 40 decorations still has to raise 12 more.
+    if g_type in LOCAL_TRACKING_GOALS:
+        quest_manifest_lines.append(f"{h_idx}\t{slot}\tuseLocalTracking\ttrue")
 (DIST_DIR / "quests_manifest.tsv").write_text("\n".join(quest_manifest_lines) + "\n", encoding="utf-8")
 
 
