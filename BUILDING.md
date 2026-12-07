@@ -113,6 +113,7 @@ Registered by `BP_Startup`:
 
 - `RoyalClaws-Mode`, shown as **Royal Claws: Rotation Order**: Cycle (Persiana, Birman, Maine), Random Each Ship, or Always one Claw.
 - `RoyalClaws-Portraits`, shown as **Royal Claws: Portrait Patching**: On (default) or Off. Off stops all portrait work and hides the Upcoming Taxes dossier.
+- `RoyalClaws-Notice`, shown as **Royal Claws: Next Claw Notice**: On (default) or Off. Off stops the native modal that announces the next Claw and their signature goods. Read each time the notice would show.
 
 ## Engine limits worth knowing
 

@@ -1405,6 +1405,31 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			LinkExec(TailExec, RegPort);
 		}
 
+		// Player switch for the next-Claw notice (the native modal queued by ShowEnvoyCard in BP_MapLoad).
+		{
+			UK2Node_CallFunction* RegNotice = MakeModApiCall(Graph, ModApiClass, TEXT("RegisterModOptions"), ApiPin, SelfPin);
+			Schema->TrySetDefaultValue(*FindPinCI(RegNotice, TEXT("optionId"), EGPD_Input), TEXT("RoyalClaws-Notice"));
+			Schema->TrySetDefaultValue(*FindPinCI(RegNotice, TEXT("optionDisplayName"), EGPD_Input), TEXT("Royal Claws: Next Claw Notice"));
+			Schema->TrySetDefaultValue(*FindPinCI(RegNotice, TEXT("DefaultValue"), EGPD_Input), TEXT("On"));
+			Schema->TrySetDefaultValue(*FindPinCI(RegNotice, TEXT("optionDescription"), EGPD_Input),
+				TEXT("Shows a notice naming the next Claw and the goods they prize as soon as they are announced. Turn Off to skip it."));
+			UK2Node_MakeArray* NoticeArr = NewObject<UK2Node_MakeArray>(Graph);
+			NoticeArr->NumInputs = 1;
+			Graph->AddNode(NoticeArr, false, false);
+			NoticeArr->CreateNewGuid();
+			NoticeArr->PostPlacedNewNode();
+			NoticeArr->AllocateDefaultPins();
+			check(Schema->TryCreateConnection(NoticeArr->GetOutputPin(), FindPinCI(RegNotice, TEXT("Values"), EGPD_Input)));
+			NoticeArr->AddInputPin();
+			const TCHAR* NoticeVals[2] = { TEXT("On"), TEXT("Off") };
+			int32 NIdx = 0;
+			for (UEdGraphPin* P : NoticeArr->Pins)
+			{
+				if (P && P->Direction == EGPD_Input && NIdx < 2) Schema->TrySetDefaultValue(*P, NoticeVals[NIdx++]);
+			}
+			LinkExec(TailExec, RegNotice);
+		}
+
 		if (!CompileAndSaveBP(BP)) return 1;
 	}
 
@@ -1412,7 +1437,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	//    - Immediate BeginPlay setup (0s delay!) + 10s preview of active Envoy HUD Card on load
 	//    - Instant live response when changing RoyalClaws-Mode in Settings (LastModeOption check every 1.0s)
 	//    - Exact harbor Tax Ship detection via AArcoSystems::GetCurrentlyDockedShipInfo() (shipType == TAX_SHIP && shipState == AT_DOCK)
-	//    - Queues the Claw envoy notice in the native modal when a Claw is announced, docks, or the mode option changes
+	//    - Queues the next-Claw notice in the native modal when a Claw is announced or the mode option changes (option RoyalClaws-Notice)
 	{
 		UEdGraph* Graph = nullptr;
 		UEdGraphPin* BeginThen = nullptr;
@@ -1813,7 +1838,23 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		//     shows the envoy in its own notification modal (title, Claw icon, body, Close) instead of a custom card ---
 		{
 			UEdGraphPin* SExec = FindPinCI(ShowCardEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
-			UEdGraphPin* SelfPin = FindPinCI(MakeSelf(Graph), UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Output);
+			UEdGraphPin* SelfPin = nullptr;
+			UEdGraphPin* ApiPin = nullptr;
+			EmitGetModApi(Graph, ModApiClass, SExec, SelfPin, ApiPin);
+			// Mod option RoyalClaws-Notice = "Off": queue nothing. Read here because the notice is rare.
+			{
+				UK2Node_CallFunction* ReadNotice = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModOptionValue"), ApiPin, SelfPin);
+				Schema->TrySetDefaultValue(*FindPinCI(ReadNotice, TEXT("optionId"), EGPD_Input), TEXT("RoyalClaws-Notice"));
+				Schema->TrySetDefaultValue(*FindPinCI(ReadNotice, TEXT("fallbackValue"), EGPD_Input), TEXT("On"));
+				LinkExec(SExec, ReadNotice);
+				UK2Node_CallFunction* NoticeOn = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
+				Schema->TryCreateConnection(FindPinCI(ReadNotice, TEXT("ReturnValue"), EGPD_Output), FindPinCI(NoticeOn, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(NoticeOn, TEXT("B"), EGPD_Input), TEXT("Off"));
+				UK2Node_IfThenElse* NoticeBr = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(NoticeOn, TEXT("ReturnValue"), EGPD_Output), NoticeBr->GetConditionPin());
+				SExec->MakeLinkTo(NoticeBr->GetExecPin());
+				SExec = NoticeBr->GetThenPin();
+			}
 			FProperty* EnvMailProp = ArcoSystemsClass->FindPropertyByName(TEXT("m_pendingMailNotifs"));
 			const bool bEnvMailWritable = EnvMailProp && EnvMailProp->HasAnyPropertyFlags(CPF_BlueprintVisible) && !EnvMailProp->HasAnyPropertyFlags(CPF_BlueprintReadOnly);
 			if (MailStyleNotifStruct && bEnvMailWritable)
@@ -3850,7 +3891,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			EmitCallSelfEvt(LExec, TEXT("DispatchActiveHouse"));
 
 			// No envoy notice on save load: the native modal pauses the game, and a pop-up on every load would nag.
-			// It still appears when a new Claw is announced, when the Claw docks and when the mode option changes.
+			// It still appears when a new Claw is announced and when the mode option changes.
 
 			UK2Node_CallFunction* SetTimer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
 			Schema->TryCreateConnection(SelfPin, FindPinCI(SetTimer, TEXT("Object"), EGPD_Input));
@@ -4171,8 +4212,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TryCreateConnection(MakeVarGet(TEXT("ActiveHouse")), FindPinCI(SetLpArr, TEXT("LastPaidHouse"), EGPD_Input));
 			LinkExec(ArrExec, SetLpArr);
 			EmitCallSelfEvt(ArrExec, TEXT("DispatchActiveHouse"));
-			EmitCallSelfEvt(ArrExec, TEXT("ShowEnvoyCard"));
-			EmitLog(Graph, Schema, ModApiClass, ArrExec, ApiPin, SelfPin, TEXT("[RoyalClaws] TAX_SHIP docked at harbor — Royal Envoy Card, Ship Livery & Dock Medallion active!"));
+			// No envoy notice on docking: the player already had it when this Claw was announced.
+			EmitLog(Graph, Schema, ModApiClass, ArrExec, ApiPin, SelfPin, TEXT("[RoyalClaws] TAX_SHIP docked at harbor — Ship Livery & Dock Medallion active!"));
 
 			// Tax Ship just DEPARTED! Lock livery for 25s while departing ships sail off, record LastPaidHouse, hide card & wait 15s before rotating!
 			UEdGraphPin* DepExec = ArrOrDepBr->GetElsePin();
