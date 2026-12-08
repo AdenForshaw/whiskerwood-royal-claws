@@ -1,5 +1,11 @@
 #include "RoyalClawsBuildCommandlet.h"
 
+// Main is one very large function; MSVC warns (C4883) that it skips optimising it, and the build treats that as an
+// error. Optimising this editor-only commandlet does not matter.
+#ifdef _MSC_VER
+#pragma warning(disable : 4883)
+#endif
+
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetToolsModule.h"
 #include "AutomatedAssetImportData.h"
