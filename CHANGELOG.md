@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.3 (unreleased)
+## 1.3.3 (2026-12-08)
 
 ### Fixed
 - With Rotation Order set to one Claw, the reward screen could show another Claw's portrait (Lady Persiana on a new colony), although the gifts were the chosen Claw's.

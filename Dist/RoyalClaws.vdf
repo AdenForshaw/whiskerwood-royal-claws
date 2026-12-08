@@ -4,11 +4,10 @@
 	"publishedfileid"		"3850353765"
 	"contentfolder"		"/Users/aden/general-admin/whiskerwood-royal-claws/Dist/RoyalClaws"
 	"previewfile"		"/Users/aden/general-admin/whiskerwood-royal-claws/Dist/WorkshopPreview_v3.jpg"
-	"changenote"		"[h2]Royal Claws 1.3.2[/h2]
+	"changenote"		"[h2]Royal Claws 1.3.3[/h2]
 
 [h3]Fixed[/h3]
 [list]
-[*]On a new colony only Lady Persiana ever visited, whatever Rotation Order was set to. The Claws now rotate, and Rotation Order works, from the start of a new colony.
-[*]Duke Micalico's letters, including the opening letters and Underground Riches, played Lady Persiana's voice. They now play the game's own voice-over.
+[*]With Rotation Order set to one Claw, the reward screen could show another Claw's portrait (Lady Persiana on a new colony), although the gifts were the chosen Claw's. It now shows the Claw you chose.
 [/list]"
 }
