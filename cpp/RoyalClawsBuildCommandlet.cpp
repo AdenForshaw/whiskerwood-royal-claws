@@ -1356,6 +1356,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	UClass* BoatClass = nullptr;
 	UClass* NauticalShipClass = nullptr;
 	UClass* NauticalOceanClass = nullptr; // optional: sea map probe
+	UClass* NauticalPoiClass = nullptr;   // optional: sea map probe
 	UClass* FactionDockClass = nullptr;
 	UClass* SpatialDockNotifClass = nullptr;
 	UClass* ArcoWidgetBaseClass = nullptr;
@@ -1370,6 +1371,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		else if (CName == TEXT("Boat") && It->GetPathName().Contains(TEXT("ProjectArco"))) BoatClass = *It;
 		else if (CName == TEXT("NauticalShip")) NauticalShipClass = *It;
 		else if (CName == TEXT("NauticalOcean")) NauticalOceanClass = *It;
+		else if (CName == TEXT("NauticalPoi")) NauticalPoiClass = *It;
 		else if (CName == TEXT("FactionDock")) FactionDockClass = *It;
 		else if (CName == TEXT("UI_SpatialDockNotification")) SpatialDockNotifClass = *It;
 		else if (CName == TEXT("ArcoWidgetBase")) ArcoWidgetBaseClass = *It;
@@ -1973,6 +1975,31 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			LinkExec(TailExec, RegPort);
 		}
 
+		// Sea map probe (test build only): "On" asks the game for a pirate ship every day, to see if the schedule tunes apply live.
+		{
+			UK2Node_CallFunction* RegPir = MakeModApiCall(Graph, ModApiClass, TEXT("RegisterModOptions"), ApiPin, SelfPin);
+			Schema->TrySetDefaultValue(*FindPinCI(RegPir, TEXT("optionId"), EGPD_Input), TEXT("RoyalClaws-SeaProbePirates"));
+			Schema->TrySetDefaultValue(*FindPinCI(RegPir, TEXT("optionDisplayName"), EGPD_Input), TEXT("Royal Claws (test): Pirates Daily"));
+			Schema->TrySetDefaultValue(*FindPinCI(RegPir, TEXT("DefaultValue"), EGPD_Input), TEXT("Off"));
+			Schema->TrySetDefaultValue(*FindPinCI(RegPir, TEXT("optionDescription"), EGPD_Input),
+				TEXT("Test build only. On sets the pirate ship schedule to every day, to check that the mod can bring pirates early."));
+			UK2Node_MakeArray* PirArr = NewObject<UK2Node_MakeArray>(Graph);
+			PirArr->NumInputs = 1;
+			Graph->AddNode(PirArr, false, false);
+			PirArr->CreateNewGuid();
+			PirArr->PostPlacedNewNode();
+			PirArr->AllocateDefaultPins();
+			check(Schema->TryCreateConnection(PirArr->GetOutputPin(), FindPinCI(RegPir, TEXT("Values"), EGPD_Input)));
+			PirArr->AddInputPin();
+			const TCHAR* PirVals[2] = { TEXT("Off"), TEXT("On") };
+			int32 PIdx = 0;
+			for (UEdGraphPin* P : PirArr->Pins)
+			{
+				if (P && P->Direction == EGPD_Input && PIdx < 2) Schema->TrySetDefaultValue(*P, PirVals[PIdx++]);
+			}
+			LinkExec(TailExec, RegPir);
+		}
+
 		// Player switch for the next-Claw notice (the native modal queued by ShowEnvoyCard in BP_MapLoad).
 		{
 			UK2Node_CallFunction* RegNotice = MakeModApiCall(Graph, ModApiClass, TEXT("RegisterModOptions"), ApiPin, SelfPin);
@@ -2025,7 +2052,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				T->SetMobility(EComponentMobility::Movable);
 				T->SetUsingAbsoluteLocation(true);
 				T->SetUsingAbsoluteScale(true);
-				T->SetRelativeScale3D(FVector(10.0, 10.0, 100.0));
+				T->SetRelativeScale3D(FVector(40.0, 40.0, 200.0));
 				T->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 				T->SetCastShadow(false);
 				T->SetHiddenInGame(true);
@@ -2082,10 +2109,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bSeaProbeScaleLogged"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SeaProbeTicks"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SeaProbeIdx"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SeaProbePoiIdx"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bSeaProbeMarkerSet"), BoolType, TEXT("false"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SeaProbeMarkerName"), StrType, TEXT(""));
 		{
 			FEdGraphPinType ProbeActorArrType(UEdGraphSchema_K2::PC_Object, NAME_None, AActor::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType());
 			FEdGraphPinType ProbeVecType(UEdGraphSchema_K2::PC_Struct, NAME_None, TBaseStructure<FVector>::Get(), EPinContainerType::None, false, FEdGraphTerminalType());
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SeaProbeShips"), ProbeActorArrType);
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SeaProbePois"), ProbeActorArrType);
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SeaProbeMarkerLoc"), ProbeVecType);
 		}
 		if (MailStyleNotifStruct)
@@ -4135,6 +4166,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					EmitLogPin(Graph, Schema, ModApiClass, OExec, ApiPin, SelfPin, TEXT("[RoyalClaws] SeaProbe ships="),
 						ToStr(FindPinCI(Len, TEXT("ReturnValue"), EGPD_Output)));
 				}
+				{
+					UK2Node_VariableSet* ClrSet = MakeVarSet(TEXT("bSeaProbeMarkerSet"));
+					Schema->TrySetDefaultValue(*FindPinCI(ClrSet, TEXT("bSeaProbeMarkerSet"), EGPD_Input), TEXT("false"));
+					LinkExec(OExec, ClrSet);
+				}
 				EmitForEachVarArray(OExec, TEXT("SeaProbeShips"), TEXT("SeaProbeIdx"), [&](UEdGraphPin*& ShipExec, UEdGraphPin* ShipPin) {
 					UK2Node_CallFunction* SName = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetObjectName")));
 					Schema->TryCreateConnection(ShipPin, FindPinCI(SName, TEXT("Object"), EGPD_Input));
@@ -4154,29 +4190,139 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							{ TEXT(" display="), FindPinCI(SDisp, TEXT("ReturnValue"), EGPD_Output) },
 							{ TEXT(" class="), FindPinCI(SClsName, TEXT("ReturnValue"), EGPD_Output) },
 							{ TEXT(" loc="), Loc }, { TEXT(" grid="), Lbl }, { TEXT(" snapped="), Snap } }));
+
+					// Marker target: a player ship (class PlayerShip_*), preferring one out at sea (not in the home cell A13).
+					UK2Node_CallFunction* IsPlayer = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("StartsWith")));
+					Schema->TryCreateConnection(FindPinCI(SClsName, TEXT("ReturnValue"), EGPD_Output), FindPinCI(IsPlayer, TEXT("SourceString"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(IsPlayer, TEXT("InPrefix"), EGPD_Input), TEXT("PlayerShip_"));
+					UK2Node_CallFunction* AtSea = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
+					Schema->TryCreateConnection(ToStr(Lbl), FindPinCI(AtSea, TEXT("A"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(AtSea, TEXT("B"), EGPD_Input), TEXT("A13"));
+					UK2Node_CallFunction* NotSet = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("bSeaProbeMarkerSet")), FindPinCI(NotSet, TEXT("A"), EGPD_Input));
+					UK2Node_CallFunction* Either = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanOR")));
+					Schema->TryCreateConnection(FindPinCI(NotSet, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Either, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(FindPinCI(AtSea, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Either, TEXT("B"), EGPD_Input));
+					UK2Node_CallFunction* Pick = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+					Schema->TryCreateConnection(FindPinCI(IsPlayer, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Pick, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(FindPinCI(Either, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Pick, TEXT("B"), EGPD_Input));
+					UK2Node_IfThenElse* PickBr = MakeBranch();
+					Schema->TryCreateConnection(FindPinCI(Pick, TEXT("ReturnValue"), EGPD_Output), PickBr->GetConditionPin());
+					ShipExec->MakeLinkTo(PickBr->GetExecPin());
+					UEdGraphPin* PickExec = PickBr->GetThenPin();
+					UK2Node_VariableSet* SetMLoc = MakeVarSet(TEXT("SeaProbeMarkerLoc"));
+					Schema->TryCreateConnection(Snap, FindPinCI(SetMLoc, TEXT("SeaProbeMarkerLoc"), EGPD_Input));
+					LinkExec(PickExec, SetMLoc);
+					UK2Node_VariableSet* SetMName = MakeVarSet(TEXT("SeaProbeMarkerName"));
+					Schema->TryCreateConnection(FindPinCI(SName, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetMName, TEXT("SeaProbeMarkerName"), EGPD_Input));
+					LinkExec(PickExec, SetMName);
+					UK2Node_VariableSet* SetMFlag = MakeVarSet(TEXT("bSeaProbeMarkerSet"));
+					Schema->TrySetDefaultValue(*FindPinCI(SetMFlag, TEXT("bSeaProbeMarkerSet"), EGPD_Input), TEXT("true"));
+					LinkExec(PickExec, SetMFlag);
+					UK2Node_VariableSet* PickMerge = MakeMergeSink();
+					UEdGraphPin* PickMergeIn = FindPinCI(PickMerge, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+					PickExec->MakeLinkTo(PickMergeIn);
+					PickBr->GetElsePin()->MakeLinkTo(PickMergeIn);
+					ShipExec = FindPinCI(PickMerge, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 				});
 
-				// Marker onto ship 0's cell.
+				// Sea points of interest (salvage spots, fishing spots, guano rocks, leviathans, lifeboats).
+				if (NauticalPoiClass)
+				{
+					UK2Node_CallFunction* GetPois = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetAllActorsOfClass")));
+					Schema->TryCreateConnection(SelfPin, FindPinCI(GetPois, TEXT("WorldContextObject"), EGPD_Input));
+					FindPinCI(GetPois, TEXT("ActorClass"), EGPD_Input)->DefaultObject = NauticalPoiClass;
+					LinkExec(OExec, GetPois);
+					UK2Node_VariableSet* SavePois = MakeVarSet(TEXT("SeaProbePois"));
+					Schema->TryCreateConnection(FindPinCI(GetPois, TEXT("OutActors"), EGPD_Output), FindPinCI(SavePois, TEXT("SeaProbePois"), EGPD_Input));
+					LinkExec(OExec, SavePois);
+					{
+						UK2Node_CallArrayFunction* Len = MakeArrayFn(TEXT("Array_Length"));
+						check(Schema->TryCreateConnection(MakeVarGet(TEXT("SeaProbePois")), FindPinCI(Len, TEXT("TargetArray"), EGPD_Input)));
+						EmitLogPin(Graph, Schema, ModApiClass, OExec, ApiPin, SelfPin, TEXT("[RoyalClaws] SeaProbe pois="),
+							ToStr(FindPinCI(Len, TEXT("ReturnValue"), EGPD_Output)));
+					}
+					EmitForEachVarArray(OExec, TEXT("SeaProbePois"), TEXT("SeaProbePoiIdx"), [&](UEdGraphPin*& PoiExec, UEdGraphPin* PoiPin) {
+						UK2Node_CallFunction* PName = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetObjectName")));
+						Schema->TryCreateConnection(PoiPin, FindPinCI(PName, TEXT("Object"), EGPD_Input));
+						UFunction* IsHiddenFn = AActor::StaticClass()->FindFunctionByName(TEXT("IsHidden"));
+						UEdGraphPin* HiddenStr = nullptr;
+						if (IsHiddenFn)
+						{
+							UK2Node_CallFunction* PHidden = MakeCall(Graph, IsHiddenFn);
+							Schema->TryCreateConnection(PoiPin, FindPinCI(PHidden, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+							UK2Node_CallFunction* B2S = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_BoolToString")));
+							Schema->TryCreateConnection(FindPinCI(PHidden, TEXT("ReturnValue"), EGPD_Output), FindPinCI(B2S, TEXT("InBool"), EGPD_Input));
+							HiddenStr = FindPinCI(B2S, TEXT("ReturnValue"), EGPD_Output);
+						}
+						UEdGraphPin* PLoc = ActorLoc(PoiPin);
+						UEdGraphPin* PGrid = OceanCall(FnGridFromWorld, PoiExec, TEXT("worldLoc"), PLoc);
+						UEdGraphPin* PLbl = OceanCall(FnLabel, PoiExec, TEXT("gridLoc"), PGrid);
+						EmitLogPin(Graph, Schema, ModApiClass, PoiExec, ApiPin, SelfPin, TEXT("[RoyalClaws] SeaProbe poi "),
+							MakeLine({ { TEXT("#"), MakeVarGet(TEXT("SeaProbePoiIdx")) },
+								{ TEXT(" name="), FindPinCI(PName, TEXT("ReturnValue"), EGPD_Output) },
+								{ TEXT(" hidden="), HiddenStr },
+								{ TEXT(" loc="), PLoc }, { TEXT(" grid="), PLbl } }));
+					});
+				}
+				else
+				{
+					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[SeaProbe] NauticalPoi class not found; sea points are not logged"));
+				}
+
+				// Pirate schedule test: log the shipPirates_* tunes; with the test option on, ask for a pirate ship every day.
+				{
+					UK2Node_CallFunction* ReadOpt = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModOptionValue"), ApiPin, SelfPin);
+					Schema->TrySetDefaultValue(*FindPinCI(ReadOpt, TEXT("optionId"), EGPD_Input), TEXT("RoyalClaws-SeaProbePirates"));
+					Schema->TrySetDefaultValue(*FindPinCI(ReadOpt, TEXT("fallbackValue"), EGPD_Input), TEXT("Off"));
+					LinkExec(OExec, ReadOpt);
+					UK2Node_CallFunction* IsOn = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
+					Schema->TryCreateConnection(FindPinCI(ReadOpt, TEXT("ReturnValue"), EGPD_Output), FindPinCI(IsOn, TEXT("A"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(IsOn, TEXT("B"), EGPD_Input), TEXT("On"));
+					UK2Node_IfThenElse* OnBr = MakeBranch();
+					Schema->TryCreateConnection(FindPinCI(IsOn, TEXT("ReturnValue"), EGPD_Output), OnBr->GetConditionPin());
+					OExec->MakeLinkTo(OnBr->GetExecPin());
+					UEdGraphPin* WExec = OnBr->GetThenPin();
+					const TCHAR* Writes[2][2] = { { TEXT("shipPirates_interval"), TEXT("1") }, { TEXT("shipPirates_varianceRange"), TEXT("0") } };
+					for (const auto& W : Writes)
+					{
+						UK2Node_CallFunction* WriteVal = MakeModApiCall(Graph, ModApiClass, TEXT("WriteDataTableValue"), ApiPin, SelfPin);
+						Schema->TrySetDefaultValue(*FindPinCI(WriteVal, TEXT("datatableName"), EGPD_Input), TEXT("SystemTunes"));
+						Schema->TrySetDefaultValue(*FindPinCI(WriteVal, TEXT("rowId"), EGPD_Input), W[0]);
+						Schema->TrySetDefaultValue(*FindPinCI(WriteVal, TEXT("ColumnName"), EGPD_Input), TEXT("FloatValue"));
+						Schema->TrySetDefaultValue(*FindPinCI(WriteVal, TEXT("valueStringified"), EGPD_Input), W[1]);
+						LinkExec(WExec, WriteVal);
+					}
+					UK2Node_VariableSet* OnMerge = MakeMergeSink();
+					UEdGraphPin* OnMergeIn = FindPinCI(OnMerge, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+					WExec->MakeLinkTo(OnMergeIn);
+					OnBr->GetElsePin()->MakeLinkTo(OnMergeIn);
+					OExec = FindPinCI(OnMerge, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+
+					auto ReadTune = [&](const TCHAR* Row) -> UEdGraphPin* {
+						UK2Node_CallFunction* R = MakeModApiCall(Graph, ModApiClass, TEXT("ReadDataTableValue"), ApiPin, SelfPin);
+						Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("datatableName"), EGPD_Input), TEXT("SystemTunes"));
+						Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("rowId"), EGPD_Input), Row);
+						Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("ColumnName"), EGPD_Input), TEXT("FloatValue"));
+						LinkExec(OExec, R);
+						return FindPinCI(R, TEXT("ReturnValue"), EGPD_Output);
+					};
+					UEdGraphPin* TFirst = ReadTune(TEXT("shipPirates_firstDay"));
+					UEdGraphPin* TInt = ReadTune(TEXT("shipPirates_interval"));
+					UEdGraphPin* TVar = ReadTune(TEXT("shipPirates_varianceRange"));
+					UEdGraphPin* TTime = ReadTune(TEXT("shipPirates_timeOfDay"));
+					EmitLogPin(Graph, Schema, ModApiClass, OExec, ApiPin, SelfPin, TEXT("[RoyalClaws] SeaProbe pirates: "),
+						MakeLine({ { TEXT("option="), FindPinCI(ReadOpt, TEXT("ReturnValue"), EGPD_Output) },
+							{ TEXT(" firstDay="), TFirst }, { TEXT(" interval="), TInt }, { TEXT(" variance="), TVar }, { TEXT(" timeOfDay="), TTime } }));
+				}
+
+				// Marker onto the chosen player ship's cell.
 				if (bSeaProbeMarker)
 				{
-					UK2Node_CallArrayFunction* Len = MakeArrayFn(TEXT("Array_Length"));
-					check(Schema->TryCreateConnection(MakeVarGet(TEXT("SeaProbeShips")), FindPinCI(Len, TEXT("TargetArray"), EGPD_Input)));
-					UK2Node_CallFunction* AnyShip = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Greater_IntInt")));
-					Schema->TryCreateConnection(FindPinCI(Len, TEXT("ReturnValue"), EGPD_Output), FindPinCI(AnyShip, TEXT("A"), EGPD_Input));
-					Schema->TrySetDefaultValue(*FindPinCI(AnyShip, TEXT("B"), EGPD_Input), TEXT("0"));
-					UK2Node_IfThenElse* AnyBr = MakeBranch();
-					Schema->TryCreateConnection(FindPinCI(AnyShip, TEXT("ReturnValue"), EGPD_Output), AnyBr->GetConditionPin());
-					OExec->MakeLinkTo(AnyBr->GetExecPin());
-					UEdGraphPin* MExec = AnyBr->GetThenPin();
-
-					UK2Node_CallArrayFunction* Get0 = MakeArrayFn(TEXT("Array_Get"));
-					check(Schema->TryCreateConnection(MakeVarGet(TEXT("SeaProbeShips")), FindPinCI(Get0, TEXT("TargetArray"), EGPD_Input)));
-					Schema->TrySetDefaultValue(*FindPinCI(Get0, TEXT("Index"), EGPD_Input), TEXT("0"));
-					UEdGraphPin* Snap0 = OceanCall(FnSnap, MExec, TEXT("worldLoc"), ActorLoc(FindPinCI(Get0, TEXT("Item"), EGPD_Output)));
-					UK2Node_VariableSet* SaveSnap = MakeVarSet(TEXT("SeaProbeMarkerLoc"));
-					Schema->TryCreateConnection(Snap0, FindPinCI(SaveSnap, TEXT("SeaProbeMarkerLoc"), EGPD_Input));
-					LinkExec(MExec, SaveSnap);
-
+					UK2Node_IfThenElse* SetBr = MakeBranch();
+					Schema->TryCreateConnection(MakeVarGet(TEXT("bSeaProbeMarkerSet")), SetBr->GetConditionPin());
+					OExec->MakeLinkTo(SetBr->GetExecPin());
+					UEdGraphPin* MExec = SetBr->GetThenPin();
 					UK2Node_CallFunction* SetLoc = MakeCall(Graph, USceneComponent::StaticClass()->FindFunctionByName(TEXT("K2_SetWorldLocation")));
 					Schema->TryCreateConnection(MakeVarGet(TEXT("SeaProbeMarker")), FindPinCI(SetLoc, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
 					Schema->TryCreateConnection(MakeVarGet(TEXT("SeaProbeMarkerLoc")), FindPinCI(SetLoc, TEXT("NewLocation"), EGPD_Input));
@@ -4186,8 +4332,18 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					Schema->TryCreateConnection(MakeVarGet(TEXT("SeaProbeMarker")), FindPinCI(Show, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
 					Schema->TrySetDefaultValue(*FindPinCI(Show, TEXT("NewHidden"), EGPD_Input), TEXT("false"));
 					LinkExec(MExec, Show);
-					EmitLogPin(Graph, Schema, ModApiClass, MExec, ApiPin, SelfPin, TEXT("[RoyalClaws] SeaProbe marker on ship #0 cell at "),
-						ToStr(MakeVarGet(TEXT("SeaProbeMarkerLoc"))));
+					UK2Node_CallFunction* GetVis = MakeCall(Graph, USceneComponent::StaticClass()->FindFunctionByName(TEXT("IsVisible")));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("SeaProbeMarker")), FindPinCI(GetVis, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					UK2Node_CallFunction* VisStr = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_BoolToString")));
+					Schema->TryCreateConnection(FindPinCI(GetVis, TEXT("ReturnValue"), EGPD_Output), FindPinCI(VisStr, TEXT("InBool"), EGPD_Input));
+					UK2Node_CallFunction* GetWLoc = MakeCall(Graph, USceneComponent::StaticClass()->FindFunctionByName(TEXT("K2_GetComponentLocation")));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("SeaProbeMarker")), FindPinCI(GetWLoc, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					EmitLogPin(Graph, Schema, ModApiClass, MExec, ApiPin, SelfPin, TEXT("[RoyalClaws] SeaProbe marker "),
+						MakeLine({ { TEXT("on="), MakeVarGet(TEXT("SeaProbeMarkerName")) }, { TEXT(" target="), MakeVarGet(TEXT("SeaProbeMarkerLoc")) },
+							{ TEXT(" actual="), FindPinCI(GetWLoc, TEXT("ReturnValue"), EGPD_Output) },
+							{ TEXT(" visible="), FindPinCI(VisStr, TEXT("ReturnValue"), EGPD_Output) } }));
+					UEdGraphPin* NoExec = SetBr->GetElsePin();
+					EmitLog(Graph, Schema, ModApiClass, NoExec, ApiPin, SelfPin, TEXT("[RoyalClaws] SeaProbe marker: no player ship found"));
 				}
 			}
 		}
