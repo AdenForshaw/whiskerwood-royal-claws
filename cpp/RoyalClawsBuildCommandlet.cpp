@@ -4356,6 +4356,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TrySetDefaultValue(*FindPinCI(SetDisp, TEXT("DisplayedHouse"), EGPD_Input), FString::FromInt(h));
 			LinkExec(HExec, SetDisp);
 
+			// ActiveHouse follows the Claw actually applied. "Always <Claw>" modes never set it otherwise, so it stayed
+			// at the save's value (0 on a new colony), and LastPaidHouse, copied from it at docking, departure and load,
+			// put Lady Persiana's portrait on the reward screen. Cycle and Random already apply ActiveHouse, so for them
+			// this changes nothing.
+			UK2Node_VariableSet* SetActive = MakeVarSet(TEXT("ActiveHouse"));
+			Schema->TrySetDefaultValue(*FindPinCI(SetActive, TEXT("ActiveHouse"), EGPD_Input), FString::FromInt(h));
+			LinkExec(HExec, SetActive);
+
 			UK2Node_VariableSet* SetSailC = MakeVarSet(TEXT("TargetSailColor"));
 			Schema->TryCreateConnection(
 				MakeColorNode(HouseSailColors[h].R, HouseSailColors[h].G, HouseSailColors[h].B, 1.0f),
@@ -4663,11 +4671,13 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TryCreateConnection(FindPinCI(ReadCurOpt, TEXT("ReturnValue"), EGPD_Output), FindPinCI(InitOpt, TEXT("LastModeOption"), EGPD_Input));
 			LinkExec(LExec, InitOpt);
 
+			EmitCallSelfEvt(LExec, TEXT("DispatchActiveHouse"));
+
+			// After the dispatch, so an "Always <Claw>" mode has already set ActiveHouse to that Claw (ApplyHouseN).
+			// Before 1.3.2 this ran first, and a new colony's reward screen showed Lady Persiana (house 0).
 			UK2Node_VariableSet* InitLP = MakeVarSet(TEXT("LastPaidHouse"));
 			Schema->TryCreateConnection(MakeVarGet(TEXT("ActiveHouse")), FindPinCI(InitLP, TEXT("LastPaidHouse"), EGPD_Input));
 			LinkExec(LExec, InitLP);
-
-			EmitCallSelfEvt(LExec, TEXT("DispatchActiveHouse"));
 
 			// No envoy notice on save load: the native modal pauses the game, and a pop-up on every load would nag.
 			// It still appears when a new Claw is announced and when the mode option changes.
