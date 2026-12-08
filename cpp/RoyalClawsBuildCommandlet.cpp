@@ -5070,7 +5070,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				if (GridActorClass)
 				{
 					GetAll(DExec, GridActorClass, TEXT("SeaProbeBuildings"));
-					UK2Node_VariableSet* ClrKinds = MakeVarSet(TEXT("SeaProbeBldClasses"));
+					UK2Node_CallArrayFunction* ClrKinds = MakeArrayFn(TEXT("Array_Clear"));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("SeaProbeBldClasses")), FindPinCI(ClrKinds, TEXT("TargetArray"), EGPD_Input));
 					LinkExec(DExec, ClrKinds);
 					UK2Node_VariableSet* ClrHouses = MakeVarSet(TEXT("SeaProbeHouses"));
 					Schema->TrySetDefaultValue(*FindPinCI(ClrHouses, TEXT("SeaProbeHouses"), EGPD_Input), TEXT("0"));
