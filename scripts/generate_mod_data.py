@@ -146,7 +146,7 @@ VOICE_ASSETS = {
     2: "/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission.VO_Tama_Mission",
 }
 
-PERSIANA_LETTERS = [
+PERSIANA_LETTERS = [  # not written: see the note above the voiceover writes
     "letter.tut1", "letter.tut2", "letter.tut3", "letter.resources",
     "letter.pop1", "letter.pirateattack", "letter.nonegotiate", "letter.respect",
 ]
@@ -177,8 +177,8 @@ FIXED_QUEST_SLOTS = [
 assert sorted(slot for slot, _h, _q in FIXED_QUEST_SLOTS) == [1, 2, 3, 4, 5]
 CLAW_VO_NAMES = ("Persiana", "Birman", "Tama")
 
-for row in PERSIANA_LETTERS:
-    startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover\t{VOICE_ASSETS[0]}")
+# PERSIANA_LETTERS are vanilla Duke Micalico letters (sender claw.dukemicalico: the opening tutorial letters and
+# "Underground Riches"), so they keep the game's own voice-over. Before 1.3.2 they played VO_Persiana_Mission.
 for row in BIRMAN_LETTERS:
     if row.startswith("radient.claw."):
         # The vanilla radiant letter row carries the letter of the Claw that owns this fixed slot. Quests_Lookup

@@ -1,12 +1,4 @@
 # Voice-over for language en: MailManLetters voiceover writes, run at save load by BP_MapLoad.
-WRITE	MailManLetters	letter.tut1|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Mission.VO_Persiana_Mission
-WRITE	MailManLetters	letter.tut2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Mission.VO_Persiana_Mission
-WRITE	MailManLetters	letter.tut3|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Mission.VO_Persiana_Mission
-WRITE	MailManLetters	letter.resources|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Mission.VO_Persiana_Mission
-WRITE	MailManLetters	letter.pop1|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Mission.VO_Persiana_Mission
-WRITE	MailManLetters	letter.pirateattack|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Mission.VO_Persiana_Mission
-WRITE	MailManLetters	letter.nonegotiate|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Mission.VO_Persiana_Mission
-WRITE	MailManLetters	letter.respect|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Mission.VO_Persiana_Mission
 WRITE	MailManLetters	letter.38|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Mission.VO_Birman_Mission
 WRITE	MailManLetters	letter.39|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Mission.VO_Birman_Mission
 WRITE	MailManLetters	letter.40|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Q1.VO_Birman_Q1
