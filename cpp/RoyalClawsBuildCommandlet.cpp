@@ -2297,6 +2297,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UK2Node_CustomEvent* ApplyLangEvt = MakeCustomEvt(TEXT("ApplyLanguage"));
 		UK2Node_CustomEvent* SaveLoadedEvt = MakeCustomEvt(TEXT("OnSaveLoaded"));
 		UK2Node_CustomEvent* TimerEvt = MakeCustomEvt(TEXT("OnTimerTick"));
+		UK2Node_CustomEvent* SaveLoadFallbackEvt = MakeCustomEvt(TEXT("SaveLoadFallback"));
 
 		UK2Node_Event* TickEvt = NewObject<UK2Node_Event>(Graph);
 		TickEvt->EventReference.SetExternalMember(FName("ReceiveTick"), AActor::StaticClass());
@@ -4497,6 +4498,32 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TryCreateConnection(CreateDel->GetDelegateOutPin(), AddDel->GetDelegatePin());
 			CreateDel->SetFunction(TEXT("OnSaveLoaded"));
 			CreateDel->HandleAnyChange(true);
+
+			// A new colony may never fire onLoadingFinished (Discord report, 2026-12-08: only Lady Persiana on new
+			// colonies, whatever the mode). Without OnSaveLoaded nothing else starts: no mode check, no rotation, no
+			// timer, so BP_Startup's House 0 stays. A saved game fires the signal inside the same load call as this
+			// BeginPlay, so a one-shot fallback 5 s later only acts when the signal never came.
+			UK2Node_CallFunction* FallbackTimer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
+			Schema->TryCreateConnection(SelfPin, FindPinCI(FallbackTimer, TEXT("Object"), EGPD_Input));
+			Schema->TrySetDefaultValue(*FindPinCI(FallbackTimer, TEXT("FunctionName"), EGPD_Input), TEXT("SaveLoadFallback"));
+			Schema->TrySetDefaultValue(*FindPinCI(FallbackTimer, TEXT("Time"), EGPD_Input), TEXT("5.0"));
+			Schema->TrySetDefaultValue(*FindPinCI(FallbackTimer, TEXT("bLooping"), EGPD_Input), TEXT("false"));
+			LinkExec(BeginThen, FallbackTimer);
+		}
+
+		// --- Wire SaveLoadFallback: if OnSaveLoaded has not run yet, log it and run it now (bSaveLoaded guards both) ---
+		{
+			UEdGraphPin* FExec = FindPinCI(SaveLoadFallbackEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UK2Node_IfThenElse* NotYetBr = MakeBranch();
+			Schema->TryCreateConnection(MakeVarGet(TEXT("bSaveLoaded")), NotYetBr->GetConditionPin());
+			FExec->MakeLinkTo(NotYetBr->GetExecPin());
+			UEdGraphPin* StartExec = NotYetBr->GetElsePin();
+			UEdGraphPin* SelfPin = nullptr;
+			UEdGraphPin* ApiPin = nullptr;
+			EmitGetModApi(Graph, ModApiClass, StartExec, SelfPin, ApiPin);
+			EmitLog(Graph, Schema, ModApiClass, StartExec, ApiPin, SelfPin,
+				TEXT("[RoyalClaws] No save-load signal 5 s after map start (new colony?): starting Claw rotation now"));
+			EmitCallSelfEvt(StartExec, TEXT("OnSaveLoaded"));
 		}
 
 		// --- Wire ApplyLanguage (from OnSaveLoaded, after BP_Startup's startup.txt writes):
