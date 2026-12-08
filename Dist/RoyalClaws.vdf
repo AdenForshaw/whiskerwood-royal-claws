@@ -4,10 +4,11 @@
 	"publishedfileid"		"3850353765"
 	"contentfolder"		"/Users/aden/general-admin/whiskerwood-royal-claws/Dist/RoyalClaws"
 	"previewfile"		"/Users/aden/general-admin/whiskerwood-royal-claws/Dist/WorkshopPreview_v3.jpg"
-	"changenote"		"[h2]Royal Claws 1.3.1[/h2]
+	"changenote"		"[h2]Royal Claws 1.3.2[/h2]
 
 [h3]Fixed[/h3]
 [list]
-[*]Rerolling on the reward screen could offer gifts from the next Claw instead of the one you just paid, if the next Claw notice appeared before the reward screen. Rerolls now always come from the Claw you paid.
+[*]On a new colony only Lady Persiana ever visited, whatever Rotation Order was set to. The Claws now rotate, and Rotation Order works, from the start of a new colony.
+[*]Duke Micalico's letters, including the opening letters and Underground Riches, played Lady Persiana's voice. They now play the game's own voice-over.
 [/list]"
 }

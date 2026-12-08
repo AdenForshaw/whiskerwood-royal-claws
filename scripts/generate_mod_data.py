@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates all data payloads for RoyalClaws v1.3.1:
+"""Generates all data payloads for RoyalClaws v1.3.2:
 Instead of AddDataTableRow on ClawsGiftPools (which UModAPI rejects on FClawsGiftPool),
 each House directly mutates the 3 existing rows in ClawsGiftPools:
   - Persiana: pool_basic (Full 1.0x), pool_medium (Bonus1 1.15x), pool_advanced (Bonus3 1.50x)
@@ -818,4 +818,4 @@ _tmpl = [
 _tmpl += [f"{k}\t{escape_loc(v)}" for k, v in LOC_TEMPLATE.items()]
 (LOC_DIR / "en.tsv").write_text("\n".join(_tmpl) + "\n", encoding="utf-8")
 
-print("Generated and validated RoyalClaws v1.3.1 data files (direct pool_basic/medium/advanced mutation)!")
+print("Generated and validated RoyalClaws v1.3.2 data files (direct pool_basic/medium/advanced mutation)!")

@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.2 (unreleased)
+## 1.3.2 (2026-12-08)
 
 ### Fixed
 - On a new colony the Claws never rotated and Rotation Order was ignored, so only Lady Persiana visited. The mod now starts its rotation a few seconds into a new colony even when the game sends no "save loaded" signal.
