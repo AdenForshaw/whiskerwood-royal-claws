@@ -4689,7 +4689,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				{
 					UScriptStruct* S = Cast<UScriptStruct>(T.PinSubCategoryObject.Get());
 					if (S == TBaseStructure<FVector>::Get()) return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_VectorToString"), TEXT("InVec"));
-					if (!S || Depth > 1 || !UK2Node_BreakStruct::CanBeBroken(S, false))
+					if (!S || Depth > 1 || S->HasMetaData(TEXT("HasNativeBreak")) || !UEdGraphSchema_K2::IsAllowableBlueprintVariableType(S, false))
 					{
 						return Lit(FString::Printf(TEXT("<%s>"), S ? *S->GetName() : TEXT("?")));
 					}
