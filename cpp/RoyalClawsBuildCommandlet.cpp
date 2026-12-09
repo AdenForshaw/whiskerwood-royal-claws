@@ -1546,10 +1546,48 @@ namespace
 		CDO->Modify();
 		FScriptMapHelper Map(CellsP, CellsPtr);
 		Map.EmptyValues();
+		// Probe 14: the bulldoze tool works from the grid cell under the cursor, so each cell must be marked occupied.
+		// Pick the EGridOccupancy value that reads as occupied; leave actorRef empty for the game to fill on placement.
+		const FStructProperty* CellSP = CastField<FStructProperty>(CellsP->ValueProp);
+		const FEnumProperty* OccP = CellSP ? CastField<FEnumProperty>(CellSP->Struct->FindPropertyByName(TEXT("occupancy"))) : nullptr;
+		int64 OccValue = 0;
+		if (OccP)
+		{
+			const UEnum* E = OccP->GetEnum();
+			FString All;
+			int32 Best = -1, BestScore = 0;
+			for (int32 i = 0; i < E->NumEnums(); ++i)
+			{
+				const FString N = E->GetNameStringByIndex(i);
+				All += FString::Printf(TEXT("%s=%lld "), *N, E->GetValueByIndex(i));
+				const FString L = N.ToLower();
+				int32 Score = 0;
+				if (L.Contains(TEXT("max")) || L.Contains(TEXT("none")) || L.Contains(TEXT("empty")) || L.Contains(TEXT("free"))) Score = 0;
+				else if (L.Contains(TEXT("full"))) Score = 5;
+				else if (L.Contains(TEXT("occupied")) || L.Contains(TEXT("solid"))) Score = 4;
+				else if (L.Contains(TEXT("block")) || L.Contains(TEXT("building")) || L.Contains(TEXT("structure"))) Score = 3;
+				else if (E->GetValueByIndex(i) > 0) Score = 1;
+				if (Score > BestScore) { BestScore = Score; Best = i; }
+			}
+			if (Best >= 0) OccValue = E->GetValueByIndex(Best);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural14] EGridOccupancy values: %s chosen=%s"), *All,
+				Best >= 0 ? *E->GetNameStringByIndex(Best) : TEXT("none"));
+			if (const FEnumProperty* TbP = CastField<FEnumProperty>(CellSP->Struct->FindPropertyByName(TEXT("terrainBlockage"))))
+			{
+				FString TbAll;
+				for (int32 i = 0; i < TbP->GetEnum()->NumEnums(); ++i) TbAll += TbP->GetEnum()->GetNameStringByIndex(i) + TEXT(" ");
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural14] ETerrainBlockage values: %s"), *TbAll);
+			}
+		}
 		for (int32 i = 0; i < 4; ++i)
 		{
 			const int32 Idx = Map.AddDefaultValue_Invalid_NeedsRehash();
 			*reinterpret_cast<FIntVector*>(Map.GetKeyPtr(Idx)) = MuralCells[i];
+			if (OccP && OccValue != 0)
+			{
+				void* OccPtr = OccP->ContainerPtrToValuePtr<void>(Map.GetValuePtr(Idx));
+				OccP->GetUnderlyingProperty()->SetIntPropertyValue(OccPtr, OccValue);
+			}
 		}
 		Map.Rehash();
 		FString ValueText;
@@ -1735,6 +1773,11 @@ namespace
 			W->SetRelativeRotation(FRotator(0.0, Yaw, 0.0));
 			W->SetRelativeScale3D(FVector(0.172, 0.172, 0.172));
 			W->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			// Probe 14: a world widget only paints its picture when it ticks, so keep it ticking while the game is
+			// paused or the widget is off screen (probe 13 murals placed while paused showed bare frames).
+			W->PrimaryComponentTick.bTickEvenWhenPaused = true;
+			W->SetTickWhenOffscreen(true);
+			W->SetTickMode(ETickMode::Enabled);
 			W->ComponentTags.Add(TEXT("RCMural"));
 			if (USCS_Node* RootNode = SCS->GetDefaultSceneRootNode()) RootNode->AddChildNode(Node);
 			else SCS->AddNode(Node);
@@ -2185,8 +2228,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			MuralLogMap(TEXT("GridPathability.pathability"), PathP ? CastField<FMapProperty>(PathP->Struct->FindPropertyByName(TEXT("pathability"))) : nullptr);
 			// Probe 13: no cell fill (a default FFootprintCell may be what stops the murals being deleted). Log what a
 			// cell and a pathable node hold instead.
-			bFillCells = false;
-			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural13] Cells key is FIntVector=%d, filling mural cells=0"), MuralCellsKeyIsIntVector(CellsP) ? 1 : 0);
+			// Probe 14: fill again, now with occupied cells (see MuralFillCells).
+			bFillCells = MuralCellsKeyIsIntVector(CellsP);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural14] Cells key is FIntVector=%d, filling occupied mural cells=%d"), bFillCells ? 1 : 0, bFillCells ? 1 : 0);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural14] parent stays GridActor: no native decor or statue subclass of GridActor is known on the builder"));
 			if (CellsP) if (const FStructProperty* VP = CastField<FStructProperty>(CellsP->ValueProp))
 			{
 				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural13] FFootprintCell members follow"));
