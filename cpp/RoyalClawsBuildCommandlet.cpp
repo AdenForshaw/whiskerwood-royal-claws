@@ -2140,11 +2140,38 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			return 1;
 		}
 
+		// Probe 11: Persiana's mural uses its own darker painting (T_Portrait_Persiana_Mural), so the dossier and
+		// medallion portraits stay unchanged. World texture group, so it gets mips on a lit panel.
+		UTexture2D* PersianaMuralTex = nullptr;
+		{
+			const FString MName = TEXT("T_Portrait_Persiana_Mural");
+			UAutomatedAssetImportData* ImportData = NewObject<UAutomatedAssetImportData>();
+			ImportData->bReplaceExisting = true;
+			ImportData->DestinationPath = TEXT("/Game/Mods/RoyalClaws/Murals");
+			ImportData->Filenames = { PortraitsDir / (MName + TEXT(".png")) };
+			for (UObject* Obj : AssetToolsModule.Get().ImportAssetsAutomated(ImportData))
+			{
+				UTexture2D* Tex = Cast<UTexture2D>(Obj);
+				if (Tex && Tex->GetName() == MName) { PersianaMuralTex = Tex; break; }
+			}
+			if (!PersianaMuralTex)
+			{
+				UE_LOG(LogRoyalClawsBuild, Error, TEXT("[Mural11] failed to import %s"), *MName);
+				return 1;
+			}
+			PersianaMuralTex->LODGroup = TEXTUREGROUP_World;
+			PersianaMuralTex->SRGB = true;
+			PersianaMuralTex->PostEditChange();
+			if (!SaveAssetPackage(PersianaMuralTex->GetOutermost(), PersianaMuralTex)) return 1;
+			MuralAssets.Add(PersianaMuralTex);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural11] imported %s"), *PersianaMuralTex->GetPathName());
+		}
+
 		// Probe 11 murals (all on GridActor): each Claw's portrait on lit panels on both faces, in a frame tinted with
-		// a MIC of the engine's BasicShapeMaterial. Persiana's pale portrait is toned down with BaseColorFactor.
+		// a MIC of the engine's BasicShapeMaterial. Tex -1 means Persiana's mural-only painting.
 		struct FMuralDef { const TCHAR* Claw; int32 Tex; FLinearColor Frame; float Factor; };
 		const FMuralDef Defs[] = {
-			{ TEXT("Persiana"), 0, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), 0.7f },
+			{ TEXT("Persiana"), -1, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), 1.0f },
 			{ TEXT("Birman"), 1, FLinearColor(0.08f, 0.15f, 0.35f, 1.0f), 1.0f },
 			{ TEXT("Tama"), 2, FLinearColor(0.18f, 0.16f, 0.15f, 1.0f), 1.0f },
 		};
@@ -2152,7 +2179,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		{
 			UMaterialInterface* FrameMic = CreateMuralMIC(FString::Printf(TEXT("MI_RCMuralFrame_%s"), D.Claw),
 				TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"), nullptr, nullptr, TEXT("Color"), D.Frame);
-			UTexture2D* Portrait = CastChecked<UTexture2D>(ImportedTextures[D.Tex]);
+			UTexture2D* Portrait = D.Tex < 0 ? PersianaMuralTex : CastChecked<UTexture2D>(ImportedTextures[D.Tex]);
 			const bool bTone = D.Factor < 1.0f;
 			const FLinearColor Factor(D.Factor, D.Factor, D.Factor, 1.0f);
 			UMaterialInterface* PanelMic = CreateMuralMIC(FString::Printf(TEXT("MI_RCMuralPanel_%s"), D.Claw), LitParentPath, *LitTexParam, Portrait,
