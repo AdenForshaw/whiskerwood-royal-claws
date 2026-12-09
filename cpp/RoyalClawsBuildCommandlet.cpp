@@ -1712,7 +1712,7 @@ namespace
 	}
 
 	// Parent: a vanilla decoration class when bParentStatue and the builder has it, else the native GridActor.
-	UBlueprint* CreateMuralBP(const FString& AssetName, UClass* ParentClass, UMaterialInterface* FrameMat, UClass* PanelWidgetClass, bool bFillCells)
+	UBlueprint* CreateMuralBP(const FString& AssetName, UClass* ParentClass, UMaterialInterface* FrameMat, UClass* PanelWidgetClass, bool bFillCells, const TCHAR* RowKey)
 	{
 		if (!FKismetEditorUtilities::CanCreateBlueprintOfClass(ParentClass))
 		{
@@ -1794,6 +1794,28 @@ namespace
 		}
 		UObject* CDO = BP->GeneratedClass ? BP->GeneratedClass->GetDefaultObject() : nullptr;
 		if (bFillCells && CDO) MuralFillCells(AssetName, CDO);
+		// Probe 15: ABulldozeTool::CanBulldozePosition only allows a grid actor whose isPlayerOwned is true, and our
+		// murals kept the native default (false). Also point PrefabInfo.prefabKey at the GridActors row.
+		if (CDO)
+		{
+			UClass* GC = BP->GeneratedClass;
+			if (FBoolProperty* OwnedP = CastField<FBoolProperty>(GC->FindPropertyByName(TEXT("isPlayerOwned"))))
+			{
+				OwnedP->SetPropertyValue_InContainer(CDO, true);
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural15] %s isPlayerOwned=%d"), *AssetName, OwnedP->GetPropertyValue_InContainer(CDO) ? 1 : 0);
+			}
+			else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mural15] %s has no isPlayerOwned property"), *AssetName);
+			FStructProperty* PrefabP = CastField<FStructProperty>(GC->FindPropertyByName(TEXT("PrefabInfo")));
+			FNameProperty* KeyP = PrefabP ? CastField<FNameProperty>(PrefabP->Struct->FindPropertyByName(TEXT("prefabKey"))) : nullptr;
+			if (KeyP)
+			{
+				void* PrefabPtr = PrefabP->ContainerPtrToValuePtr<void>(CDO);
+				KeyP->SetPropertyValue_InContainer(PrefabPtr, FName(RowKey));
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural15] %s prefabKey=%s"), *AssetName, *KeyP->GetPropertyValue_InContainer(PrefabPtr).ToString());
+			}
+			else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mural15] %s has no PrefabInfo.prefabKey"), *AssetName);
+			CDO->MarkPackageDirty();
+		}
 		for (USCS_Node* Node : SCS->GetAllNodes())
 		{
 			if (Node && Node->ComponentTemplate) MuralLogCollision(AssetName, Node->ComponentTemplate);
@@ -2330,11 +2352,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 		// Probe 12 murals (all on GridActor): each Claw's portrait on world widgets on both faces, dimmed by Tint, in a
 		// frame tinted with a MIC of the engine's BasicShapeMaterial. Tex -1 means Persiana's mural-only painting.
-		struct FMuralDef { const TCHAR* Claw; int32 Tex; FLinearColor Frame; float Tint; };
+		struct FMuralDef { const TCHAR* Claw; int32 Tex; FLinearColor Frame; float Tint; const TCHAR* RowKey; };
 		const FMuralDef Defs[] = {
-			{ TEXT("Persiana"), -1, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), 0.75f },
-			{ TEXT("Birman"), 1, FLinearColor(0.08f, 0.15f, 0.35f, 1.0f), 0.72f },
-			{ TEXT("Tama"), 2, FLinearColor(0.18f, 0.16f, 0.15f, 1.0f), 0.72f },
+			{ TEXT("Persiana"), -1, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), 0.75f, TEXT("rc_mural_persiana") },
+			{ TEXT("Birman"), 1, FLinearColor(0.08f, 0.15f, 0.35f, 1.0f), 0.72f, TEXT("rc_mural_birman") },
+			{ TEXT("Tama"), 2, FLinearColor(0.18f, 0.16f, 0.15f, 1.0f), 0.72f, TEXT("rc_mural_maine") },
 		};
 		for (const FMuralDef& D : Defs)
 		{
@@ -2343,7 +2365,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UTexture2D* Portrait = D.Tex < 0 ? PersianaMuralTex : CastChecked<UTexture2D>(ImportedTextures[D.Tex]);
 			UWidgetBlueprint* WidgetBP = CreateMuralWidget(FString::Printf(TEXT("WBP_RCMural_%s"), D.Claw), Portrait, D.Tint);
 			if (!FrameMic || !WidgetBP) return 1;
-			UBlueprint* MBP = CreateMuralBP(FString::Printf(TEXT("BP_RCMural_%s"), D.Claw), GridActorCls, FrameMic, WidgetBP->GeneratedClass, bFillCells);
+			UBlueprint* MBP = CreateMuralBP(FString::Printf(TEXT("BP_RCMural_%s"), D.Claw), GridActorCls, FrameMic, WidgetBP->GeneratedClass, bFillCells, D.RowKey);
 			if (!MBP) return 1;
 			MuralAssets.Add(FrameMic);
 			MuralAssets.Add(WidgetBP);
