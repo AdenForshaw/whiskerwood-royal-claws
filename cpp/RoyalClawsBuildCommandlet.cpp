@@ -1759,6 +1759,7 @@ namespace
 			T->SetCollisionResponseToAllChannels(ECR_Block);
 			T->SetGenerateOverlapEvents(true);
 			T->ComponentTags.Add(TEXT("RCMural"));
+			T->ComponentTags.Add(TEXT("TracedByTerrainProxy")); // Probe 17: seen by the game's cursor trace
 			if (USCS_Node* RootNode = SCS->GetDefaultSceneRootNode()) RootNode->AddChildNode(Node);
 			else SCS->AddNode(Node);
 		};
@@ -1793,16 +1794,20 @@ namespace
 		{
 			USCS_Node* Node = SCS->CreateNode(UBoxComponent::StaticClass(), TEXT("MuralPickBox"));
 			UBoxComponent* Bx = CastChecked<UBoxComponent>(Node->ComponentTemplate);
-			// Probe 17: probe 16's box sat exactly on the cell boundaries, and no mural could be picked at all. A hit on a
-			// boundary face most likely resolves to the empty neighbouring cell, so keep the box 5 cm inside the cells.
-			Bx->SetBoxExtent(FVector(45.0, 20.0, 45.0));
+			// Probe 17: the game's cursor trace (ATiledTerrainActorProxy::Load) only copies static mesh, instanced mesh and
+			// box components that carry the tag ATiledTerrainActorProxy::TracedByProxyTag = "TracedByTerrainProxy". Our
+			// shapes had no tag, so the trace never saw the mural, and probe 16's untagged box only blocked the physics ray
+			// that used to reach the ground cell below. The box now carries the tag, sits 1 cm inside the cells, and
+			// ignores physics, so only the game's own proxy trace uses it.
+			Bx->SetBoxExtent(FVector(49.0, 24.0, 49.0));
 			Bx->SetRelativeLocation(FVector(25.0, 0.0, 50.0));
 			Bx->SetCollisionProfileName(UCollisionProfile::CustomCollisionProfileName);
 			Bx->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 			Bx->SetCollisionObjectType(ECC_WorldStatic);
-			Bx->SetCollisionResponseToAllChannels(ECR_Block);
+			Bx->SetCollisionResponseToAllChannels(ECR_Ignore);
 			Bx->SetHiddenInGame(true);
 			Bx->ComponentTags.Add(TEXT("RCMural"));
+			Bx->ComponentTags.Add(TEXT("TracedByTerrainProxy"));
 			if (USCS_Node* RootNode = SCS->GetDefaultSceneRootNode()) RootNode->AddChildNode(Node);
 			else SCS->AddNode(Node);
 		}
