@@ -291,11 +291,11 @@ for _lang in VO_LANGS:
 STATIC_STRINGS = {
     # Mural probe 8 (test build only)
     "rc.mural.p.name": "Portrait of Lady Persiana (test)",
-    "rc.mural.p.desc": "Test mural 12.",
+    "rc.mural.p.desc": "Test mural 13.",
     "rc.mural.b.name": "Portrait of Admiral Birman (test)",
-    "rc.mural.b.desc": "Test mural 12.",
+    "rc.mural.b.desc": "Test mural 13.",
     "rc.mural.t.name": "Portrait of Baron Maine (test)",
-    "rc.mural.t.desc": "Test mural 12.",
+    "rc.mural.t.desc": "Test mural 13.",
     "reward.persian.master": "Sponsored Master Craftsman",
     "reward.persian.grandmaster": "Royal Guild Master",
     "reward.persian.tea": "Royal Tea & Soaps",

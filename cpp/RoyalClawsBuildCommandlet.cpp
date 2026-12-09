@@ -23,6 +23,7 @@
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/PrimitiveComponent.h"
+#include "Engine/CollisionProfile.h"
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
 #include "Components/StaticMeshComponent.h"
@@ -1646,6 +1647,31 @@ namespace
 		return WBP;
 	}
 
+	// Probe 13: collision setup of one primitive component, to compare with what the game's delete tool may trace.
+	void MuralLogCollision(const FString& Owner, const UActorComponent* C)
+	{
+		const UPrimitiveComponent* P = Cast<UPrimitiveComponent>(C);
+		if (!P)
+		{
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural13] %s comp %s (%s) not primitive"), *Owner, *C->GetName(), *C->GetClass()->GetName());
+			return;
+		}
+		const UCollisionProfile* CP = UCollisionProfile::Get();
+		const ECollisionChannel Obj = P->GetCollisionObjectType();
+		FString Blocks, Overlaps;
+		for (int32 Ch = 0; Ch < ECC_MAX; ++Ch)
+		{
+			const ECollisionResponse R = P->GetCollisionResponseToChannel(static_cast<ECollisionChannel>(Ch));
+			const FString Name = CP->ReturnChannelNameFromContainerIndex(Ch).ToString();
+			if (Name.IsEmpty() || Name == TEXT("None")) continue;
+			if (R == ECR_Block) Blocks += Name + TEXT(" ");
+			else if (R == ECR_Overlap) Overlaps += Name + TEXT(" ");
+		}
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural13] %s comp %s (%s) profile=%s objtype=%s enabled=%d block=[%s] overlap=[%s]"),
+			*Owner, *C->GetName(), *C->GetClass()->GetName(), *P->GetCollisionProfileName().ToString(),
+			*CP->ReturnChannelNameFromContainerIndex(Obj).ToString(), static_cast<int32>(P->GetCollisionEnabled()), *Blocks, *Overlaps);
+	}
+
 	// Parent: a vanilla decoration class when bParentStatue and the builder has it, else the native GridActor.
 	UBlueprint* CreateMuralBP(const FString& AssetName, UClass* ParentClass, UMaterialInterface* FrameMat, UClass* PanelWidgetClass, bool bFillCells)
 	{
@@ -1717,6 +1743,10 @@ namespace
 		}
 		UObject* CDO = BP->GeneratedClass ? BP->GeneratedClass->GetDefaultObject() : nullptr;
 		if (bFillCells && CDO) MuralFillCells(AssetName, CDO);
+		for (USCS_Node* Node : SCS->GetAllNodes())
+		{
+			if (Node && Node->ComponentTemplate) MuralLogCollision(AssetName, Node->ComponentTemplate);
+		}
 		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] %s compiled (parent %s)"), *AssetName, *ParentClass->GetPathName());
 		if (!SaveAssetPackage(Pkg, BP)) return nullptr;
 		return BP;
@@ -2145,8 +2175,51 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			FStructProperty* PrefabP = CastField<FStructProperty>(GridActorCls->FindPropertyByName(TEXT("PrefabInfo")));
 			FStructProperty* PathP = PrefabP ? CastField<FStructProperty>(PrefabP->Struct->FindPropertyByName(TEXT("pathability"))) : nullptr;
 			MuralLogMap(TEXT("GridPathability.pathability"), PathP ? CastField<FMapProperty>(PathP->Struct->FindPropertyByName(TEXT("pathability"))) : nullptr);
-			bFillCells = MuralCellsKeyIsIntVector(CellsP);
-			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural10] Cells key is FIntVector=%d, filling mural cells=%d"), bFillCells ? 1 : 0, bFillCells ? 1 : 0);
+			// Probe 13: no cell fill (a default FFootprintCell may be what stops the murals being deleted). Log what a
+			// cell and a pathable node hold instead.
+			bFillCells = false;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural13] Cells key is FIntVector=%d, filling mural cells=0"), MuralCellsKeyIsIntVector(CellsP) ? 1 : 0);
+			if (CellsP) if (const FStructProperty* VP = CastField<FStructProperty>(CellsP->ValueProp))
+			{
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural13] FFootprintCell members follow"));
+				MuralLogStruct(VP->Struct, 0);
+			}
+			if (PathP) if (const FMapProperty* PM = CastField<FMapProperty>(PathP->Struct->FindPropertyByName(TEXT("pathability"))))
+			{
+				if (const FStructProperty* VP = CastField<FStructProperty>(PM->ValueProp))
+				{
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural13] FPathableNode members follow"));
+					MuralLogStruct(VP->Struct, 0);
+				}
+			}
+			// GridActor's own components and its contextual view and hover widget.
+			{
+				const UCollisionProfile* CPr = UCollisionProfile::Get();
+				FString Chans;
+				for (int32 Ch = 0; Ch < ECC_MAX; ++Ch)
+				{
+					const FString Name = CPr->ReturnChannelNameFromContainerIndex(Ch).ToString();
+					if (!Name.IsEmpty() && Name != TEXT("None")) Chans += FString::Printf(TEXT("%d=%s "), Ch, *Name);
+				}
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural13] collision channels: %s"), *Chans);
+				AActor* GridCDO = Cast<AActor>(GridActorCls->GetDefaultObject());
+				if (GridCDO)
+				{
+					TInlineComponentArray<UActorComponent*> Comps;
+					GridCDO->GetComponents(Comps);
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural13] GridActor CDO has %d components"), Comps.Num());
+					for (UActorComponent* C : Comps) MuralLogCollision(TEXT("GridActorCDO"), C);
+				}
+				const TCHAR* const CtxNames[] = { TEXT("contextualArcoView"), TEXT("contextualHoverWidget"), TEXT("isPlayerOwned"), TEXT("allowOverwrite"), TEXT("Health"), TEXT("maxHealth") };
+				for (const TCHAR* N : CtxNames)
+				{
+					if (FProperty* CtxP = GridActorCls->FindPropertyByName(N))
+					{
+						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural13] GridActor CDO %s=%s"), N,
+							*MuralExport(CtxP, CtxP->ContainerPtrToValuePtr<void>(GridActorCls->GetDefaultObject())));
+					}
+				}
+			}
 		}
 
 		// Probe 12: static switch parameters of the glTF material, to judge whether a lit route is still possible.
@@ -2206,7 +2279,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// frame tinted with a MIC of the engine's BasicShapeMaterial. Tex -1 means Persiana's mural-only painting.
 		struct FMuralDef { const TCHAR* Claw; int32 Tex; FLinearColor Frame; float Tint; };
 		const FMuralDef Defs[] = {
-			{ TEXT("Persiana"), -1, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), 0.85f },
+			{ TEXT("Persiana"), -1, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), 0.75f },
 			{ TEXT("Birman"), 1, FLinearColor(0.08f, 0.15f, 0.35f, 1.0f), 0.72f },
 			{ TEXT("Tama"), 2, FLinearColor(0.18f, 0.16f, 0.15f, 1.0f), 0.72f },
 		};
