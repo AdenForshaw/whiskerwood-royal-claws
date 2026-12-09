@@ -215,9 +215,7 @@ for row in TAMA_LETTERS:
 # --- Wall murals -------------------------------------------------------------------------------------------------------
 # One wall mural per Claw in the Decor menu. The commandlet builds /Game/Mods/RoyalClaws/Murals/BP_RCMural_<Name>; the
 # rows use the game's own GridActors / BuildingIcons aliases, as Fancy Decoratives does. Every column except the arrays
-# is written, copied from the vanilla smallstatue. Each mural is locked until that Claw's first mission is done: the
-# mission's successAction2 is a GiveUnlock row (the pattern of vanilla quest.28 -> reward_nauticalRaftDock), and each
-# standing mural takes MURAL_DISCOUNT off that Claw's tax bill, to at most MURAL_DISCOUNT_CAP (see the commandlet).
+# is written, copied from the vanilla smallstatue. Every mural is buildable from the start, and each standing mural takes MURAL_DISCOUNT off that Claw's tax bill, to at most MURAL_DISCOUNT_CAP (see the commandlet).
 MURAL_DISCOUNT = 20
 MURAL_DISCOUNT_CAP = 100
 MURALS = [
@@ -230,17 +228,16 @@ MURALS = [
      [("steel", 4), ("nails", 8), ("coal", 6), ("ironbar", 4)]),
 ]
 # Poster murals: 2 wide x 3 high parodies of famous posters (Portraits/T_Poster_<Name>.png). They cost about 1.5 times
-# the Claw's small mural, unlock with it (same unlock row, so the same mission) and count towards the same discount.
+# the Claw's small mural and count towards the same discount.
 POSTERS = [
-    # (row, asset name, claw code, house index, small mural row it unlocks with, decorType, toolbar sort, costs)
-    ("rc_poster_persiana", "BP_RCPoster_Persiana", "p", 0, "rc_mural_persiana", "beauty", 29,
+    # (row, asset name, claw code, house index, decorType, toolbar sort, costs)
+    ("rc_poster_persiana", "BP_RCPoster_Persiana", "p", 0, "beauty", 29,
      [("goldbar", 6), ("bedding", 9), ("Fabric", 9), ("furniture", 6)]),
-    ("rc_poster_birman", "BP_RCPoster_Birman", "b", 1, "rc_mural_birman", "beauty", 30,
+    ("rc_poster_birman", "BP_RCPoster_Birman", "b", 1, "beauty", 30,
      [("sail", 9), ("rope", 12), ("planks", 15), ("bronze", 3)]),
-    ("rc_poster_maine", "BP_RCPoster_Tama", "t", 2, "rc_mural_maine", "intimidation", 31,
+    ("rc_poster_maine", "BP_RCPoster_Tama", "t", 2, "intimidation", 31,
      [("steel", 6), ("nails", 12), ("coal", 9), ("ironbar", 6)]),
 ]
-MURAL_UNLOCK_BY_HOUSE = {}
 # The murals sit in their own folder in the Decor bar, so more can be added without widening it (the Fancy Decoratives
 # pattern): a ToolbarDefinitions row holding one GRIDACTOR_GROUP of MURAL_TOOLBAR_GROUP, and a FOLDER item opening it,
 # appended to vanilla toolbar_decor at startup (APPEND_ITEM reads the row live, so other mods' folders stay).
@@ -264,21 +261,17 @@ startup_lines.append("APPEND_ITEM\tToolbarDefinitions\ttoolbar_decor|toolbarItem
     icon="\"/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Persiana.T_Portrait_Persiana'\""))
 _MURAL_ITEMS = [
     (_row, _asset, f"rc.mural.{_code}", _house, f"/Game/Mods/RoyalClaws/Portraits/{_portrait}.{_portrait}", _decor, _sort,
-     _costs, _row, True)
+     _costs)
     for _row, _asset, _code, _house, _portrait, _decor, _sort, _costs in MURALS
 ] + [
     (_row, _asset, f"rc.poster.{_code}", _house,
      f"/Game/Mods/RoyalClaws/Murals/T_Poster_{_asset.split('_')[-1]}.T_Poster_{_asset.split('_')[-1]}", _decor, _sort,
-     _costs, _with, False)
-    for _row, _asset, _code, _house, _with, _decor, _sort, _costs in POSTERS
+     _costs)
+    for _row, _asset, _code, _house, _decor, _sort, _costs in POSTERS
 ]
-for _row, _asset, _key, _house, _icon, _decor, _sort, _costs, _unlock_row, _owns_unlock in _MURAL_ITEMS:
+for _row, _asset, _key, _house, _icon, _decor, _sort, _costs in _MURAL_ITEMS:
     for _res, _ct in _costs:
         assert _res in VALID_RESOURCES, f"Mural {_row} costs {_res}, which is not a live resource"
-    assert any(_unlock_row == _m[0] for _m in MURALS), f"{_row} unlocks with unknown mural {_unlock_row}"
-    _unlock = f"unlock.{_unlock_row}"
-    _reward = f"reward_{_unlock_row}"
-    MURAL_UNLOCK_BY_HOUSE[_house] = _reward
     _cost_cols = []
     for _i in range(4):
         _res, _ct = _costs[_i] if _i < len(_costs) else ("None", 0)
@@ -288,7 +281,7 @@ for _row, _asset, _key, _house, _icon, _decor, _sort, _costs, _unlock_row, _owns
         ("stringKey", f"{_key}.name"),
         ("Description", f"{_key}.desc"),
         *_cost_cols,
-        ("unlockPrerequisite", _unlock),
+        ("unlockPrerequisite", "None"),  # unlocked from the start
         ("toolbarGroup", MURAL_TOOLBAR_GROUP), ("toolbarGroupSort", str(_sort)),
         ("useCustomIcon", "true"),
         ("Icon", f"/Script/Engine.Texture2D'{_icon}'"),
@@ -305,26 +298,6 @@ for _row, _asset, _key, _house, _icon, _decor, _sort, _costs, _unlock_row, _owns
     startup_lines.append(f"ADD_ROW\tBuildingIcons\t{_row}")
     startup_lines.append(
         f"WRITE\tBuildingIcons\t{_row}|Icon\t/Script/Engine.Texture2D'{_icon}'")
-    if not _owns_unlock:
-        continue  # a poster shares its Claw's small-mural unlock and reward
-    # The unlock, copied from vanilla unlock.nauticalRaftDock (quest-given, not researchable, not giftable).
-    startup_lines.append(f"ADD_ROW\tunlocks\t{_unlock}")
-    for _col, _val in [
-        ("useGridActorForLoc", "true"), ("demoLocked", "false"), ("IsHidden", "false"), ("giftableInDemo", "false"),
-        ("giftable", "false"), ("giftPool", "0"), ("researchable", "false"), ("scienceCost", "0"),
-        ("researchTier", "0"), ("unlockedByDefault", "false"), ("associatedGridActor", _row), ("tierSortOrder", "0"),
-        ("associatedRecipe", "None"), ("isQuestRelated", "false"), ("showMailEvenAsChildUnlock", "false"),
-        ("secretPrerequisite", "None"),
-    ]:
-        startup_lines.append(f"WRITE\tunlocks\t{_unlock}|{_col}\t{_val}")
-    # The GiveUnlock reward, copied from vanilla reward_nauticalRaftDock.
-    startup_lines.append(f"ADD_ROW\tActionResults\t{_reward}")
-    for _col, _val in [
-        ("EffectType", "GiveUnlock"), ("asCount", "0"), ("asEffectToSpawn", "None"), ("asUnlock", _unlock),
-        ("resource1", "None"), ("resourceCt1", "0"), ("resource2", "None"), ("resourceCt2", "0"),
-        ("resource3", "None"), ("resourceCt3", "0"), ("mustHaveResourceToTrigger", "false"),
-    ]:
-        startup_lines.append(f"WRITE\tActionResults\t{_reward}|{_col}\t{_val}")
 
 (DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
 
@@ -735,9 +708,6 @@ for slot, h_idx, q_idx in FIXED_QUEST_SLOTS:
         f"{h_idx}\t{slot}\tgoal1_count\t{g_cnt}",
         f"{h_idx}\t{slot}\tsuccessAction1\t{succ_act}",
     ])
-    # The Claw's first mission (its lowest slot) also unlocks that Claw's wall mural.
-    if slot == min(s for s, h, _q in FIXED_QUEST_SLOTS if h == h_idx):
-        quest_manifest_lines.append(f"{h_idx}\t{slot}\tsuccessAction2\t{MURAL_UNLOCK_BY_HOUSE[h_idx]}")
     # Count goals that measure the colony's running total (decorations) from when the quest starts, as the vanilla
     # quest.decorations row does, so a mid-game colony that already has 40 decorations still has to raise 12 more.
     if g_type in LOCAL_TRACKING_GOALS:
