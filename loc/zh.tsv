@@ -21,6 +21,11 @@ sacrifice.tama.craftsman	血税：交出 1 名学徒工匠
 sacrifice.tama.miner	血税：将 1 名矿工锁上缅因男爵的船桨
 sacrifice.tama.sailor	血税：强征 1 名熟练水手
 sacrifice.tama.laborers	血税：交出 2 名普通鼠鼠
+rc.tithe.heading	血税
+rc.tithe.craftsman.cost	失去 1 名学徒工匠
+rc.tithe.miner.cost	失去 1 名矿工
+rc.tithe.sailor.cost	失去 1 名熟练水手
+rc.tithe.laborers.cost	失去 2 名鼠鼠
 rc.p.sendfull	献上贡品
 rc.p.sendingfull	正在向佩尔西安娜夫人献上贡品
 rc.p.sendbonus	慷慨献礼
@@ -126,3 +131,9 @@ rc.house.t.debt.sendfull	安抚男爵
 rc.house.t.debt.sendbonus	堆满贡品
 rc.house.t.debt.sendpartial	缴纳血税
 rc.house.t.debt.sendship	缴纳血税
+rc.mural.p.name	佩尔西安娜夫人肖像
+rc.mural.p.desc	仁慈的赞助人佩尔西安娜夫人的镀金肖像。每立一幅，她的税单减免 20 金币，最多减免 100。
+rc.mural.b.name	伯曼上将肖像
+rc.mural.b.desc	皇家海军督察伯曼上将的肖像，配海军蓝画框。每立一幅，上将的税单减免 20 金币，最多减免 100。
+rc.mural.t.name	缅因男爵肖像
+rc.mural.t.desc	工业暴君缅因男爵的煤黑色肖像。每立一幅，男爵的税单减免 20 金币，最多减免 100。

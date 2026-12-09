@@ -7,6 +7,7 @@
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
+#include "Components/BoxComponent.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
 #include "Components/CanvasPanel.h"
@@ -60,7 +61,12 @@
 #include "Kismet/KismetMathLibrary.h"
 #include "Kismet/KismetStringLibrary.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Engine/CollisionProfile.h"
+#include "Engine/SCS_Node.h"
+#include "Engine/SimpleConstructionScript.h"
+#include "Engine/StaticMesh.h"
 #include "Kismet/KismetTextLibrary.h"
+#include "Materials/MaterialInstanceConstant.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Kismet2/BlueprintEditorUtils.h"
@@ -400,6 +406,9 @@ namespace
 		}
 	}
 
+	void EmitLogPin(UEdGraph* Graph, const UEdGraphSchema_K2* Schema, UClass* ModApiClass, UEdGraphPin*& TailExec,
+		UEdGraphPin* ModApiPin, UEdGraphPin* SelfPin, const FString& Prefix, UEdGraphPin* StrPin);
+
 	void EmitTsvCommands(
 		UEdGraph* Graph,
 		const UEdGraphSchema_K2* Schema,
@@ -421,6 +430,12 @@ namespace
 				Schema->TrySetDefaultValue(*FindPinCI(AddRow, TEXT("datatableName"), EGPD_Input), Cmd.TableOrLang);
 				Schema->TrySetDefaultValue(*FindPinCI(AddRow, TEXT("rowId"), EGPD_Input), Cmd.Target);
 				LinkExec(TailExec, AddRow);
+				// Log whether each added row took: ADD_ROW does not work on every table (MailManLetters keeps no row).
+				UK2Node_CallFunction* OkStr = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_BoolToString")));
+				Schema->TryCreateConnection(FindPinCI(AddRow, TEXT("ReturnValue"), EGPD_Output), FindPinCI(OkStr, TEXT("InBool"), EGPD_Input));
+				EmitLogPin(Graph, Schema, ModApiClass, TailExec, ModApiPin, SelfPin,
+					FString::Printf(TEXT("[RoyalClaws] ADD_ROW %s %s ok="), *Cmd.TableOrLang, *Cmd.Target),
+					FindPinCI(OkStr, TEXT("ReturnValue"), EGPD_Output));
 			}
 			else if (Cmd.Op == TEXT("WRITE"))
 			{
@@ -1333,6 +1348,243 @@ namespace
 		return SaveAssetPackage(BP->GetOutermost(), BP);
 	}
 
+	// ---- Wall murals ------------------------------------------------------------------------------------------------
+	// One wall mural per Claw in the Decor menu (/Game/Mods/RoyalClaws/Murals/BP_RCMural_<Claw>): a framed portrait on a
+	// native GridActor with a 2 x 1 x 2 footprint. The portrait is lit: at BeginPlay the mural loads the MedievalKingdom
+	// banner shader and puts a dynamic instance of it on the portrait panel, with the Claw's painting as its diffuse map
+	// and neutral normal, AO and metallic/smoothness maps so the banner's own detail does not show through.
+
+	// Cells of a 2 x 1 x 2 footprint: X 0..1, Y 0, Z 0..1.
+	const FIntVector MuralCells[4] = { FIntVector(0, 0, 0), FIntVector(1, 0, 0), FIntVector(0, 0, 1), FIntVector(1, 0, 1) };
+
+	// PrefabInfo.footprint.Cells on a GridActor class (and its value on Obj, when given).
+	FMapProperty* MuralCellsProp(UClass* Cls, void*& OutCellsPtr, UObject* Obj)
+	{
+		OutCellsPtr = nullptr;
+		FStructProperty* PrefabP = Cls ? CastField<FStructProperty>(Cls->FindPropertyByName(TEXT("PrefabInfo"))) : nullptr;
+		FStructProperty* FootP = PrefabP ? CastField<FStructProperty>(PrefabP->Struct->FindPropertyByName(TEXT("footprint"))) : nullptr;
+		FMapProperty* CellsP = FootP ? CastField<FMapProperty>(FootP->Struct->FindPropertyByName(TEXT("Cells"))) : nullptr;
+		if (CellsP && Obj)
+		{
+			void* PrefabPtr = PrefabP->ContainerPtrToValuePtr<void>(Obj);
+			void* FootPtr = FootP->ContainerPtrToValuePtr<void>(PrefabPtr);
+			OutCellsPtr = CellsP->ContainerPtrToValuePtr<void>(FootPtr);
+		}
+		return CellsP;
+	}
+
+	// Collision copied from the game's own decorations (statue, stone wall, tombstone): QueryOnly, WorldDynamic, blocking
+	// the cursor channels and ignoring PathDecoratives. The game adds its TracedByTerrainProxy tag itself when the
+	// building is hooked in, which is what lets the delete tool pick the mural.
+	void ApplyVanillaDecorCollision(UPrimitiveComponent* P)
+	{
+		P->SetCollisionProfileName(UCollisionProfile::CustomCollisionProfileName);
+		P->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		P->SetCollisionObjectType(ECC_WorldDynamic);
+		P->SetCollisionResponseToAllChannels(ECR_Block);
+		P->SetCollisionResponseToChannel(static_cast<ECollisionChannel>(17), ECR_Ignore); // PathDecoratives
+		P->SetGenerateOverlapEvents(false);
+	}
+
+	// Fills the CDO's footprint with the four cells, each marked fully occupied, so the cells count as taken.
+	bool MuralFillCells(const FString& AssetName, UObject* CDO)
+	{
+		void* CellsPtr = nullptr;
+		FMapProperty* CellsP = MuralCellsProp(CDO->GetClass(), CellsPtr, CDO);
+		const FStructProperty* KeyP = CellsP ? CastField<FStructProperty>(CellsP->KeyProp) : nullptr;
+		if (!CellsPtr || !KeyP || KeyP->Struct != TBaseStructure<FIntVector>::Get())
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("Mural %s: PrefabInfo.footprint.Cells is not an FIntVector-keyed map"), *AssetName);
+			return false;
+		}
+		CDO->Modify();
+		FScriptMapHelper Map(CellsP, CellsPtr);
+		Map.EmptyValues();
+		const FStructProperty* CellSP = CastField<FStructProperty>(CellsP->ValueProp);
+		const FEnumProperty* OccP = CellSP ? CastField<FEnumProperty>(CellSP->Struct->FindPropertyByName(TEXT("occupancy"))) : nullptr;
+		const int64 Full = OccP ? OccP->GetEnum()->GetValueByNameString(TEXT("FULL_OCCUPATION")) : INDEX_NONE;
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const int32 Idx = Map.AddDefaultValue_Invalid_NeedsRehash();
+			*reinterpret_cast<FIntVector*>(Map.GetKeyPtr(Idx)) = MuralCells[i];
+			if (OccP && Full != INDEX_NONE)
+			{
+				OccP->GetUnderlyingProperty()->SetIntPropertyValue(OccP->ContainerPtrToValuePtr<void>(Map.GetValuePtr(Idx)), Full);
+			}
+		}
+		Map.Rehash();
+		if (Full == INDEX_NONE) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("Mural %s: no FULL_OCCUPATION value, cells left at the default"), *AssetName);
+		return true;
+	}
+
+	UMaterialInterface* CreateMuralFrameMIC(const FString& AssetName, const FLinearColor& Color)
+	{
+		UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+		if (!Parent)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("Mural frame: BasicShapeMaterial not found"));
+			return nullptr;
+		}
+		const FString PkgPath = TEXT("/Game/Mods/RoyalClaws/Murals/") + AssetName;
+		UPackage* Pkg = CreatePackage(*PkgPath);
+		UMaterialInstanceConstant* MIC = NewObject<UMaterialInstanceConstant>(Pkg, FName(*AssetName), RF_Public | RF_Standalone);
+		MIC->SetParentEditorOnly(Parent);
+		MIC->SetVectorParameterValueEditorOnly(FMaterialParameterInfo(FName(TEXT("Color"))), Color);
+		MIC->PostEditChange();
+		if (!SaveAssetPackage(Pkg, MIC)) return nullptr;
+		return MIC;
+	}
+
+	struct FMuralLit { FString Path; TArray<FString> Params; TArray<TPair<FString, UTexture2D*>> Extra; };
+
+	UBlueprint* CreateMuralBP(const FString& AssetName, UClass* ParentClass, UMaterialInterface* FrameMat, const TCHAR* RowKey,
+		UClass* ModApiClass, UTexture2D* LitTex, const FMuralLit& Lit)
+	{
+		if (!FKismetEditorUtilities::CanCreateBlueprintOfClass(ParentClass))
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("Mural: cannot make a Blueprint of %s"), *ParentClass->GetPathName());
+			return nullptr;
+		}
+		const FString PkgPath = TEXT("/Game/Mods/RoyalClaws/Murals/") + AssetName;
+		UPackage* Pkg = CreatePackage(*PkgPath);
+		UBlueprint* BP = FKismetEditorUtilities::CreateBlueprint(ParentClass, Pkg, FName(*AssetName), BPTYPE_Normal,
+			UBlueprint::StaticClass(), UBlueprintGeneratedClass::StaticClass(), FName("RoyalClawsCommandlet"));
+		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		USCS_Node* RootNode = BP && BP->SimpleConstructionScript ? BP->SimpleConstructionScript->GetDefaultSceneRootNode() : nullptr;
+		if (!BP || !Cube || !BP->SimpleConstructionScript)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("Mural %s: blueprint=%d cube=%d"), *AssetName, BP != nullptr, Cube != nullptr);
+			return nullptr;
+		}
+		USimpleConstructionScript* SCS = BP->SimpleConstructionScript;
+		auto Attach = [&](USCS_Node* Node) { if (RootNode) RootNode->AddChildNode(Node); else SCS->AddNode(Node); };
+		// 50 cm cells with the actor origin at the floor centre of cell (0,0,0): the face spans X -25..75 and Z 0..100.
+		auto AddMesh = [&](const TCHAR* Name, const FVector& Loc, const FVector& Scale)
+		{
+			USCS_Node* Node = SCS->CreateNode(UStaticMeshComponent::StaticClass(), Name);
+			UStaticMeshComponent* T = CastChecked<UStaticMeshComponent>(Node->ComponentTemplate);
+			T->SetStaticMesh(Cube);
+			T->SetRelativeLocation(Loc);
+			T->SetRelativeScale3D(Scale);
+			T->SetMaterial(0, FrameMat);
+			ApplyVanillaDecorCollision(T);
+			Attach(Node);
+		};
+		AddMesh(TEXT("MuralFrame"), FVector(25.0, 19.0, 50.0), FVector(1.0, 0.08, 1.0));
+		// The portrait panel runs through the frame, slightly thicker than it, so both faces carry the portrait.
+		AddMesh(TEXT("MuralLit"), FVector(25.0, 19.0, 50.0), FVector(0.88, 0.09, 0.88));
+		// An invisible box over the whole face, like the tombstone's hidden box, so the cursor can pick the mural anywhere.
+		{
+			USCS_Node* Node = SCS->CreateNode(UBoxComponent::StaticClass(), TEXT("MuralPickBox"));
+			UBoxComponent* Bx = CastChecked<UBoxComponent>(Node->ComponentTemplate);
+			Bx->SetBoxExtent(FVector(49.0, 24.0, 49.0));
+			Bx->SetRelativeLocation(FVector(25.0, 0.0, 50.0));
+			ApplyVanillaDecorCollision(Bx);
+			Bx->SetHiddenInGame(true);
+			Attach(Node);
+		}
+
+		// BeginPlay: load the banner shader, make a dynamic instance of it on the panel and set the portrait and neutral maps.
+		// The component variables only exist on the skeleton class once it is regenerated.
+		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+		FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::RegenerateSkeletonOnly | EBlueprintCompileOptions::SkipGarbageCollection);
+		UEdGraph* G = FBlueprintEditorUtils::FindEventGraph(BP);
+		const UEdGraphSchema_K2* K2 = GetDefault<UEdGraphSchema_K2>();
+		G->Nodes.Empty();
+		UK2Node_Event* BeginPlay = NewObject<UK2Node_Event>(G);
+		BeginPlay->EventReference.SetExternalMember(FName("ReceiveBeginPlay"), AActor::StaticClass());
+		BeginPlay->bOverrideFunction = true;
+		G->AddNode(BeginPlay, false, false);
+		BeginPlay->CreateNewGuid();
+		BeginPlay->PostPlacedNewNode();
+		BeginPlay->AllocateDefaultPins();
+		UEdGraphPin* E = FindPinCI(BeginPlay, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+
+		UK2Node_CallFunction* MakePath = MakeCall(G, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("MakeSoftObjectPath")));
+		K2->TrySetDefaultValue(*FindPinCI(MakePath, TEXT("PathString"), EGPD_Input), Lit.Path);
+		UK2Node_CallFunction* ToSoft = MakeCall(G, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_SoftObjPathToSoftObjRef")));
+		K2->TryCreateConnection(FindPinCI(MakePath, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ToSoft, TEXT("SoftObjectPath"), EGPD_Input));
+		UK2Node_CallFunction* LoadBlk = MakeCall(G, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("LoadAsset_Blocking")));
+		K2->TryCreateConnection(FindPinCI(ToSoft, TEXT("ReturnValue"), EGPD_Output), FindPinCI(LoadBlk, TEXT("Asset"), EGPD_Input));
+		LinkExec(E, LoadBlk);
+
+		UK2Node_DynamicCast* CastM = NewObject<UK2Node_DynamicCast>(G);
+		CastM->TargetType = UMaterialInterface::StaticClass();
+		G->AddNode(CastM, false, false);
+		CastM->CreateNewGuid();
+		CastM->PostPlacedNewNode();
+		CastM->SetPurity(false);
+		CastM->AllocateDefaultPins();
+		E->MakeLinkTo(FindPinCI(CastM, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+		K2->TryCreateConnection(FindPinCI(LoadBlk, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CastM, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+		UEdGraphPin* CastOut = nullptr;
+		for (UEdGraphPin* P : CastM->Pins)
+		{
+			if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { CastOut = P; break; }
+		}
+		UEdGraphPin* FailE = FindPinCI(CastM, UEdGraphSchema_K2::PN_CastFailed.ToString(), EGPD_Output);
+		E = FindPinCI(CastM, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
+
+		UK2Node_VariableGet* PanelVar = NewObject<UK2Node_VariableGet>(G);
+		PanelVar->VariableReference.SetSelfMember(FName(TEXT("MuralLit")));
+		G->AddNode(PanelVar, false, false);
+		PanelVar->CreateNewGuid();
+		PanelVar->PostPlacedNewNode();
+		PanelVar->AllocateDefaultPins();
+		UK2Node_CallFunction* MakeDmi = MakeCall(G, UPrimitiveComponent::StaticClass()->FindFunctionByName(TEXT("CreateDynamicMaterialInstance")));
+		const bool bDmiOk = K2->TryCreateConnection(FindPinCI(PanelVar, TEXT("MuralLit"), EGPD_Output), FindPinCI(MakeDmi, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input))
+			&& CastOut && K2->TryCreateConnection(CastOut, FindPinCI(MakeDmi, TEXT("SourceMaterial"), EGPD_Input));
+		K2->TrySetDefaultValue(*FindPinCI(MakeDmi, TEXT("ElementIndex"), EGPD_Input), TEXT("0"));
+		LinkExec(E, MakeDmi);
+		TArray<TPair<FString, UTexture2D*>> Textures;
+		for (const FString& Param : Lit.Params) Textures.Add({ Param, LitTex });
+		Textures.Append(Lit.Extra);
+		for (const TPair<FString, UTexture2D*>& X : Textures)
+		{
+			if (!X.Value) continue;
+			UK2Node_CallFunction* SetX = MakeCall(G, UMaterialInstanceDynamic::StaticClass()->FindFunctionByName(TEXT("SetTextureParameterValue")));
+			K2->TryCreateConnection(FindPinCI(MakeDmi, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetX, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+			K2->TrySetDefaultValue(*FindPinCI(SetX, TEXT("ParameterName"), EGPD_Input), X.Key);
+			K2->TrySetDefaultObject(*FindPinCI(SetX, TEXT("Value"), EGPD_Input), X.Value);
+			LinkExec(E, SetX);
+		}
+		if (ModApiClass && FailE)
+		{
+			UEdGraphPin* SelfPin = nullptr;
+			UEdGraphPin* ApiPin = nullptr;
+			EmitGetModApi(G, ModApiClass, FailE, SelfPin, ApiPin);
+			EmitLog(G, K2, ModApiClass, FailE, ApiPin, SelfPin, FString::Printf(TEXT("[RoyalClaws] %s: portrait shader %s did not load"), *AssetName, *Lit.Path));
+		}
+		if (!bDmiOk) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("Mural %s: portrait material nodes did not connect"), *AssetName);
+
+		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+		FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::SkipGarbageCollection);
+		UObject* CDO = BP->GeneratedClass ? BP->GeneratedClass->GetDefaultObject() : nullptr;
+		if (BP->Status == BS_Error || !CDO)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("Mural %s compiled with errors"), *AssetName);
+			return nullptr;
+		}
+		if (!MuralFillCells(AssetName, CDO)) return nullptr;
+		// The bulldoze tool only accepts a grid actor whose isPlayerOwned is true (the native default is false), and
+		// PrefabInfo.prefabKey points at the mural's GridActors row.
+		UClass* GC = BP->GeneratedClass;
+		FBoolProperty* OwnedP = CastField<FBoolProperty>(GC->FindPropertyByName(TEXT("isPlayerOwned")));
+		FStructProperty* PrefabP = CastField<FStructProperty>(GC->FindPropertyByName(TEXT("PrefabInfo")));
+		FNameProperty* KeyP = PrefabP ? CastField<FNameProperty>(PrefabP->Struct->FindPropertyByName(TEXT("prefabKey"))) : nullptr;
+		if (!OwnedP || !KeyP)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("Mural %s: isPlayerOwned=%d PrefabInfo.prefabKey=%d"), *AssetName, OwnedP != nullptr, KeyP != nullptr);
+			return nullptr;
+		}
+		OwnedP->SetPropertyValue_InContainer(CDO, true);
+		KeyP->SetPropertyValue_InContainer(PrefabP->ContainerPtrToValuePtr<void>(CDO), FName(RowKey));
+		CDO->MarkPackageDirty();
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("Mural %s built (row %s)"), *AssetName, RowKey);
+		if (!SaveAssetPackage(Pkg, BP)) return nullptr;
+		return BP;
+	}
+
 }
 
 URoyalClawsBuildCommandlet::URoyalClawsBuildCommandlet()
@@ -1681,6 +1933,80 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FoundWave->PostEditChange();
 		if (!SaveAssetPackage(FoundWave->GetOutermost(), FoundWave)) return 1;
 		ImportedAudio.Add(FoundWave);
+	}
+
+	// 2c. Wall murals: one per Claw in the Decor menu, on the native GridActor (GridActors rows rc_mural_*).
+	TArray<UObject*> MuralAssets;
+	UClass* MuralClasses[3] = { nullptr, nullptr, nullptr };
+	{
+		UClass* GridActorCls = FindObject<UClass>(nullptr, TEXT("/Script/ProjectArco.GridActor"));
+		if (!GridActorCls)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("Murals: /Script/ProjectArco.GridActor not found"));
+			return 1;
+		}
+		auto ImportMuralTexture = [&](const TCHAR* Name, bool bColour, TextureCompressionSettings Comp) -> UTexture2D*
+		{
+			UAutomatedAssetImportData* ImportData = NewObject<UAutomatedAssetImportData>();
+			ImportData->bReplaceExisting = true;
+			ImportData->DestinationPath = TEXT("/Game/Mods/RoyalClaws/Murals");
+			ImportData->Filenames = { PortraitsDir / (FString(Name) + TEXT(".png")) };
+			UTexture2D* T = nullptr;
+			for (UObject* Obj : AssetToolsModule.Get().ImportAssetsAutomated(ImportData))
+			{
+				UTexture2D* Tex = Cast<UTexture2D>(Obj);
+				if (Tex && Tex->GetName() == Name) { T = Tex; break; }
+			}
+			if (!T)
+			{
+				UE_LOG(LogRoyalClawsBuild, Error, TEXT("Murals: failed to import %s"), Name);
+				return nullptr;
+			}
+			if (bColour)
+			{
+				T->LODGroup = TEXTUREGROUP_UI;
+				T->SRGB = true;
+			}
+			else
+			{
+				// Neutral maps are linear: a flat normal (128,128,255), white AO, and metallic 0 / smoothness 0.2 (matte paint).
+				T->CompressionSettings = Comp;
+				T->SRGB = false;
+				T->LODGroup = TEXTUREGROUP_World;
+				T->NeverStream = true;
+			}
+			T->PostEditChange();
+			if (!SaveAssetPackage(T->GetOutermost(), T)) return nullptr;
+			MuralAssets.Add(T);
+			return T;
+		};
+		// Persiana's mural uses its own darker painting, so the dossier and medallion portraits stay unchanged.
+		UTexture2D* PersianaMuralTex = ImportMuralTexture(TEXT("T_Portrait_Persiana_Mural"), true, TC_Default);
+		UTexture2D* FlatNormalTex = ImportMuralTexture(TEXT("T_Mural_FlatNormal"), false, TC_Normalmap);
+		UTexture2D* WhiteAOTex = ImportMuralTexture(TEXT("T_Mural_WhiteAO"), false, TC_Default);
+		UTexture2D* MatteMSTex = ImportMuralTexture(TEXT("T_Mural_MatteMS"), false, TC_Default);
+		if (!PersianaMuralTex || !FlatNormalTex || !WhiteAOTex || !MatteMSTex) return 1;
+		const FMuralLit Lit = {
+			TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"),
+			{ TEXT("Diffuse/Alpha") },
+			{ { TEXT("Normal"), FlatNormalTex }, { TEXT("Ambient_Occlusion"), WhiteAOTex }, { TEXT("MetallicSmoothness"), MatteMSTex } },
+		};
+		struct FMuralDef { const TCHAR* Claw; UTexture2D* Portrait; FLinearColor Frame; const TCHAR* RowKey; };
+		const FMuralDef Defs[] = {
+			{ TEXT("Persiana"), PersianaMuralTex, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), TEXT("rc_mural_persiana") },
+			{ TEXT("Birman"), CastChecked<UTexture2D>(ImportedTextures[1]), FLinearColor(0.08f, 0.15f, 0.35f, 1.0f), TEXT("rc_mural_birman") },
+			{ TEXT("Tama"), CastChecked<UTexture2D>(ImportedTextures[2]), FLinearColor(0.18f, 0.16f, 0.15f, 1.0f), TEXT("rc_mural_maine") },
+		};
+		for (const FMuralDef& D : Defs)
+		{
+			UMaterialInterface* FrameMic = CreateMuralFrameMIC(FString::Printf(TEXT("MI_RCMuralFrame_%s"), D.Claw), D.Frame);
+			if (!FrameMic) return 1;
+			UBlueprint* MBP = CreateMuralBP(FString::Printf(TEXT("BP_RCMural_%s"), D.Claw), GridActorCls, FrameMic, D.RowKey, ModApiClass, D.Portrait, Lit);
+			if (!MBP) return 1;
+			MuralAssets.Add(FrameMic);
+			MuralAssets.Add(MBP);
+			MuralClasses[&D - Defs] = MBP->GeneratedClass;
+		}
 	}
 
 	// 3. The Royal Envoy notice uses the game's own notification modal (FMailStyleNotif on
@@ -2136,6 +2462,18 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("ActiveLangStr"), StrType, TEXT("unknown"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LangIdStrs"), StrArrType);
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LangIdx"), IntType, TEXT("0"));
+		// PatchTitheCards (Blood Tithe gift cards)
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheWIdx"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheTIdx"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheIIdx"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheTexts"), ChildWidgetArrType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheImgs"), ChildWidgetArrType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheCurKey"), StrType, TEXT(""));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheStr"), StrType, TEXT(""));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bTitheSeen"), BoolType, TEXT("false"));
+		// ApplyMuralDiscount
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("MuralCount"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("MuralDiscountLog"), StrType, TEXT(""));
 		// ListLanguageIds' result type is read from the stand-in: a string array is used as is, any other array is
 		// copied into LangIdsRaw and converted element by element.
 		FEdGraphPinType LangListType;
@@ -2292,6 +2630,13 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UK2Node_CustomEvent* RefreshPortraitOptEvt = MakeCustomEvt(TEXT("RefreshPortraitOption"));
 		UK2Node_CustomEvent* LogPortraitStatsEvt = MakeCustomEvt(TEXT("LogPortraitStats"));
 		UK2Node_CustomEvent* EventQueueEvt = MakeCustomEvt(TEXT("PatchEventQueuePortraits"));
+		// Optional parts: Main drops their nodes and builds on if BP_MapLoad does not compile with them.
+		TArray<UEdGraphNode*> TitheNodes;
+		TArray<UEdGraphNode*> DiscountNodes;
+		UK2Node_CustomEvent* TitheEvt = MakeCustomEvt(TEXT("PatchTitheCards"));
+		UK2Node_CustomEvent* DiscEvt = MakeCustomEvt(TEXT("ApplyMuralDiscount"));
+		TitheNodes.Add(TitheEvt);
+		DiscountNodes.Add(DiscEvt);
 		UK2Node_CustomEvent* DispatchEvt = MakeCustomEvt(TEXT("DispatchActiveHouse"));
 		UK2Node_CustomEvent* ReaddLangEvt = MakeCustomEvt(TEXT("ReaddActiveLanguage"));
 		UK2Node_CustomEvent* ApplyLangEvt = MakeCustomEvt(TEXT("ApplyLanguage"));
@@ -3929,6 +4274,468 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			EmitLogPin(Graph, Schema, ModApiClass, SExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Perf: "), Line);
 		}
 
+		// --- Wire PatchTitheCards: Baron Maine's Blood Tithe gift cards ---
+		// The gift screen cannot draw AgentLoss cards: each shows the raw title key, the placeholder texts "Title" and
+		// "AgentLoss", and a missing-image icon. Every 0.25 s while the reward screen is open, find its text blocks and
+		// rewrite them by their current text: a "sacrifice." key becomes its translated title, "Title" the Blood Tithe
+		// heading and "AgentLoss" that card's cost line (rc.tithe.<card>.cost). On a screen with tithe cards, an image whose
+		// texture name contains "error" or "warning" gets Baron Maine's portrait. Main removes these nodes if they fail.
+		{
+			const int32 TitheStart = Graph->Nodes.Num();
+			UEdGraphPin* TExec = FindPinCI(TitheEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UEdGraphPin* TSelf = nullptr;
+			UEdGraphPin* TApi = nullptr;
+			EmitGetModApi(Graph, ModApiClass, TExec, TSelf, TApi);
+			UFunction* FindDescFn = NaviUiClass ? NaviUiClass->FindFunctionByName(TEXT("FindDecendentsOfClasses")) : nullptr;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("Blood Tithe cards: FindDecendentsOfClasses=%d LocWords=%d"),
+				FindDescFn != nullptr, GLocApi.CanReadWords() ? 1 : 0);
+			if (FindDescFn && GLocApi.CanReadWords())
+			{
+				auto Lit = [&](const FString& Str) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+					Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("A"), EGPD_Input), Str);
+					return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
+				};
+				auto Cat = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+					Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+					return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
+				};
+				auto ObjName = [&](UEdGraphPin* Obj) -> UEdGraphPin* {
+					UK2Node_CallFunction* N = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetObjectName")));
+					Schema->TryCreateConnection(Obj, FindPinCI(N, TEXT("Object"), EGPD_Input));
+					return FindPinCI(N, TEXT("ReturnValue"), EGPD_Output);
+				};
+				auto StrFn2 = [&](const TCHAR* Fn, UEdGraphPin* A, UEdGraphPin* B, const TCHAR* BLit, const TCHAR* APin, const TCHAR* BPin) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(Fn));
+					Schema->TryCreateConnection(A, FindPinCI(C, APin, EGPD_Input));
+					if (B) Schema->TryCreateConnection(B, FindPinCI(C, BPin, EGPD_Input));
+					else Schema->TrySetDefaultValue(*FindPinCI(C, BPin, EGPD_Input), BLit);
+					return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
+				};
+				auto Eq = [&](UEdGraphPin* A, UEdGraphPin* B, const TCHAR* BLit) { return StrFn2(TEXT("EqualEqual_StrStr"), A, B, BLit, TEXT("A"), TEXT("B")); };
+				auto Ne = [&](UEdGraphPin* A, UEdGraphPin* B, const TCHAR* BLit) { return StrFn2(TEXT("NotEqual_StrStr"), A, B, BLit, TEXT("A"), TEXT("B")); };
+				auto Has = [&](UEdGraphPin* A, const TCHAR* Sub) { return StrFn2(TEXT("Contains"), A, nullptr, Sub, TEXT("SearchIn"), TEXT("Substring")); };
+				auto And = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+					UK2Node_CallFunction* O = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+					Schema->TryCreateConnection(A, FindPinCI(O, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(B, FindPinCI(O, TEXT("B"), EGPD_Input));
+					return FindPinCI(O, TEXT("ReturnValue"), EGPD_Output);
+				};
+				auto Or = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+					UK2Node_CallFunction* O = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanOR")));
+					Schema->TryCreateConnection(A, FindPinCI(O, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(B, FindPinCI(O, TEXT("B"), EGPD_Input));
+					return FindPinCI(O, TEXT("ReturnValue"), EGPD_Output);
+				};
+				auto If = [&](UEdGraphPin*& Exec, UEdGraphPin* Cond, TFunctionRef<void(UEdGraphPin*&)> Body) {
+					UK2Node_IfThenElse* Br = MakeBranch();
+					Schema->TryCreateConnection(Cond, Br->GetConditionPin());
+					Exec->MakeLinkTo(Br->GetExecPin());
+					UEdGraphPin* Yes = Br->GetThenPin();
+					Body(Yes);
+					UK2Node_VariableSet* M = MakeMergeSink();
+					UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+					Yes->MakeLinkTo(MIn);
+					Br->GetElsePin()->MakeLinkTo(MIn);
+					Exec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				};
+				auto SetVar = [&](UEdGraphPin*& Exec, const TCHAR* Var, UEdGraphPin* Val, const TCHAR* ValLit) {
+					UK2Node_VariableSet* S = MakeVarSet(Var);
+					if (Val) Schema->TryCreateConnection(Val, FindPinCI(S, Var, EGPD_Input));
+					else Schema->TrySetDefaultValue(*FindPinCI(S, Var, EGPD_Input), ValLit);
+					LinkExec(Exec, S);
+				};
+				auto Log = [&](UEdGraphPin*& Exec, const TCHAR* Prefix, UEdGraphPin* Line) {
+					EmitLogPin(Graph, Schema, ModApiClass, Exec, TApi, TSelf, Prefix, Line);
+				};
+
+				UK2Node_IfThenElse* OpenBr = MakeBranch();
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bRewardScreenOpen")), OpenBr->GetConditionPin());
+				TExec->MakeLinkTo(OpenBr->GetExecPin());
+				UEdGraphPin* OExec = OpenBr->GetThenPin();
+
+				UEdGraphPin* LmPin = EmitGetLocManager(Graph, Schema, OExec, TSelf);
+				auto Word = [&](UEdGraphPin*& Exec, UEdGraphPin* KeyStr) -> UEdGraphPin* {
+					UK2Node_CallFunction* N = EmitLocManagerCall(Graph, Schema, GLocApi.GetWordFromKey, LmPin, TSelf, Exec);
+					if (UEdGraphPin* KP = FindParamPin(N, { UEdGraphSchema_K2::PC_Name, UEdGraphSchema_K2::PC_String }))
+					{
+						Schema->TryCreateConnection(ConvertStringLike(Graph, Schema, KeyStr, KP->PinType.PinCategory), KP);
+					}
+					return ConvertStringLike(Graph, Schema, FindFirstOutputDataPin(N), UEdGraphSchema_K2::PC_String);
+				};
+				// Sets the text block to Word(key) when that is a real word (not empty, not the key itself), and logs it.
+				auto SetFromKey = [&](UEdGraphPin*& Exec, UEdGraphPin* TB, UEdGraphPin* KeyStr, const TCHAR* What) {
+					UEdGraphPin* W = Word(Exec, KeyStr);
+					If(Exec, And(Ne(W, nullptr, TEXT("")), Ne(W, KeyStr, nullptr)), [&](UEdGraphPin*& E) {
+						UK2Node_CallFunction* SetT = MakeCall(Graph, UTextBlock::StaticClass()->FindFunctionByName(TEXT("SetText")));
+						Schema->TryCreateConnection(TB, FindPinCI(SetT, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+						Schema->TryCreateConnection(ConvertStringLike(Graph, Schema, W, UEdGraphSchema_K2::PC_Text), FindPinCI(SetT, TEXT("InText"), EGPD_Input));
+						LinkExec(E, SetT);
+						Log(E, TEXT("[RoyalClaws] Blood Tithe card: patched "), Cat(MakeVarGet(TEXT("TitheCurKey")), Cat(Lit(FString(TEXT(" ")) + What + TEXT(" -> ")), W)));
+					});
+				};
+				const TCHAR* Cards[4] = { TEXT("craftsman"), TEXT("miner"), TEXT("sailor"), TEXT("laborers") };
+
+				SetVar(OExec, TEXT("bTitheSeen"), nullptr, TEXT("false"));
+				EmitForEachVarArray(OExec, TEXT("TargetWidgets"), TEXT("TitheWIdx"), [&](UEdGraphPin*& WExec, UEdGraphPin* WSoft) {
+					UEdGraphPin* WFail = nullptr;
+					UEdGraphPin* WPin = EmitResolveSoft(WExec, WSoft, UUserWidget::StaticClass(), WFail);
+					UK2Node_CallFunction* Vis = MakeCall(Graph, UWidget::StaticClass()->FindFunctionByName(TEXT("IsVisible")));
+					Schema->TryCreateConnection(WPin, FindPinCI(Vis, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					If(WExec, And(Has(ObjName(WPin), TEXT("RewardSelectionScreen")), FindPinCI(Vis, TEXT("ReturnValue"), EGPD_Output)), [&](UEdGraphPin*& RExec) {
+						// Text blocks
+						UK2Node_CallFunction* FindTxts = MakeCall(Graph, FindDescFn);
+						Schema->TryCreateConnection(WPin, FindPinCI(FindTxts, TEXT("searchRoot"), EGPD_Input));
+						Schema->TryCreateConnection(MakeVarGet(TEXT("TextBlockClassArr")), FindPinCI(FindTxts, TEXT("candidateClasses"), EGPD_Input));
+						Schema->TrySetDefaultValue(*FindPinCI(FindTxts, TEXT("ignoreHidden"), EGPD_Input), TEXT("false"));
+						if (FindTxts->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(RExec, FindTxts);
+						SetVar(RExec, TEXT("TitheTexts"), FindPinCI(FindTxts, TEXT("ReturnValue"), EGPD_Output), nullptr);
+						SetVar(RExec, TEXT("TitheCurKey"), nullptr, TEXT(""));
+						EmitForEachVarArray(RExec, TEXT("TitheTexts"), TEXT("TitheTIdx"), [&](UEdGraphPin*& LExec, UEdGraphPin* Child) {
+							UK2Node_DynamicCast* CastTB = NewObject<UK2Node_DynamicCast>(Graph);
+							CastTB->TargetType = UTextBlock::StaticClass();
+							Graph->AddNode(CastTB, false, false);
+							CastTB->CreateNewGuid();
+							CastTB->PostPlacedNewNode();
+							CastTB->SetPurity(true);
+							CastTB->AllocateDefaultPins();
+							Schema->TryCreateConnection(Child, FindPinCI(CastTB, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+							UEdGraphPin* TB = nullptr;
+							for (UEdGraphPin* P : CastTB->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { TB = P; break; } }
+							check(TB);
+							UK2Node_CallFunction* TBValid = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
+							Schema->TryCreateConnection(TB, FindPinCI(TBValid, TEXT("Object"), EGPD_Input));
+							If(LExec, FindPinCI(TBValid, TEXT("ReturnValue"), EGPD_Output), [&](UEdGraphPin*& E) {
+								UK2Node_CallFunction* GetT = MakeCall(Graph, UTextBlock::StaticClass()->FindFunctionByName(TEXT("GetText")));
+								Schema->TryCreateConnection(TB, FindPinCI(GetT, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+								if (GetT->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(E, GetT);
+								UK2Node_CallFunction* ToStr = MakeCall(Graph, UKismetTextLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_TextToString")));
+								Schema->TryCreateConnection(FindPinCI(GetT, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ToStr, TEXT("InText"), EGPD_Input));
+								SetVar(E, TEXT("TitheStr"), FindPinCI(ToStr, TEXT("ReturnValue"), EGPD_Output), nullptr);
+								UEdGraphPin* S = MakeVarGet(TEXT("TitheStr"));
+
+
+								// A raw "sacrifice." key: this card's title
+								UK2Node_CallFunction* Starts = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("StartsWith")));
+								Schema->TryCreateConnection(S, FindPinCI(Starts, TEXT("SourceString"), EGPD_Input));
+								Schema->TrySetDefaultValue(*FindPinCI(Starts, TEXT("InPrefix"), EGPD_Input), TEXT("sacrifice."));
+								If(E, FindPinCI(Starts, TEXT("ReturnValue"), EGPD_Output), [&](UEdGraphPin*& E2) {
+									SetVar(E2, TEXT("TitheCurKey"), MakeVarGet(TEXT("TitheStr")), nullptr);
+									SetVar(E2, TEXT("bTitheSeen"), nullptr, TEXT("true"));
+									SetFromKey(E2, TB, MakeVarGet(TEXT("TitheStr")), TEXT("title"));
+								});
+								// An already-patched title (after a reroll or an earlier pass) still marks its card
+								for (const TCHAR* C : Cards)
+								{
+									const FString Key = FString(TEXT("sacrifice.tama.")) + C;
+									UEdGraphPin* W = Word(E, Lit(Key));
+									If(E, And(Eq(MakeVarGet(TEXT("TitheStr")), W, nullptr), Ne(W, nullptr, TEXT(""))), [&](UEdGraphPin*& E2) {
+										SetVar(E2, TEXT("TitheCurKey"), nullptr, *Key);
+										SetVar(E2, TEXT("bTitheSeen"), nullptr, TEXT("true"));
+									});
+								}
+								UEdGraphPin* HaveCard = Ne(MakeVarGet(TEXT("TitheCurKey")), nullptr, TEXT(""));
+								If(E, And(HaveCard, Eq(MakeVarGet(TEXT("TitheStr")), nullptr, TEXT("Title"))), [&](UEdGraphPin*& E2) {
+									SetFromKey(E2, TB, Lit(TEXT("rc.tithe.heading")), TEXT("heading"));
+								});
+								UEdGraphPin* HaveCard2 = Ne(MakeVarGet(TEXT("TitheCurKey")), nullptr, TEXT(""));
+								If(E, And(HaveCard2, Eq(MakeVarGet(TEXT("TitheStr")), nullptr, TEXT("AgentLoss"))), [&](UEdGraphPin*& E2) {
+									UK2Node_CallFunction* Rep = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Replace")));
+									Schema->TryCreateConnection(MakeVarGet(TEXT("TitheCurKey")), FindPinCI(Rep, TEXT("SourceString"), EGPD_Input));
+									Schema->TrySetDefaultValue(*FindPinCI(Rep, TEXT("From"), EGPD_Input), TEXT("sacrifice.tama."));
+									Schema->TrySetDefaultValue(*FindPinCI(Rep, TEXT("To"), EGPD_Input), TEXT("rc.tithe."));
+									UEdGraphPin* CostKey = Cat(FindPinCI(Rep, TEXT("ReturnValue"), EGPD_Output), Lit(TEXT(".cost")));
+									SetFromKey(E2, TB, CostKey, TEXT("cost"));
+								});
+							});
+						});
+
+						// Images: on a tithe screen, an error/warning icon becomes Baron Maine's portrait
+						If(RExec, MakeVarGet(TEXT("bTitheSeen")), [&](UEdGraphPin*& IExec) {
+							UK2Node_CallFunction* FindImgs = MakeCall(Graph, FindDescFn);
+							Schema->TryCreateConnection(WPin, FindPinCI(FindImgs, TEXT("searchRoot"), EGPD_Input));
+							Schema->TryCreateConnection(MakeVarGet(TEXT("ImageClassArr")), FindPinCI(FindImgs, TEXT("candidateClasses"), EGPD_Input));
+							Schema->TrySetDefaultValue(*FindPinCI(FindImgs, TEXT("ignoreHidden"), EGPD_Input), TEXT("false"));
+							if (FindImgs->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(IExec, FindImgs);
+							SetVar(IExec, TEXT("TitheImgs"), FindPinCI(FindImgs, TEXT("ReturnValue"), EGPD_Output), nullptr);
+							FProperty* BrushProp = UImage::StaticClass()->FindPropertyByName(TEXT("Brush"));
+							check(BrushProp);
+							EmitForEachVarArray(IExec, TEXT("TitheImgs"), TEXT("TitheIIdx"), [&](UEdGraphPin*& LExec, UEdGraphPin* Child) {
+								UK2Node_DynamicCast* CastI = NewObject<UK2Node_DynamicCast>(Graph);
+								CastI->TargetType = UImage::StaticClass();
+								Graph->AddNode(CastI, false, false);
+								CastI->CreateNewGuid();
+								CastI->PostPlacedNewNode();
+								CastI->SetPurity(true);
+								CastI->AllocateDefaultPins();
+								Schema->TryCreateConnection(Child, FindPinCI(CastI, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+								UEdGraphPin* Img = nullptr;
+								for (UEdGraphPin* P : CastI->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { Img = P; break; } }
+								check(Img);
+								UK2Node_CallFunction* IValid = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
+								Schema->TryCreateConnection(Img, FindPinCI(IValid, TEXT("Object"), EGPD_Input));
+								If(LExec, FindPinCI(IValid, TEXT("ReturnValue"), EGPD_Output), [&](UEdGraphPin*& E) {
+									UK2Node_VariableGet* GetBrush = NewObject<UK2Node_VariableGet>(Graph);
+									GetBrush->VariableReference.SetFromField<FProperty>(BrushProp, false);
+									Graph->AddNode(GetBrush, false, false);
+									GetBrush->CreateNewGuid();
+									GetBrush->PostPlacedNewNode();
+									GetBrush->AllocateDefaultPins();
+									Schema->TryCreateConnection(Img, FindPinCI(GetBrush, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+									UK2Node_CallFunction* GetRes = MakeCall(Graph, UWidgetBlueprintLibrary::StaticClass()->FindFunctionByName(TEXT("GetBrushResource")));
+									Schema->TryCreateConnection(FindPinCI(GetBrush, TEXT("Brush"), EGPD_Output), FindPinCI(GetRes, TEXT("Brush"), EGPD_Input));
+									SetVar(E, TEXT("TitheStr"), ObjName(FindPinCI(GetRes, TEXT("ReturnValue"), EGPD_Output)), nullptr);
+									If(E, And(MakeVarGet(TEXT("bTitheSeen")), Broken), [&](UEdGraphPin*& E2) {
+										UK2Node_CallFunction* SetTex = MakeCall(Graph, UImage::StaticClass()->FindFunctionByName(TEXT("SetBrushFromTexture")));
+										Schema->TryCreateConnection(Img, FindPinCI(SetTex, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+										Schema->TryCreateConnection(MakeVarGet(TEXT("PinnedPortrait_2")), FindPinCI(SetTex, TEXT("Texture"), EGPD_Input));
+										Schema->TrySetDefaultValue(*FindPinCI(SetTex, TEXT("bMatchSize"), EGPD_Input), TEXT("false"));
+										LinkExec(E2, SetTex);
+										UK2Node_CallFunction* White = MakeCall(Graph, UImage::StaticClass()->FindFunctionByName(TEXT("SetColorAndOpacity")));
+										Schema->TryCreateConnection(Img, FindPinCI(White, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+										Schema->TrySetDefaultValue(*FindPinCI(White, TEXT("InColorAndOpacity"), EGPD_Input), TEXT("(R=1.000000,G=1.000000,B=1.000000,A=1.000000)"));
+										LinkExec(E2, White);
+										Log(E2, TEXT("[RoyalClaws] Blood Tithe card: patched icon "), Cat(ObjName(Img), Cat(Lit(TEXT(" was ")), MakeVarGet(TEXT("TitheStr")))));
+									});
+								});
+							});
+							UK2Node_CallArrayFunction* ClrI = MakeArrayFn(TEXT("Array_Clear"));
+							check(Schema->TryCreateConnection(MakeVarGet(TEXT("TitheImgs")), FindPinCI(ClrI, TEXT("TargetArray"), EGPD_Input)));
+							LinkExec(IExec, ClrI);
+						});
+						UK2Node_CallArrayFunction* ClrT = MakeArrayFn(TEXT("Array_Clear"));
+						check(Schema->TryCreateConnection(MakeVarGet(TEXT("TitheTexts")), FindPinCI(ClrT, TEXT("TargetArray"), EGPD_Input)));
+						LinkExec(RExec, ClrT);
+					});
+					UK2Node_VariableSet* M = MakeMergeSink();
+					UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+					WExec->MakeLinkTo(MIn);
+					WFail->MakeLinkTo(MIn);
+					WExec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				});
+			}
+			else
+			{
+				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("Blood Tithe cards not wired: FindDecendentsOfClasses or the loc word functions are missing"));
+			}
+			for (int32 i = TitheStart; i < Graph->Nodes.Num(); ++i) TitheNodes.Add(Graph->Nodes[i]);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("Blood Tithe cards wired %d nodes"), TitheNodes.Num());
+		}
+
+		// --- Wire ApplyMuralDiscount: each standing mural of the collecting Claw lowers that Claw's payment targets ---
+		// There is no call that lowers the tax bill itself, but TaxPaymentThresholds holds each tier's target as a share
+		// of the bill. With N murals of the Claw in DisplayedHouse standing, the discount is D = min(20 N, 100) and each
+		// of Full, bonus1 and bonus3 becomes (its base share - D / bill), the base being what ApplyHouseN writes. Runs
+		// 0.2 s after ApplyHouseN and every 5 s, so building or deleting a mural shows within seconds; with no murals
+		// it writes the base shares back. Full never drops below 0.80, so it stays above the "late" tier (0.75).
+		// Test build: logs the bill estimate fields and the shares written whenever they change. Main removes these
+		// nodes if they fail to compile.
+		{
+			const int32 DiscStart = Graph->Nodes.Num();
+			UFunction* BillFn = ArcoSystemsClass->FindFunctionByName(TEXT("GetTaxBillEstimate"));
+			const TCHAR* TierRows[3] = { TEXT("Full"), TEXT("bonus1"), TEXT("bonus3") };
+			const double TierFloor[3] = { 0.80, 0.85, 0.90 };
+			double BaseShare[3][3] = {};
+			bool bBasesOk = true;
+			for (int32 h = 0; h < 3; ++h)
+			{
+				for (int32 r = 0; r < 3; ++r)
+				{
+					const FString Target = FString(TierRows[r]) + TEXT("|percentForReward");
+					const FTsvCommand* Cmd = HouseRotateCmds[h].FindByPredicate([&](const FTsvCommand& C) {
+						return C.Op == TEXT("WRITE") && C.TableOrLang == TEXT("TaxPaymentThresholds") && C.Target == Target; });
+					if (Cmd) BaseShare[h][r] = FCString::Atod(*Cmd->Value);
+					else bBasesOk = false;
+				}
+			}
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("Mural discount: GetTaxBillEstimate=%d murals=%d,%d,%d bases=%d (Full %.2f/%.2f/%.2f)"),
+				BillFn != nullptr, MuralClasses[0] != nullptr, MuralClasses[1] != nullptr, MuralClasses[2] != nullptr, bBasesOk ? 1 : 0,
+				BaseShare[0][0], BaseShare[1][0], BaseShare[2][0]);
+			if (BillFn && bBasesOk && MuralClasses[0] && MuralClasses[1] && MuralClasses[2])
+			{
+				UEdGraphPin* QExec = FindPinCI(DiscEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				UEdGraphPin* QSelf = nullptr;
+				UEdGraphPin* QApi = nullptr;
+				EmitGetModApi(Graph, ModApiClass, QExec, QSelf, QApi);
+				auto Math = [&](const TCHAR* Fn) { return MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(Fn)); };
+				auto Out = [&](UK2Node_CallFunction* N) { return FindPinCI(N, TEXT("ReturnValue"), EGPD_Output); };
+				auto HouseIs = [&](int32 h) -> UEdGraphPin* {
+					UK2Node_CallFunction* Eq = Math(TEXT("EqualEqual_IntInt"));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("DisplayedHouse")), FindPinCI(Eq, TEXT("A"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(Eq, TEXT("B"), EGPD_Input), FString::FromInt(h));
+					return Out(Eq);
+				};
+				auto Str = [&](const FString& S) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+					Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("A"), EGPD_Input), S);
+					return Out(C);
+				};
+				auto Cat = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+					Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+					return Out(C);
+				};
+				auto DblStr = [&](UEdGraphPin* D) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_DoubleToString")));
+					Schema->TryCreateConnection(D, FindPinCI(C, TEXT("InDouble"), EGPD_Input));
+					return Out(C);
+				};
+				auto IntStr = [&](UEdGraphPin* I) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_IntToString")));
+					Schema->TryCreateConnection(I, FindPinCI(C, TEXT("InInt"), EGPD_Input));
+					return Out(C);
+				};
+				// Any numeric pin as a double (the bill estimate's field types come from the game's class dump).
+				auto ToDbl = [&](UEdGraphPin* P) -> UEdGraphPin* {
+					if (!P) return nullptr;
+					if (P->PinType.PinCategory == UEdGraphSchema_K2::PC_Real) return P;
+					const TCHAR* Fn = P->PinType.PinCategory == UEdGraphSchema_K2::PC_Int64 ? TEXT("Conv_Int64ToDouble")
+						: P->PinType.PinCategory == UEdGraphSchema_K2::PC_Byte ? TEXT("Conv_ByteToDouble") : TEXT("Conv_IntToDouble");
+					UK2Node_CallFunction* C = Math(Fn);
+					for (UEdGraphPin* In : C->Pins) { if (In->Direction == EGPD_Input) { Schema->TryCreateConnection(P, In); break; } }
+					return Out(C);
+				};
+
+				// MuralCount = number of standing murals of the Claw in DisplayedHouse
+				UK2Node_VariableSet* Zero = MakeVarSet(TEXT("MuralCount"));
+				Schema->TrySetDefaultValue(*FindPinCI(Zero, TEXT("MuralCount"), EGPD_Input), TEXT("0"));
+				LinkExec(QExec, Zero);
+				for (int32 h = 0; h < 3; ++h)
+				{
+					UK2Node_IfThenElse* Br = MakeBranch();
+					Schema->TryCreateConnection(HouseIs(h), Br->GetConditionPin());
+					QExec->MakeLinkTo(Br->GetExecPin());
+					UEdGraphPin* Yes = Br->GetThenPin();
+					UK2Node_CallFunction* All = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetAllActorsOfClass")));
+					Schema->TryCreateConnection(QSelf, FindPinCI(All, TEXT("WorldContextObject"), EGPD_Input));
+					FindPinCI(All, TEXT("ActorClass"), EGPD_Input)->DefaultObject = MuralClasses[h];
+					LinkExec(Yes, All);
+					UK2Node_CallArrayFunction* Len = MakeArrayFn(TEXT("Array_Length"));
+					Schema->TryCreateConnection(FindPinCI(All, TEXT("OutActors"), EGPD_Output), FindPinCI(Len, TEXT("TargetArray"), EGPD_Input));
+					Len->PinConnectionListChanged(FindPinCI(Len, TEXT("TargetArray"), EGPD_Input));
+					UK2Node_VariableSet* SetN = MakeVarSet(TEXT("MuralCount"));
+					Schema->TryCreateConnection(FindPinCI(Len, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetN, TEXT("MuralCount"), EGPD_Input));
+					LinkExec(Yes, SetN);
+					UK2Node_VariableSet* M = MakeMergeSink();
+					UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+					Yes->MakeLinkTo(MIn);
+					Br->GetElsePin()->MakeLinkTo(MIn);
+					QExec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				}
+				// Discount D = min(20 * MuralCount, 100)
+				UK2Node_CallFunction* Mul = Math(TEXT("Multiply_IntInt"));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("MuralCount")), FindPinCI(Mul, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(Mul, TEXT("B"), EGPD_Input), TEXT("20"));
+				UK2Node_CallFunction* Cap = Math(TEXT("Min"));
+				Schema->TryCreateConnection(Out(Mul), FindPinCI(Cap, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(Cap, TEXT("B"), EGPD_Input), TEXT("100"));
+				UEdGraphPin* DiscInt = Out(Cap);
+				UEdGraphPin* DiscDbl = ToDbl(DiscInt);
+
+				// The bill estimate from AArcoSystems
+				UK2Node_CallFunction* GetSys = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetActorOfClass")));
+				Schema->TryCreateConnection(QSelf, FindPinCI(GetSys, TEXT("WorldContextObject"), EGPD_Input));
+				FindPinCI(GetSys, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
+				if (GetSys->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(QExec, GetSys);
+				UK2Node_DynamicCast* CastSys = NewObject<UK2Node_DynamicCast>(Graph);
+				CastSys->TargetType = ArcoSystemsClass;
+				Graph->AddNode(CastSys, false, false);
+				CastSys->CreateNewGuid();
+				CastSys->PostPlacedNewNode();
+				CastSys->SetPurity(false);
+				CastSys->AllocateDefaultPins();
+				Schema->TryCreateConnection(FindPinCI(GetSys, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CastSys, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+				QExec->MakeLinkTo(FindPinCI(CastSys, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+				QExec = FindPinCI(CastSys, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
+				UEdGraphPin* SysPin = nullptr;
+				for (UEdGraphPin* P : CastSys->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { SysPin = P; break; } }
+				UK2Node_CallFunction* Bill = MakeCall(Graph, BillFn);
+				Schema->TryCreateConnection(SysPin, FindPinCI(Bill, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				if (Bill->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(QExec, Bill);
+				UEdGraphPin* BillOut = FindFirstOutputDataPin(Bill);
+				UScriptStruct* BillStruct = BillOut ? Cast<UScriptStruct>(BillOut->PinType.PinSubCategoryObject.Get()) : nullptr;
+				UK2Node_BreakStruct* Brk = NewObject<UK2Node_BreakStruct>(Graph);
+				Brk->StructType = BillStruct;
+				Brk->bMadeAfterOverridePinRemoval = true;
+				Graph->AddNode(Brk, false, false);
+				Brk->CreateNewGuid();
+				Brk->PostPlacedNewNode();
+				Brk->AllocateDefaultPins();
+				for (UEdGraphPin* P : Brk->Pins) { if (P && P->Direction == EGPD_Input) { Schema->TryCreateConnection(BillOut, P); break; } }
+				auto Field = [&](const TCHAR* Name) -> UEdGraphPin* {
+					for (UEdGraphPin* P : Brk->Pins) { if (P && P->Direction == EGPD_Output && P->PinName.ToString().StartsWith(Name, ESearchCase::IgnoreCase)) return P; }
+					return nullptr;
+				};
+				UEdGraphPin* Estimate = ToDbl(Field(TEXT("estimate")));
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("Mural discount: bill struct=%s estimate pin=%d"), BillStruct ? *BillStruct->GetName() : TEXT("none"), Estimate != nullptr);
+
+				// Only with a positive bill
+				UK2Node_CallFunction* Pos = Math(TEXT("Greater_DoubleDouble"));
+				Schema->TryCreateConnection(Estimate, FindPinCI(Pos, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(Pos, TEXT("B"), EGPD_Input), TEXT("0.0"));
+				UK2Node_IfThenElse* PosBr = MakeBranch();
+				Schema->TryCreateConnection(Out(Pos), PosBr->GetConditionPin());
+				QExec->MakeLinkTo(PosBr->GetExecPin());
+				QExec = PosBr->GetThenPin();
+				UK2Node_CallFunction* Share = Math(TEXT("Divide_DoubleDouble"));
+				Schema->TryCreateConnection(DiscDbl, FindPinCI(Share, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(Estimate, FindPinCI(Share, TEXT("B"), EGPD_Input));
+
+				UEdGraphPin* Line = Cat(Str(TEXT("house=")), IntStr(MakeVarGet(TEXT("DisplayedHouse"))));
+				Line = Cat(Line, Cat(Str(TEXT(" murals=")), IntStr(MakeVarGet(TEXT("MuralCount")))));
+				Line = Cat(Line, Cat(Str(TEXT(" discount=")), IntStr(DiscInt)));
+				for (const TCHAR* F : { TEXT("estimate"), TEXT("plannedPayment"), TEXT("currentDebt"), TEXT("lastTaxBill"), TEXT("projectedIncrease"), TEXT("daysUntilTaxShip") })
+				{
+					if (UEdGraphPin* P = ToDbl(Field(F))) Line = Cat(Line, Cat(Str(FString::Printf(TEXT(" %s="), F)), DblStr(P)));
+				}
+				for (int32 r = 0; r < 3; ++r)
+				{
+					UK2Node_CallFunction* Sel1 = Math(TEXT("SelectFloat"));
+					Schema->TrySetDefaultValue(*FindPinCI(Sel1, TEXT("A"), EGPD_Input), FString::SanitizeFloat(BaseShare[1][r]));
+					Schema->TrySetDefaultValue(*FindPinCI(Sel1, TEXT("B"), EGPD_Input), FString::SanitizeFloat(BaseShare[2][r]));
+					Schema->TryCreateConnection(HouseIs(1), FindPinCI(Sel1, TEXT("bPickA"), EGPD_Input));
+					UK2Node_CallFunction* Sel0 = Math(TEXT("SelectFloat"));
+					Schema->TrySetDefaultValue(*FindPinCI(Sel0, TEXT("A"), EGPD_Input), FString::SanitizeFloat(BaseShare[0][r]));
+					Schema->TryCreateConnection(Out(Sel1), FindPinCI(Sel0, TEXT("B"), EGPD_Input));
+					Schema->TryCreateConnection(HouseIs(0), FindPinCI(Sel0, TEXT("bPickA"), EGPD_Input));
+					UK2Node_CallFunction* Sub = Math(TEXT("Subtract_DoubleDouble"));
+					Schema->TryCreateConnection(Out(Sel0), FindPinCI(Sub, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(Out(Share), FindPinCI(Sub, TEXT("B"), EGPD_Input));
+					UK2Node_CallFunction* Floor = Math(TEXT("FMax"));
+					Schema->TryCreateConnection(Out(Sub), FindPinCI(Floor, TEXT("A"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(Floor, TEXT("B"), EGPD_Input), FString::SanitizeFloat(TierFloor[r]));
+					UEdGraphPin* NewShare = DblStr(Out(Floor));
+					UK2Node_CallFunction* W = MakeModApiCall(Graph, ModApiClass, TEXT("WriteDataTableValue"), QApi, QSelf);
+					Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("datatableName"), EGPD_Input), TEXT("TaxPaymentThresholds"));
+					Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("rowId"), EGPD_Input), TierRows[r]);
+					Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("ColumnName"), EGPD_Input), TEXT("percentForReward"));
+					Schema->TryCreateConnection(NewShare, FindPinCI(W, TEXT("valueStringified"), EGPD_Input));
+					LinkExec(QExec, W);
+					Line = Cat(Line, Cat(Str(FString::Printf(TEXT(" %s="), TierRows[r])), NewShare));
+				}
+				// Test build: log the line when it changes
+				UK2Node_CallFunction* Changed = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
+				Schema->TryCreateConnection(Line, FindPinCI(Changed, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("MuralDiscountLog")), FindPinCI(Changed, TEXT("B"), EGPD_Input));
+				UK2Node_IfThenElse* ChBr = MakeBranch();
+				Schema->TryCreateConnection(Out(Changed), ChBr->GetConditionPin());
+				QExec->MakeLinkTo(ChBr->GetExecPin());
+				UEdGraphPin* LExec = ChBr->GetThenPin();
+				UK2Node_VariableSet* Remember = MakeVarSet(TEXT("MuralDiscountLog"));
+				Schema->TryCreateConnection(Line, FindPinCI(Remember, TEXT("MuralDiscountLog"), EGPD_Input));
+				LinkExec(LExec, Remember);
+				EmitLogPin(Graph, Schema, ModApiClass, LExec, QApi, QSelf, TEXT("[RoyalClaws] Mural discount (test): "), MakeVarGet(TEXT("MuralDiscountLog")));
+			}
+			else
+			{
+				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("Mural discount not wired: see the line above"));
+			}
+			for (int32 i = DiscStart; i < Graph->Nodes.Num(); ++i) DiscountNodes.Add(Graph->Nodes[i]);
+		}
+
 		// --- Wire PatchEventQueuePortraits: Messages-list "Quest Complete" entries get their quest's Claw ---
 		// An EventNotif holds no quest key (only EventType, ToolTip and an eventIcon image), but the EventQueue's
 		// "Quest Complete" entries appear in the same order as the completable quests in HudQuestTracker, and the
@@ -4411,6 +5218,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			EmitLogPin(Graph, Schema, ModApiClass, HExec, ApiPin, SelfPin,
 				FString::Printf(TEXT("[RoyalClaws] Applied House %s | Verified pool_basic.previewResources="), *HouseNames[h]),
 				FindPinCI(ReadBack, TEXT("ReturnValue"), EGPD_Output));
+
+			// 0.2 s after this Claw's thresholds are written, apply its mural discount on top.
+			UK2Node_CallFunction* DiscTimer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
+			Schema->TryCreateConnection(SelfPin, FindPinCI(DiscTimer, TEXT("Object"), EGPD_Input));
+			Schema->TrySetDefaultValue(*FindPinCI(DiscTimer, TEXT("FunctionName"), EGPD_Input), TEXT("ApplyMuralDiscount"));
+			Schema->TrySetDefaultValue(*FindPinCI(DiscTimer, TEXT("Time"), EGPD_Input), TEXT("0.2"));
+			Schema->TrySetDefaultValue(*FindPinCI(DiscTimer, TEXT("bLooping"), EGPD_Input), TEXT("false"));
+			LinkExec(HExec, DiscTimer);
 		}
 
 		// --- Wire DispatchActiveHouse ---
@@ -4517,6 +5332,17 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TrySetDefaultValue(*FindPinCI(FallbackTimer, TEXT("Time"), EGPD_Input), TEXT("5.0"));
 			Schema->TrySetDefaultValue(*FindPinCI(FallbackTimer, TEXT("bLooping"), EGPD_Input), TEXT("false"));
 			LinkExec(BeginThen, FallbackTimer);
+
+			// PatchTitheCards every 0.25 s (it does nothing unless the reward screen is open) and ApplyMuralDiscount every 5 s.
+			for (const TPair<const TCHAR*, const TCHAR*>& T : { TPair<const TCHAR*, const TCHAR*>(TEXT("PatchTitheCards"), TEXT("0.25")), TPair<const TCHAR*, const TCHAR*>(TEXT("ApplyMuralDiscount"), TEXT("5.0")) })
+			{
+				UK2Node_CallFunction* LoopTimer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
+				Schema->TryCreateConnection(SelfPin, FindPinCI(LoopTimer, TEXT("Object"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(LoopTimer, TEXT("FunctionName"), EGPD_Input), T.Key);
+				Schema->TrySetDefaultValue(*FindPinCI(LoopTimer, TEXT("Time"), EGPD_Input), T.Value);
+				Schema->TrySetDefaultValue(*FindPinCI(LoopTimer, TEXT("bLooping"), EGPD_Input), TEXT("true"));
+				LinkExec(BeginThen, LoopTimer);
+			}
 		}
 
 		// --- Wire SaveLoadFallback: if OnSaveLoaded has not run yet, log it and run it now (bSaveLoaded guards both) ---
@@ -5063,6 +5889,33 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			EmitCallSelfEvt(DoHideExec, TEXT("HideEnvoyCard"));
 		}
 
+		// Safety net for the optional parts: trial compile; if BP_MapLoad has errors, log them and drop that part's nodes.
+		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Blood Tithe cards"), &TitheNodes),
+			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("mural discount"), &DiscountNodes) })
+		{
+			FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+			FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::SkipGarbageCollection);
+			if (BP->Status != BS_Error)
+			{
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("BP_MapLoad compiles with the %s (%d nodes)"), Part.Key, Part.Value->Num());
+				break;
+			}
+			for (UEdGraphNode* N : Graph->Nodes)
+			{
+				if (N && N->bHasCompilerMessage && N->ErrorType <= 1 /* EMessageSeverity::Error */)
+				{
+					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("BP_MapLoad compile error on %s (%s): %s"), *N->GetName(),
+						TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
+				}
+			}
+			int32 Removed = 0;
+			for (UEdGraphNode* N : *Part.Value)
+			{
+				if (N && Graph->Nodes.Contains(N)) { FBlueprintEditorUtils::RemoveNode(BP, N, true); ++Removed; }
+			}
+			UE_LOG(LogRoyalClawsBuild, Warning, TEXT("BP_MapLoad did not compile: removed the %s (%d nodes) and building on"), Part.Key, Removed);
+		}
+
 		if (!CompileAndSaveBP(BP, &ImportedTextures)) return 1;
 	}
 
@@ -5077,6 +5930,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		Pal->bIsRuntimeLabel = false;
 		for (UObject* Obj : ImportedTextures) Pal->ExplicitAssets.Add(Obj);
 		for (UObject* Obj : ImportedAudio) Pal->ExplicitAssets.Add(Obj);
+		for (UObject* Obj : MuralAssets) Pal->ExplicitAssets.Add(Obj);
 		for (int32 i = 0; i < 3; ++i) Pal->ExplicitAssets.Add(TaxDossiers[i]);
 		for (int32 i = 0; i < 3; ++i) Pal->ExplicitAssets.Add(DockMedallions[i]);
 		Pal->PostEditChange();

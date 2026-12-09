@@ -1,4 +1,10 @@
 [[Key,de Value]]
+rc.mural.p.name	Porträt von Lady Persiana
+rc.mural.p.desc	Ein vergoldetes Porträt von Lady Persiana, der gütigen Gönnerin. Jedes stehende Porträt senkt ihre Steuerrechnung um 20 Gold, höchstens um 100.
+rc.mural.b.name	Porträt von Admiral Birman
+rc.mural.b.desc	Ein Porträt von Admiral Birman, dem Inspektor der Königlichen Marine, in marineblauem Rahmen. Jedes stehende Porträt senkt die Steuerrechnung des Admirals um 20 Gold, höchstens um 100.
+rc.mural.t.name	Porträt von Baron Maine
+rc.mural.t.desc	Ein rußdunkles Porträt von Baron Maine, dem industriellen Tyrannen. Jedes stehende Porträt senkt die Steuerrechnung des Barons um 20 Gold, höchstens um 100.
 reward.persian.master	Geförderter Handwerksmeister
 reward.persian.grandmaster	Königlicher Gildenmeister
 reward.persian.tea	Königlicher Tee & Seifen
@@ -20,6 +26,11 @@ sacrifice.tama.craftsman	BLUTZEHNT: 1 Kunsthandwerkslehrling ausliefern
 sacrifice.tama.miner	BLUTZEHNT: 1 Bergmann an Maines Ruder ketten
 sacrifice.tama.sailor	BLUTZEHNT: 1 ausgebildeten Seemann zwangsrekrutieren
 sacrifice.tama.laborers	BLUTZEHNT: 2 einfache Fiepser ausliefern
+rc.tithe.heading	Blutzehnt
+rc.tithe.craftsman.cost	Verlust: 1 Kunsthandwerkslehrling
+rc.tithe.miner.cost	Verlust: 1 Bergmann
+rc.tithe.sailor.cost	Verlust: 1 ausgebildeter Seemann
+rc.tithe.laborers.cost	Verlust: 2 Fiepser
 rc.p.sendfull	Tribut überreichen
 rc.p.sendingfull	Tribut für Lady Persiana wird überreicht
 rc.p.sendbonus	Großzügige Gabe

@@ -212,6 +212,75 @@ for row in TAMA_LETTERS:
 # Pre-arrival letters were dropped: ADD_ROW on MailManLetters leaves no row at runtime (see MODDING_LEARNINGS.md),
 # so mod-added letter IDs never resolve. The rows that used to be written here are gone.
 
+# --- Wall murals -------------------------------------------------------------------------------------------------------
+# One wall mural per Claw in the Decor menu. The commandlet builds /Game/Mods/RoyalClaws/Murals/BP_RCMural_<Name>; the
+# rows use the game's own GridActors / BuildingIcons aliases, as Fancy Decoratives does. Every column except the arrays
+# is written, copied from the vanilla smallstatue. Each mural is locked until that Claw's first mission is done: the
+# mission's successAction2 is a GiveUnlock row (the pattern of vanilla quest.28 -> reward_nauticalRaftDock), and each
+# standing mural takes MURAL_DISCOUNT off that Claw's tax bill, to at most MURAL_DISCOUNT_CAP (see the commandlet).
+MURAL_DISCOUNT = 20
+MURAL_DISCOUNT_CAP = 100
+MURALS = [
+    # (row, asset name, claw code, house index, icon portrait, decorType, toolbar sort, costs)
+    ("rc_mural_persiana", "BP_RCMural_Persiana", "p", 0, "T_Portrait_Persiana", "beauty", 26,
+     [("goldbar", 4), ("bedding", 6), ("Fabric", 6), ("furniture", 4)]),
+    ("rc_mural_birman", "BP_RCMural_Birman", "b", 1, "T_Portrait_Birman", "beauty", 27,
+     [("sail", 6), ("rope", 8), ("planks", 10), ("bronze", 2)]),
+    ("rc_mural_maine", "BP_RCMural_Tama", "t", 2, "T_Portrait_Tama", "intimidation", 28,
+     [("steel", 4), ("nails", 8), ("coal", 6), ("ironbar", 4)]),
+]
+MURAL_UNLOCK_BY_HOUSE = {}
+for _row, _asset, _code, _house, _portrait, _decor, _sort, _costs in MURALS:
+    for _res, _ct in _costs:
+        assert _res in VALID_RESOURCES, f"Mural {_row} costs {_res}, which is not a live resource"
+    _unlock = f"unlock.{_row}"
+    _reward = f"reward_{_row}"
+    MURAL_UNLOCK_BY_HOUSE[_house] = _reward
+    _cost_cols = []
+    for _i in range(4):
+        _res, _ct = _costs[_i] if _i < len(_costs) else ("None", 0)
+        _cost_cols += [(f"cost{_i + 1}", _res), (f"ct{_i + 1}", str(_ct))]
+    _cols = [
+        ("GridActor", f"/Script/Engine.BlueprintGeneratedClass'/Game/Mods/RoyalClaws/Murals/{_asset}.{_asset}_C'"),
+        ("stringKey", f"rc.mural.{_code}.name"),
+        ("Description", f"rc.mural.{_code}.desc"),
+        *_cost_cols,
+        ("unlockPrerequisite", _unlock),
+        ("toolbarGroup", "decor"), ("toolbarGroupSort", str(_sort)),
+        ("useCustomIcon", "true"),
+        ("Icon", f"/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/{_portrait}.{_portrait}'"),
+        ("detailCue", "None"), ("structureType", "aesthetic"), ("maxAgents_contextual", "0"), ("asHouseTier", "0"),
+        ("asIndustryDef", "None"), ("maxHealth", "1"), ("minMaintenanceInterval", "0"),
+        ("workerColor", "(B=255,G=255,R=255,A=255)"), ("limitOne", "false"), ("customBuildCue", "None"),
+        ("requiresConstruction", "false"), ("decorType", _decor), ("guildSpecialty", "None"), ("hardLabor", "false"),
+        ("industrialLabor", "false"), ("constructionTime", "0"), ("catalyst", "None"), ("norefund", "false"),
+        ("randomlyRotate", "false"), ("refundRule", "fullrefund"), ("quality", "0"), ("isDraggableWall", "false"),
+    ]
+    startup_lines.append(f"ADD_ROW\tGridActors\t{_row}")
+    for _col, _val in _cols:
+        startup_lines.append(f"WRITE\tGridActors\t{_row}|{_col}\t{_val}")
+    startup_lines.append(f"ADD_ROW\tBuildingIcons\t{_row}")
+    startup_lines.append(
+        f"WRITE\tBuildingIcons\t{_row}|Icon\t/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/{_portrait}.{_portrait}'")
+    # The unlock, copied from vanilla unlock.nauticalRaftDock (quest-given, not researchable, not giftable).
+    startup_lines.append(f"ADD_ROW\tunlocks\t{_unlock}")
+    for _col, _val in [
+        ("useGridActorForLoc", "true"), ("demoLocked", "false"), ("IsHidden", "false"), ("giftableInDemo", "false"),
+        ("giftable", "false"), ("giftPool", "0"), ("researchable", "false"), ("scienceCost", "0"),
+        ("researchTier", "0"), ("unlockedByDefault", "false"), ("associatedGridActor", _row), ("tierSortOrder", "0"),
+        ("associatedRecipe", "None"), ("isQuestRelated", "false"), ("showMailEvenAsChildUnlock", "false"),
+        ("secretPrerequisite", "None"),
+    ]:
+        startup_lines.append(f"WRITE\tunlocks\t{_unlock}|{_col}\t{_val}")
+    # The GiveUnlock reward, copied from vanilla reward_nauticalRaftDock.
+    startup_lines.append(f"ADD_ROW\tActionResults\t{_reward}")
+    for _col, _val in [
+        ("EffectType", "GiveUnlock"), ("asCount", "0"), ("asEffectToSpawn", "None"), ("asUnlock", _unlock),
+        ("resource1", "None"), ("resourceCt1", "0"), ("resource2", "None"), ("resourceCt2", "0"),
+        ("resource3", "None"), ("resourceCt3", "0"), ("mustHaveResourceToTrigger", "false"),
+    ]:
+        startup_lines.append(f"WRITE\tActionResults\t{_reward}|{_col}\t{_val}")
+
 (DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
 
 # --- Voice-over per language -----------------------------------------------------------------------------------------
@@ -253,6 +322,13 @@ for _lang in VO_LANGS:
     write_vo_file(_lang, f"_{_lang}")
 
 STATIC_STRINGS = {
+    # Wall murals (see MURALS)
+    "rc.mural.p.name": "Portrait of Lady Persiana",
+    "rc.mural.p.desc": f"A gilded portrait of Lady Persiana, the benevolent patroness. Each one standing takes {MURAL_DISCOUNT} gold off her tax bill, to a maximum of {MURAL_DISCOUNT_CAP}.",
+    "rc.mural.b.name": "Portrait of Admiral Birman",
+    "rc.mural.b.desc": f"A portrait of Admiral Birman, the Royal Navy inspector, framed in navy blue. Each one standing takes {MURAL_DISCOUNT} gold off the Admiral's tax bill, to a maximum of {MURAL_DISCOUNT_CAP}.",
+    "rc.mural.t.name": "Portrait of Baron Maine",
+    "rc.mural.t.desc": f"A soot-dark portrait of Baron Maine, the industrial tyrant. Each one standing takes {MURAL_DISCOUNT} gold off the Baron's tax bill, to a maximum of {MURAL_DISCOUNT_CAP}.",
     "reward.persian.master": "Sponsored Master Craftsman",
     "reward.persian.grandmaster": "Royal Guild Master",
     "reward.persian.tea": "Royal Tea & Soaps",
@@ -274,6 +350,12 @@ STATIC_STRINGS = {
     "sacrifice.tama.miner": "BLOOD TITHE: Chain 1 Miner to Maine's Oars",
     "sacrifice.tama.sailor": "BLOOD TITHE: Press-Gang 1 Trained Sailor",
     "sacrifice.tama.laborers": "BLOOD TITHE: Surrender 2 Common Whiskers",
+    # Blood Tithe gift cards: the heading and each card's cost line (the commandlet patches the cards in place)
+    "rc.tithe.heading": "Blood Tithe",
+    "rc.tithe.craftsman.cost": "Lose 1 apprentice artisan",
+    "rc.tithe.miner.cost": "Lose 1 miner",
+    "rc.tithe.sailor.cost": "Lose 1 trained sailor",
+    "rc.tithe.laborers.cost": "Lose 2 Whiskers",
     "rc.p.sendfull": "Present Tribute",
     "rc.p.sendingfull": "Presenting Tribute to Lady Persiana",
     "rc.p.sendbonus": "Generous Offering",
@@ -601,6 +683,9 @@ for slot, h_idx, q_idx in FIXED_QUEST_SLOTS:
         f"{h_idx}\t{slot}\tgoal1_count\t{g_cnt}",
         f"{h_idx}\t{slot}\tsuccessAction1\t{succ_act}",
     ])
+    # The Claw's first mission (its lowest slot) also unlocks that Claw's wall mural.
+    if slot == min(s for s, h, _q in FIXED_QUEST_SLOTS if h == h_idx):
+        quest_manifest_lines.append(f"{h_idx}\t{slot}\tsuccessAction2\t{MURAL_UNLOCK_BY_HOUSE[h_idx]}")
     # Count goals that measure the colony's running total (decorations) from when the quest starts, as the vanilla
     # quest.decorations row does, so a mid-game colony that already has 40 decorations still has to raise 12 more.
     if g_type in LOCAL_TRACKING_GOALS:

@@ -21,6 +21,11 @@ sacrifice.tama.craftsman	血の徴収：見習い職人を1人差し出す
 sacrifice.tama.miner	血の徴収：坑夫1人をメイン男爵の櫂に繋ぐ
 sacrifice.tama.sailor	血の徴収：熟練の船員1人を強制徴用
 sacrifice.tama.laborers	血の徴収：髭の民2人を差し出す
+rc.tithe.heading	血の徴収
+rc.tithe.craftsman.cost	見習い職人を1人失う
+rc.tithe.miner.cost	坑夫を1人失う
+rc.tithe.sailor.cost	熟練の船員を1人失う
+rc.tithe.laborers.cost	髭の民を2人失う
 rc.p.sendfull	献上品を贈る
 rc.p.sendingfull	レディ・ペルシアナへ献上中
 rc.p.sendbonus	気前のよい贈り物
@@ -126,3 +131,9 @@ rc.house.t.debt.sendfull	男爵をなだめる
 rc.house.t.debt.sendbonus	貢ぎ物を山と積む
 rc.house.t.debt.sendpartial	血の徴収を払う
 rc.house.t.debt.sendship	血の徴収を払う
+rc.mural.p.name	レディ・ペルシアナの肖像画
+rc.mural.p.desc	慈悲深き後援者、レディ・ペルシアナの金箔の肖像画。1枚建てるごとに彼女への税が20ゴールド減ります（最大100）。
+rc.mural.b.name	バーマン提督の肖像画
+rc.mural.b.desc	王立海軍の監察官、バーマン提督の肖像画。紺色の額縁入り。1枚建てるごとに提督への税が20ゴールド減ります（最大100）。
+rc.mural.t.name	メイン男爵の肖像画
+rc.mural.t.desc	産業の暴君、メイン男爵の煤けた肖像画。1枚建てるごとに男爵への税が20ゴールド減ります（最大100）。
