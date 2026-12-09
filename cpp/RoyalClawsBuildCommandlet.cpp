@@ -2038,11 +2038,13 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// Sea probe 5 (test build only): fireworks over the dock, and the mural discount on the tax thresholds.
 		{
 			struct FP5Opt { const TCHAR* Id; const TCHAR* Name; const TCHAR* Desc; };
-			const FP5Opt P5Opts[2] = {
+			const FP5Opt P5Opts[3] = {
 				{ TEXT("RoyalClaws-SeaProbeFireworks"), TEXT("Royal Claws (test): Fireworks"),
 					TEXT("Test build only. On fires a burst of the game's own explosion and ember effects high above the main dock every 60 seconds and when a tax ship docks.") },
 				{ TEXT("RoyalClaws-SeaProbeDiscount"), TEXT("Royal Claws (test): Mural Discount"),
 					TEXT("Test build only. On lowers the current Claw's Full and bonus payment thresholds by 10% each time a Claw is applied, to test a mural discount.") },
+				{ TEXT("RoyalClaws-SeaProbeRemove"), TEXT("Royal Claws (test): Remove Mouse"),
+					TEXT("Test build only. On removes ONE whisker from your colony about 40 seconds after a save loads, once per load, to test the Blood Tithe. Leave Off unless testing.") },
 			};
 			for (const FP5Opt& O : P5Opts)
 			{
@@ -2290,6 +2292,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("ActiveLangStr"), StrType, TEXT("unknown"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LangIdStrs"), StrArrType);
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LangIdx"), IntType, TEXT("0"));
+		// Probe 6 (test build only): where the current firework burst goes, so its explosion, embers, flash and sound share one spot.
+		{
+			FEdGraphPinType VecType(UEdGraphSchema_K2::PC_Struct, NAME_None, TBaseStructure<FVector>::Get(), EPinContainerType::None, false, FEdGraphTerminalType());
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("P6BurstLoc"), VecType);
+		}
 		// ListLanguageIds' result type is read from the stand-in: a string array is used as is, any other array is
 		// copied into LangIdsRaw and converted element by element.
 		FEdGraphPinType LangListType;
@@ -2475,6 +2482,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		Probe5Nodes.Add(SeaProbe5BurstEvt);
 		Probe5Nodes.Add(SeaProbe5DockEvt);
 		Probe5Nodes.Add(SeaProbe5DiscEvt);
+		// Probe 6 event (test build only): called by name from a one-shot timer, so removing it never breaks the main graph.
+		TArray<UEdGraphNode*> Probe6Nodes;
+		UK2Node_CustomEvent* SeaProbe6RemoveEvt = MakeCustomEvt(TEXT("SeaProbe6Remove"));
+		Probe6Nodes.Add(SeaProbe6RemoveEvt);
 		UK2Node_CustomEvent* EventQueueEvt = MakeCustomEvt(TEXT("PatchEventQueuePortraits"));
 		UK2Node_CustomEvent* DispatchEvt = MakeCustomEvt(TEXT("DispatchActiveHouse"));
 		UK2Node_CustomEvent* ReaddLangEvt = MakeCustomEvt(TEXT("ReaddActiveLanguage"));
@@ -5265,6 +5276,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			const TCHAR* P5Embers = TEXT("/Game/ThirdParty/StarterContent/Particles/P_Embers.P_Embers");
 			const TCHAR* P5Sound = TEXT("/Game/Code/Nautical/CannonBalls/SFX_Cannon_shot.SFX_Cannon_shot");
 			const TCHAR* P5Niagara = TEXT("/Game/VFX/NS_Sleepy.NS_Sleepy");
+			const TCHAR* P6Flash = TEXT("/Game/ThirdParty/StarterContent/Particles/P_PressureWave.P_PressureWave");
 
 			auto P5Cat = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
 				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
@@ -5378,7 +5390,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UEdGraphPin* ExplObj = LoadByPath(P5Explosion);
 					UEdGraphPin* EmbObj = LoadByPath(P5Embers);
 					UEdGraphPin* SndObj = LoadByPath(P5Sound);
-					UEdGraphPin* NiaObj = (NiagaraSpawnFn && NiagaraSystemClass) ? LoadByPath(P5Niagara) : nullptr;
+					UEdGraphPin* FlashObj = LoadByPath(P6Flash);
 
 					// Dock location + (0, 0, 3000)
 					UK2Node_CallFunction* GetSys = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetActorOfClass")));
@@ -5403,45 +5415,71 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UEdGraphPin* FExec = DockBr->GetThenPin();
 					UK2Node_CallFunction* DockLoc = MakeCall(Graph, AActor::StaticClass()->FindFunctionByName(TEXT("K2_GetActorLocation")));
 					Schema->TryCreateConnection(DockPin, FindPinCI(DockLoc, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
-					UK2Node_CallFunction* AddUp = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Add_VectorVector")));
-					Schema->TryCreateConnection(FindPinCI(DockLoc, TEXT("ReturnValue"), EGPD_Output), FindPinCI(AddUp, TEXT("A"), EGPD_Input));
-					Schema->TrySetDefaultValue(*FindPinCI(AddUp, TEXT("B"), EGPD_Input), TEXT("0.000000,0.000000,3000.000000"));
-					UEdGraphPin* AtPin = FindPinCI(AddUp, TEXT("ReturnValue"), EGPD_Output);
+					UEdGraphPin* DockLocPin = FindPinCI(DockLoc, TEXT("ReturnValue"), EGPD_Output);
 
-					auto SpawnEmitter = [&](UEdGraphPin* Obj, const TCHAR* Scale) {
+					// Probe 6 show: 6 bursts 0.3 s apart, each at a random spot within 2500 units of the dock, 1500 up.
+					UFunction* RandFn = UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("RandomFloatInRange"));
+					UFunction* MakeVecFn = UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeVector"));
+					UFunction* DelayFn = UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("Delay"));
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SeaProbe6] fireworks show: RandomFloatInRange=%d MakeVector=%d Delay=%d flash=%s bursts=6 gap=0.3 radius=2500 height=1500 scale=10"),
+						RandFn != nullptr, MakeVecFn != nullptr, DelayFn != nullptr, P6Flash);
+					check(RandFn && MakeVecFn && DelayFn);
+					auto SpawnEmitter = [&](UEdGraphPin* Obj, UEdGraphPin* At, const TCHAR* Scale) {
 						UK2Node_CallFunction* SE = MakeCall(Graph, EmitterFn);
 						Schema->TryCreateConnection(BSelf, FindPinCI(SE, TEXT("WorldContextObject"), EGPD_Input));
 						Schema->TryCreateConnection(P5PureCast(Obj, UParticleSystem::StaticClass()), FindPinCI(SE, TEXT("EmitterTemplate"), EGPD_Input));
-						Schema->TryCreateConnection(AtPin, FindPinCI(SE, TEXT("Location"), EGPD_Input));
+						Schema->TryCreateConnection(At, FindPinCI(SE, TEXT("Location"), EGPD_Input));
 						if (UEdGraphPin* ScP = FindPinCI(SE, TEXT("Scale"), EGPD_Input)) Schema->TrySetDefaultValue(*ScP, Scale);
 						LinkExec(FExec, SE);
 					};
-					SpawnEmitter(ExplObj, TEXT("3.000000,3.000000,3.000000"));
-					SpawnEmitter(EmbObj, TEXT("3.000000,3.000000,3.000000"));
-					UK2Node_CallFunction* PS = MakeCall(Graph, SoundFn);
-					Schema->TryCreateConnection(BSelf, FindPinCI(PS, TEXT("WorldContextObject"), EGPD_Input));
-					Schema->TryCreateConnection(P5PureCast(SndObj, USoundBase::StaticClass()), FindPinCI(PS, TEXT("Sound"), EGPD_Input));
-					Schema->TryCreateConnection(AtPin, FindPinCI(PS, TEXT("Location"), EGPD_Input));
-					LinkExec(FExec, PS);
-					UEdGraphPin* NiaName = P5Lit(TEXT("skipped"));
-					if (NiaObj)
+					const int32 NumBursts = 6;
+					for (int32 Bi = 0; Bi < NumBursts; ++Bi)
 					{
-						UK2Node_CallFunction* NS = MakeCall(Graph, NiagaraSpawnFn);
-						Schema->TryCreateConnection(BSelf, FindPinCI(NS, TEXT("WorldContextObject"), EGPD_Input));
-						Schema->TryCreateConnection(P5PureCast(NiaObj, NiagaraSystemClass), FindPinCI(NS, TEXT("SystemTemplate"), EGPD_Input));
-						Schema->TryCreateConnection(AtPin, FindPinCI(NS, TEXT("Location"), EGPD_Input));
-						if (UEdGraphPin* ScP = FindPinCI(NS, TEXT("Scale"), EGPD_Input)) Schema->TrySetDefaultValue(*ScP, TEXT("3.000000,3.000000,3.000000"));
-						LinkExec(FExec, NS);
-						NiaName = P5Cat(P5Name(NiaObj), P5Cat(P5Lit(TEXT(" comp=")), P5Name(FindPinCI(NS, TEXT("ReturnValue"), EGPD_Output))));
+						UK2Node_CallFunction* MV = MakeCall(Graph, MakeVecFn);
+						for (const TCHAR* Axis : { TEXT("X"), TEXT("Y") })
+						{
+							UK2Node_CallFunction* R = MakeCall(Graph, RandFn);
+							Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("Min"), EGPD_Input), TEXT("-2500.0"));
+							Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("Max"), EGPD_Input), TEXT("2500.0"));
+							Schema->TryCreateConnection(FindPinCI(R, TEXT("ReturnValue"), EGPD_Output), FindPinCI(MV, Axis, EGPD_Input));
+						}
+						Schema->TrySetDefaultValue(*FindPinCI(MV, TEXT("Z"), EGPD_Input), TEXT("1500.0"));
+						UK2Node_CallFunction* Add = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Add_VectorVector")));
+						Schema->TryCreateConnection(DockLocPin, FindPinCI(Add, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(FindPinCI(MV, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Add, TEXT("B"), EGPD_Input));
+						UK2Node_VariableSet* SetLoc = MakeVarSet(TEXT("P6BurstLoc"));
+						Schema->TryCreateConnection(FindPinCI(Add, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetLoc, TEXT("P6BurstLoc"), EGPD_Input));
+						LinkExec(FExec, SetLoc);
+						SpawnEmitter(ExplObj, MakeVarGet(TEXT("P6BurstLoc")), TEXT("10.000000,10.000000,10.000000"));
+						SpawnEmitter(EmbObj, MakeVarGet(TEXT("P6BurstLoc")), TEXT("10.000000,10.000000,10.000000"));
+						SpawnEmitter(FlashObj, MakeVarGet(TEXT("P6BurstLoc")), TEXT("10.000000,10.000000,10.000000"));
+						if (Bi % 2 == 0)
+						{
+							UK2Node_CallFunction* PS = MakeCall(Graph, SoundFn);
+							Schema->TryCreateConnection(BSelf, FindPinCI(PS, TEXT("WorldContextObject"), EGPD_Input));
+							Schema->TryCreateConnection(P5PureCast(SndObj, USoundBase::StaticClass()), FindPinCI(PS, TEXT("Sound"), EGPD_Input));
+							Schema->TryCreateConnection(MakeVarGet(TEXT("P6BurstLoc")), FindPinCI(PS, TEXT("Location"), EGPD_Input));
+							LinkExec(FExec, PS);
+						}
+						if (Bi == 0)
+						{
+							UK2Node_CallFunction* AtStr = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_VectorToString")));
+							Schema->TryCreateConnection(MakeVarGet(TEXT("P6BurstLoc")), FindPinCI(AtStr, TEXT("InVec"), EGPD_Input));
+							UEdGraphPin* Line = P5Cat(P5Lit(TEXT("6 bursts explosion=")), P5Name(ExplObj));
+							Line = P5Cat(Line, P5Cat(P5Lit(TEXT(" embers=")), P5Name(EmbObj)));
+							Line = P5Cat(Line, P5Cat(P5Lit(TEXT(" flash=")), P5Name(FlashObj)));
+							Line = P5Cat(Line, P5Cat(P5Lit(TEXT(" sound=")), P5Name(SndObj)));
+							Line = P5Cat(Line, P5Cat(P5Lit(TEXT(" first at=")), FindPinCI(AtStr, TEXT("ReturnValue"), EGPD_Output)));
+							EmitLogPin(Graph, Schema, ModApiClass, FExec, BApi, BSelf, TEXT("[RoyalClaws] SeaProbe6 fireworks: "), Line);
+						}
+						if (Bi < NumBursts - 1)
+						{
+							UK2Node_CallFunction* Dl = MakeCall(Graph, DelayFn);
+							Schema->TryCreateConnection(BSelf, FindPinCI(Dl, TEXT("WorldContextObject"), EGPD_Input));
+							Schema->TrySetDefaultValue(*FindPinCI(Dl, TEXT("Duration"), EGPD_Input), TEXT("0.3"));
+							LinkExec(FExec, Dl);
+						}
 					}
-					UK2Node_CallFunction* AtStr = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_VectorToString")));
-					Schema->TryCreateConnection(AtPin, FindPinCI(AtStr, TEXT("InVec"), EGPD_Input));
-					UEdGraphPin* Line = P5Cat(P5Lit(TEXT("explosion=")), P5Name(ExplObj));
-					Line = P5Cat(Line, P5Cat(P5Lit(TEXT(" embers=")), P5Name(EmbObj)));
-					Line = P5Cat(Line, P5Cat(P5Lit(TEXT(" sound=")), P5Name(SndObj)));
-					Line = P5Cat(Line, P5Cat(P5Lit(TEXT(" niagara=")), NiaName));
-					Line = P5Cat(Line, P5Cat(P5Lit(TEXT(" at=")), FindPinCI(AtStr, TEXT("ReturnValue"), EGPD_Output)));
-					EmitLogPin(Graph, Schema, ModApiClass, FExec, BApi, BSelf, TEXT("[RoyalClaws] SeaProbe5 fireworks: "), Line);
 				}
 				else
 				{
@@ -5515,6 +5553,176 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 			for (int32 i = P5Start; i < Graph->Nodes.Num(); ++i) Probe5Nodes.Add(Graph->Nodes[i]);
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SeaProbe5] wired %d nodes"), Probe5Nodes.Num());
+		}
+
+		// --- Wire probe 6 (test build only): SeaProbe6Remove ---
+		// The game has no Blueprint function that removes a whisker. Its own console commands do: HUD action
+		// "selectRandomAgent" (via Arco_SendHudAction) selects one, and Arco_KillSelectedWhisker kills the selected one.
+		// With option RoyalClaws-SeaProbeRemove On, run both through ExecuteConsoleCommand once per load, and log the
+		// population before and after. Optional: if BP_MapLoad does not compile with these nodes, Main removes them.
+		{
+			const int32 P6Start = Graph->Nodes.Num();
+			// Build log: every candidate found by the symbol search, with its signature as the builder sees it.
+			{
+				struct FP6Cand { const TCHAR* Cls; const TCHAR* Fn; };
+				const FP6Cand Cands[] = {
+					{ TEXT("PlayerController_Play"), TEXT("Arco_KillSelectedWhisker") },
+					{ TEXT("PlayerController_Play"), TEXT("Arco_SendHudAction") },
+					{ TEXT("PlayerController_Play"), TEXT("Arco_TriggerEvent") },
+					{ TEXT("PlayerController_Play"), TEXT("Arco_SpawnAgentsAtDock") },
+					{ TEXT("PlayerController_Play"), TEXT("HandleHudAction") },
+					{ TEXT("ArcoSystems"), TEXT("GetAgentById") },
+					{ TEXT("ArcoSystems"), TEXT("GetPopulationTotal") },
+					{ TEXT("ArcoGameInstance"), TEXT("GetActionResult") },
+					{ TEXT("NauticalShip"), TEXT("TestStarving") },
+				};
+				for (const FP6Cand& C : Cands)
+				{
+					UClass* Cls = nullptr;
+					for (TObjectIterator<UClass> It; It; ++It) { if (It->GetName() == C.Cls) { Cls = *It; break; } }
+					UFunction* Fn = Cls ? Cls->FindFunctionByName(C.Fn) : nullptr;
+					if (Fn)
+					{
+						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SeaProbe6] candidate %s exec=%d"), *DescribeFunction(Fn), Fn->HasAnyFunctionFlags(FUNC_Exec) ? 1 : 0);
+					}
+					else
+					{
+						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SeaProbe6] candidate %s::%s not on the builder (class=%d)"), C.Cls, C.Fn, Cls != nullptr);
+					}
+				}
+				if (HudActionStruct)
+				{
+					FString Fields;
+					for (TFieldIterator<FProperty> It(HudActionStruct); It; ++It) Fields += FString::Printf(TEXT("%s:%s "), *It->GetName(), *It->GetCPPType());
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SeaProbe6] FHudAction %s"), *Fields);
+				}
+			}
+
+			// Console text for the select step: the HUD action name as the first argument when Arco_SendHudAction takes a
+			// string or name first (or is not on the builder), else as an FHudAction struct literal.
+			FString SelectCmd = TEXT("Arco_SendHudAction selectRandomAgent");
+			{
+				UClass* PcCls = nullptr;
+				for (TObjectIterator<UClass> It; It; ++It) { if (It->GetName() == TEXT("PlayerController_Play")) { PcCls = *It; break; } }
+				UFunction* SendFn = PcCls ? PcCls->FindFunctionByName(TEXT("Arco_SendHudAction")) : nullptr;
+				if (SendFn)
+				{
+					for (TFieldIterator<FProperty> It(SendFn); It && It->HasAnyPropertyFlags(CPF_Parm); ++It)
+					{
+						if (CastField<FStructProperty>(*It)) SelectCmd = TEXT("Arco_SendHudAction (action=\"selectRandomAgent\")");
+						break;
+					}
+				}
+			}
+			const FString KillCmd = TEXT("Arco_KillSelectedWhisker");
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SeaProbe6] remove: select=\"%s\" kill=\"%s\""), *SelectCmd, *KillCmd);
+
+			UFunction* ConsoleFn = UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("ExecuteConsoleCommand"));
+			UFunction* DelayFn = UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("Delay"));
+			UFunction* PopFn = ArcoSystemsClass ? ArcoSystemsClass->FindFunctionByName(TEXT("GetPopulationTotal")) : nullptr;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SeaProbe6] remove: ExecuteConsoleCommand=%d Delay=%d GetPopulationTotal=%d"),
+				ConsoleFn != nullptr, DelayFn != nullptr, PopFn != nullptr);
+
+			UEdGraphPin* RExec = FindPinCI(SeaProbe6RemoveEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UEdGraphPin* RSelf = nullptr;
+			UEdGraphPin* RApi = nullptr;
+			EmitGetModApi(Graph, ModApiClass, RExec, RSelf, RApi);
+			if (ConsoleFn && DelayFn)
+			{
+				// Option check
+				UK2Node_CallFunction* Rd = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModOptionValue"), RApi, RSelf);
+				Schema->TrySetDefaultValue(*FindPinCI(Rd, TEXT("optionId"), EGPD_Input), TEXT("RoyalClaws-SeaProbeRemove"));
+				Schema->TrySetDefaultValue(*FindPinCI(Rd, TEXT("fallbackValue"), EGPD_Input), TEXT("Off"));
+				LinkExec(RExec, Rd);
+				UK2Node_CallFunction* Eq = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
+				Schema->TryCreateConnection(FindPinCI(Rd, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Eq, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(Eq, TEXT("B"), EGPD_Input), TEXT("On"));
+				UK2Node_IfThenElse* Br = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(Eq, TEXT("ReturnValue"), EGPD_Output), Br->GetConditionPin());
+				RExec->MakeLinkTo(Br->GetExecPin());
+				UEdGraphPin* OnExec = Br->GetThenPin();
+
+				// Population as text (any numeric return type), or "?" when GetPopulationTotal is not on the builder.
+				auto PopStr = [&](UEdGraphPin*& Exec) -> UEdGraphPin* {
+					UK2Node_CallFunction* Lit = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+					Schema->TrySetDefaultValue(*FindPinCI(Lit, TEXT("A"), EGPD_Input), TEXT("?"));
+					UEdGraphPin* Fallback = FindPinCI(Lit, TEXT("ReturnValue"), EGPD_Output);
+					if (!PopFn) return Fallback;
+					UK2Node_CallFunction* GetSys = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetActorOfClass")));
+					Schema->TryCreateConnection(RSelf, FindPinCI(GetSys, TEXT("WorldContextObject"), EGPD_Input));
+					FindPinCI(GetSys, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
+					if (GetSys->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, GetSys);
+					UK2Node_DynamicCast* Cast = NewObject<UK2Node_DynamicCast>(Graph);
+					Cast->TargetType = ArcoSystemsClass;
+					Graph->AddNode(Cast, false, false);
+					Cast->CreateNewGuid();
+					Cast->PostPlacedNewNode();
+					Cast->SetPurity(true);
+					Cast->AllocateDefaultPins();
+					Schema->TryCreateConnection(FindPinCI(GetSys, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Cast, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+					UEdGraphPin* SysPin = nullptr;
+					for (UEdGraphPin* P : Cast->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) SysPin = P; }
+					UK2Node_CallFunction* Pop = MakeCall(Graph, PopFn);
+					for (UEdGraphPin* P : Pop->Pins) { if (P && P->Direction == EGPD_Input && P->PinName == UEdGraphSchema_K2::PN_Self) Schema->TryCreateConnection(SysPin, P); }
+					if (UEdGraphPin* Wc = FindPinCI(Pop, TEXT("WorldContextObject"), EGPD_Input)) Schema->TryCreateConnection(RSelf, Wc);
+					if (Pop->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, Pop);
+					UEdGraphPin* Ret = FindFirstOutputDataPin(Pop);
+					if (!Ret) return Fallback;
+					const TCHAR* ConvName = nullptr;
+					const TCHAR* ConvIn = nullptr;
+					if (Ret->PinType.PinCategory == UEdGraphSchema_K2::PC_Int) { ConvName = TEXT("Conv_IntToString"); ConvIn = TEXT("InInt"); }
+					else if (Ret->PinType.PinCategory == UEdGraphSchema_K2::PC_Real) { ConvName = TEXT("Conv_DoubleToString"); ConvIn = TEXT("InDouble"); }
+					else if (Ret->PinType.PinCategory == UEdGraphSchema_K2::PC_Int64) { ConvName = TEXT("Conv_Int64ToString"); ConvIn = TEXT("InInt"); }
+					else if (Ret->PinType.PinCategory == UEdGraphSchema_K2::PC_Byte) { ConvName = TEXT("Conv_ByteToString"); ConvIn = TEXT("InByte"); }
+					if (!ConvName)
+					{
+						UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[SeaProbe6] GetPopulationTotal returns %s: not logged"), *Ret->PinType.PinCategory.ToString());
+						return Fallback;
+					}
+					UK2Node_CallFunction* Conv = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(ConvName));
+					Schema->TryCreateConnection(Ret, FindPinCI(Conv, ConvIn, EGPD_Input));
+					return FindPinCI(Conv, TEXT("ReturnValue"), EGPD_Output);
+				};
+
+				UK2Node_CallFunction* GetPC = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetPlayerController")));
+				Schema->TryCreateConnection(RSelf, FindPinCI(GetPC, TEXT("WorldContextObject"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(GetPC, TEXT("PlayerIndex"), EGPD_Input), TEXT("0"));
+				UEdGraphPin* PcPin = FindPinCI(GetPC, TEXT("ReturnValue"), EGPD_Output);
+				auto RunCmd = [&](UEdGraphPin*& Exec, const FString& Cmd) {
+					UK2Node_CallFunction* C = MakeCall(Graph, ConsoleFn);
+					Schema->TryCreateConnection(RSelf, FindPinCI(C, TEXT("WorldContextObject"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("Command"), EGPD_Input), Cmd);
+					Schema->TryCreateConnection(PcPin, FindPinCI(C, TEXT("SpecificPlayer"), EGPD_Input));
+					LinkExec(Exec, C);
+				};
+				auto Wait = [&](UEdGraphPin*& Exec, const TCHAR* Secs) {
+					UK2Node_CallFunction* Dl = MakeCall(Graph, DelayFn);
+					Schema->TryCreateConnection(RSelf, FindPinCI(Dl, TEXT("WorldContextObject"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(Dl, TEXT("Duration"), EGPD_Input), Secs);
+					LinkExec(Exec, Dl);
+				};
+
+				EmitLogPin(Graph, Schema, ModApiClass, OnExec, RApi, RSelf, TEXT("[RoyalClaws] SeaProbe6 remove: population before="), PopStr(OnExec));
+				EmitLog(Graph, Schema, ModApiClass, OnExec, RApi, RSelf, FString(TEXT("[RoyalClaws] SeaProbe6 remove: running \"")) + SelectCmd + TEXT("\""));
+				RunCmd(OnExec, SelectCmd);
+				Wait(OnExec, TEXT("1.0"));
+				EmitLogPin(Graph, Schema, ModApiClass, OnExec, RApi, RSelf, TEXT("[RoyalClaws] SeaProbe6 remove: population after select="), PopStr(OnExec));
+				EmitLog(Graph, Schema, ModApiClass, OnExec, RApi, RSelf, FString(TEXT("[RoyalClaws] SeaProbe6 remove: running \"")) + KillCmd + TEXT("\""));
+				RunCmd(OnExec, KillCmd);
+				Wait(OnExec, TEXT("1.0"));
+				EmitLogPin(Graph, Schema, ModApiClass, OnExec, RApi, RSelf, TEXT("[RoyalClaws] SeaProbe6 remove: population 1 s after kill="), PopStr(OnExec));
+				Wait(OnExec, TEXT("10.0"));
+				EmitLogPin(Graph, Schema, ModApiClass, OnExec, RApi, RSelf, TEXT("[RoyalClaws] SeaProbe6 remove: population 11 s after kill="), PopStr(OnExec));
+
+				UEdGraphPin* OffExec = Br->GetElsePin();
+				EmitLog(Graph, Schema, ModApiClass, OffExec, RApi, RSelf, TEXT("[RoyalClaws] SeaProbe6 remove: option Off, nothing removed"));
+			}
+			else
+			{
+				EmitLog(Graph, Schema, ModApiClass, RExec, RApi, RSelf, TEXT("[RoyalClaws] SeaProbe6 remove: not wired in this build"));
+			}
+			for (int32 i = P6Start; i < Graph->Nodes.Num(); ++i) Probe6Nodes.Add(Graph->Nodes[i]);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SeaProbe6] wired %d nodes"), Probe6Nodes.Num());
 		}
 
 		// --- Wire PatchEventQueuePortraits: Messages-list "Quest Complete" entries get their quest's Claw ---
@@ -6131,6 +6339,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TrySetDefaultValue(*FindPinCI(Probe5Timer, TEXT("Time"), EGPD_Input), TEXT("60.0"));
 			Schema->TrySetDefaultValue(*FindPinCI(Probe5Timer, TEXT("bLooping"), EGPD_Input), TEXT("true"));
 			LinkExec(BeginThen, Probe5Timer);
+
+			// Probe 6 (test build only): SeaProbe6Remove once, 40 s after load, by name. It checks the Remove Mouse option itself.
+			UK2Node_CallFunction* Probe6Timer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
+			Schema->TryCreateConnection(SelfPin, FindPinCI(Probe6Timer, TEXT("Object"), EGPD_Input));
+			Schema->TrySetDefaultValue(*FindPinCI(Probe6Timer, TEXT("FunctionName"), EGPD_Input), TEXT("SeaProbe6Remove"));
+			Schema->TrySetDefaultValue(*FindPinCI(Probe6Timer, TEXT("Time"), EGPD_Input), TEXT("40.0"));
+			Schema->TrySetDefaultValue(*FindPinCI(Probe6Timer, TEXT("bLooping"), EGPD_Input), TEXT("false"));
+			LinkExec(BeginThen, Probe6Timer);
 		}
 
 		// --- Wire SaveLoadFallback: if OnSaveLoaded has not run yet, log it and run it now (bSaveLoaded guards both) ---
@@ -6709,6 +6925,33 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			DecPrevExec->MakeLinkTo(HidePrevBr->GetExecPin());
 			UEdGraphPin* DoHideExec = HidePrevBr->GetThenPin();
 			EmitCallSelfEvt(DoHideExec, TEXT("HideEnvoyCard"));
+		}
+
+		// Probe 6 safety net: trial compile; if BP_MapLoad has errors, log them and drop the probe 6 nodes first.
+		{
+			FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+			FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::SkipGarbageCollection);
+			if (BP->Status == BS_Error)
+			{
+				for (UEdGraphNode* N : Graph->Nodes)
+				{
+					if (N && N->bHasCompilerMessage && N->ErrorType <= 1 /* EMessageSeverity::Error */)
+					{
+						UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[SeaProbe6] compile error on %s (%s): %s"), *N->GetName(),
+							Probe6Nodes.Contains(N) ? TEXT("probe 6") : (Probe5Nodes.Contains(N) ? TEXT("probe 5") : (Probe4Nodes.Contains(N) ? TEXT("probe 4") : TEXT("main"))), *N->ErrorMsg);
+					}
+				}
+				int32 Removed6 = 0;
+				for (UEdGraphNode* N : Probe6Nodes)
+				{
+					if (N && Graph->Nodes.Contains(N)) { FBlueprintEditorUtils::RemoveNode(BP, N, true); ++Removed6; }
+				}
+				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[SeaProbe6] BP_MapLoad did not compile with probe 6: removed %d nodes, building without it"), Removed6);
+			}
+			else
+			{
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SeaProbe6] BP_MapLoad compiled with probe 6 (%d nodes)"), Probe6Nodes.Num());
+			}
 		}
 
 		// Probe 5 safety net: trial compile; if BP_MapLoad has errors, log them and drop the probe 5 nodes first.
