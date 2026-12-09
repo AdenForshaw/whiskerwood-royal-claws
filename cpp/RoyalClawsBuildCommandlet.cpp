@@ -2053,6 +2053,73 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 {
 	UE_LOG(LogRoyalClawsBuild, Display, TEXT("=== Starting RoyalClaws v0.1.4 Headless Builder ==="));
 
+	// Statue probe (build-only, no assets written): with GameInstallDirectory pointing at a Windows install, check that
+	// the editor loads real game Blueprints and log how a vanilla decoration is set up for the bulldozer's cursor.
+	if (FParse::Param(*Params, TEXT("StatueProbe")))
+	{
+		auto Resp = [](const UPrimitiveComponent* P, int32 Ch) { return static_cast<int32>(P->GetCollisionResponseToChannel(static_cast<ECollisionChannel>(Ch))); };
+		auto LogPrim = [&](const FString& Owner, const FString& Src, const UActorComponent* C)
+		{
+			FString Tags;
+			for (const FName& T : C->ComponentTags) Tags += T.ToString() + TEXT(",");
+			FString Extra;
+			if (const UPrimitiveComponent* P = Cast<UPrimitiveComponent>(C))
+			{
+				Extra = FString::Printf(TEXT(" profile=%s enabled=%d objType=%d resp[NonAgent18]=%d resp[AllCast14]=%d resp[PathDeco17]=%d resp[Vis3]=%d hiddenInGame=%d visible=%d"),
+					*P->GetCollisionProfileName().ToString(), static_cast<int32>(P->GetCollisionEnabled()), static_cast<int32>(P->GetCollisionObjectType()),
+					Resp(P, 18), Resp(P, 14), Resp(P, 17), Resp(P, 3), P->bHiddenInGame ? 1 : 0, P->GetVisibleFlag() ? 1 : 0);
+				if (const UBoxComponent* Bx = Cast<UBoxComponent>(P)) Extra += FString::Printf(TEXT(" extent=%s"), *Bx->GetUnscaledBoxExtent().ToString());
+				if (const UStaticMeshComponent* Sm = Cast<UStaticMeshComponent>(P)) Extra += FString::Printf(TEXT(" mesh=%s"), Sm->GetStaticMesh() ? *Sm->GetStaticMesh()->GetPathName() : TEXT("none"));
+			}
+			if (const USceneComponent* Sc = Cast<USceneComponent>(C)) Extra += FString::Printf(TEXT(" rel=%s scale=%s"), *Sc->GetRelativeLocation().ToString(), *Sc->GetRelativeScale3D().ToString());
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Statue] %s %s %s (%s) tags=[%s]%s"), *Owner, *Src, *C->GetName(), *C->GetClass()->GetName(), *Tags, *Extra);
+		};
+		const TCHAR* const Paths[] = {
+			TEXT("/Game/GridActors/decor/statue.statue_C"),
+			TEXT("/Game/GridActors/decor/smallstatue.smallstatue_C"),
+			TEXT("/Game/GridActors/decor/stone/wall.wall_C"),
+			TEXT("/Game/GridActors/decor/Tombstone.Tombstone_C"),
+		};
+		for (const TCHAR* Path : Paths)
+		{
+			UClass* Cls = LoadObject<UClass>(nullptr, Path);
+			if (!Cls) { UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Statue] %s not loaded"), Path); continue; }
+			FString Chain;
+			for (UClass* K = Cls; K; K = K->GetSuperClass()) Chain += K->GetName() + (K->HasAnyClassFlags(CLASS_Native) ? TEXT("(native) ") : TEXT(" "));
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Statue] %s chain: %s package=%s"), Path, *Chain, *Cls->GetOutermost()->GetName());
+			AActor* CDO = Cls->GetDefaultObject<AActor>();
+			TArray<UActorComponent*> NativeComps;
+			CDO->GetComponents(NativeComps);
+			for (UActorComponent* C : NativeComps) LogPrim(Path, TEXT("native"), C);
+			for (UClass* K = Cls; K; K = K->GetSuperClass())
+			{
+				UBlueprintGeneratedClass* BPGC = Cast<UBlueprintGeneratedClass>(K);
+				if (!BPGC || !BPGC->SimpleConstructionScript) continue;
+				for (USCS_Node* N : BPGC->SimpleConstructionScript->GetAllNodes())
+				{
+					if (N && N->ComponentTemplate) LogPrim(Path, FString::Printf(TEXT("scs(%s)"), *K->GetName()), N->ComponentTemplate);
+				}
+			}
+			for (const TCHAR* PropName : { TEXT("prefabInfo"), TEXT("isPlayerOwned"), TEXT("allowOverwrite"), TEXT("Tags") })
+			{
+				for (UClass* K = Cls; K; K = K->GetSuperClass())
+				{
+					if (FProperty* Pr = K->FindPropertyByName(PropName))
+					{
+						FString V;
+						Pr->ExportTextItem_Direct(V, Pr->ContainerPtrToValuePtr<void>(CDO), nullptr, nullptr, PPF_None);
+						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Statue] %s %s=%s"), Path, PropName, *V.Left(1500));
+						break;
+					}
+				}
+			}
+		}
+		UObject* Mat = LoadObject<UObject>(nullptr, TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"));
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Statue] M_BaseShader loaded=%d class=%s"), Mat ? 1 : 0, Mat ? *Mat->GetClass()->GetName() : TEXT("-"));
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Statue] probe done"));
+		return 0;
+	}
+
 	// 1. Locate Suzie-generated UModAPI, AArcoSystems, Boat, NauticalShip, FactionDock, UI_SpatialDockNotification, FDockableShipData & FHudAction
 	UClass* ModApiClass = nullptr;
 	UClass* ArcoSystemsClass = nullptr;
