@@ -1409,8 +1409,7 @@ namespace
 	// banner shader and puts a dynamic instance of it on the portrait panel, with the Claw's painting as its diffuse map
 	// and neutral normal, AO and metallic/smoothness maps so the banner's own detail does not show through.
 
-	// Cells of a 2 x 1 x 2 footprint: X 0..1, Y 0, Z 0..1.
-	const FIntVector MuralCells[4] = { FIntVector(0, 0, 0), FIntVector(1, 0, 0), FIntVector(0, 0, 1), FIntVector(1, 0, 1) };
+	// Footprints are 2 wide x 1 deep x HeightCells high: X 0..1, Y 0, Z 0..HeightCells-1 (2 for a portrait, 3 for a poster).
 
 	// PrefabInfo.footprint.Cells on a GridActor class (and its value on Obj, when given).
 	FMapProperty* MuralCellsProp(UClass* Cls, void*& OutCellsPtr, UObject* Obj)
@@ -1441,8 +1440,8 @@ namespace
 		P->SetGenerateOverlapEvents(false);
 	}
 
-	// Fills the CDO's footprint with the four cells, each marked fully occupied, so the cells count as taken.
-	bool MuralFillCells(const FString& AssetName, UObject* CDO)
+	// Fills the CDO's footprint with its cells, each marked fully occupied, so the cells count as taken.
+	bool MuralFillCells(const FString& AssetName, UObject* CDO, int32 HeightCells)
 	{
 		void* CellsPtr = nullptr;
 		FMapProperty* CellsP = MuralCellsProp(CDO->GetClass(), CellsPtr, CDO);
@@ -1458,10 +1457,10 @@ namespace
 		const FStructProperty* CellSP = CastField<FStructProperty>(CellsP->ValueProp);
 		const FEnumProperty* OccP = CellSP ? CastField<FEnumProperty>(CellSP->Struct->FindPropertyByName(TEXT("occupancy"))) : nullptr;
 		const int64 Full = OccP ? OccP->GetEnum()->GetValueByNameString(TEXT("FULL_OCCUPATION")) : INDEX_NONE;
-		for (int32 i = 0; i < 4; ++i)
+		for (int32 i = 0; i < 2 * HeightCells; ++i)
 		{
 			const int32 Idx = Map.AddDefaultValue_Invalid_NeedsRehash();
-			*reinterpret_cast<FIntVector*>(Map.GetKeyPtr(Idx)) = MuralCells[i];
+			*reinterpret_cast<FIntVector*>(Map.GetKeyPtr(Idx)) = FIntVector(i % 2, 0, i / 2);
 			if (OccP && Full != INDEX_NONE)
 			{
 				OccP->GetUnderlyingProperty()->SetIntPropertyValue(OccP->ContainerPtrToValuePtr<void>(Map.GetValuePtr(Idx)), Full);
@@ -1493,7 +1492,7 @@ namespace
 	struct FMuralLit { FString Path; TArray<FString> Params; TArray<TPair<FString, UTexture2D*>> Extra; };
 
 	UBlueprint* CreateMuralBP(const FString& AssetName, UClass* ParentClass, UMaterialInterface* FrameMat, const TCHAR* RowKey,
-		UClass* ModApiClass, UTexture2D* LitTex, const FMuralLit& Lit)
+		UClass* ModApiClass, UTexture2D* LitTex, const FMuralLit& Lit, int32 HeightCells = 2)
 	{
 		if (!FKismetEditorUtilities::CanCreateBlueprintOfClass(ParentClass))
 		{
@@ -1513,7 +1512,9 @@ namespace
 		}
 		USimpleConstructionScript* SCS = BP->SimpleConstructionScript;
 		auto Attach = [&](USCS_Node* Node) { if (RootNode) RootNode->AddChildNode(Node); else SCS->AddNode(Node); };
-		// 50 cm cells with the actor origin at the floor centre of cell (0,0,0): the face spans X -25..75 and Z 0..100.
+		// 50 cm cells with the actor origin at the floor centre of cell (0,0,0): the face spans X -25..75 and Z 0..H, where
+		// H is 50 cm per cell of height (100 for a portrait, 150 for a poster).
+		const double H = 50.0 * HeightCells;
 		auto AddMesh = [&](const TCHAR* Name, const FVector& Loc, const FVector& Scale)
 		{
 			USCS_Node* Node = SCS->CreateNode(UStaticMeshComponent::StaticClass(), Name);
@@ -1525,15 +1526,16 @@ namespace
 			ApplyVanillaDecorCollision(T);
 			Attach(Node);
 		};
-		AddMesh(TEXT("MuralFrame"), FVector(25.0, 19.0, 50.0), FVector(1.0, 0.08, 1.0));
-		// The portrait panel runs through the frame, slightly thicker than it, so both faces carry the portrait.
-		AddMesh(TEXT("MuralLit"), FVector(25.0, 19.0, 50.0), FVector(0.88, 0.09, 0.88));
+		AddMesh(TEXT("MuralFrame"), FVector(25.0, 19.0, H / 2), FVector(1.0, 0.08, H / 100.0));
+		// The portrait panel runs through the frame, slightly thicker than it, so both faces carry the portrait. A poster's
+		// panel is 0.9 x 1.35 m, the 2:3 shape of its painting.
+		AddMesh(TEXT("MuralLit"), FVector(25.0, 19.0, H / 2), HeightCells == 3 ? FVector(0.9, 0.09, 1.35) : FVector(0.88, 0.09, 0.88));
 		// An invisible box over the whole face, like the tombstone's hidden box, so the cursor can pick the mural anywhere.
 		{
 			USCS_Node* Node = SCS->CreateNode(UBoxComponent::StaticClass(), TEXT("MuralPickBox"));
 			UBoxComponent* Bx = CastChecked<UBoxComponent>(Node->ComponentTemplate);
-			Bx->SetBoxExtent(FVector(49.0, 24.0, 49.0));
-			Bx->SetRelativeLocation(FVector(25.0, 0.0, 50.0));
+			Bx->SetBoxExtent(FVector(49.0, 24.0, H / 2 - 1.0));
+			Bx->SetRelativeLocation(FVector(25.0, 0.0, H / 2));
 			ApplyVanillaDecorCollision(Bx);
 			Bx->SetHiddenInGame(true);
 			Attach(Node);
@@ -1620,7 +1622,7 @@ namespace
 			UE_LOG(LogRoyalClawsBuild, Error, TEXT("Mural %s compiled with errors"), *AssetName);
 			return nullptr;
 		}
-		if (!MuralFillCells(AssetName, CDO)) return nullptr;
+		if (!MuralFillCells(AssetName, CDO, HeightCells)) return nullptr;
 		// The bulldoze tool only accepts a grid actor whose isPlayerOwned is true (the native default is false), and
 		// PrefabInfo.prefabKey points at the mural's GridActors row.
 		UClass* GC = BP->GeneratedClass;
@@ -1993,6 +1995,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	// 2c. Wall murals: one per Claw in the Decor menu, on the native GridActor (GridActors rows rc_mural_*).
 	TArray<UObject*> MuralAssets;
 	UClass* MuralClasses[3] = { nullptr, nullptr, nullptr };
+	UClass* PosterClasses[3] = { nullptr, nullptr, nullptr };
 	{
 		UClass* GridActorCls = FindObject<UClass>(nullptr, TEXT("/Script/ProjectArco.GridActor"));
 		if (!GridActorCls)
@@ -2040,17 +2043,23 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UTexture2D* FlatNormalTex = ImportMuralTexture(TEXT("T_Mural_FlatNormal"), false, TC_Normalmap);
 		UTexture2D* WhiteAOTex = ImportMuralTexture(TEXT("T_Mural_WhiteAO"), false, TC_Default);
 		UTexture2D* MatteMSTex = ImportMuralTexture(TEXT("T_Mural_MatteMS"), false, TC_Default);
-		if (!PersianaMuralTex || !FlatNormalTex || !WhiteAOTex || !MatteMSTex) return 1;
+		// Poster murals: 2 wide x 3 high parodies of famous posters, one per Claw.
+		UTexture2D* PosterTex[3] = {
+			ImportMuralTexture(TEXT("T_Poster_Persiana"), true, TC_Default),
+			ImportMuralTexture(TEXT("T_Poster_Birman"), true, TC_Default),
+			ImportMuralTexture(TEXT("T_Poster_Tama"), true, TC_Default),
+		};
+		if (!PersianaMuralTex || !FlatNormalTex || !WhiteAOTex || !MatteMSTex || !PosterTex[0] || !PosterTex[1] || !PosterTex[2]) return 1;
 		const FMuralLit Lit = {
 			TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"),
 			{ TEXT("Diffuse/Alpha") },
 			{ { TEXT("Normal"), FlatNormalTex }, { TEXT("Ambient_Occlusion"), WhiteAOTex }, { TEXT("MetallicSmoothness"), MatteMSTex } },
 		};
-		struct FMuralDef { const TCHAR* Claw; UTexture2D* Portrait; FLinearColor Frame; const TCHAR* RowKey; };
+		struct FMuralDef { const TCHAR* Claw; UTexture2D* Portrait; FLinearColor Frame; const TCHAR* RowKey; const TCHAR* PosterRowKey; };
 		const FMuralDef Defs[] = {
-			{ TEXT("Persiana"), PersianaMuralTex, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), TEXT("rc_mural_persiana") },
-			{ TEXT("Birman"), CastChecked<UTexture2D>(ImportedTextures[1]), FLinearColor(0.08f, 0.15f, 0.35f, 1.0f), TEXT("rc_mural_birman") },
-			{ TEXT("Tama"), CastChecked<UTexture2D>(ImportedTextures[2]), FLinearColor(0.18f, 0.16f, 0.15f, 1.0f), TEXT("rc_mural_maine") },
+			{ TEXT("Persiana"), PersianaMuralTex, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), TEXT("rc_mural_persiana"), TEXT("rc_poster_persiana") },
+			{ TEXT("Birman"), CastChecked<UTexture2D>(ImportedTextures[1]), FLinearColor(0.08f, 0.15f, 0.35f, 1.0f), TEXT("rc_mural_birman"), TEXT("rc_poster_birman") },
+			{ TEXT("Tama"), CastChecked<UTexture2D>(ImportedTextures[2]), FLinearColor(0.18f, 0.16f, 0.15f, 1.0f), TEXT("rc_mural_maine"), TEXT("rc_poster_maine") },
 		};
 		for (const FMuralDef& D : Defs)
 		{
@@ -2061,6 +2070,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			MuralAssets.Add(FrameMic);
 			MuralAssets.Add(MBP);
 			MuralClasses[&D - Defs] = MBP->GeneratedClass;
+			// The poster shares the Claw's frame colour.
+			UBlueprint* PBP = CreateMuralBP(FString::Printf(TEXT("BP_RCPoster_%s"), D.Claw), GridActorCls, FrameMic, D.PosterRowKey, ModApiClass,
+				PosterTex[&D - Defs], Lit, 3);
+			if (!PBP) return 1;
+			MuralAssets.Add(PBP);
+			PosterClasses[&D - Defs] = PBP->GeneratedClass;
 		}
 	}
 
@@ -4606,10 +4621,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					else bBasesOk = false;
 				}
 			}
-			UE_LOG(LogRoyalClawsBuild, Display, TEXT("Mural discount: GetTaxBillEstimate=%d murals=%d,%d,%d bases=%d (Full %.2f/%.2f/%.2f)"),
-				BillFn != nullptr, MuralClasses[0] != nullptr, MuralClasses[1] != nullptr, MuralClasses[2] != nullptr, bBasesOk ? 1 : 0,
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("Mural discount: GetTaxBillEstimate=%d murals=%d,%d,%d posters=%d,%d,%d bases=%d (Full %.2f/%.2f/%.2f)"),
+				BillFn != nullptr, MuralClasses[0] != nullptr, MuralClasses[1] != nullptr, MuralClasses[2] != nullptr,
+				PosterClasses[0] != nullptr, PosterClasses[1] != nullptr, PosterClasses[2] != nullptr, bBasesOk ? 1 : 0,
 				BaseShare[0][0], BaseShare[1][0], BaseShare[2][0]);
-			if (BillFn && bBasesOk && MuralClasses[0] && MuralClasses[1] && MuralClasses[2])
+			if (BillFn && bBasesOk && MuralClasses[0] && MuralClasses[1] && MuralClasses[2] && PosterClasses[0] && PosterClasses[1] && PosterClasses[2])
 			{
 				UEdGraphPin* QExec = FindPinCI(DiscEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 				UEdGraphPin* QSelf = nullptr;
@@ -4655,7 +4671,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					return Out(C);
 				};
 
-				// MuralCount = number of standing murals of the Claw in DisplayedHouse
+				// MuralCount = number of standing murals (portraits and posters) of the Claw in DisplayedHouse
 				UK2Node_VariableSet* Zero = MakeVarSet(TEXT("MuralCount"));
 				Schema->TrySetDefaultValue(*FindPinCI(Zero, TEXT("MuralCount"), EGPD_Input), TEXT("0"));
 				LinkExec(QExec, Zero);
@@ -4672,8 +4688,18 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UK2Node_CallArrayFunction* Len = MakeArrayFn(TEXT("Array_Length"));
 					Schema->TryCreateConnection(FindPinCI(All, TEXT("OutActors"), EGPD_Output), FindPinCI(Len, TEXT("TargetArray"), EGPD_Input));
 					Len->PinConnectionListChanged(FindPinCI(Len, TEXT("TargetArray"), EGPD_Input));
+					UK2Node_CallFunction* AllP = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetAllActorsOfClass")));
+					Schema->TryCreateConnection(QSelf, FindPinCI(AllP, TEXT("WorldContextObject"), EGPD_Input));
+					FindPinCI(AllP, TEXT("ActorClass"), EGPD_Input)->DefaultObject = PosterClasses[h];
+					LinkExec(Yes, AllP);
+					UK2Node_CallArrayFunction* LenP = MakeArrayFn(TEXT("Array_Length"));
+					Schema->TryCreateConnection(FindPinCI(AllP, TEXT("OutActors"), EGPD_Output), FindPinCI(LenP, TEXT("TargetArray"), EGPD_Input));
+					LenP->PinConnectionListChanged(FindPinCI(LenP, TEXT("TargetArray"), EGPD_Input));
+					UK2Node_CallFunction* Sum = Math(TEXT("Add_IntInt"));
+					Schema->TryCreateConnection(FindPinCI(Len, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Sum, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(FindPinCI(LenP, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Sum, TEXT("B"), EGPD_Input));
 					UK2Node_VariableSet* SetN = MakeVarSet(TEXT("MuralCount"));
-					Schema->TryCreateConnection(FindPinCI(Len, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetN, TEXT("MuralCount"), EGPD_Input));
+					Schema->TryCreateConnection(Out(Sum), FindPinCI(SetN, TEXT("MuralCount"), EGPD_Input));
 					LinkExec(Yes, SetN);
 					UK2Node_VariableSet* M = MakeMergeSink();
 					UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);

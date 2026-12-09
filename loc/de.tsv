@@ -138,3 +138,9 @@ rc.mural.b.desc	Ein Porträt von Admiral Birman, dem Inspektor der Königlichen 
 rc.mural.t.name	Porträt von Baron Maine
 rc.mural.t.desc	Ein rußdunkles Porträt von Baron Maine, dem industriellen Tyrannen. Jedes stehende Porträt senkt die Steuerrechnung des Barons um 20 Gold, höchstens um 100.
 rc.toolbar.murals	Royal-Claws-Wandbilder
+rc.poster.p.name	Plakat: Ruhe bewahren und Tee einschenken
+rc.poster.p.desc	Ein prächtiges Plakat von Lady Persiana samt Teekanne, das zu Ruhe und Tee mahnt. Jedes stehende Plakat senkt ihre Steuerrechnung um 20 Gold, zusammen mit den Porträts höchstens um 100.
+rc.poster.b.name	Plakat: Deine Klauen brauchen dich
+rc.poster.b.desc	Ein riesiges Werbeplakat von Admiral Birman, der auf jeden Vorbeigehenden zeigt. Jedes stehende Plakat senkt die Steuerrechnung des Admirals um 20 Gold, zusammen mit den Porträts höchstens um 100.
+rc.poster.t.name	Plakat: Arbeiter des Whiskerwood, produziert!
+rc.poster.t.desc	Ein riesiges Propagandaplakat, auf dem Baron Maine über seinen schuftenden Arbeitern thront. Jedes stehende Plakat senkt die Steuerrechnung des Barons um 20 Gold, zusammen mit den Porträts höchstens um 100.

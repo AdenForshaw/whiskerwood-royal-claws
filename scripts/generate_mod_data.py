@@ -229,6 +229,17 @@ MURALS = [
     ("rc_mural_maine", "BP_RCMural_Tama", "t", 2, "T_Portrait_Tama", "intimidation", 28,
      [("steel", 4), ("nails", 8), ("coal", 6), ("ironbar", 4)]),
 ]
+# Poster murals: 2 wide x 3 high parodies of famous posters (Portraits/T_Poster_<Name>.png). They cost about 1.5 times
+# the Claw's small mural, unlock with it (same unlock row, so the same mission) and count towards the same discount.
+POSTERS = [
+    # (row, asset name, claw code, house index, small mural row it unlocks with, decorType, toolbar sort, costs)
+    ("rc_poster_persiana", "BP_RCPoster_Persiana", "p", 0, "rc_mural_persiana", "beauty", 29,
+     [("goldbar", 6), ("bedding", 9), ("Fabric", 9), ("furniture", 6)]),
+    ("rc_poster_birman", "BP_RCPoster_Birman", "b", 1, "rc_mural_birman", "beauty", 30,
+     [("sail", 9), ("rope", 12), ("planks", 15), ("bronze", 3)]),
+    ("rc_poster_maine", "BP_RCPoster_Tama", "t", 2, "rc_mural_maine", "intimidation", 31,
+     [("steel", 6), ("nails", 12), ("coal", 9), ("ironbar", 6)]),
+]
 MURAL_UNLOCK_BY_HOUSE = {}
 # The murals sit in their own folder in the Decor bar, so more can be added without widening it (the Fancy Decoratives
 # pattern): a ToolbarDefinitions row holding one GRIDACTOR_GROUP of MURAL_TOOLBAR_GROUP, and a FOLDER item opening it,
@@ -251,11 +262,22 @@ startup_lines.append(f"WRITE\tToolbarDefinitions\t{MURAL_TOOLBAR_ROW}|toolbarIte
 startup_lines.append("APPEND_ITEM\tToolbarDefinitions\ttoolbar_decor|toolbarItems\t" + toolbar_item(
     "FOLDER", loc_key="rc.toolbar.murals", category=MURAL_TOOLBAR_ROW, tint=False,
     icon="\"/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Persiana.T_Portrait_Persiana'\""))
-for _row, _asset, _code, _house, _portrait, _decor, _sort, _costs in MURALS:
+_MURAL_ITEMS = [
+    (_row, _asset, f"rc.mural.{_code}", _house, f"/Game/Mods/RoyalClaws/Portraits/{_portrait}.{_portrait}", _decor, _sort,
+     _costs, _row, True)
+    for _row, _asset, _code, _house, _portrait, _decor, _sort, _costs in MURALS
+] + [
+    (_row, _asset, f"rc.poster.{_code}", _house,
+     f"/Game/Mods/RoyalClaws/Murals/T_Poster_{_asset.split('_')[-1]}.T_Poster_{_asset.split('_')[-1]}", _decor, _sort,
+     _costs, _with, False)
+    for _row, _asset, _code, _house, _with, _decor, _sort, _costs in POSTERS
+]
+for _row, _asset, _key, _house, _icon, _decor, _sort, _costs, _unlock_row, _owns_unlock in _MURAL_ITEMS:
     for _res, _ct in _costs:
         assert _res in VALID_RESOURCES, f"Mural {_row} costs {_res}, which is not a live resource"
-    _unlock = f"unlock.{_row}"
-    _reward = f"reward_{_row}"
+    assert any(_unlock_row == _m[0] for _m in MURALS), f"{_row} unlocks with unknown mural {_unlock_row}"
+    _unlock = f"unlock.{_unlock_row}"
+    _reward = f"reward_{_unlock_row}"
     MURAL_UNLOCK_BY_HOUSE[_house] = _reward
     _cost_cols = []
     for _i in range(4):
@@ -263,13 +285,13 @@ for _row, _asset, _code, _house, _portrait, _decor, _sort, _costs in MURALS:
         _cost_cols += [(f"cost{_i + 1}", _res), (f"ct{_i + 1}", str(_ct))]
     _cols = [
         ("GridActor", f"/Script/Engine.BlueprintGeneratedClass'/Game/Mods/RoyalClaws/Murals/{_asset}.{_asset}_C'"),
-        ("stringKey", f"rc.mural.{_code}.name"),
-        ("Description", f"rc.mural.{_code}.desc"),
+        ("stringKey", f"{_key}.name"),
+        ("Description", f"{_key}.desc"),
         *_cost_cols,
         ("unlockPrerequisite", _unlock),
         ("toolbarGroup", MURAL_TOOLBAR_GROUP), ("toolbarGroupSort", str(_sort)),
         ("useCustomIcon", "true"),
-        ("Icon", f"/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/{_portrait}.{_portrait}'"),
+        ("Icon", f"/Script/Engine.Texture2D'{_icon}'"),
         ("detailCue", "None"), ("structureType", "aesthetic"), ("maxAgents_contextual", "0"), ("asHouseTier", "0"),
         ("asIndustryDef", "None"), ("maxHealth", "1"), ("minMaintenanceInterval", "0"),
         ("workerColor", "(B=255,G=255,R=255,A=255)"), ("limitOne", "false"), ("customBuildCue", "None"),
@@ -282,7 +304,9 @@ for _row, _asset, _code, _house, _portrait, _decor, _sort, _costs in MURALS:
         startup_lines.append(f"WRITE\tGridActors\t{_row}|{_col}\t{_val}")
     startup_lines.append(f"ADD_ROW\tBuildingIcons\t{_row}")
     startup_lines.append(
-        f"WRITE\tBuildingIcons\t{_row}|Icon\t/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/{_portrait}.{_portrait}'")
+        f"WRITE\tBuildingIcons\t{_row}|Icon\t/Script/Engine.Texture2D'{_icon}'")
+    if not _owns_unlock:
+        continue  # a poster shares its Claw's small-mural unlock and reward
     # The unlock, copied from vanilla unlock.nauticalRaftDock (quest-given, not researchable, not giftable).
     startup_lines.append(f"ADD_ROW\tunlocks\t{_unlock}")
     for _col, _val in [
@@ -350,6 +374,12 @@ STATIC_STRINGS = {
     "rc.mural.b.name": "Portrait of Admiral Birman",
     "rc.mural.b.desc": f"A portrait of Admiral Birman, the Royal Navy inspector, framed in navy blue. Each one standing takes {MURAL_DISCOUNT} gold off the Admiral's tax bill, to a maximum of {MURAL_DISCOUNT_CAP}.",
     "rc.mural.t.name": "Portrait of Baron Maine",
+    "rc.poster.p.name": "Poster: Keep Calm and Pour the Tea",
+    "rc.poster.p.desc": f"A grand poster of Lady Persiana, teapot and all, urging calm and tea. Each one standing takes {MURAL_DISCOUNT} gold off her tax bill, sharing the portraits' maximum of {MURAL_DISCOUNT_CAP}.",
+    "rc.poster.b.name": "Poster: Your Claws Need You",
+    "rc.poster.b.desc": f"A towering recruiting poster of Admiral Birman, pointing at every passer-by. Each one standing takes {MURAL_DISCOUNT} gold off the Admiral's tax bill, sharing the portraits' maximum of {MURAL_DISCOUNT_CAP}.",
+    "rc.poster.t.name": "Poster: Workers of the Whiskerwood, Produce!",
+    "rc.poster.t.desc": f"A towering propaganda poster of Baron Maine looming over his toiling workers. Each one standing takes {MURAL_DISCOUNT} gold off the Baron's tax bill, sharing the portraits' maximum of {MURAL_DISCOUNT_CAP}.",
     "rc.mural.t.desc": f"A soot-dark portrait of Baron Maine, the industrial tyrant. Each one standing takes {MURAL_DISCOUNT} gold off the Baron's tax bill, to a maximum of {MURAL_DISCOUNT_CAP}.",
     "reward.persian.master": "Sponsored Master Craftsman",
     "reward.persian.grandmaster": "Royal Guild Master",

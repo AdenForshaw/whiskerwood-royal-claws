@@ -5,6 +5,12 @@ rc.mural.p.desc	A gilded portrait of Lady Persiana, the benevolent patroness. Ea
 rc.mural.b.name	Portrait of Admiral Birman
 rc.mural.b.desc	A portrait of Admiral Birman, the Royal Navy inspector, framed in navy blue. Each one standing takes 20 gold off the Admiral's tax bill, to a maximum of 100.
 rc.mural.t.name	Portrait of Baron Maine
+rc.poster.p.name	Poster: Keep Calm and Pour the Tea
+rc.poster.p.desc	A grand poster of Lady Persiana, teapot and all, urging calm and tea. Each one standing takes 20 gold off her tax bill, sharing the portraits' maximum of 100.
+rc.poster.b.name	Poster: Your Claws Need You
+rc.poster.b.desc	A towering recruiting poster of Admiral Birman, pointing at every passer-by. Each one standing takes 20 gold off the Admiral's tax bill, sharing the portraits' maximum of 100.
+rc.poster.t.name	Poster: Workers of the Whiskerwood, Produce!
+rc.poster.t.desc	A towering propaganda poster of Baron Maine looming over his toiling workers. Each one standing takes 20 gold off the Baron's tax bill, sharing the portraits' maximum of 100.
 rc.mural.t.desc	A soot-dark portrait of Baron Maine, the industrial tyrant. Each one standing takes 20 gold off the Baron's tax bill, to a maximum of 100.
 reward.persian.master	Sponsored Master Craftsman
 reward.persian.grandmaster	Royal Guild Master
