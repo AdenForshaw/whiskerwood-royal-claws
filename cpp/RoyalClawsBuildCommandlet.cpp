@@ -24,6 +24,7 @@
 #include "Components/OverlaySlot.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/CollisionProfile.h"
+#include "Components/BoxComponent.h"
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
 #include "Components/StaticMeshComponent.h"
@@ -1786,6 +1787,23 @@ namespace
 			if (USCS_Node* RootNode = SCS->GetDefaultSceneRootNode()) RootNode->AddChildNode(Node);
 			else SCS->AddNode(Node);
 		};
+		// Probe 16: the cursor trace marches through grid cells and tests the actor's static mesh and box components in
+		// each cell. The frame is a thin slab, so most rays through the mural's cells missed it. An invisible box filling
+		// all four cells (cells are 50 cm, actor origin at the floor centre of cell (0,0,0)) gives the trace a hit anywhere.
+		{
+			USCS_Node* Node = SCS->CreateNode(UBoxComponent::StaticClass(), TEXT("MuralPickBox"));
+			UBoxComponent* Bx = CastChecked<UBoxComponent>(Node->ComponentTemplate);
+			Bx->SetBoxExtent(FVector(50.0, 25.0, 50.0));
+			Bx->SetRelativeLocation(FVector(25.0, 0.0, 50.0));
+			Bx->SetCollisionProfileName(UCollisionProfile::CustomCollisionProfileName);
+			Bx->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+			Bx->SetCollisionObjectType(ECC_WorldStatic);
+			Bx->SetCollisionResponseToAllChannels(ECR_Block);
+			Bx->SetHiddenInGame(true);
+			Bx->ComponentTags.Add(TEXT("RCMural"));
+			if (USCS_Node* RootNode = SCS->GetDefaultSceneRootNode()) RootNode->AddChildNode(Node);
+			else SCS->AddNode(Node);
+		}
 		AddWidget(TEXT("MuralWidgetBack"), FVector(25.0, 24.0, 50.0), 90.0);
 		AddWidget(TEXT("MuralWidgetFront"), FVector(25.0, 14.0, 50.0), 90.0 + 180.0);
 
@@ -1794,7 +1812,9 @@ namespace
 		// parameter, then hides the back widget. If the material does not load, the widget stays and nothing changes.
 		if (Lit && !Lit->Path.IsEmpty() && ModApiClass && LitTex)
 		{
-			AddMesh(TEXT("MuralLitBack"), Cube, FVector(25.0, 23.4, 50.0), FRotator::ZeroRotator, FVector(0.88, 0.008, 0.88), FrameMat);
+			// Probe 16: one panel through the frame, slightly thicker than it, so its front and back faces both carry the
+			// lit portrait (a cube maps the texture upright on each face). The widgets stay in front as a hidden fallback.
+			AddMesh(TEXT("MuralLit"), Cube, FVector(25.0, 19.0, 50.0), FRotator::ZeroRotator, FVector(0.88, 0.09, 0.88), FrameMat);
 			// The component variables only exist on the skeleton class once it is regenerated.
 			FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
 			FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::RegenerateSkeletonOnly | EBlueprintCompileOptions::SkipGarbageCollection);
@@ -1850,7 +1870,7 @@ namespace
 			};
 			auto Conn = [&](UEdGraphPin* A, UEdGraphPin* B) -> bool { return A && B && K2->TryCreateConnection(A, B); };
 			UK2Node_CallFunction* MakeDmi = MakeCall(G, UPrimitiveComponent::StaticClass()->FindFunctionByName(TEXT("CreateDynamicMaterialInstance")));
-			const bool bDmiOk = Conn(GetVar(TEXT("MuralLitBack")), FindPinCI(MakeDmi, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input))
+			const bool bDmiOk = Conn(GetVar(TEXT("MuralLit")), FindPinCI(MakeDmi, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input))
 				&& Conn(CastOut, FindPinCI(MakeDmi, TEXT("SourceMaterial"), EGPD_Input));
 			K2->TrySetDefaultValue(*FindPinCI(MakeDmi, TEXT("ElementIndex"), EGPD_Input), TEXT("0"));
 			LinkExec(E, MakeDmi);
@@ -1866,9 +1886,13 @@ namespace
 			Conn(GetVar(TEXT("MuralWidgetBack")), FindPinCI(Hide, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
 			K2->TrySetDefaultValue(*FindPinCI(Hide, TEXT("bNewVisibility"), EGPD_Input), TEXT("false"));
 			LinkExec(E, Hide);
+			UK2Node_CallFunction* HideF = MakeCall(G, USceneComponent::StaticClass()->FindFunctionByName(TEXT("SetVisibility")));
+			Conn(GetVar(TEXT("MuralWidgetFront")), FindPinCI(HideF, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+			K2->TrySetDefaultValue(*FindPinCI(HideF, TEXT("bNewVisibility"), EGPD_Input), TEXT("false"));
+			LinkExec(E, HideF);
 			const FString ParamList = FString::Join(Lit->Params, TEXT(","));
-			EmitLog(G, K2, ModApiClass, E, ApiPin, SelfPin, FString::Printf(TEXT("[Mural15] lit %s parent=%s loaded=true param=%s"), Claw, *Lit->Path, *ParamList));
-			EmitLog(G, K2, ModApiClass, FailE, ApiPin, SelfPin, FString::Printf(TEXT("[Mural15] lit %s parent=%s loaded=false param=%s (back widget kept)"), Claw, *Lit->Path, *ParamList));
+			EmitLog(G, K2, ModApiClass, E, ApiPin, SelfPin, FString::Printf(TEXT("[Mural16] lit %s parent=%s loaded=true param=%s"), Claw, *Lit->Path, *ParamList));
+			EmitLog(G, K2, ModApiClass, FailE, ApiPin, SelfPin, FString::Printf(TEXT("[Mural16] lit %s parent=%s loaded=false param=%s (widgets kept)"), Claw, *Lit->Path, *ParamList));
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural15] %s lit back: parent=%s params=%s dmiWired=%d"), *AssetName, *Lit->Path, *ParamList, bDmiOk ? 1 : 0);
 		}
 
@@ -2440,11 +2464,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// Probe 12 murals (all on GridActor): each Claw's portrait on world widgets on both faces, dimmed by Tint, in a
 		// frame tinted with a MIC of the engine's BasicShapeMaterial. Tex -1 means Persiana's mural-only painting.
 		struct FMuralDef { const TCHAR* Claw; int32 Tex; FLinearColor Frame; float Tint; const TCHAR* RowKey; };
-		// Probe 15: vanilla lit materials from the game pak search, one per Claw where there are several.
+		// Probe 16: every mural uses the MedievalKingdom banner shader (the best of the probe 15 three in game).
 		const FMuralLit LitDefs[] = {
-			{ TEXT("/Game/Material/VividBasis/MI_VividBasis_Building.MI_VividBasis_Building"), { TEXT("Albedio"), TEXT("AlbedioTexture"), TEXT("Base Color") } },
-			{ TEXT("/Game/ThirdParty/GreenwoodFantasyVillage/Materials/MasterMaterials/M_Opaque.M_Opaque"), { TEXT("Base Color"), TEXT("Albedio") } },
-			{ TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"), { TEXT("Diffuse/Alpha"), TEXT("Base Color"), TEXT("Albedio") } },
+			{ TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"), { TEXT("Diffuse/Alpha") } },
+			{ TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"), { TEXT("Diffuse/Alpha") } },
+			{ TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"), { TEXT("Diffuse/Alpha") } },
 		};
 		const FMuralDef Defs[] = {
 			{ TEXT("Persiana"), -1, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), 0.75f, TEXT("rc_mural_persiana") },
