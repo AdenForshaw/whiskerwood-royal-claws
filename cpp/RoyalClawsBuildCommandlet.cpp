@@ -1913,6 +1913,16 @@ namespace
 			LinkExec(E, HideF);
 			const FString ParamList = FString::Join(Lit->Params, TEXT(","));
 			EmitLog(G, K2, ModApiClass, E, ApiPin, SelfPin, FString::Printf(TEXT("[Mural18] lit %s parent=%s loaded=true param=%s extra:%s"), Claw, *Lit->Path, *ParamList, *ExtraList));
+			// Probe 18 diagnostic: confirm at run time that the shapes carry the trace tag and are registered.
+			for (const TCHAR* CompName : { TEXT("MuralFrame"), TEXT("MuralLit"), TEXT("MuralPickBox") })
+			{
+				UK2Node_CallFunction* HasTag = MakeCall(G, UActorComponent::StaticClass()->FindFunctionByName(TEXT("ComponentHasTag")));
+				Conn(GetVar(CompName), FindPinCI(HasTag, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				K2->TrySetDefaultValue(*FindPinCI(HasTag, TEXT("Tag"), EGPD_Input), TEXT("TracedByTerrainProxy"));
+				UK2Node_CallFunction* B2S = MakeCall(G, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_BoolToString")));
+				Conn(FindPinCI(HasTag, TEXT("ReturnValue"), EGPD_Output), FindPinCI(B2S, TEXT("InBool"), EGPD_Input));
+				EmitLogPin(G, K2, ModApiClass, E, ApiPin, SelfPin, FString::Printf(TEXT("[Mural18] %s %s hasTraceTag="), Claw, CompName), FindPinCI(B2S, TEXT("ReturnValue"), EGPD_Output));
+			}
 			EmitLog(G, K2, ModApiClass, FailE, ApiPin, SelfPin, FString::Printf(TEXT("[Mural18] lit %s parent=%s loaded=false param=%s (widgets kept)"), Claw, *Lit->Path, *ParamList));
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural15] %s lit back: parent=%s params=%s dmiWired=%d"), *AssetName, *Lit->Path, *ParamList, bDmiOk ? 1 : 0);
 		}
@@ -2511,6 +2521,26 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural18] imported %s comp=%d srgb=0"), *T->GetPathName(), static_cast<int32>(Comp));
 			return T;
 		};
+		// Probe 18 diagnostic: ATiledTerrainActorProxy::Load skips a component unless bit 0 of its byte at offset 0x94
+		// is set. List every bool property stored in bytes 0x90..0x97 of the component classes we use.
+		for (UClass* CC : { UActorComponent::StaticClass(), UPrimitiveComponent::StaticClass(), UStaticMeshComponent::StaticClass(), UBoxComponent::StaticClass() })
+		{
+			FString Found;
+			for (TFieldIterator<FBoolProperty> It(CC); It; ++It)
+			{
+				const int32 Off = It->GetOffset_ForInternal();
+				if (Off >= 0x90 && Off <= 0x97)
+				{
+					Found += FString::Printf(TEXT("%s@0x%x/mask0x%02x "), *It->GetName(), Off, static_cast<int32>(It->GetFieldMask()));
+				}
+			}
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural18] %s bools in 0x90..0x97: %s"), *CC->GetName(), *Found);
+		}
+		{
+			const uint8* SmcCdo = reinterpret_cast<const uint8*>(UStaticMeshComponent::StaticClass()->GetDefaultObject());
+			const uint8* BoxCdo = reinterpret_cast<const uint8*>(UBoxComponent::StaticClass()->GetDefaultObject());
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural18] byte 0x94 on CDOs: StaticMeshComponent=0x%02x BoxComponent=0x%02x"), SmcCdo[0x94], BoxCdo[0x94]);
+		}
 		UTexture2D* FlatNormalTex = ImportMap(TEXT("T_Mural_FlatNormal"), TC_Normalmap);
 		UTexture2D* WhiteAOTex = ImportMap(TEXT("T_Mural_WhiteAO"), TC_Default);
 		UTexture2D* MatteMSTex = ImportMap(TEXT("T_Mural_MatteMS"), TC_Default);
