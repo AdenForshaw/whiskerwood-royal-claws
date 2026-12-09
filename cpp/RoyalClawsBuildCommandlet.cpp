@@ -1583,7 +1583,7 @@ namespace
 		UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, ParentPath);
 		if (!Parent)
 		{
-			UE_LOG(LogRoyalClawsBuild, Error, TEXT("[Mural9] parent material %s not found"), ParentPath);
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("[Mural10] parent material %s not found"), ParentPath);
 			return nullptr;
 		}
 		{
@@ -1595,7 +1595,7 @@ namespace
 			Infos.Reset(); Ids.Reset();
 			Parent->GetAllVectorParameterInfo(Infos, Ids);
 			for (const FMaterialParameterInfo& I : Infos) VecNames += I.Name.ToString() + TEXT(" ");
-			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural9] parent %s textures: %s vectors: %s"), ParentPath, *TexNames, *VecNames);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural10] parent %s textures: %s vectors: %s"), ParentPath, *TexNames, *VecNames);
 		}
 		const FString PkgPath = TEXT("/Game/Mods/RoyalClaws/Murals/") + AssetName;
 		UPackage* Pkg = CreatePackage(*PkgPath);
@@ -1605,7 +1605,7 @@ namespace
 		if (VecParam) MIC->SetVectorParameterValueEditorOnly(FMaterialParameterInfo(FName(VecParam)), Color);
 		MIC->PostEditChange();
 		if (!SaveAssetPackage(Pkg, MIC)) return nullptr;
-		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural9] MIC %s parent=%s tex=%s vec=%s"), *PkgPath, ParentPath,
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural10] MIC %s parent=%s tex=%s vec=%s"), *PkgPath, ParentPath,
 			TexParam ? TexParam : TEXT("-"), VecParam ? VecParam : TEXT("-"));
 		return MIC;
 	}
@@ -1647,7 +1647,8 @@ namespace
 	}
 
 	// Parent: a vanilla decoration class when bParentStatue and the builder has it, else the native GridActor.
-	UBlueprint* CreateMuralBP(const FString& AssetName, UClass* ParentClass, UMaterialInterface* FrameMat, UClass* PanelWidgetClass, bool bFillCells)
+	UBlueprint* CreateMuralBP(const FString& AssetName, UClass* ParentClass, UMaterialInterface* FrameMat, UMaterialInterface* FrontPanelMat,
+		UClass* PanelWidgetClass, bool bFillCells)
 	{
 		if (!FKismetEditorUtilities::CanCreateBlueprintOfClass(ParentClass))
 		{
@@ -1687,7 +1688,13 @@ namespace
 		};
 		// Probe 10: the frame carries a tinted material instance of the engine's BasicShapeMaterial (probe 9 showed these render).
 		AddMesh(TEXT("MuralFrame"), Cube, FVector(25.0, 19.0, 50.0), FRotator::ZeroRotator, FVector(1.0, 0.08, 1.0), FrameMat);
-		// The portrait is a world-space widget on each face (drawn with the engine's own widget material).
+		// Probe 10: the front face is a thin cube panel, slightly proud of the frame, with a lit MIC of the engine's
+		// glTF material (BaseColorTexture = portrait). The back face keeps the world-space widget for comparison.
+		if (FrontPanelMat)
+		{
+			AddMesh(TEXT("MuralPanelFront"), Cube, FVector(25.0, 14.5, 50.0), FRotator::ZeroRotator, FVector(0.88, 0.01, 0.88), FrontPanelMat);
+		}
+		// The world-space widget (drawn with the engine's own widget material).
 		if (PanelWidgetClass)
 		{
 			auto AddWidget = [&](const TCHAR* Name, const FVector& Loc, double Yaw)
@@ -1707,7 +1714,7 @@ namespace
 				else SCS->AddNode(Node);
 			};
 			// A widget faces +X; yaw -90 turns it to face -Y (the front), yaw 90 to face +Y (the back).
-			AddWidget(TEXT("MuralWidgetFront"), FVector(25.0, 14.0, 50.0), -90.0);
+			if (!FrontPanelMat) AddWidget(TEXT("MuralWidgetFront"), FVector(25.0, 14.0, 50.0), -90.0);
 			AddWidget(TEXT("MuralWidgetBack"), FVector(25.0, 24.0, 50.0), 90.0);
 		}
 
@@ -2152,8 +2159,44 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural10] Cells key is FIntVector=%d, filling mural cells=%d"), bFillCells ? 1 : 0, bFillCells ? 1 : 0);
 		}
 
-		// Probe 10 murals (all on GridActor): each Claw's portrait on world-space widgets, front and back,
-		// in a frame tinted with a MIC of the engine's BasicShapeMaterial.
+		// Probe 10: a lit parent for the front panel, the engine's glTF material, with fallbacks.
+		const TCHAR* LitParentPath = nullptr;
+		FString LitTexParam;
+		{
+			const TCHAR* const LitCandidates[] = {
+				TEXT("/Interchange/gltf/MaterialInstances/MI_Default_Opaque_DS.MI_Default_Opaque_DS"),
+				TEXT("/Interchange/gltf/MaterialInstances/MI_Default_Opaque.MI_Default_Opaque"),
+				TEXT("/Interchange/gltf/M_Default.M_Default"),
+			};
+			for (const TCHAR* Cand : LitCandidates)
+			{
+				UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, Cand, nullptr, LOAD_NoWarn | LOAD_Quiet);
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural10] lit parent candidate %s found=%d"), Cand, M ? 1 : 0);
+				if (!M) continue;
+				TArray<FMaterialParameterInfo> Infos;
+				TArray<FGuid> Ids;
+				M->GetAllTextureParameterInfo(Infos, Ids);
+				for (const FMaterialParameterInfo& I : Infos)
+				{
+					if (I.Name == FName(TEXT("BaseColorTexture"))) { LitTexParam = I.Name.ToString(); break; }
+				}
+				if (LitTexParam.IsEmpty())
+				{
+					for (const FMaterialParameterInfo& I : Infos)
+					{
+						if (I.Name.ToString().Contains(TEXT("BaseColor"))) { LitTexParam = I.Name.ToString(); break; }
+					}
+				}
+				if (LitTexParam.IsEmpty() && Infos.Num() > 0) LitTexParam = Infos[0].Name.ToString();
+				LitParentPath = Cand;
+				break;
+			}
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural10] lit parent used=%s tex param=%s"),
+				LitParentPath ? LitParentPath : TEXT("none (front face falls back to the widget)"), *LitTexParam);
+		}
+
+		// Probe 10 murals (all on GridActor): each Claw's portrait on a lit front panel and a world-space widget
+		// on the back, in a frame tinted with a MIC of the engine's BasicShapeMaterial.
 		struct FMuralDef { const TCHAR* Claw; int32 Tex; FLinearColor Frame; };
 		const FMuralDef Defs[] = {
 			{ TEXT("Persiana"), 0, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f) },
@@ -2164,9 +2207,16 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		{
 			UMaterialInterface* FrameMic = CreateMuralMIC(FString::Printf(TEXT("MI_RCMuralFrame_%s"), D.Claw),
 				TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"), nullptr, nullptr, TEXT("Color"), D.Frame);
-			UWidgetBlueprint* WidgetBP = CreateMuralWidget(FString::Printf(TEXT("WBP_RCMural_%s"), D.Claw), CastChecked<UTexture2D>(ImportedTextures[D.Tex]));
+			UTexture2D* Portrait = CastChecked<UTexture2D>(ImportedTextures[D.Tex]);
+			UWidgetBlueprint* WidgetBP = CreateMuralWidget(FString::Printf(TEXT("WBP_RCMural_%s"), D.Claw), Portrait);
 			if (!FrameMic || !WidgetBP) return 1;
-			UBlueprint* MBP = CreateMuralBP(FString::Printf(TEXT("BP_RCMural_%s"), D.Claw), GridActorCls, FrameMic, WidgetBP->GeneratedClass, bFillCells);
+			UMaterialInterface* PanelMic = nullptr;
+			if (LitParentPath && !LitTexParam.IsEmpty())
+			{
+				PanelMic = CreateMuralMIC(FString::Printf(TEXT("MI_RCMuralPanel_%s"), D.Claw), LitParentPath, *LitTexParam, Portrait, nullptr, FLinearColor::White);
+				if (PanelMic) MuralAssets.Add(PanelMic);
+			}
+			UBlueprint* MBP = CreateMuralBP(FString::Printf(TEXT("BP_RCMural_%s"), D.Claw), GridActorCls, FrameMic, PanelMic, WidgetBP->GeneratedClass, bFillCells);
 			if (!MBP) return 1;
 			MuralAssets.Add(FrameMic);
 			MuralAssets.Add(WidgetBP);
