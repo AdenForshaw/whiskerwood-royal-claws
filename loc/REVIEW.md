@@ -11,6 +11,7 @@ The German, Japanese, Korean and Simplified Chinese files in this folder are fir
 3. **Blood Tithe.** de Blutzehnt, ja 血の徴収, ko 피의 십일조, zh 血税. In everyday Chinese, 血税 also means hard-earned taxpayers' money.
    - New: `rc.tithe.heading` and the four `rc.tithe.<card>.cost` lines show on Baron Maine's Blood Tithe gift cards. They are short first drafts; please check the wording reads naturally on a small card.
    - New: `rc.mural.{p,b,t}.name` and `.desc` name and describe the three wall murals in the Decor menu. First drafts; the descriptions state the tax discount (20 gold per mural, at most 100).
+   - New: `rc.toolbar.murals` names the murals' folder in the Decor build bar.
 4. **Character voice.** The voiced letters are `rc.quest.p.1`, `p.4`, `b.1`, `b.3` and `t.1`, plus the three Mission lines in `vo_lines.tsv`. A correction to any of them means re-recording that line (`VOICE_IDS.md`).
    - Lady Persiana: gracious and a little condescending. Japanese uses ojousama keigo.
    - Admiral Birman: clipped and naval.

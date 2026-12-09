@@ -1,4 +1,5 @@
 [[Key,ja Value]]
+rc.toolbar.murals	Royal Claws の壁画
 rc.mural.p.name	レディ・ペルシアナの肖像画
 rc.mural.p.desc	慈悲深き後援者、レディ・ペルシアナの金箔の肖像画。1枚建てるごとに彼女への税が20ゴールド減ります（最大100）。
 rc.mural.b.name	バーマン提督の肖像画

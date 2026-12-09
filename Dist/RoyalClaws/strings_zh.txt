@@ -1,4 +1,5 @@
 [[Key,zh Value]]
+rc.toolbar.murals	Royal Claws 壁画
 rc.mural.p.name	佩尔西安娜夫人肖像
 rc.mural.p.desc	仁慈的赞助人佩尔西安娜夫人的镀金肖像。每立一幅，她的税单减免 20 金币，最多减免 100。
 rc.mural.b.name	伯曼上将肖像

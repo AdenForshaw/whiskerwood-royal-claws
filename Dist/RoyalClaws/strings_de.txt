@@ -1,4 +1,5 @@
 [[Key,de Value]]
+rc.toolbar.murals	Royal-Claws-Wandbilder
 rc.mural.p.name	Porträt von Lady Persiana
 rc.mural.p.desc	Ein vergoldetes Porträt von Lady Persiana, der gütigen Gönnerin. Jedes stehende Porträt senkt ihre Steuerrechnung um 20 Gold, höchstens um 100.
 rc.mural.b.name	Porträt von Admiral Birman

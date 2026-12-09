@@ -1,4 +1,5 @@
 [[Key,ko Value]]
+rc.toolbar.murals	Royal Claws 벽화
 rc.mural.p.name	레이디 페르시아나의 초상화
 rc.mural.p.desc	자비로운 후원자 레이디 페르시아나의 금박 초상화. 세워 둔 초상화 하나마다 그녀에게 낼 세금이 20골드 줄어듭니다(최대 100).
 rc.mural.b.name	버만 제독의 초상화

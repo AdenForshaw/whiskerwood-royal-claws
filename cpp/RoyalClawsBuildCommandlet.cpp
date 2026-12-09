@@ -341,6 +341,9 @@ namespace
 			TEXT("DiplomacyUpgrades"), TEXT("/Game/Data/DiplomacyUpgrades.DiplomacyUpgrades"));
 		EmitRegisterDataTable(Graph, Schema, ModApiClass, TailExec, ModApiPin, SelfPin,
 			TEXT("SystemTunes"), TEXT("/Game/Data/SystemTunes.SystemTunes"));
+		// The build menu: the murals' folder in the Decor bar (the same table and name Fancy Decoratives registers).
+		EmitRegisterDataTable(Graph, Schema, ModApiClass, TailExec, ModApiPin, SelfPin,
+			TEXT("ToolbarDefinitions"), TEXT("/Game/Data/ToolbarDefinitions.ToolbarDefinitions"));
 	}
 
 	// One AddNewStrings call per language. "en" also goes to "dev", as before. The game rebuilds its word map only when
@@ -448,6 +451,58 @@ namespace
 					Schema->TrySetDefaultValue(*FindPinCI(WriteVal, TEXT("ColumnName"), EGPD_Input), ColName);
 					Schema->TrySetDefaultValue(*FindPinCI(WriteVal, TEXT("valueStringified"), EGPD_Input), Cmd.Value);
 					LinkExec(TailExec, WriteVal);
+				}
+			}
+			else if (Cmd.Op == TEXT("APPEND_ITEM"))
+			{
+				// Appends one element to an array column, read live so other mods' additions stay (Fancy Decoratives also
+				// adds a folder to toolbar_decor). Skipped when the array already holds the element, so it runs only once.
+				FString RowId, ColName;
+				if (Cmd.Target.Split(TEXT("|"), &RowId, &ColName))
+				{
+					UK2Node_CallFunction* ReadVal = MakeModApiCall(Graph, ModApiClass, TEXT("ReadDataTableValue"), ModApiPin, SelfPin);
+					Schema->TrySetDefaultValue(*FindPinCI(ReadVal, TEXT("datatableName"), EGPD_Input), Cmd.TableOrLang);
+					Schema->TrySetDefaultValue(*FindPinCI(ReadVal, TEXT("rowId"), EGPD_Input), RowId);
+					Schema->TrySetDefaultValue(*FindPinCI(ReadVal, TEXT("ColumnName"), EGPD_Input), ColName);
+					LinkExec(TailExec, ReadVal);
+					UEdGraphPin* Cur = FindPinCI(ReadVal, TEXT("ReturnValue"), EGPD_Output);
+					UK2Node_CallFunction* Has = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Contains")));
+					Schema->TryCreateConnection(Cur, FindPinCI(Has, TEXT("SearchIn"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(Has, TEXT("Substring"), EGPD_Input), Cmd.Value);
+					UK2Node_CallFunction* Chop = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("LeftChop")));
+					Schema->TryCreateConnection(Cur, FindPinCI(Chop, TEXT("SourceString"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(Chop, TEXT("Count"), EGPD_Input), TEXT("1"));
+					UK2Node_CallFunction* Cat = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+					Schema->TryCreateConnection(FindPinCI(Chop, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Cat, TEXT("A"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(Cat, TEXT("B"), EGPD_Input), TEXT(",") + Cmd.Value + TEXT(")"));
+					UK2Node_IfThenElse* Br = NewObject<UK2Node_IfThenElse>(Graph);
+					Graph->AddNode(Br, false, false);
+					Br->CreateNewGuid();
+					Br->PostPlacedNewNode();
+					Br->AllocateDefaultPins();
+					Schema->TryCreateConnection(FindPinCI(Has, TEXT("ReturnValue"), EGPD_Output), Br->GetConditionPin());
+					TailExec->MakeLinkTo(Br->GetExecPin());
+					UEdGraphPin* AddExec = Br->GetElsePin();
+					UK2Node_CallFunction* WriteVal = MakeModApiCall(Graph, ModApiClass, TEXT("WriteDataTableValue"), ModApiPin, SelfPin);
+					Schema->TrySetDefaultValue(*FindPinCI(WriteVal, TEXT("datatableName"), EGPD_Input), Cmd.TableOrLang);
+					Schema->TrySetDefaultValue(*FindPinCI(WriteVal, TEXT("rowId"), EGPD_Input), RowId);
+					Schema->TrySetDefaultValue(*FindPinCI(WriteVal, TEXT("ColumnName"), EGPD_Input), ColName);
+					Schema->TryCreateConnection(FindPinCI(Cat, TEXT("ReturnValue"), EGPD_Output), FindPinCI(WriteVal, TEXT("valueStringified"), EGPD_Input));
+					LinkExec(AddExec, WriteVal);
+					UK2Node_CallFunction* OkStr = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_BoolToString")));
+					Schema->TryCreateConnection(FindPinCI(WriteVal, TEXT("ReturnValue"), EGPD_Output), FindPinCI(OkStr, TEXT("InBool"), EGPD_Input));
+					EmitLogPin(Graph, Schema, ModApiClass, AddExec, ModApiPin, SelfPin,
+						FString::Printf(TEXT("[RoyalClaws] APPEND_ITEM %s %s ok="), *Cmd.TableOrLang, *Cmd.Target), FindPinCI(OkStr, TEXT("ReturnValue"), EGPD_Output));
+					// Rejoin both branches
+					UK2Node_ExecutionSequence* Join = NewObject<UK2Node_ExecutionSequence>(Graph);
+					Graph->AddNode(Join, false, false);
+					Join->CreateNewGuid();
+					Join->PostPlacedNewNode();
+					Join->AllocateDefaultPins();
+					UEdGraphPin* JoinIn = Join->GetExecPin();
+					AddExec->MakeLinkTo(JoinIn);
+					Br->GetThenPin()->MakeLinkTo(JoinIn);
+					TailExec = Join->GetThenPinGivenIndex(0);
 				}
 			}
 			else if (Cmd.Op == TEXT("STRING"))
@@ -4487,6 +4542,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 									UK2Node_CallFunction* GetRes = MakeCall(Graph, UWidgetBlueprintLibrary::StaticClass()->FindFunctionByName(TEXT("GetBrushResource")));
 									Schema->TryCreateConnection(FindPinCI(GetBrush, TEXT("Brush"), EGPD_Output), FindPinCI(GetRes, TEXT("Brush"), EGPD_Input));
 									SetVar(E, TEXT("TitheStr"), ObjName(FindPinCI(GetRes, TEXT("ReturnValue"), EGPD_Output)), nullptr);
+									UEdGraphPin* Broken = Or(Has(MakeVarGet(TEXT("TitheStr")), TEXT("error")), Has(MakeVarGet(TEXT("TitheStr")), TEXT("warning")));
 									If(E, And(MakeVarGet(TEXT("bTitheSeen")), Broken), [&](UEdGraphPin*& E2) {
 										UK2Node_CallFunction* SetTex = MakeCall(Graph, UImage::StaticClass()->FindFunctionByName(TEXT("SetBrushFromTexture")));
 										Schema->TryCreateConnection(Img, FindPinCI(SetTex, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));

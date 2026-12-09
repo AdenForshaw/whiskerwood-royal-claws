@@ -230,6 +230,27 @@ MURALS = [
      [("steel", 4), ("nails", 8), ("coal", 6), ("ironbar", 4)]),
 ]
 MURAL_UNLOCK_BY_HOUSE = {}
+# The murals sit in their own folder in the Decor bar, so more can be added without widening it (the Fancy Decoratives
+# pattern): a ToolbarDefinitions row holding one GRIDACTOR_GROUP of MURAL_TOOLBAR_GROUP, and a FOLDER item opening it,
+# appended to vanilla toolbar_decor at startup (APPEND_ITEM reads the row live, so other mods' folders stay).
+MURAL_TOOLBAR_GROUP = "royal_claws_murals"
+MURAL_TOOLBAR_ROW = "toolbar_rc_murals"
+_TOOLBAR_HUD = ('HudAction=(action="",paramString="",paramName="",paramInt=0,paramFloat=0.000000,paramGrid=(X=0,Y=0,Z=0),'
+                'paramBool=False,paramVector=(X=0.000000,Y=0.000000,Z=0.000000))')
+
+
+def toolbar_item(item_type: str, loc_key: str = "", icon: str = "None", category: str = "", group: str = "",
+                 tint: bool = True) -> str:
+    return (f'(ItemType={item_type},itemKey="",LocKey="{loc_key}",Icon={icon},{_TOOLBAR_HUD},categoryToOpen="{category}",'
+            f'gridActorGroup="{group}",gridActorName="",RequiredUnlock="",hideIfLocked=False,shouldTintIcon={tint},'
+            'hotkeyStr="",showInWheel=True,customTooltip="",associatedShortcutVerb=INVALID)')
+
+
+startup_lines.append(f"ADD_ROW\tToolbarDefinitions\t{MURAL_TOOLBAR_ROW}")
+startup_lines.append(f"WRITE\tToolbarDefinitions\t{MURAL_TOOLBAR_ROW}|toolbarItems\t({toolbar_item('GRIDACTOR_GROUP', group=MURAL_TOOLBAR_GROUP)})")
+startup_lines.append("APPEND_ITEM\tToolbarDefinitions\ttoolbar_decor|toolbarItems\t" + toolbar_item(
+    "FOLDER", loc_key="rc.toolbar.murals", category=MURAL_TOOLBAR_ROW, tint=False,
+    icon="\"/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Persiana.T_Portrait_Persiana'\""))
 for _row, _asset, _code, _house, _portrait, _decor, _sort, _costs in MURALS:
     for _res, _ct in _costs:
         assert _res in VALID_RESOURCES, f"Mural {_row} costs {_res}, which is not a live resource"
@@ -246,7 +267,7 @@ for _row, _asset, _code, _house, _portrait, _decor, _sort, _costs in MURALS:
         ("Description", f"rc.mural.{_code}.desc"),
         *_cost_cols,
         ("unlockPrerequisite", _unlock),
-        ("toolbarGroup", "decor"), ("toolbarGroupSort", str(_sort)),
+        ("toolbarGroup", MURAL_TOOLBAR_GROUP), ("toolbarGroupSort", str(_sort)),
         ("useCustomIcon", "true"),
         ("Icon", f"/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/{_portrait}.{_portrait}'"),
         ("detailCue", "None"), ("structureType", "aesthetic"), ("maxAgents_contextual", "0"), ("asHouseTier", "0"),
@@ -323,6 +344,7 @@ for _lang in VO_LANGS:
 
 STATIC_STRINGS = {
     # Wall murals (see MURALS)
+    "rc.toolbar.murals": "Royal Claw Murals",
     "rc.mural.p.name": "Portrait of Lady Persiana",
     "rc.mural.p.desc": f"A gilded portrait of Lady Persiana, the benevolent patroness. Each one standing takes {MURAL_DISCOUNT} gold off her tax bill, to a maximum of {MURAL_DISCOUNT_CAP}.",
     "rc.mural.b.name": "Portrait of Admiral Birman",
