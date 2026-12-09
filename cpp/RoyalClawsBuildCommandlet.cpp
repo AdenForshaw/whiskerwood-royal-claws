@@ -1795,6 +1795,9 @@ namespace
 		if (Lit && !Lit->Path.IsEmpty() && ModApiClass && LitTex)
 		{
 			AddMesh(TEXT("MuralLitBack"), Cube, FVector(25.0, 23.4, 50.0), FRotator::ZeroRotator, FVector(0.88, 0.008, 0.88), FrameMat);
+			// The component variables only exist on the skeleton class once it is regenerated.
+			FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+			FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::RegenerateSkeletonOnly | EBlueprintCompileOptions::SkipGarbageCollection);
 			UEdGraph* G = FBlueprintEditorUtils::FindEventGraph(BP);
 			const UEdGraphSchema_K2* K2 = GetDefault<UEdGraphSchema_K2>();
 			G->Nodes.Empty();
