@@ -1956,6 +1956,52 @@ namespace
 				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural15] %s prefabKey=%s"), *AssetName, *KeyP->GetPropertyValue_InContainer(PrefabPtr).ToString());
 			}
 			else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mural15] %s has no PrefabInfo.prefabKey"), *AssetName);
+			// Probe 19 diagnostic: AArcoSystems::_hookupExistingGridActor skips marking a building's cells blocked when the
+			// byte at GridActor+0x3e1 is set, and skips a cell whose footprint altFlags has bit 1. The cursor trace only
+			// tests shapes in blocked cells. List every native property near those offsets with its value on our CDO.
+			for (UClass* K = GC; K; K = K->GetSuperClass())
+			{
+				if (!K->HasAnyClassFlags(CLASS_Native)) continue;
+				for (TFieldIterator<FProperty> It(K, EFieldIteratorFlags::ExcludeSuper); It; ++It)
+				{
+					const int32 Off = It->GetOffset_ForInternal();
+					if (Off < 0x370 || Off > 0x410) continue;
+					FString Val;
+					It->ExportTextItem_Direct(Val, It->ContainerPtrToValuePtr<void>(CDO), nullptr, nullptr, PPF_None);
+					FString Mask;
+					if (const FBoolProperty* BP2 = CastField<FBoolProperty>(*It)) Mask = FString::Printf(TEXT(" mask=0x%02x"), static_cast<int32>(BP2->GetFieldMask()));
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural19] %s %s::%s @0x%x size=%d %s%s = %s"), *AssetName, *K->GetName(), *It->GetName(),
+						Off, It->GetSize(), *It->GetCPPType(), *Mask, *Val.Left(200));
+				}
+			}
+			{
+				const uint8* Raw = reinterpret_cast<const uint8*>(CDO);
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural19] %s raw 0x3d0..0x3ff: %s"), *AssetName,
+					*BytesToHex(Raw + 0x3d0, 0x30));
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural19] %s class size=0x%x"), *AssetName, GC->GetPropertiesSize());
+			}
+			void* CellsPtr19 = nullptr;
+			if (FMapProperty* CellsMap = MuralCellsProp(GC, CellsPtr19, CDO))
+			{
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural19] PrefabInfo.footprint.Cells @0x%x within footprint"), CellsMap->GetOffset_ForInternal());
+				if (const FStructProperty* CS = CastField<FStructProperty>(CellsMap->ValueProp))
+				{
+					for (TFieldIterator<FProperty> It(CS->Struct); It; ++It)
+					{
+						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural19] FFootprintCell::%s @0x%x size=%d %s"), *It->GetName(), It->GetOffset_ForInternal(), It->GetSize(), *It->GetCPPType());
+					}
+				}
+			}
+			for (const TCHAR* EnumName : { TEXT("ETowerGridFlag"), TEXT("ETowerGridFlag_Alt"), TEXT("EGridActorInit") })
+			{
+				if (const UEnum* En = FindFirstObject<UEnum>(EnumName, EFindFirstObjectOptions::None))
+				{
+					FString All;
+					for (int32 i = 0; i < En->NumEnums(); ++i) All += FString::Printf(TEXT("%s=%lld "), *En->GetNameStringByIndex(i), En->GetValueByIndex(i));
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural19] %s: %s"), EnumName, *All);
+				}
+				else UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural19] enum %s not found"), EnumName);
+			}
 			CDO->MarkPackageDirty();
 		}
 		for (USCS_Node* Node : SCS->GetAllNodes())
