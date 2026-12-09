@@ -5567,8 +5567,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							UK2Node_IfThenElse* FirstBr = MakeBranch();
 							Schema->TryCreateConnection(FindPinCI(First, TEXT("ReturnValue"), EGPD_Output), FirstBr->GetConditionPin());
 							YExec->MakeLinkTo(FirstBr->GetExecPin());
-							UEdGraphPin* LogExec = FirstBr->GetThenPin();
-							EmitLogPin(Graph, Schema, ModApiClass, LogExec, KApi, KSelf, TEXT("[RoyalClaws] SeaProbe7 fireworks "), Names);
+							UEdGraphPin* SetLogExec = FirstBr->GetThenPin();
+							EmitLogPin(Graph, Schema, ModApiClass, SetLogExec, KApi, KSelf, TEXT("[RoyalClaws] SeaProbe7 fireworks "), Names);
 							KExec = Br->GetElsePin();
 						}
 						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SeaProbe7] fireworks sets: 1 P_Explosion+P_PressureWave, 2 P_Explosion_NoFire, 3 steamExplosion, 4 P_railSparks, 5 P_PressureWave_Large, 6 P_Smoke, 7 NS_Sleepy, 8 P_Explosion+P_railSparks; folder %s"), *Dir);
