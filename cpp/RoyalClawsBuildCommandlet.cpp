@@ -1666,10 +1666,11 @@ namespace
 			if (Name.IsEmpty() || Name == TEXT("None")) continue;
 			if (R == ECR_Block) Blocks += Name + TEXT(" ");
 			else if (R == ECR_Overlap) Overlaps += Name + TEXT(" ");
+			else Overlaps += Name + TEXT("(ignore) ");
 		}
-		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural13] %s comp %s (%s) profile=%s objtype=%s enabled=%d block=[%s] overlap=[%s]"),
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural14] %s comp %s (%s) profile=%s objtype=%s enabled=%d overlapEvents=%d block=[%s] overlap/ignore=[%s]"),
 			*Owner, *C->GetName(), *C->GetClass()->GetName(), *P->GetCollisionProfileName().ToString(),
-			*CP->ReturnChannelNameFromContainerIndex(Obj).ToString(), static_cast<int32>(P->GetCollisionEnabled()), *Blocks, *Overlaps);
+			*CP->ReturnChannelNameFromContainerIndex(Obj).ToString(), static_cast<int32>(P->GetCollisionEnabled()), P->GetGenerateOverlapEvents() ? 1 : 0, *Blocks, *Overlaps);
 	}
 
 	// Parent: a vanilla decoration class when bParentStatue and the builder has it, else the native GridActor.
@@ -1707,6 +1708,13 @@ namespace
 			T->SetRelativeRotation(Rot);
 			T->SetRelativeScale3D(Scale);
 			if (Mat) T->SetMaterial(0, Mat);
+			// Probe 14: block every channel, including the game's own (Terrain, TerrainGeneration, PathDecoratives,
+			// NonAgent, OceanRafts), in case the delete tool traces one that BlockAllDynamic ignores.
+			T->SetCollisionProfileName(UCollisionProfile::CustomCollisionProfileName);
+			T->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+			T->SetCollisionObjectType(ECC_WorldStatic);
+			T->SetCollisionResponseToAllChannels(ECR_Block);
+			T->SetGenerateOverlapEvents(true);
 			T->ComponentTags.Add(TEXT("RCMural"));
 			if (USCS_Node* RootNode = SCS->GetDefaultSceneRootNode()) RootNode->AddChildNode(Node);
 			else SCS->AddNode(Node);
