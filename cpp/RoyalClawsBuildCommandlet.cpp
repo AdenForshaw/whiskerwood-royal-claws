@@ -257,6 +257,11 @@ namespace
 			{
 				OutCmds.Add({ Parts[0], Parts[1], Parts[2], Parts[3].Replace(TEXT("\\n"), TEXT("\n")) });
 			}
+			else if (Parts.Num() == 3 && Parts[0] == TEXT("ADD_ROW"))
+			{
+				// ADD_ROW <table> <row> has no value column; without this branch the line was dropped.
+				OutCmds.Add({ Parts[0], Parts[1], Parts[2], FString() });
+			}
 			else if (Parts.Num() == 2)
 			{
 				OutCmds.Add({ TEXT("STRING"), DefaultLang, Parts[0], Parts[1].Replace(TEXT("\\n"), TEXT("\n")) });
