@@ -22,6 +22,10 @@ DIST_DIR = MOD_ROOT / "Dist" / "RoyalClaws"
 
 DIST_DIR.mkdir(parents=True, exist_ok=True)
 
+# Resources the game's Resources.json lists in a live category but that do not
+# exist in game: referencing them in a quest, gift pool or preview crashes it.
+MISSING_RESOURCES = {"bricks", "candles"}
+
 with open(LOGS_DIR / "Resources.json") as f:
     # Only resources in live, enabled categories are safe to gift.
     # Categories like "drygoods_disabled" / "Disabled" (amber, amethyst, candles, teaset...)
@@ -29,6 +33,7 @@ with open(LOGS_DIR / "Resources.json") as f:
     VALID_RESOURCES = {
         r["Name"] for r in json.load(f)
         if r.get("Category") in ("drygoods", "food", "drink") and not r.get("isNonPhysical")
+        and r["Name"] not in MISSING_RESOURCES
     }
 with open(LOGS_DIR / "WorldEffects.json") as f:
     # Only allow WorldEffects with nDays > 0 so EffectSpawn cards never display "Effect Lasts 0"!
@@ -360,7 +365,7 @@ STATIC_STRINGS = {
     "rc.quest.t.title": "Baron Maine's Iron Mandate",
     "rc.quest.t.1.body": "My furnaces are going cold, and cold furnaces cost me money. Deliver 40 Coal to my foundries, and be quick about it. Baron Maine does not pay for excuses.",
     "rc.quest.t.2.body": "Surrender 15 Steel Bars for Baron Maine's armored hulls.",
-    "rc.quest.t.3.body": "Ship 35 Bricks to satisfy Baron Maine's fortress quota.",
+    "rc.quest.t.3.body": "Ship 35 Iron Bars to satisfy Baron Maine's fortress quota.",
     "rc.quest.t.4.body": "Sink 1 Smuggler ship undermining Baron Maine's monopoly.",
     "rc.quest.t.5.body": "Tribute 21 Gold Bullion to appease Baron Maine's greed.",
     # Claw names on the Upcoming Taxes dossier and the dock medallion. The commandlet bakes the English text below into
@@ -564,7 +569,7 @@ HOUSE_MISSIONS = {
         "quests": [
             ("ResourceTurnIn", "coal", "40", "reward_debtReduction_small", "Deliver 40 Coal to stoke Baron Maine's foundry furnaces."),
             ("ResourceTurnIn", "steel", "15", "reward_tools_large", "Surrender 15 Steel Bars for the Baron's armored hulls."),
-            ("ResourceTurnIn", "bricks", "35", "reward_debtReduction_medium", "Ship 35 Bricks to satisfy Baron Maine's fortress quota."),
+            ("ResourceTurnIn", "ironbar", "35", "reward_debtReduction_medium", "Ship 35 Iron Bars to satisfy Baron Maine's fortress quota."),
             ("SinkShip", "visitingSmuggler_weasels", "1", "reward_gold_large", "Sink 1 Smuggler ship undermining Baron Maine's monopoly."),
             ("ResourceTurnIn", "goldbar", "21", "reward_letterofrecomendation", "Tribute 21 Gold Bullion to appease Baron Maine's greed."),
         ],
@@ -609,6 +614,8 @@ def write_house_file(
     # Signature goods at the Claw's premium, everything else at the discount
     trade_prof = HOUSE_TRADE_PROFILES[house_idx]
     for res_id, base_val in VANILLA_BASE_TRADE_VALUES.items():
+        if res_id in MISSING_RESOURCES:
+            continue
         if res_id in trade_prof["signature"]:
             new_val = max(1, round(base_val * trade_prof["signature_mult"]))
         else:
@@ -799,11 +806,11 @@ tama_pools = (
     )
     + pool_write_ops(
         "pool_medium", n_options=4, tech_chance=0.35, min_tech=1, max_tech=1, eff_chance=0.45, min_eff=1, max_eff=1,
-        preview_res=["ironbar", "Tools", "bricks", "fuel"],
+        preview_res=["ironbar", "Tools", "stone", "fuel"],
         bundles=[
             fmt_bundle_choice("reward.tama.foundry", {"ironbar": 18, "copperbar": 13, "coal": 25}),
             fmt_bundle_choice("reward.tama.hardware", {"Tools": 15, "vises": 4, "firetongs": 4}),
-            fmt_bundle_choice("reward.tama.masonry", {"bricks": 25, "steelplates": 5, "fuel": 28}),
+            fmt_bundle_choice("reward.tama.masonry", {"stone": 80, "steelplates": 5, "fuel": 28}),
             fmt_agent_choice("reward.tama.foreman", "AgentReward", 1, [("Apprentice", "guild_miners")]),
         ],
         effects=["worldeffect.easymining", "worldeffect.richFuel"],
@@ -814,7 +821,7 @@ tama_pools = (
         bundles=[
             fmt_bundle_choice("reward.tama.foundry", {"ironbar": 25, "copperbar": 18, "coal": 35}),
             fmt_bundle_choice("reward.tama.hardware", {"Tools": 21, "vises": 6, "firetongs": 6, "nails": 25}),
-            fmt_bundle_choice("reward.tama.masonry", {"bricks": 34, "steelplates": 10, "fuel": 35}),
+            fmt_bundle_choice("reward.tama.masonry", {"stone": 120, "steelplates": 10, "fuel": 35}),
             fmt_agent_choice("reward.tama.foreman", "AgentReward", 1, [("Master", "guild_miners")]),
         ],
         effects=["worldeffect.easymining", "worldeffect.richFuel", "moltingtrees"],

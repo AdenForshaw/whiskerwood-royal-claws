@@ -297,7 +297,6 @@ WRITE	ResourceLookup	bedding|baseTradeValue	31
 WRITE	ResourceLookup	berries|baseTradeValue	4
 WRITE	ResourceLookup	berrysoup|baseTradeValue	7
 WRITE	ResourceLookup	bread|baseTradeValue	4
-WRITE	ResourceLookup	bricks|baseTradeValue	19
 WRITE	ResourceLookup	bronze|baseTradeValue	12
 WRITE	ResourceLookup	bronze_cannonball|baseTradeValue	31
 WRITE	ResourceLookup	bronzecannons|baseTradeValue	4207
