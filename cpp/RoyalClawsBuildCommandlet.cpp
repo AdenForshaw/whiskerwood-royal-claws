@@ -1419,6 +1419,8 @@ namespace
 	// Cells of a 2 x 1 x 2 footprint: X 0..1, Y 0, Z 0..1.
 	const FIntVector MuralCells[4] = { FIntVector(0, 0, 0), FIntVector(1, 0, 0), FIntVector(0, 0, 1), FIntVector(1, 0, 1) };
 
+	FString MuralExport(FProperty* P, const void* Ptr);
+
 	// Tries to fill a footprint value. Returns how many leaf values it set.
 	int32 MuralFill(FProperty* P, void* Ptr, int32 Depth)
 	{
@@ -1476,6 +1478,95 @@ namespace
 			return 1;
 		}
 		return 0;
+	}
+
+	// Probe 10: one side (key or value) of a map property, with struct or enum details.
+	FString MuralDescribeMapSide(const FProperty* P)
+	{
+		if (!P) return TEXT("null");
+		FString Out = FString::Printf(TEXT("%s cpp=%s"), *P->GetClass()->GetName(), *P->GetCPPType());
+		const UEnum* Enum = nullptr;
+		if (const FStructProperty* SP = CastField<FStructProperty>(P)) Out += FString::Printf(TEXT(" struct=%s"), *SP->Struct->GetName());
+		else if (const FEnumProperty* EP = CastField<FEnumProperty>(P)) Enum = EP->GetEnum();
+		else if (const FByteProperty* BP = CastField<FByteProperty>(P)) Enum = BP->Enum;
+		if (Enum)
+		{
+			Out += FString::Printf(TEXT(" enum=%s values="), *Enum->GetName());
+			for (int32 i = 0; i < Enum->NumEnums(); ++i)
+			{
+				Out += FString::Printf(TEXT("%s=%lld "), *Enum->GetNameStringByIndex(i), Enum->GetValueByIndex(i));
+			}
+		}
+		return Out;
+	}
+
+	void MuralLogMap(const TCHAR* Label, const FMapProperty* MP)
+	{
+		if (!MP)
+		{
+			UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mural10] %s is not a map property"), Label);
+			return;
+		}
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural10] %s key: %s"), Label, *MuralDescribeMapSide(MP->KeyProp));
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural10] %s value: %s"), Label, *MuralDescribeMapSide(MP->ValueProp));
+	}
+
+	// Probe 10: PrefabInfo.footprint.Cells on a GridActor (or its CDO), when the key is FIntVector.
+	FMapProperty* MuralCellsProp(UClass* Cls, void*& OutCellsPtr, UObject* Obj)
+	{
+		OutCellsPtr = nullptr;
+		FStructProperty* PrefabP = Cls ? CastField<FStructProperty>(Cls->FindPropertyByName(TEXT("PrefabInfo"))) : nullptr;
+		FStructProperty* FootP = PrefabP ? CastField<FStructProperty>(PrefabP->Struct->FindPropertyByName(TEXT("footprint"))) : nullptr;
+		FMapProperty* CellsP = FootP ? CastField<FMapProperty>(FootP->Struct->FindPropertyByName(TEXT("Cells"))) : nullptr;
+		if (CellsP && Obj)
+		{
+			void* PrefabPtr = PrefabP->ContainerPtrToValuePtr<void>(Obj);
+			void* FootPtr = FootP->ContainerPtrToValuePtr<void>(PrefabPtr);
+			OutCellsPtr = CellsP->ContainerPtrToValuePtr<void>(FootPtr);
+		}
+		return CellsP;
+	}
+
+	bool MuralCellsKeyIsIntVector(const FMapProperty* CellsP)
+	{
+		const FStructProperty* KP = CellsP ? CastField<FStructProperty>(CellsP->KeyProp) : nullptr;
+		return KP && KP->Struct == TBaseStructure<FIntVector>::Get();
+	}
+
+	void MuralFillCells(const FString& AssetName, UObject* CDO)
+	{
+		void* CellsPtr = nullptr;
+		FMapProperty* CellsP = MuralCellsProp(CDO->GetClass(), CellsPtr, CDO);
+		if (!CellsP || !CellsPtr || !MuralCellsKeyIsIntVector(CellsP))
+		{
+			UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mural10] %s footprint Cells not filled (no FIntVector-keyed map)"), *AssetName);
+			return;
+		}
+		CDO->Modify();
+		FScriptMapHelper Map(CellsP, CellsPtr);
+		Map.EmptyValues();
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const int32 Idx = Map.AddDefaultValue_Invalid_NeedsRehash();
+			*reinterpret_cast<FIntVector*>(Map.GetKeyPtr(Idx)) = MuralCells[i];
+		}
+		Map.Rehash();
+		FString ValueText;
+		if (Map.Num() > 0)
+		{
+			for (int32 i = 0; i < Map.GetMaxIndex(); ++i)
+			{
+				if (!Map.IsValidIndex(i)) continue;
+				CellsP->ValueProp->ExportTextItem_Direct(ValueText, Map.GetValuePtr(i), nullptr, nullptr, PPF_None);
+				break;
+			}
+		}
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural10] %s filled %d cells, value used=%s"), *AssetName, Map.Num(), *ValueText);
+		if (FStructProperty* PrefabP = CastField<FStructProperty>(CDO->GetClass()->FindPropertyByName(TEXT("PrefabInfo"))))
+		{
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural10] %s CDO PrefabInfo=%s"), *AssetName,
+				*MuralExport(PrefabP, PrefabP->ContainerPtrToValuePtr<void>(CDO)));
+		}
 	}
 
 	FString MuralExport(FProperty* P, const void* Ptr)
@@ -1539,6 +1630,9 @@ namespace
 		Brush.SetResourceObject(Tex);
 		Brush.ImageSize = FVector2D(512.f, 512.f);
 		Img->SetBrush(Brush);
+		// Probe 10: the widget is unlit, so dim it to sit better against the lit scene.
+		Img->SetColorAndOpacity(FLinearColor(0.72f, 0.72f, 0.72f, 1.0f));
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural10] %s tint=0.72"), *AssetName);
 		Box->SetContent(Img);
 		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
 		FKismetEditorUtilities::CompileBlueprint(WBP, EBlueprintCompileOptions::SkipGarbageCollection);
@@ -1553,7 +1647,7 @@ namespace
 	}
 
 	// Parent: a vanilla decoration class when bParentStatue and the builder has it, else the native GridActor.
-	UBlueprint* CreateMuralBP(const FString& AssetName, UClass* ParentClass, UMaterialInterface* PanelMat, UClass* PanelWidgetClass, bool bSetFootprint, FProperty* FootprintProp)
+	UBlueprint* CreateMuralBP(const FString& AssetName, UClass* ParentClass, UMaterialInterface* FrameMat, UClass* PanelWidgetClass, bool bFillCells)
 	{
 		if (!FKismetEditorUtilities::CanCreateBlueprintOfClass(ParentClass))
 		{
@@ -1591,15 +1685,9 @@ namespace
 			if (USCS_Node* RootNode = SCS->GetDefaultSceneRootNode()) RootNode->AddChildNode(Node);
 			else SCS->AddNode(Node);
 		};
-		AddMesh(TEXT("MuralFrame"), Cube, FVector(25.0, 19.0, 50.0), FRotator::ZeroRotator, FVector(1.0, 0.08, 1.0), nullptr);
-		// Probe 9: the portrait goes on both faces of the frame. A thin cube (not the plane, whose import did not show
-		// in the probe 8 pak) carries a material instance of an engine material, so it needs no shaders of our own.
-		if (PanelMat)
-		{
-			AddMesh(TEXT("MuralPanelFront"), Cube, FVector(25.0, 14.5, 50.0), FRotator::ZeroRotator, FVector(0.88, 0.01, 0.88), PanelMat);
-			AddMesh(TEXT("MuralPanelBack"), Cube, FVector(25.0, 23.5, 50.0), FRotator::ZeroRotator, FVector(0.88, 0.01, 0.88), PanelMat);
-		}
-		// Or a world-space widget showing the portrait (drawn with the engine's own widget material).
+		// Probe 10: the frame carries a tinted material instance of the engine's BasicShapeMaterial (probe 9 showed these render).
+		AddMesh(TEXT("MuralFrame"), Cube, FVector(25.0, 19.0, 50.0), FRotator::ZeroRotator, FVector(1.0, 0.08, 1.0), FrameMat);
+		// The portrait is a world-space widget on each face (drawn with the engine's own widget material).
 		if (PanelWidgetClass)
 		{
 			auto AddWidget = [&](const TCHAR* Name, const FVector& Loc, double Yaw)
@@ -1631,15 +1719,7 @@ namespace
 			return nullptr;
 		}
 		UObject* CDO = BP->GeneratedClass ? BP->GeneratedClass->GetDefaultObject() : nullptr;
-		if (FootprintProp && CDO && BP->GeneratedClass->IsChildOf(FootprintProp->GetOwnerClass()))
-		{
-			void* FPtr = FootprintProp->ContainerPtrToValuePtr<void>(CDO);
-			const FString Before = MuralExport(FootprintProp, FPtr);
-			int32 Set = 0;
-			if (bSetFootprint) Set = MuralFill(FootprintProp, FPtr, 0);
-			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] %s parent=%s footprint before=%s set=%d after=%s"),
-				*AssetName, *ParentClass->GetName(), *Before, Set, *MuralExport(FootprintProp, FPtr));
-		}
+		if (bFillCells && CDO) MuralFillCells(AssetName, CDO);
 		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] %s compiled (parent %s)"), *AssetName, *ParentClass->GetPathName());
 		if (!SaveAssetPackage(Pkg, BP)) return nullptr;
 		return BP;
@@ -2059,32 +2139,37 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			}
 		}
 
-		// Probe 9 murals (all on GridActor, the only parent the builder has):
-		//   Persiana: thin cube panels with a MIC of the engine's Widget3DPassThrough_Opaque, SlateUI = portrait.
-		//   Birman:   world-space WidgetComponents showing the portrait widget.
-		//   Tama:     thin cube panels with a MIC of BasicShapeMaterial tinted red (control: do engine MICs render?).
-		UTexture2D* TexP = CastChecked<UTexture2D>(ImportedTextures[0]);
-		UTexture2D* TexB = CastChecked<UTexture2D>(ImportedTextures[1]);
-		UMaterialInterface* MicP = CreateMuralMIC(TEXT("MI_RCMural_Persiana"),
-			TEXT("/Engine/EngineMaterials/Widget3DPassThrough_Opaque.Widget3DPassThrough_Opaque"), TEXT("SlateUI"), TexP, nullptr, FLinearColor::White);
-		UMaterialInterface* MicT = CreateMuralMIC(TEXT("MI_RCMural_Tama"),
-			TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"), nullptr, nullptr, TEXT("Color"), FLinearColor(0.6f, 0.05f, 0.03f, 1.0f));
-		UWidgetBlueprint* WidgetBP = CreateMuralWidget(TEXT("WBP_RCMural_Birman"), TexB);
-		if (!MicP || !MicT || !WidgetBP) return 1;
-		UClass* WidgetB = WidgetBP->GeneratedClass;
-		MuralAssets.Add(MicP);
-		MuralAssets.Add(MicT);
-		MuralAssets.Add(WidgetBP);
-		struct FMuralDef { const TCHAR* Claw; UMaterialInterface* Mat; UClass* Widget; };
+		// Probe 10: key and value types of the footprint and pathability maps.
+		bool bFillCells = false;
+		{
+			void* Unused = nullptr;
+			FMapProperty* CellsP = MuralCellsProp(GridActorCls, Unused, nullptr);
+			MuralLogMap(TEXT("GridFootprint.Cells"), CellsP);
+			FStructProperty* PrefabP = CastField<FStructProperty>(GridActorCls->FindPropertyByName(TEXT("PrefabInfo")));
+			FStructProperty* PathP = PrefabP ? CastField<FStructProperty>(PrefabP->Struct->FindPropertyByName(TEXT("pathability"))) : nullptr;
+			MuralLogMap(TEXT("GridPathability.pathability"), PathP ? CastField<FMapProperty>(PathP->Struct->FindPropertyByName(TEXT("pathability"))) : nullptr);
+			bFillCells = MuralCellsKeyIsIntVector(CellsP);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural10] Cells key is FIntVector=%d, filling mural cells=%d"), bFillCells ? 1 : 0, bFillCells ? 1 : 0);
+		}
+
+		// Probe 10 murals (all on GridActor): each Claw's portrait on world-space widgets, front and back,
+		// in a frame tinted with a MIC of the engine's BasicShapeMaterial.
+		struct FMuralDef { const TCHAR* Claw; int32 Tex; FLinearColor Frame; };
 		const FMuralDef Defs[] = {
-			{ TEXT("Persiana"), MicP, nullptr },
-			{ TEXT("Birman"), nullptr, WidgetB },
-			{ TEXT("Tama"), MicT, nullptr },
+			{ TEXT("Persiana"), 0, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f) },
+			{ TEXT("Birman"), 1, FLinearColor(0.08f, 0.15f, 0.35f, 1.0f) },
+			{ TEXT("Tama"), 2, FLinearColor(0.18f, 0.16f, 0.15f, 1.0f) },
 		};
 		for (const FMuralDef& D : Defs)
 		{
-			UBlueprint* MBP = CreateMuralBP(FString::Printf(TEXT("BP_RCMural_%s"), D.Claw), GridActorCls, D.Mat, D.Widget, false, FootprintProp);
+			UMaterialInterface* FrameMic = CreateMuralMIC(FString::Printf(TEXT("MI_RCMuralFrame_%s"), D.Claw),
+				TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"), nullptr, nullptr, TEXT("Color"), D.Frame);
+			UWidgetBlueprint* WidgetBP = CreateMuralWidget(FString::Printf(TEXT("WBP_RCMural_%s"), D.Claw), CastChecked<UTexture2D>(ImportedTextures[D.Tex]));
+			if (!FrameMic || !WidgetBP) return 1;
+			UBlueprint* MBP = CreateMuralBP(FString::Printf(TEXT("BP_RCMural_%s"), D.Claw), GridActorCls, FrameMic, WidgetBP->GeneratedClass, bFillCells);
 			if (!MBP) return 1;
+			MuralAssets.Add(FrameMic);
+			MuralAssets.Add(WidgetBP);
 			MuralAssets.Add(MBP);
 		}
 	}
