@@ -1848,9 +1848,10 @@ namespace
 				V->AllocateDefaultPins();
 				return FindPinCI(V, Name, EGPD_Output);
 			};
+			auto Conn = [&](UEdGraphPin* A, UEdGraphPin* B) -> bool { return A && B && K2->TryCreateConnection(A, B); };
 			UK2Node_CallFunction* MakeDmi = MakeCall(G, UPrimitiveComponent::StaticClass()->FindFunctionByName(TEXT("CreateDynamicMaterialInstance")));
-			const bool bDmiOk = K2->TryCreateConnection(GetVar(TEXT("MuralLitBack")), FindPinCI(MakeDmi, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input))
-				&& CastOut && K2->TryCreateConnection(CastOut, FindPinCI(MakeDmi, TEXT("SourceMaterial"), EGPD_Input));
+			const bool bDmiOk = Conn(GetVar(TEXT("MuralLitBack")), FindPinCI(MakeDmi, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input))
+				&& Conn(CastOut, FindPinCI(MakeDmi, TEXT("SourceMaterial"), EGPD_Input));
 			K2->TrySetDefaultValue(*FindPinCI(MakeDmi, TEXT("ElementIndex"), EGPD_Input), TEXT("0"));
 			LinkExec(E, MakeDmi);
 			for (const FString& Param : Lit->Params)
@@ -1862,7 +1863,7 @@ namespace
 				LinkExec(E, SetTex);
 			}
 			UK2Node_CallFunction* Hide = MakeCall(G, USceneComponent::StaticClass()->FindFunctionByName(TEXT("SetVisibility")));
-			K2->TryCreateConnection(GetVar(TEXT("MuralWidgetBack")), FindPinCI(Hide, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+			Conn(GetVar(TEXT("MuralWidgetBack")), FindPinCI(Hide, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
 			K2->TrySetDefaultValue(*FindPinCI(Hide, TEXT("bNewVisibility"), EGPD_Input), TEXT("false"));
 			LinkExec(E, Hide);
 			const FString ParamList = FString::Join(Lit->Params, TEXT(","));
