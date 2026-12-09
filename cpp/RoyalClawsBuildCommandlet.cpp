@@ -1793,7 +1793,9 @@ namespace
 		{
 			USCS_Node* Node = SCS->CreateNode(UBoxComponent::StaticClass(), TEXT("MuralPickBox"));
 			UBoxComponent* Bx = CastChecked<UBoxComponent>(Node->ComponentTemplate);
-			Bx->SetBoxExtent(FVector(50.0, 25.0, 50.0));
+			// Probe 17: probe 16's box sat exactly on the cell boundaries, and no mural could be picked at all. A hit on a
+			// boundary face most likely resolves to the empty neighbouring cell, so keep the box 5 cm inside the cells.
+			Bx->SetBoxExtent(FVector(45.0, 20.0, 45.0));
 			Bx->SetRelativeLocation(FVector(25.0, 0.0, 50.0));
 			Bx->SetCollisionProfileName(UCollisionProfile::CustomCollisionProfileName);
 			Bx->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
