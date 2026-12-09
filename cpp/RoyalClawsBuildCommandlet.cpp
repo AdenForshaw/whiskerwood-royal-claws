@@ -1712,7 +1712,11 @@ namespace
 	}
 
 	// Parent: a vanilla decoration class when bParentStatue and the builder has it, else the native GridActor.
-	UBlueprint* CreateMuralBP(const FString& AssetName, UClass* ParentClass, UMaterialInterface* FrameMat, UClass* PanelWidgetClass, bool bFillCells, const TCHAR* RowKey)
+	// Probe 15: a vanilla lit material, loaded by path at run time (the builder has no game assets, so it cannot be a cooked parent).
+	struct FMuralLit { FString Path; TArray<FString> Params; };
+
+	UBlueprint* CreateMuralBP(const FString& AssetName, UClass* ParentClass, UMaterialInterface* FrameMat, UClass* PanelWidgetClass, bool bFillCells, const TCHAR* RowKey,
+		UClass* ModApiClass = nullptr, UTexture2D* LitTex = nullptr, const FMuralLit* Lit = nullptr, const TCHAR* Claw = TEXT(""))
 	{
 		if (!FKismetEditorUtilities::CanCreateBlueprintOfClass(ParentClass))
 		{
@@ -1784,6 +1788,85 @@ namespace
 		};
 		AddWidget(TEXT("MuralWidgetBack"), FVector(25.0, 24.0, 50.0), 90.0);
 		AddWidget(TEXT("MuralWidgetFront"), FVector(25.0, 14.0, 50.0), 90.0 + 180.0);
+
+		// Probe 15: lit test on the back face. A thin panel sits just behind the back widget. At BeginPlay the mural loads
+		// a vanilla lit material by path, makes a dynamic instance of it on the panel with the portrait as its texture
+		// parameter, then hides the back widget. If the material does not load, the widget stays and nothing changes.
+		if (Lit && !Lit->Path.IsEmpty() && ModApiClass && LitTex)
+		{
+			AddMesh(TEXT("MuralLitBack"), Cube, FVector(25.0, 23.4, 50.0), FRotator::ZeroRotator, FVector(0.88, 0.008, 0.88), FrameMat);
+			UEdGraph* G = FBlueprintEditorUtils::FindEventGraph(BP);
+			const UEdGraphSchema_K2* K2 = GetDefault<UEdGraphSchema_K2>();
+			G->Nodes.Empty();
+			UK2Node_Event* BeginPlay = NewObject<UK2Node_Event>(G);
+			BeginPlay->EventReference.SetExternalMember(FName("ReceiveBeginPlay"), AActor::StaticClass());
+			BeginPlay->bOverrideFunction = true;
+			G->AddNode(BeginPlay, false, false);
+			BeginPlay->CreateNewGuid();
+			BeginPlay->PostPlacedNewNode();
+			BeginPlay->AllocateDefaultPins();
+			UEdGraphPin* E = FindPinCI(BeginPlay, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UEdGraphPin* SelfPin = nullptr;
+			UEdGraphPin* ApiPin = nullptr;
+			EmitGetModApi(G, ModApiClass, E, SelfPin, ApiPin);
+
+			UK2Node_CallFunction* MakePath = MakeCall(G, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("MakeSoftObjectPath")));
+			K2->TrySetDefaultValue(*FindPinCI(MakePath, TEXT("PathString"), EGPD_Input), Lit->Path);
+			UK2Node_CallFunction* ToSoft = MakeCall(G, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_SoftObjPathToSoftObjRef")));
+			K2->TryCreateConnection(FindPinCI(MakePath, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ToSoft, TEXT("SoftObjectPath"), EGPD_Input));
+			UK2Node_CallFunction* LoadBlk = MakeCall(G, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("LoadAsset_Blocking")));
+			K2->TryCreateConnection(FindPinCI(ToSoft, TEXT("ReturnValue"), EGPD_Output), FindPinCI(LoadBlk, TEXT("Asset"), EGPD_Input));
+			LinkExec(E, LoadBlk);
+
+			UK2Node_DynamicCast* CastM = NewObject<UK2Node_DynamicCast>(G);
+			CastM->TargetType = UMaterialInterface::StaticClass();
+			G->AddNode(CastM, false, false);
+			CastM->CreateNewGuid();
+			CastM->PostPlacedNewNode();
+			CastM->SetPurity(false);
+			CastM->AllocateDefaultPins();
+			E->MakeLinkTo(FindPinCI(CastM, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+			K2->TryCreateConnection(FindPinCI(LoadBlk, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CastM, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+			UEdGraphPin* CastOut = nullptr;
+			for (UEdGraphPin* P : CastM->Pins)
+			{
+				if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { CastOut = P; break; }
+			}
+			UEdGraphPin* FailE = FindPinCI(CastM, UEdGraphSchema_K2::PN_CastFailed.ToString(), EGPD_Output);
+			E = FindPinCI(CastM, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
+
+			auto GetVar = [&](const TCHAR* Name) -> UEdGraphPin*
+			{
+				UK2Node_VariableGet* V = NewObject<UK2Node_VariableGet>(G);
+				V->VariableReference.SetSelfMember(FName(Name));
+				G->AddNode(V, false, false);
+				V->CreateNewGuid();
+				V->PostPlacedNewNode();
+				V->AllocateDefaultPins();
+				return FindPinCI(V, Name, EGPD_Output);
+			};
+			UK2Node_CallFunction* MakeDmi = MakeCall(G, UPrimitiveComponent::StaticClass()->FindFunctionByName(TEXT("CreateDynamicMaterialInstance")));
+			const bool bDmiOk = K2->TryCreateConnection(GetVar(TEXT("MuralLitBack")), FindPinCI(MakeDmi, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input))
+				&& CastOut && K2->TryCreateConnection(CastOut, FindPinCI(MakeDmi, TEXT("SourceMaterial"), EGPD_Input));
+			K2->TrySetDefaultValue(*FindPinCI(MakeDmi, TEXT("ElementIndex"), EGPD_Input), TEXT("0"));
+			LinkExec(E, MakeDmi);
+			for (const FString& Param : Lit->Params)
+			{
+				UK2Node_CallFunction* SetTex = MakeCall(G, UMaterialInstanceDynamic::StaticClass()->FindFunctionByName(TEXT("SetTextureParameterValue")));
+				K2->TryCreateConnection(FindPinCI(MakeDmi, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetTex, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				K2->TrySetDefaultValue(*FindPinCI(SetTex, TEXT("ParameterName"), EGPD_Input), Param);
+				K2->TrySetDefaultObject(*FindPinCI(SetTex, TEXT("Value"), EGPD_Input), LitTex);
+				LinkExec(E, SetTex);
+			}
+			UK2Node_CallFunction* Hide = MakeCall(G, USceneComponent::StaticClass()->FindFunctionByName(TEXT("SetVisibility")));
+			K2->TryCreateConnection(GetVar(TEXT("MuralWidgetBack")), FindPinCI(Hide, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+			K2->TrySetDefaultValue(*FindPinCI(Hide, TEXT("bNewVisibility"), EGPD_Input), TEXT("false"));
+			LinkExec(E, Hide);
+			const FString ParamList = FString::Join(Lit->Params, TEXT(","));
+			EmitLog(G, K2, ModApiClass, E, ApiPin, SelfPin, FString::Printf(TEXT("[Mural15] lit %s parent=%s loaded=true param=%s"), Claw, *Lit->Path, *ParamList));
+			EmitLog(G, K2, ModApiClass, FailE, ApiPin, SelfPin, FString::Printf(TEXT("[Mural15] lit %s parent=%s loaded=false param=%s (back widget kept)"), Claw, *Lit->Path, *ParamList));
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural15] %s lit back: parent=%s params=%s dmiWired=%d"), *AssetName, *Lit->Path, *ParamList, bDmiOk ? 1 : 0);
+		}
 
 		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
 		FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::SkipGarbageCollection);
@@ -2353,6 +2436,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// Probe 12 murals (all on GridActor): each Claw's portrait on world widgets on both faces, dimmed by Tint, in a
 		// frame tinted with a MIC of the engine's BasicShapeMaterial. Tex -1 means Persiana's mural-only painting.
 		struct FMuralDef { const TCHAR* Claw; int32 Tex; FLinearColor Frame; float Tint; const TCHAR* RowKey; };
+		// Probe 15: vanilla lit materials from the game pak search, one per Claw where there are several.
+		const FMuralLit LitDefs[] = {
+			{ TEXT("/Game/Material/VividBasis/MI_VividBasis_Building.MI_VividBasis_Building"), { TEXT("Albedio"), TEXT("AlbedioTexture"), TEXT("Base Color") } },
+			{ TEXT("/Game/ThirdParty/GreenwoodFantasyVillage/Materials/MasterMaterials/M_Opaque.M_Opaque"), { TEXT("Base Color"), TEXT("Albedio") } },
+			{ TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"), { TEXT("Diffuse/Alpha"), TEXT("Base Color"), TEXT("Albedio") } },
+		};
 		const FMuralDef Defs[] = {
 			{ TEXT("Persiana"), -1, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), 0.75f, TEXT("rc_mural_persiana") },
 			{ TEXT("Birman"), 1, FLinearColor(0.08f, 0.15f, 0.35f, 1.0f), 0.72f, TEXT("rc_mural_birman") },
@@ -2365,7 +2454,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UTexture2D* Portrait = D.Tex < 0 ? PersianaMuralTex : CastChecked<UTexture2D>(ImportedTextures[D.Tex]);
 			UWidgetBlueprint* WidgetBP = CreateMuralWidget(FString::Printf(TEXT("WBP_RCMural_%s"), D.Claw), Portrait, D.Tint);
 			if (!FrameMic || !WidgetBP) return 1;
-			UBlueprint* MBP = CreateMuralBP(FString::Printf(TEXT("BP_RCMural_%s"), D.Claw), GridActorCls, FrameMic, WidgetBP->GeneratedClass, bFillCells, D.RowKey);
+			UBlueprint* MBP = CreateMuralBP(FString::Printf(TEXT("BP_RCMural_%s"), D.Claw), GridActorCls, FrameMic, WidgetBP->GeneratedClass, bFillCells, D.RowKey, ModApiClass, Portrait, &LitDefs[&D - Defs], D.Claw);
 			if (!MBP) return 1;
 			MuralAssets.Add(FrameMic);
 			MuralAssets.Add(WidgetBP);
