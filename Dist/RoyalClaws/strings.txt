@@ -1,10 +1,10 @@
 [[Key,English Value]]
 rc.mural.p.name	Portrait of Lady Persiana (test)
-rc.mural.p.desc	Test mural 19.
+rc.mural.p.desc	Test mural 20.
 rc.mural.b.name	Portrait of Admiral Birman (test)
-rc.mural.b.desc	Test mural 19.
+rc.mural.b.desc	Test mural 20.
 rc.mural.t.name	Portrait of Baron Maine (test)
-rc.mural.t.desc	Test mural 19.
+rc.mural.t.desc	Test mural 20.
 reward.persian.master	Sponsored Master Craftsman
 reward.persian.grandmaster	Royal Guild Master
 reward.persian.tea	Royal Tea & Soaps

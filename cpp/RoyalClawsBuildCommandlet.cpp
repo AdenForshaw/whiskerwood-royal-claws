@@ -1956,6 +1956,32 @@ namespace
 				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural15] %s prefabKey=%s"), *AssetName, *KeyP->GetPropertyValue_InContainer(PrefabPtr).ToString());
 			}
 			else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mural15] %s has no PrefabInfo.prefabKey"), *AssetName);
+			// Probe 20: in the Mac game AGridActor::liveFootprint is FGridFootprint at 0x380, so the byte at 0x3e1 that makes
+			// _hookupExistingGridActor skip marking the terrain cells blocked is liveFootprint.isAbstract (IsRelative is
+			// 0x3e0). The cursor only tests a building's shapes in blocked cells. Force our footprint's isAbstract false.
+			if (PrefabP)
+			{
+				FStructProperty* FootP = CastField<FStructProperty>(PrefabP->Struct->FindPropertyByName(TEXT("footprint")));
+				void* FootPtr = FootP ? FootP->ContainerPtrToValuePtr<void>(PrefabP->ContainerPtrToValuePtr<void>(CDO)) : nullptr;
+				FBoolProperty* AbsP = FootP ? CastField<FBoolProperty>(FootP->Struct->FindPropertyByName(TEXT("isAbstract"))) : nullptr;
+				FBoolProperty* RelP = FootP ? CastField<FBoolProperty>(FootP->Struct->FindPropertyByName(TEXT("IsRelative"))) : nullptr;
+				if (AbsP && FootPtr)
+				{
+					const bool Before = AbsP->GetPropertyValue_InContainer(FootPtr);
+					AbsP->SetPropertyValue_InContainer(FootPtr, false);
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural20] %s footprint isAbstract %d -> %d, IsRelative=%d"), *AssetName, Before ? 1 : 0,
+						AbsP->GetPropertyValue_InContainer(FootPtr) ? 1 : 0, (RelP && RelP->GetPropertyValue_InContainer(FootPtr)) ? 1 : 0);
+				}
+				else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mural20] %s has no PrefabInfo.footprint.isAbstract"), *AssetName);
+				FStructProperty* LiveP = CastField<FStructProperty>(GC->FindPropertyByName(TEXT("liveFootprint")));
+				FBoolProperty* LiveAbsP = LiveP ? CastField<FBoolProperty>(LiveP->Struct->FindPropertyByName(TEXT("isAbstract"))) : nullptr;
+				if (LiveAbsP)
+				{
+					void* LivePtr = LiveP->ContainerPtrToValuePtr<void>(CDO);
+					LiveAbsP->SetPropertyValue_InContainer(LivePtr, false);
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural20] %s liveFootprint isAbstract=0"), *AssetName);
+				}
+			}
 			// Probe 19 diagnostic: AArcoSystems::_hookupExistingGridActor skips marking a building's cells blocked when the
 			// byte at GridActor+0x3e1 is set, and skips a cell whose footprint altFlags has bit 1. The cursor trace only
 			// tests shapes in blocked cells. List every native property near those offsets with its value on our CDO.
