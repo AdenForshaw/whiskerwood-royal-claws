@@ -1535,6 +1535,18 @@ namespace
 		return KP && KP->Struct == TBaseStructure<FIntVector>::Get();
 	}
 
+	// Probe 21: collision copied from the game's own decorations (Custom profile, QueryOnly, WorldDynamic, Block on
+	// NonAgent / StandardAllCast / Visibility, Ignore on PathDecoratives).
+	void ApplyVanillaDecorCollision(UPrimitiveComponent* P)
+	{
+		P->SetCollisionProfileName(UCollisionProfile::CustomCollisionProfileName);
+		P->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		P->SetCollisionObjectType(ECC_WorldDynamic);
+		P->SetCollisionResponseToAllChannels(ECR_Block);
+		P->SetCollisionResponseToChannel(static_cast<ECollisionChannel>(17), ECR_Ignore); // PathDecoratives
+		P->SetGenerateOverlapEvents(false);
+	}
+
 	void MuralFillCells(const FString& AssetName, UObject* CDO)
 	{
 		void* CellsPtr = nullptr;
@@ -1751,15 +1763,11 @@ namespace
 			T->SetRelativeRotation(Rot);
 			T->SetRelativeScale3D(Scale);
 			if (Mat) T->SetMaterial(0, Mat);
-			// Probe 14: block every channel, including the game's own (Terrain, TerrainGeneration, PathDecoratives,
-			// NonAgent, OceanRafts), in case the delete tool traces one that BlockAllDynamic ignores.
-			T->SetCollisionProfileName(UCollisionProfile::CustomCollisionProfileName);
-			T->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-			T->SetCollisionObjectType(ECC_WorldStatic);
-			T->SetCollisionResponseToAllChannels(ECR_Block);
-			T->SetGenerateOverlapEvents(true);
+			// Probe 21: the vanilla decorations' collision (statue, stone wall, tombstone, read with the real game loaded in
+			// the modkit): QueryOnly, WorldDynamic, blocking the cursor channels and ignoring PathDecoratives. No manual
+			// TracedByTerrainProxy tag: the game adds it itself when the building is hooked in.
+			ApplyVanillaDecorCollision(T);
 			T->ComponentTags.Add(TEXT("RCMural"));
-			T->ComponentTags.Add(TEXT("TracedByTerrainProxy")); // Probe 17: seen by the game's cursor trace
 			if (USCS_Node* RootNode = SCS->GetDefaultSceneRootNode()) RootNode->AddChildNode(Node);
 			else SCS->AddNode(Node);
 		};
@@ -1801,13 +1809,10 @@ namespace
 			// ignores physics, so only the game's own proxy trace uses it.
 			Bx->SetBoxExtent(FVector(49.0, 24.0, 49.0));
 			Bx->SetRelativeLocation(FVector(25.0, 0.0, 50.0));
-			Bx->SetCollisionProfileName(UCollisionProfile::CustomCollisionProfileName);
-			Bx->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-			Bx->SetCollisionObjectType(ECC_WorldStatic);
-			Bx->SetCollisionResponseToAllChannels(ECR_Ignore);
+			// Probe 21: set up like the tombstone's hidden Box (vanilla collision), not Ignore-all as in probe 17.
+			ApplyVanillaDecorCollision(Bx);
 			Bx->SetHiddenInGame(true);
 			Bx->ComponentTags.Add(TEXT("RCMural"));
-			Bx->ComponentTags.Add(TEXT("TracedByTerrainProxy"));
 			if (USCS_Node* RootNode = SCS->GetDefaultSceneRootNode()) RootNode->AddChildNode(Node);
 			else SCS->AddNode(Node);
 		}
@@ -1921,7 +1926,7 @@ namespace
 				K2->TrySetDefaultValue(*FindPinCI(HasTag, TEXT("Tag"), EGPD_Input), TEXT("TracedByTerrainProxy"));
 				UK2Node_CallFunction* B2S = MakeCall(G, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_BoolToString")));
 				Conn(FindPinCI(HasTag, TEXT("ReturnValue"), EGPD_Output), FindPinCI(B2S, TEXT("InBool"), EGPD_Input));
-				EmitLogPin(G, K2, ModApiClass, E, ApiPin, SelfPin, FString::Printf(TEXT("[Mural18] %s %s hasTraceTag="), Claw, CompName), FindPinCI(B2S, TEXT("ReturnValue"), EGPD_Output));
+				EmitLogPin(G, K2, ModApiClass, E, ApiPin, SelfPin, FString::Printf(TEXT("[Mural21] %s %s hasTraceTag(added by game)="), Claw, CompName), FindPinCI(B2S, TEXT("ReturnValue"), EGPD_Output));
 			}
 			EmitLog(G, K2, ModApiClass, FailE, ApiPin, SelfPin, FString::Printf(TEXT("[Mural18] lit %s parent=%s loaded=false param=%s (widgets kept)"), Claw, *Lit->Path, *ParamList));
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural15] %s lit back: parent=%s params=%s dmiWired=%d"), *AssetName, *Lit->Path, *ParamList, bDmiOk ? 1 : 0);
