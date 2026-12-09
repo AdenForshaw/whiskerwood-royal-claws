@@ -1714,7 +1714,7 @@ namespace
 
 	// Parent: a vanilla decoration class when bParentStatue and the builder has it, else the native GridActor.
 	// Probe 15: a vanilla lit material, loaded by path at run time (the builder has no game assets, so it cannot be a cooked parent).
-	struct FMuralLit { FString Path; TArray<FString> Params; };
+	struct FMuralLit { FString Path; TArray<FString> Params; TArray<TPair<FString, UTexture2D*>> Extra; };
 
 	UBlueprint* CreateMuralBP(const FString& AssetName, UClass* ParentClass, UMaterialInterface* FrameMat, UClass* PanelWidgetClass, bool bFillCells, const TCHAR* RowKey,
 		UClass* ModApiClass = nullptr, UTexture2D* LitTex = nullptr, const FMuralLit* Lit = nullptr, const TCHAR* Claw = TEXT(""))
@@ -1889,6 +1889,20 @@ namespace
 				K2->TrySetDefaultObject(*FindPinCI(SetTex, TEXT("Value"), EGPD_Input), LitTex);
 				LinkExec(E, SetTex);
 			}
+			// Probe 18: the game's developer advised replacing the shader's own normal and material maps too, so the banner
+			// texture's detail no longer shows through the portrait.
+			FString ExtraList;
+			for (const TPair<FString, UTexture2D*>& X : Lit->Extra)
+			{
+				if (!X.Value) continue;
+				UK2Node_CallFunction* SetX = MakeCall(G, UMaterialInstanceDynamic::StaticClass()->FindFunctionByName(TEXT("SetTextureParameterValue")));
+				K2->TryCreateConnection(FindPinCI(MakeDmi, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetX, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				K2->TrySetDefaultValue(*FindPinCI(SetX, TEXT("ParameterName"), EGPD_Input), X.Key);
+				K2->TrySetDefaultObject(*FindPinCI(SetX, TEXT("Value"), EGPD_Input), X.Value);
+				LinkExec(E, SetX);
+				ExtraList += FString::Printf(TEXT(" %s=%s"), *X.Key, *X.Value->GetName());
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural18] %s sets %s=%s"), *AssetName, *X.Key, *X.Value->GetPathName());
+			}
 			UK2Node_CallFunction* Hide = MakeCall(G, USceneComponent::StaticClass()->FindFunctionByName(TEXT("SetVisibility")));
 			Conn(GetVar(TEXT("MuralWidgetBack")), FindPinCI(Hide, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
 			K2->TrySetDefaultValue(*FindPinCI(Hide, TEXT("bNewVisibility"), EGPD_Input), TEXT("false"));
@@ -1898,8 +1912,8 @@ namespace
 			K2->TrySetDefaultValue(*FindPinCI(HideF, TEXT("bNewVisibility"), EGPD_Input), TEXT("false"));
 			LinkExec(E, HideF);
 			const FString ParamList = FString::Join(Lit->Params, TEXT(","));
-			EmitLog(G, K2, ModApiClass, E, ApiPin, SelfPin, FString::Printf(TEXT("[Mural16] lit %s parent=%s loaded=true param=%s"), Claw, *Lit->Path, *ParamList));
-			EmitLog(G, K2, ModApiClass, FailE, ApiPin, SelfPin, FString::Printf(TEXT("[Mural16] lit %s parent=%s loaded=false param=%s (widgets kept)"), Claw, *Lit->Path, *ParamList));
+			EmitLog(G, K2, ModApiClass, E, ApiPin, SelfPin, FString::Printf(TEXT("[Mural18] lit %s parent=%s loaded=true param=%s extra:%s"), Claw, *Lit->Path, *ParamList, *ExtraList));
+			EmitLog(G, K2, ModApiClass, FailE, ApiPin, SelfPin, FString::Printf(TEXT("[Mural18] lit %s parent=%s loaded=false param=%s (widgets kept)"), Claw, *Lit->Path, *ParamList));
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural15] %s lit back: parent=%s params=%s dmiWired=%d"), *AssetName, *Lit->Path, *ParamList, bDmiOk ? 1 : 0);
 		}
 
@@ -2468,14 +2482,52 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural11] imported %s"), *PersianaMuralTex->GetPathName());
 		}
 
+		// Probe 18: neutral maps for M_BaseShader's Normal, Ambient_Occlusion and MetallicSmoothness slots (linear, not
+		// sRGB): a flat normal (128,128,255), white AO, and metallic 0 with smoothness 0.2 in alpha (matte paint).
+		auto ImportMap = [&](const TCHAR* Name, TextureCompressionSettings Comp) -> UTexture2D*
+		{
+			UAutomatedAssetImportData* ImportData = NewObject<UAutomatedAssetImportData>();
+			ImportData->bReplaceExisting = true;
+			ImportData->DestinationPath = TEXT("/Game/Mods/RoyalClaws/Murals");
+			ImportData->Filenames = { PortraitsDir / (FString(Name) + TEXT(".png")) };
+			UTexture2D* T = nullptr;
+			for (UObject* Obj : AssetToolsModule.Get().ImportAssetsAutomated(ImportData))
+			{
+				UTexture2D* Tex = Cast<UTexture2D>(Obj);
+				if (Tex && Tex->GetName() == Name) { T = Tex; break; }
+			}
+			if (!T)
+			{
+				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mural18] failed to import %s; that slot keeps the banner map"), Name);
+				return nullptr;
+			}
+			T->CompressionSettings = Comp;
+			T->SRGB = false;
+			T->LODGroup = TEXTUREGROUP_World;
+			T->NeverStream = true;
+			T->PostEditChange();
+			if (!SaveAssetPackage(T->GetOutermost(), T)) return nullptr;
+			MuralAssets.Add(T);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural18] imported %s comp=%d srgb=0"), *T->GetPathName(), static_cast<int32>(Comp));
+			return T;
+		};
+		UTexture2D* FlatNormalTex = ImportMap(TEXT("T_Mural_FlatNormal"), TC_Normalmap);
+		UTexture2D* WhiteAOTex = ImportMap(TEXT("T_Mural_WhiteAO"), TC_Default);
+		UTexture2D* MatteMSTex = ImportMap(TEXT("T_Mural_MatteMS"), TC_Default);
+		const TArray<TPair<FString, UTexture2D*>> NeutralMaps = {
+			{ TEXT("Normal"), FlatNormalTex },
+			{ TEXT("Ambient_Occlusion"), WhiteAOTex },
+			{ TEXT("MetallicSmoothness"), MatteMSTex },
+		};
+
 		// Probe 12 murals (all on GridActor): each Claw's portrait on world widgets on both faces, dimmed by Tint, in a
 		// frame tinted with a MIC of the engine's BasicShapeMaterial. Tex -1 means Persiana's mural-only painting.
 		struct FMuralDef { const TCHAR* Claw; int32 Tex; FLinearColor Frame; float Tint; const TCHAR* RowKey; };
 		// Probe 16: every mural uses the MedievalKingdom banner shader (the best of the probe 15 three in game).
 		const FMuralLit LitDefs[] = {
-			{ TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"), { TEXT("Diffuse/Alpha") } },
-			{ TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"), { TEXT("Diffuse/Alpha") } },
-			{ TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"), { TEXT("Diffuse/Alpha") } },
+			{ TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"), { TEXT("Diffuse/Alpha") }, NeutralMaps },
+			{ TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"), { TEXT("Diffuse/Alpha") }, NeutralMaps },
+			{ TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"), { TEXT("Diffuse/Alpha") }, NeutralMaps },
 		};
 		const FMuralDef Defs[] = {
 			{ TEXT("Persiana"), -1, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), 0.75f, TEXT("rc_mural_persiana") },
