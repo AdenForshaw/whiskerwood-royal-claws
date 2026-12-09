@@ -77,6 +77,7 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionTextureSample.h"
 #include "Materials/MaterialExpressionConstant.h"
+#include "Materials/MaterialInstanceConstant.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/KismetEditorUtilities.h"
 #include "Misc/FileHelper.h"
@@ -1484,32 +1485,75 @@ namespace
 		return Out.Len() > 600 ? Out.Left(600) + TEXT("...") : Out;
 	}
 
-	UMaterial* CreateMuralMaterial(const FString& AssetName, UTexture2D* Portrait)
+	// Probe 9: a material instance of a material the game already ships, so the Mac uses the game's own shaders.
+	UMaterialInterface* CreateMuralMIC(const FString& AssetName, const TCHAR* ParentPath, const TCHAR* TexParam, UTexture2D* Tex,
+		const TCHAR* VecParam, const FLinearColor& Color)
+	{
+		UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, ParentPath);
+		if (!Parent)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("[Mural9] parent material %s not found"), ParentPath);
+			return nullptr;
+		}
+		{
+			TArray<FMaterialParameterInfo> Infos;
+			TArray<FGuid> Ids;
+			FString TexNames, VecNames;
+			Parent->GetAllTextureParameterInfo(Infos, Ids);
+			for (const FMaterialParameterInfo& I : Infos) TexNames += I.Name.ToString() + TEXT(" ");
+			Infos.Reset(); Ids.Reset();
+			Parent->GetAllVectorParameterInfo(Infos, Ids);
+			for (const FMaterialParameterInfo& I : Infos) VecNames += I.Name.ToString() + TEXT(" ");
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural9] parent %s textures: %s vectors: %s"), ParentPath, *TexNames, *VecNames);
+		}
+		const FString PkgPath = TEXT("/Game/Mods/RoyalClaws/Murals/") + AssetName;
+		UPackage* Pkg = CreatePackage(*PkgPath);
+		UMaterialInstanceConstant* MIC = NewObject<UMaterialInstanceConstant>(Pkg, FName(*AssetName), RF_Public | RF_Standalone);
+		MIC->SetParentEditorOnly(Parent);
+		if (TexParam && Tex) MIC->SetTextureParameterValueEditorOnly(FMaterialParameterInfo(FName(TexParam)), Tex);
+		if (VecParam) MIC->SetVectorParameterValueEditorOnly(FMaterialParameterInfo(FName(VecParam)), Color);
+		MIC->PostEditChange();
+		if (!SaveAssetPackage(Pkg, MIC)) return nullptr;
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural9] MIC %s parent=%s tex=%s vec=%s"), *PkgPath, ParentPath,
+			TexParam ? TexParam : TEXT("-"), VecParam ? VecParam : TEXT("-"));
+		return MIC;
+	}
+
+	// Probe 9: a plain widget with the portrait filling 512 x 512, for a world-space WidgetComponent.
+	UWidgetBlueprint* CreateMuralWidget(const FString& AssetName, UTexture2D* Tex)
 	{
 		const FString PkgPath = TEXT("/Game/Mods/RoyalClaws/Murals/") + AssetName;
 		UPackage* Pkg = CreatePackage(*PkgPath);
-		UMaterial* Mat = NewObject<UMaterial>(Pkg, FName(*AssetName), RF_Public | RF_Standalone);
-		UMaterialExpressionTextureSample* Tex = NewObject<UMaterialExpressionTextureSample>(Mat);
-		Tex->Material = Mat;
-		Tex->Texture = Portrait;
-		Tex->SamplerType = SAMPLERTYPE_Color;
-		Mat->GetExpressionCollection().AddExpression(Tex);
-		UMaterialExpressionConstant* Rough = NewObject<UMaterialExpressionConstant>(Mat);
-		Rough->Material = Mat;
-		Rough->R = 0.85f;
-		Mat->GetExpressionCollection().AddExpression(Rough);
-		Mat->GetEditorOnlyData()->BaseColor.Connect(0, Tex);
-		Mat->GetEditorOnlyData()->Roughness.Connect(0, Rough);
-		Mat->TwoSided = true;
-		Mat->PreEditChange(nullptr);
-		Mat->PostEditChange();
-		if (!SaveAssetPackage(Pkg, Mat)) return nullptr;
-		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] material %s samples %s"), *PkgPath, *Portrait->GetName());
-		return Mat;
+		UWidgetBlueprintFactory* Factory = NewObject<UWidgetBlueprintFactory>();
+		Factory->ParentClass = UUserWidget::StaticClass();
+		UWidgetBlueprint* WBP = CastChecked<UWidgetBlueprint>(
+			Factory->FactoryCreateNew(UWidgetBlueprint::StaticClass(), Pkg, FName(*AssetName), RF_Public | RF_Standalone, nullptr, GWarn));
+		UWidgetTree* Tree = WBP->WidgetTree;
+		check(Tree);
+		USizeBox* Box = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("MuralBox"));
+		Box->SetWidthOverride(512.f);
+		Box->SetHeightOverride(512.f);
+		Tree->RootWidget = Box;
+		UImage* Img = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("MuralImg"));
+		FSlateBrush Brush;
+		Brush.SetResourceObject(Tex);
+		Brush.ImageSize = FVector2D(512.f, 512.f);
+		Img->SetBrush(Brush);
+		Box->SetContent(Img);
+		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
+		FKismetEditorUtilities::CompileBlueprint(WBP, EBlueprintCompileOptions::SkipGarbageCollection);
+		if (WBP->Status == BS_Error || !WBP->GeneratedClass)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("[Mural9] widget %s compiled with errors"), *AssetName);
+			return nullptr;
+		}
+		if (!SaveAssetPackage(Pkg, WBP)) return nullptr;
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural9] widget %s"), *PkgPath);
+		return WBP;
 	}
 
 	// Parent: a vanilla decoration class when bParentStatue and the builder has it, else the native GridActor.
-	UBlueprint* CreateMuralBP(const FString& AssetName, UClass* ParentClass, UMaterial* PanelMat, bool bSetFootprint, FProperty* FootprintProp)
+	UBlueprint* CreateMuralBP(const FString& AssetName, UClass* ParentClass, UMaterialInterface* PanelMat, UClass* PanelWidgetClass, bool bSetFootprint, FProperty* FootprintProp)
 	{
 		if (!FKismetEditorUtilities::CanCreateBlueprintOfClass(ParentClass))
 		{
@@ -1526,11 +1570,10 @@ namespace
 			return nullptr;
 		}
 		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-		UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
 		USimpleConstructionScript* SCS = BP->SimpleConstructionScript;
-		if (!Cube || !Plane || !SCS)
+		if (!Cube || !SCS)
 		{
-			UE_LOG(LogRoyalClawsBuild, Error, TEXT("[Mural8] cube=%d plane=%d scs=%d"), Cube != nullptr, Plane != nullptr, SCS != nullptr);
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("[Mural8] cube=%d scs=%d"), Cube != nullptr, SCS != nullptr);
 			return nullptr;
 		}
 		// Assumes 50 cm cells with the actor origin at the floor centre of cell (0,0,0): the face spans X -25..75 and
@@ -1549,7 +1592,36 @@ namespace
 			else SCS->AddNode(Node);
 		};
 		AddMesh(TEXT("MuralFrame"), Cube, FVector(25.0, 19.0, 50.0), FRotator::ZeroRotator, FVector(1.0, 0.08, 1.0), nullptr);
-		AddMesh(TEXT("MuralPanel"), Plane, FVector(25.0, 14.0, 50.0), FRotator(0.0, 0.0, 90.0), FVector(0.88, 0.88, 1.0), PanelMat);
+		// Probe 9: the portrait goes on both faces of the frame. A thin cube (not the plane, whose import did not show
+		// in the probe 8 pak) carries a material instance of an engine material, so it needs no shaders of our own.
+		if (PanelMat)
+		{
+			AddMesh(TEXT("MuralPanelFront"), Cube, FVector(25.0, 14.5, 50.0), FRotator::ZeroRotator, FVector(0.88, 0.01, 0.88), PanelMat);
+			AddMesh(TEXT("MuralPanelBack"), Cube, FVector(25.0, 23.5, 50.0), FRotator::ZeroRotator, FVector(0.88, 0.01, 0.88), PanelMat);
+		}
+		// Or a world-space widget showing the portrait (drawn with the engine's own widget material).
+		if (PanelWidgetClass)
+		{
+			auto AddWidget = [&](const TCHAR* Name, const FVector& Loc, double Yaw)
+			{
+				USCS_Node* Node = SCS->CreateNode(UWidgetComponent::StaticClass(), Name);
+				UWidgetComponent* W = CastChecked<UWidgetComponent>(Node->ComponentTemplate);
+				W->SetWidgetSpace(EWidgetSpace::World);
+				W->SetWidgetClass(PanelWidgetClass);
+				W->SetDrawSize(FVector2D(512.0, 512.0));
+				W->SetTwoSided(false);
+				W->SetRelativeLocation(Loc);
+				W->SetRelativeRotation(FRotator(0.0, Yaw, 0.0));
+				W->SetRelativeScale3D(FVector(0.172, 0.172, 0.172));
+				W->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				W->ComponentTags.Add(TEXT("RCMural"));
+				if (USCS_Node* RootNode = SCS->GetDefaultSceneRootNode()) RootNode->AddChildNode(Node);
+				else SCS->AddNode(Node);
+			};
+			// A widget faces +X; yaw -90 turns it to face -Y (the front), yaw 90 to face +Y (the back).
+			AddWidget(TEXT("MuralWidgetFront"), FVector(25.0, 14.0, 50.0), -90.0);
+			AddWidget(TEXT("MuralWidgetBack"), FVector(25.0, 24.0, 50.0), 90.0);
+		}
 
 		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
 		FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::SkipGarbageCollection);
@@ -1968,23 +2040,51 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				*MuralExport(FootprintProp, FootprintProp->ContainerPtrToValuePtr<void>(StatueCls->GetDefaultObject())));
 		}
 		const bool bStatueOk = StatueCls && StatueCls->IsChildOf(GridActorCls) && FKismetEditorUtilities::CanCreateBlueprintOfClass(StatueCls);
-		UClass* StatueParent = bStatueOk ? StatueCls : GridActorCls;
 		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] statue parent usable=%d, GridActor blueprintable=%d"),
 			bStatueOk ? 1 : 0, FKismetEditorUtilities::CanCreateBlueprintOfClass(GridActorCls) ? 1 : 0);
 
-		struct FMuralDef { const TCHAR* Claw; int32 Tex; UClass* Parent; bool bSetFootprint; };
+		// Probe 9: GridActor's footprint-like structs, and their values on the GridActor CDO.
+		const TCHAR* const FootNames[] = { TEXT("PrefabInfo"), TEXT("liveFootprint") };
+		for (const TCHAR* PName : FootNames)
+		{
+			if (FStructProperty* SP = CastField<FStructProperty>(GridActorCls->FindPropertyByName(PName)))
+			{
+				MuralLogStruct(SP->Struct, 0);
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural9] GridActor CDO %s=%s"), PName,
+					*MuralExport(SP, SP->ContainerPtrToValuePtr<void>(GridActorCls->GetDefaultObject())));
+			}
+			else
+			{
+				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mural9] GridActor.%s not a struct property"), PName);
+			}
+		}
+
+		// Probe 9 murals (all on GridActor, the only parent the builder has):
+		//   Persiana: thin cube panels with a MIC of the engine's Widget3DPassThrough_Opaque, SlateUI = portrait.
+		//   Birman:   world-space WidgetComponents showing the portrait widget.
+		//   Tama:     thin cube panels with a MIC of BasicShapeMaterial tinted red (control: do engine MICs render?).
+		UTexture2D* TexP = CastChecked<UTexture2D>(ImportedTextures[0]);
+		UTexture2D* TexB = CastChecked<UTexture2D>(ImportedTextures[1]);
+		UMaterialInterface* MicP = CreateMuralMIC(TEXT("MI_RCMural_Persiana"),
+			TEXT("/Engine/EngineMaterials/Widget3DPassThrough_Opaque.Widget3DPassThrough_Opaque"), TEXT("SlateUI"), TexP, nullptr, FLinearColor::White);
+		UMaterialInterface* MicT = CreateMuralMIC(TEXT("MI_RCMural_Tama"),
+			TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"), nullptr, nullptr, TEXT("Color"), FLinearColor(0.6f, 0.05f, 0.03f, 1.0f));
+		UWidgetBlueprint* WidgetBP = CreateMuralWidget(TEXT("WBP_RCMural_Birman"), TexB);
+		if (!MicP || !MicT || !WidgetBP) return 1;
+		UClass* WidgetB = WidgetBP->GeneratedClass;
+		MuralAssets.Add(MicP);
+		MuralAssets.Add(MicT);
+		MuralAssets.Add(WidgetBP);
+		struct FMuralDef { const TCHAR* Claw; UMaterialInterface* Mat; UClass* Widget; };
 		const FMuralDef Defs[] = {
-			{ TEXT("Persiana"), 0, StatueParent, true },
-			{ TEXT("Birman"), 1, GridActorCls, true },
-			{ TEXT("Tama"), 2, StatueParent, false },
+			{ TEXT("Persiana"), MicP, nullptr },
+			{ TEXT("Birman"), nullptr, WidgetB },
+			{ TEXT("Tama"), MicT, nullptr },
 		};
 		for (const FMuralDef& D : Defs)
 		{
-			UMaterial* Mat = CreateMuralMaterial(FString::Printf(TEXT("M_RCMural_%s"), D.Claw), CastChecked<UTexture2D>(ImportedTextures[D.Tex]));
-			if (!Mat) return 1;
-			UBlueprint* MBP = CreateMuralBP(FString::Printf(TEXT("BP_RCMural_%s"), D.Claw), D.Parent, Mat, D.bSetFootprint, FootprintProp);
+			UBlueprint* MBP = CreateMuralBP(FString::Printf(TEXT("BP_RCMural_%s"), D.Claw), GridActorCls, D.Mat, D.Widget, false, FootprintProp);
 			if (!MBP) return 1;
-			MuralAssets.Add(Mat);
 			MuralAssets.Add(MBP);
 		}
 	}
