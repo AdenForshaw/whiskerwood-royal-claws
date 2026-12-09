@@ -74,6 +74,9 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionTextureSample.h"
+#include "Materials/MaterialExpressionConstant.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/KismetEditorUtilities.h"
 #include "Misc/FileHelper.h"
@@ -265,6 +268,10 @@ namespace
 			{
 				OutCmds.Add({ Parts[0], Parts[1], Parts[2], Parts[3].Replace(TEXT("\\n"), TEXT("\n")) });
 			}
+			else if (Parts.Num() == 3 && Parts[0] == TEXT("ADD_ROW"))
+			{
+				OutCmds.Add({ Parts[0], Parts[1], Parts[2], FString() });
+			}
 			else if (Parts.Num() == 2)
 			{
 				OutCmds.Add({ TEXT("STRING"), DefaultLang, Parts[0], Parts[1].Replace(TEXT("\\n"), TEXT("\n")) });
@@ -414,6 +421,9 @@ namespace
 		}
 	}
 
+	void EmitLogPin(UEdGraph* Graph, const UEdGraphSchema_K2* Schema, UClass* ModApiClass, UEdGraphPin*& TailExec,
+		UEdGraphPin* ModApiPin, UEdGraphPin* SelfPin, const FString& Prefix, UEdGraphPin* StrPin);
+
 	void EmitTsvCommands(
 		UEdGraph* Graph,
 		const UEdGraphSchema_K2* Schema,
@@ -435,6 +445,12 @@ namespace
 				Schema->TrySetDefaultValue(*FindPinCI(AddRow, TEXT("datatableName"), EGPD_Input), Cmd.TableOrLang);
 				Schema->TrySetDefaultValue(*FindPinCI(AddRow, TEXT("rowId"), EGPD_Input), Cmd.Target);
 				LinkExec(TailExec, AddRow);
+				// Mural probe 8: log whether each added row took.
+				UK2Node_CallFunction* OkStr = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_BoolToString")));
+				Schema->TryCreateConnection(FindPinCI(AddRow, TEXT("ReturnValue"), EGPD_Output), FindPinCI(OkStr, TEXT("InBool"), EGPD_Input));
+				EmitLogPin(Graph, Schema, ModApiClass, TailExec, ModApiPin, SelfPin,
+					FString::Printf(TEXT("[RoyalClaws] Mural8 ADD_ROW %s %s ok="), *Cmd.TableOrLang, *Cmd.Target),
+					FindPinCI(OkStr, TEXT("ReturnValue"), EGPD_Output));
 			}
 			else if (Cmd.Op == TEXT("WRITE"))
 			{
@@ -1347,6 +1363,216 @@ namespace
 		return SaveAssetPackage(BP->GetOutermost(), BP);
 	}
 
+	// ---- Mural probe 8 (test build only) ------------------------------------------------------------------------------
+	// One wall mural per Claw: a frame (engine cube, default material) and a portrait panel (engine plane) with a
+	// material of our own that samples the Claw's portrait. Probe 8 also learns the native GridActor.Footprint type:
+	// it logs the property and tries to fill it for a 2 wide x 1 deep x 2 high footprint (X wide, Y deep, Z up).
+	FString MuralDescribeProp(const FProperty* P)
+	{
+		return FString::Printf(TEXT("%s:%s(%s)"), *P->GetName(), *P->GetCPPType(), *P->GetClass()->GetName());
+	}
+
+	void MuralLogStruct(const UScriptStruct* S, int32 Depth)
+	{
+		if (!S || Depth > 3) return;
+		FString Members;
+		for (TFieldIterator<FProperty> It(S); It; ++It)
+		{
+			Members += MuralDescribeProp(*It) + TEXT(" ");
+		}
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] struct %s: %s"), *S->GetName(), *Members);
+		for (TFieldIterator<FProperty> It(S); It; ++It)
+		{
+			if (const FStructProperty* SP = CastField<FStructProperty>(*It)) MuralLogStruct(SP->Struct, Depth + 1);
+			else if (const FArrayProperty* AP = CastField<FArrayProperty>(*It))
+			{
+				if (const FStructProperty* ISP = CastField<FStructProperty>(AP->Inner)) MuralLogStruct(ISP->Struct, Depth + 1);
+			}
+			else if (const FSetProperty* SetP = CastField<FSetProperty>(*It))
+			{
+				if (const FStructProperty* ISP = CastField<FStructProperty>(SetP->ElementProp)) MuralLogStruct(ISP->Struct, Depth + 1);
+			}
+		}
+	}
+
+	void MuralLogProp(const FProperty* P)
+	{
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] Footprint property %s owner=%s"), *MuralDescribeProp(P), *P->GetOwnerVariant().GetName());
+		if (const FStructProperty* SP = CastField<FStructProperty>(P)) MuralLogStruct(SP->Struct, 0);
+		else if (const FArrayProperty* AP = CastField<FArrayProperty>(P))
+		{
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] Footprint array inner %s"), *MuralDescribeProp(AP->Inner));
+			if (const FStructProperty* ISP = CastField<FStructProperty>(AP->Inner)) MuralLogStruct(ISP->Struct, 0);
+		}
+		else if (const FSetProperty* SetP = CastField<FSetProperty>(P))
+		{
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] Footprint set element %s"), *MuralDescribeProp(SetP->ElementProp));
+			if (const FStructProperty* ISP = CastField<FStructProperty>(SetP->ElementProp)) MuralLogStruct(ISP->Struct, 0);
+		}
+		else if (const FObjectPropertyBase* OP = CastField<FObjectPropertyBase>(P))
+		{
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] Footprint object class %s"), OP->PropertyClass ? *OP->PropertyClass->GetPathName() : TEXT("?"));
+		}
+	}
+
+	// Cells of a 2 x 1 x 2 footprint: X 0..1, Y 0, Z 0..1.
+	const FIntVector MuralCells[4] = { FIntVector(0, 0, 0), FIntVector(1, 0, 0), FIntVector(0, 0, 1), FIntVector(1, 0, 1) };
+
+	// Tries to fill a footprint value. Returns how many leaf values it set.
+	int32 MuralFill(FProperty* P, void* Ptr, int32 Depth)
+	{
+		if (!P || !Ptr || Depth > 3) return 0;
+		UScriptStruct* IntVecStruct = TBaseStructure<FIntVector>::Get();
+		UScriptStruct* IntPointStruct = TBaseStructure<FIntPoint>::Get();
+		if (FStructProperty* SP = CastField<FStructProperty>(P))
+		{
+			if (SP->Struct == IntVecStruct) { *static_cast<FIntVector*>(Ptr) = FIntVector(2, 1, 2); return 1; }
+			if (SP->Struct == IntPointStruct) { *static_cast<FIntPoint*>(Ptr) = FIntPoint(2, 1); return 1; }
+			int32 N = 0;
+			for (TFieldIterator<FProperty> It(SP->Struct); It; ++It)
+			{
+				N += MuralFill(*It, It->ContainerPtrToValuePtr<void>(Ptr), Depth + 1);
+			}
+			return N;
+		}
+		if (FArrayProperty* AP = CastField<FArrayProperty>(P))
+		{
+			FStructProperty* ISP = CastField<FStructProperty>(AP->Inner);
+			if (!ISP || (ISP->Struct != IntVecStruct && ISP->Struct != IntPointStruct)) return 0;
+			FScriptArrayHelper Arr(AP, Ptr);
+			Arr.EmptyValues();
+			const int32 Count = ISP->Struct == IntVecStruct ? 4 : 2;
+			for (int32 i = 0; i < Count; ++i)
+			{
+				const int32 Idx = Arr.AddValue();
+				if (ISP->Struct == IntVecStruct) *reinterpret_cast<FIntVector*>(Arr.GetRawPtr(Idx)) = MuralCells[i];
+				else *reinterpret_cast<FIntPoint*>(Arr.GetRawPtr(Idx)) = FIntPoint(MuralCells[i].X, MuralCells[i].Y);
+			}
+			return Count;
+		}
+		if (FSetProperty* SetP = CastField<FSetProperty>(P))
+		{
+			FStructProperty* ISP = CastField<FStructProperty>(SetP->ElementProp);
+			if (!ISP || ISP->Struct != IntVecStruct) return 0;
+			FScriptSetHelper Set(SetP, Ptr);
+			Set.EmptyElements();
+			for (int32 i = 0; i < 4; ++i)
+			{
+				FIntVector Cell = MuralCells[i];
+				Set.AddElement(&Cell);
+			}
+			return 4;
+		}
+		if (FIntProperty* IP = CastField<FIntProperty>(P))
+		{
+			const FString L = P->GetName().ToLower();
+			int32 V = -1;
+			if (L == TEXT("x") || L.Contains(TEXT("width")) || L == TEXT("sizex")) V = 2;
+			else if (L == TEXT("y") || L.Contains(TEXT("depth")) || L.Contains(TEXT("length")) || L == TEXT("sizey")) V = 1;
+			else if (L == TEXT("z") || L.Contains(TEXT("height")) || L == TEXT("sizez")) V = 2;
+			if (V < 0) return 0;
+			IP->SetPropertyValue(Ptr, V);
+			return 1;
+		}
+		return 0;
+	}
+
+	FString MuralExport(FProperty* P, const void* Ptr)
+	{
+		FString Out;
+		if (P && Ptr) P->ExportTextItem_Direct(Out, Ptr, nullptr, nullptr, PPF_None);
+		return Out.Len() > 600 ? Out.Left(600) + TEXT("...") : Out;
+	}
+
+	UMaterial* CreateMuralMaterial(const FString& AssetName, UTexture2D* Portrait)
+	{
+		const FString PkgPath = TEXT("/Game/Mods/RoyalClaws/Murals/") + AssetName;
+		UPackage* Pkg = CreatePackage(*PkgPath);
+		UMaterial* Mat = NewObject<UMaterial>(Pkg, FName(*AssetName), RF_Public | RF_Standalone);
+		UMaterialExpressionTextureSample* Tex = NewObject<UMaterialExpressionTextureSample>(Mat);
+		Tex->Material = Mat;
+		Tex->Texture = Portrait;
+		Tex->SamplerType = SAMPLERTYPE_Color;
+		Mat->GetExpressionCollection().AddExpression(Tex);
+		UMaterialExpressionConstant* Rough = NewObject<UMaterialExpressionConstant>(Mat);
+		Rough->Material = Mat;
+		Rough->R = 0.85f;
+		Mat->GetExpressionCollection().AddExpression(Rough);
+		Mat->GetEditorOnlyData()->BaseColor.Connect(0, Tex);
+		Mat->GetEditorOnlyData()->Roughness.Connect(0, Rough);
+		Mat->TwoSided = true;
+		Mat->PreEditChange(nullptr);
+		Mat->PostEditChange();
+		if (!SaveAssetPackage(Pkg, Mat)) return nullptr;
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] material %s samples %s"), *PkgPath, *Portrait->GetName());
+		return Mat;
+	}
+
+	// Parent: a vanilla decoration class when bParentStatue and the builder has it, else the native GridActor.
+	UBlueprint* CreateMuralBP(const FString& AssetName, UClass* ParentClass, UMaterial* PanelMat, bool bSetFootprint, FProperty* FootprintProp)
+	{
+		if (!FKismetEditorUtilities::CanCreateBlueprintOfClass(ParentClass))
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("[Mural8] cannot make a Blueprint of %s"), *ParentClass->GetPathName());
+			return nullptr;
+		}
+		const FString PkgPath = TEXT("/Game/Mods/RoyalClaws/Murals/") + AssetName;
+		UPackage* Pkg = CreatePackage(*PkgPath);
+		UBlueprint* BP = FKismetEditorUtilities::CreateBlueprint(ParentClass, Pkg, FName(*AssetName), BPTYPE_Normal,
+			UBlueprint::StaticClass(), UBlueprintGeneratedClass::StaticClass(), FName("RoyalClawsCommandlet"));
+		if (!BP)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("[Mural8] could not create %s from %s"), *AssetName, *ParentClass->GetPathName());
+			return nullptr;
+		}
+		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+		USimpleConstructionScript* SCS = BP->SimpleConstructionScript;
+		if (!Cube || !Plane || !SCS)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("[Mural8] cube=%d plane=%d scs=%d"), Cube != nullptr, Plane != nullptr, SCS != nullptr);
+			return nullptr;
+		}
+		// Assumes 50 cm cells with the actor origin at the floor centre of cell (0,0,0): the face spans X -25..75 and
+		// Z 0..100, and sits at the back of the cell (Y +), facing -Y. Probe 8 checks this in game.
+		auto AddMesh = [&](const TCHAR* Name, UStaticMesh* Mesh, const FVector& Loc, const FRotator& Rot, const FVector& Scale, UMaterialInterface* Mat)
+		{
+			USCS_Node* Node = SCS->CreateNode(UStaticMeshComponent::StaticClass(), Name);
+			UStaticMeshComponent* T = CastChecked<UStaticMeshComponent>(Node->ComponentTemplate);
+			T->SetStaticMesh(Mesh);
+			T->SetRelativeLocation(Loc);
+			T->SetRelativeRotation(Rot);
+			T->SetRelativeScale3D(Scale);
+			if (Mat) T->SetMaterial(0, Mat);
+			T->ComponentTags.Add(TEXT("RCMural"));
+			if (USCS_Node* RootNode = SCS->GetDefaultSceneRootNode()) RootNode->AddChildNode(Node);
+			else SCS->AddNode(Node);
+		};
+		AddMesh(TEXT("MuralFrame"), Cube, FVector(25.0, 19.0, 50.0), FRotator::ZeroRotator, FVector(1.0, 0.08, 1.0), nullptr);
+		AddMesh(TEXT("MuralPanel"), Plane, FVector(25.0, 14.0, 50.0), FRotator(0.0, 0.0, 90.0), FVector(0.88, 0.88, 1.0), PanelMat);
+
+		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+		FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::SkipGarbageCollection);
+		if (BP->Status == BS_Error)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("[Mural8] %s compiled with errors"), *AssetName);
+			return nullptr;
+		}
+		UObject* CDO = BP->GeneratedClass ? BP->GeneratedClass->GetDefaultObject() : nullptr;
+		if (FootprintProp && CDO && BP->GeneratedClass->IsChildOf(FootprintProp->GetOwnerClass()))
+		{
+			void* FPtr = FootprintProp->ContainerPtrToValuePtr<void>(CDO);
+			const FString Before = MuralExport(FootprintProp, FPtr);
+			int32 Set = 0;
+			if (bSetFootprint) Set = MuralFill(FootprintProp, FPtr, 0);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] %s parent=%s footprint before=%s set=%d after=%s"),
+				*AssetName, *ParentClass->GetName(), *Before, Set, *MuralExport(FootprintProp, FPtr));
+		}
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] %s compiled (parent %s)"), *AssetName, *ParentClass->GetPathName());
+		if (!SaveAssetPackage(Pkg, BP)) return nullptr;
+		return BP;
+	}
+
 }
 
 URoyalClawsBuildCommandlet::URoyalClawsBuildCommandlet()
@@ -1699,6 +1925,68 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FoundWave->PostEditChange();
 		if (!SaveAssetPackage(FoundWave->GetOutermost(), FoundWave)) return 1;
 		ImportedAudio.Add(FoundWave);
+	}
+
+
+	// 2c. Mural probe 8 (test build only): three test murals in the Decor menu, and the GridActor.Footprint type.
+	//     Persiana: vanilla statue parent, footprint filled. Birman: native GridActor parent, footprint filled.
+	//     Tama (Maine): vanilla statue parent, footprint left as the statue's (control).
+	TArray<UObject*> MuralAssets;
+	{
+		UClass* GridActorCls = FindObject<UClass>(nullptr, TEXT("/Script/ProjectArco.GridActor"));
+		FProperty* FootprintProp = GridActorCls ? GridActorCls->FindPropertyByName(TEXT("Footprint")) : nullptr;
+		if (!GridActorCls)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("[Mural8] /Script/ProjectArco.GridActor not found"));
+			return 1;
+		}
+		{
+			FString Props;
+			for (TFieldIterator<FProperty> It(GridActorCls, EFieldIteratorFlags::ExcludeSuper); It; ++It)
+			{
+				Props += MuralDescribeProp(*It) + TEXT(" ");
+			}
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] GridActor props: %s"), *Props);
+		}
+		if (FootprintProp)
+		{
+			MuralLogProp(FootprintProp);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] GridActor CDO footprint=%s"),
+				*MuralExport(FootprintProp, FootprintProp->ContainerPtrToValuePtr<void>(GridActorCls->GetDefaultObject())));
+		}
+		else
+		{
+			UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mural8] GridActor has no Footprint property on the builder"));
+		}
+		UClass* StatueCls = FindObject<UClass>(nullptr, TEXT("/Game/GridActors/decor/statue.statue_C"));
+		if (!StatueCls) StatueCls = LoadObject<UClass>(nullptr, TEXT("/Game/GridActors/decor/statue.statue_C"));
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] statue_C=%s childOfGridActor=%d"),
+			StatueCls ? *StatueCls->GetPathName() : TEXT("missing"), StatueCls && StatueCls->IsChildOf(GridActorCls) ? 1 : 0);
+		if (StatueCls && FootprintProp && StatueCls->IsChildOf(GridActorCls))
+		{
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] statue CDO footprint=%s"),
+				*MuralExport(FootprintProp, FootprintProp->ContainerPtrToValuePtr<void>(StatueCls->GetDefaultObject())));
+		}
+		const bool bStatueOk = StatueCls && StatueCls->IsChildOf(GridActorCls) && FKismetEditorUtilities::CanCreateBlueprintOfClass(StatueCls);
+		UClass* StatueParent = bStatueOk ? StatueCls : GridActorCls;
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mural8] statue parent usable=%d, GridActor blueprintable=%d"),
+			bStatueOk ? 1 : 0, FKismetEditorUtilities::CanCreateBlueprintOfClass(GridActorCls) ? 1 : 0);
+
+		struct FMuralDef { const TCHAR* Claw; int32 Tex; UClass* Parent; bool bSetFootprint; };
+		const FMuralDef Defs[] = {
+			{ TEXT("Persiana"), 0, StatueParent, true },
+			{ TEXT("Birman"), 1, GridActorCls, true },
+			{ TEXT("Tama"), 2, StatueParent, false },
+		};
+		for (const FMuralDef& D : Defs)
+		{
+			UMaterial* Mat = CreateMuralMaterial(FString::Printf(TEXT("M_RCMural_%s"), D.Claw), CastChecked<UTexture2D>(ImportedTextures[D.Tex]));
+			if (!Mat) return 1;
+			UBlueprint* MBP = CreateMuralBP(FString::Printf(TEXT("BP_RCMural_%s"), D.Claw), D.Parent, Mat, D.bSetFootprint, FootprintProp);
+			if (!MBP) return 1;
+			MuralAssets.Add(Mat);
+			MuralAssets.Add(MBP);
+		}
 	}
 
 	// 3. The Royal Envoy notice uses the game's own notification modal (FMailStyleNotif on
@@ -7255,6 +7543,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		for (UObject* Obj : ImportedAudio) Pal->ExplicitAssets.Add(Obj);
 		for (int32 i = 0; i < 3; ++i) Pal->ExplicitAssets.Add(TaxDossiers[i]);
 		for (int32 i = 0; i < 3; ++i) Pal->ExplicitAssets.Add(DockMedallions[i]);
+		for (UObject* Obj : MuralAssets) Pal->ExplicitAssets.Add(Obj);
 		Pal->PostEditChange();
 		if (!SaveAssetPackage(PalPkg, Pal)) return 1;
 	}

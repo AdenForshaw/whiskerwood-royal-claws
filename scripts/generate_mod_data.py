@@ -207,6 +207,42 @@ for row in TAMA_LETTERS:
 # Pre-arrival letters were dropped: ADD_ROW on MailManLetters leaves no row at runtime (see MODDING_LEARNINGS.md),
 # so mod-added letter IDs never resolve. The rows that used to be written here are gone.
 
+# --- Mural probe 8 (test build only) --------------------------------------------------------------------------------
+# One test mural per Claw in the Decor menu, free to build (1 plank) and with no unlock. The commandlet builds
+# /Game/Mods/RoyalClaws/Murals/BP_RCMural_<Name> (Persiana: statue parent, 2x1x2 footprint; Birman: GridActor parent,
+# 2x1x2 footprint; Tama/Maine: statue parent, statue footprint). Rows use the game's own GridActors / BuildingIcons
+# aliases, as Fancy Decoratives does. Every column except the arrays is written, copied from the vanilla smallstatue.
+MURAL_PROBE = [
+    # (row, asset name, claw code, portrait, decorType, toolbar sort)
+    ("rc_mural_persiana", "BP_RCMural_Persiana", "p", "T_Portrait_Persiana", "beauty", 26),
+    ("rc_mural_birman", "BP_RCMural_Birman", "b", "T_Portrait_Birman", "beauty", 27),
+    ("rc_mural_maine", "BP_RCMural_Tama", "t", "T_Portrait_Tama", "intimidation", 28),
+]
+for _row, _asset, _code, _portrait, _decor, _sort in MURAL_PROBE:
+    _cols = [
+        ("GridActor", f"/Script/Engine.BlueprintGeneratedClass'/Game/Mods/RoyalClaws/Murals/{_asset}.{_asset}_C'"),
+        ("stringKey", f"rc.mural.{_code}.name"),
+        ("Description", f"rc.mural.{_code}.desc"),
+        ("cost1", "planks"), ("ct1", "1"),
+        ("cost2", "None"), ("ct2", "0"), ("cost3", "None"), ("ct3", "0"), ("cost4", "None"), ("ct4", "0"),
+        ("unlockPrerequisite", "None"),
+        ("toolbarGroup", "decor"), ("toolbarGroupSort", str(_sort)),
+        ("useCustomIcon", "true"),
+        ("Icon", f"/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/{_portrait}.{_portrait}'"),
+        ("detailCue", "None"), ("structureType", "aesthetic"), ("maxAgents_contextual", "0"), ("asHouseTier", "0"),
+        ("asIndustryDef", "None"), ("maxHealth", "1"), ("minMaintenanceInterval", "0"),
+        ("workerColor", "(B=255,G=255,R=255,A=255)"), ("limitOne", "false"), ("customBuildCue", "None"),
+        ("requiresConstruction", "false"), ("decorType", _decor), ("guildSpecialty", "None"), ("hardLabor", "false"),
+        ("industrialLabor", "false"), ("constructionTime", "0"), ("catalyst", "None"), ("norefund", "false"),
+        ("randomlyRotate", "false"), ("refundRule", "fullrefund"), ("quality", "0"), ("isDraggableWall", "false"),
+    ]
+    startup_lines.append(f"ADD_ROW\tGridActors\t{_row}")
+    for _col, _val in _cols:
+        startup_lines.append(f"WRITE\tGridActors\t{_row}|{_col}\t{_val}")
+    startup_lines.append(f"ADD_ROW\tBuildingIcons\t{_row}")
+    startup_lines.append(
+        f"WRITE\tBuildingIcons\t{_row}|Icon\t/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/{_portrait}.{_portrait}'")
+
 (DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
 
 # --- Voice-over per language -----------------------------------------------------------------------------------------
@@ -248,6 +284,13 @@ for _lang in VO_LANGS:
     write_vo_file(_lang, f"_{_lang}")
 
 STATIC_STRINGS = {
+    # Mural probe 8 (test build only)
+    "rc.mural.p.name": "Portrait of Lady Persiana (test)",
+    "rc.mural.p.desc": "Test mural. Statue base, two wide and two high.",
+    "rc.mural.b.name": "Portrait of Admiral Birman (test)",
+    "rc.mural.b.desc": "Test mural. Plain base, two wide and two high.",
+    "rc.mural.t.name": "Portrait of Baron Maine (test)",
+    "rc.mural.t.desc": "Test mural. Statue base, statue footprint.",
     "reward.persian.master": "Sponsored Master Craftsman",
     "reward.persian.grandmaster": "Royal Guild Master",
     "reward.persian.tea": "Royal Tea & Soaps",

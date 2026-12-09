@@ -20,6 +20,11 @@ sacrifice.tama.craftsman	血の徴収：見習い職人を1人差し出す
 sacrifice.tama.miner	血の徴収：坑夫1人をメイン男爵の櫂に繋ぐ
 sacrifice.tama.sailor	血の徴収：熟練の船員1人を強制徴用
 sacrifice.tama.laborers	血の徴収：髭の民2人を差し出す
+rc.tithe.heading	血の徴収
+rc.tithe.craftsman.cost	見習い職人を1人失う
+rc.tithe.miner.cost	坑夫を1人失う
+rc.tithe.sailor.cost	熟練の船員を1人失う
+rc.tithe.laborers.cost	髭の民を2人失う
 rc.p.sendfull	献上品を贈る
 rc.p.sendingfull	レディ・ペルシアナへ献上中
 rc.p.sendbonus	気前のよい贈り物

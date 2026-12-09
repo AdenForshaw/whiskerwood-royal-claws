@@ -1,4 +1,10 @@
 [[Key,English Value]]
+rc.mural.p.name	Portrait of Lady Persiana (test)
+rc.mural.p.desc	Test mural. Statue base, two wide and two high.
+rc.mural.b.name	Portrait of Admiral Birman (test)
+rc.mural.b.desc	Test mural. Plain base, two wide and two high.
+rc.mural.t.name	Portrait of Baron Maine (test)
+rc.mural.t.desc	Test mural. Statue base, statue footprint.
 reward.persian.master	Sponsored Master Craftsman
 reward.persian.grandmaster	Royal Guild Master
 reward.persian.tea	Royal Tea & Soaps
@@ -20,6 +26,11 @@ sacrifice.tama.craftsman	BLOOD TITHE: Surrender 1 Apprentice Artisan
 sacrifice.tama.miner	BLOOD TITHE: Chain 1 Miner to Maine's Oars
 sacrifice.tama.sailor	BLOOD TITHE: Press-Gang 1 Trained Sailor
 sacrifice.tama.laborers	BLOOD TITHE: Surrender 2 Common Whiskers
+rc.tithe.heading	Blood Tithe
+rc.tithe.craftsman.cost	Lose 1 apprentice artisan
+rc.tithe.miner.cost	Lose 1 miner
+rc.tithe.sailor.cost	Lose 1 trained sailor
+rc.tithe.laborers.cost	Lose 2 Whiskers
 rc.p.sendfull	Present Tribute
 rc.p.sendingfull	Presenting Tribute to Lady Persiana
 rc.p.sendbonus	Generous Offering
