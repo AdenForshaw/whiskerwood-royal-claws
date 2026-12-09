@@ -5664,7 +5664,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					for (UEdGraphPin* P : Cast->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) SysPin = P; }
 					UK2Node_CallFunction* Pop = MakeCall(Graph, PopFn);
 					for (UEdGraphPin* P : Pop->Pins) { if (P && P->Direction == EGPD_Input && P->PinName == UEdGraphSchema_K2::PN_Self) Schema->TryCreateConnection(SysPin, P); }
-					if (UEdGraphPin* Wc = FindPinCI(Pop, TEXT("WorldContextObject"), EGPD_Input)) Schema->TryCreateConnection(RSelf, Wc);
 					if (Pop->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, Pop);
 					UEdGraphPin* Ret = FindFirstOutputDataPin(Pop);
 					if (!Ret) return Fallback;
