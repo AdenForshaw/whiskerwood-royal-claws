@@ -36,7 +36,7 @@ This document captures the technical findings, engine internals, and UE 5.8 C++ 
      - The commandlet fails the build if a slot has no owner or two owners.
      - Letters: `questDesc` is **not** body text. It is a `MailManLetters` row ID that `Ui_MailLetter` resolves to build the mission letter (sender, `p1_key`..`p3_key`, `voiceover`). So `quests_manifest.tsv` leaves the vanilla `questDesc = radient.claw.N` alone, and `startup.txt` rewrites the vanilla `radient.claw.N` row's `p2_key` to the slot owner's `rc.quest.{h}.{q}.body`, its `voiceover` to the slot's `VO_<Name>_Slot<N>`, and `voiceover_extra` to `None`. `sender`, `p1_key` and `p3_key` stay vanilla, so all five slot letters still have `sender = claw.birman` (seen in the game's `MailManLetters.json` dump), which probably sets the name and portrait at the top of the letter: only `claw.birman`, `claw.captaintama` and `claw.dukemicalico` exist as senders. The `Loc_En` keys (`rc.quest.{p,b,t}.title`, `rc.quest.{p,b,t}.1..5.body`) reach the game through `AddNewStrings` from `strings.txt`.
      - **`useLocalTracking`:** a `Quests_Lookup` goal such as `decorCount` counts the colony's running total unless the row sets `useLocalTracking = true`, which counts from quest start (vanilla `quest.decorations` does this). `generate_mod_data.py` adds it to the manifest for `LOCAL_TRACKING_GOALS` (decorCount, pathDecorCount); added 2026-12-07, untested in game.
-     - **`ADD_ROW` on `MailManLetters` does not work at runtime:** `AddDataTableRow` leaves no row behind, so a `questDesc` pointing at a mod-added letter ID (the old `rc.letter.{p,b,t}.q1..5`) opens nothing. Reuse vanilla rows instead.
+     - **`ADD_ROW` on `MailManLetters` works only if every column is written (corrected 2026-12-10):** an `AddDataTableRow` followed by a few writes left an unusable row, so a `questDesc` pointing at the old `rc.letter.{p,b,t}.q1..5` opened nothing. Copying every column from a vanilla letter first, `ID` included, then overwriting our values, gives a working letter. See section 7.
 
 ---
 
@@ -140,3 +140,34 @@ The commandlet logs `[Loc]` lines while it builds:
 - `[Loc] re-add active language=1, widget text from keys=1, language list=1`: which of the three features were wired. A `0` means that feature was skipped.
 - `[Loc] Voice-over for <code>: <n> letter rows`: one per language in `VO_LANGS`.
 - `[Loc] Messages portraits match the active language's event.questComplete=1`: the Messages pass reads the game's word for "Quest Complete". Missing means it matches the English text only.
+
+---
+
+## 7. Mod-Added Resources, Letters and Quests (probes, 2026-12-10)
+
+Tested on the local probe branches `probe/silver` and `probe/own-quest`, which are not released.
+
+1. **A mod can add a resource.** `ADD_ROW ResourceLookup silver` with all 14 columns (copied from a vanilla row, as berry wine's row also has 14) gives a resource the game accepts: it appears in `ResourceLookup.json`, in a Claw gift pool (Baron Maine's gift paid "Silver 22", scaled like other gifts) and as a quest reward through a mod-added `ActionResults` row. Still unchecked: selling it, and a save that holds silver loading with the mod removed.
+2. **A mod can add a letter and a quest, and start the quest.** Recipe:
+   - `ADD_ROW MailManLetters <key>`, then `WRITE` every column copied from a vanilla letter (`letter.respect`), then our values: `ID` (must equal the key), `sender`, `voiceover`, `p1_key`..`p4_key`.
+   - `ADD_ROW Quests_Lookup <key>`, then every column copied from a vanilla quest (`quest.shipyard`), then our values: `questTitle`, `questDesc` (the letter key), goal, reward.
+   - Start it with `PlayerController_Play.HandleHudAction` and a `HudAction` struct of `action = dev_startQuest`, `paramName = <quest key>`. `ArcoGameInstance::HasQuestDef(Context, Key)` (static, pure) returns true for the new key.
+   - The game shows it as a normal mission card: sender portrait, letter text, objective, reward, and Accept and Refuse buttons.
+   - `story.common.outro1` signs the letter "Duke Micalico, Royal Commissioner" whatever the sender, so each Claw needs its own sign-off key.
+   - Still unchecked: completion, save and reload, and what a second `dev_startQuest` for a quest already started does.
+3. **The started-quest list is a set.** `ArcoSystems.m_questTracker` (`QuestTracker`) and its `m_startedQuests` are Blueprint-visible, but `m_startedQuests` is a `TSet`, so an `Array_Contains` check does not fit. A "start only once" check needs `Set_Contains` or another route.
+4. **The cook rejects what the editor allows.** The commandlet compile can pass while RunUAT fails on: writing a property that is not Blueprint-writable (`NauticalIsland.State`, so island sale lists cannot be changed this way), and calling an exec-only function (`Arco_GiveResource`: "should not be called from a Blueprint"). Check `CPF_BlueprintVisible` and `FUNC_BlueprintCallable` in the commandlet before wiring anything new.
+5. **Wire every `Context` pin.** `GetResourceDefCopy` and similar game-instance statics take an object pin named `Context`, not `WorldContextObject`. Left empty it compiled and cooked, then crashed the game (null context in `UArcoGameInstance::GetResourceDef`) 30 s after load.
+6. **Mods clash at runtime.** Whisker Church's voice guard stopped our letter's `VO_Tama_Mission` because it judged any voice still playing when its own letter showed to be a stray. Test new voice lines with other letter-touching mods turned off, and keep our own guards to our own keys.
+
+## 8. Patterns Seen in Other Mods (reference only, nothing copied)
+
+Read from the cooked Blueprint name tables of installed Workshop mods (Whisker Church, BurrowLib, Flagship, SetSail, AutoDay, FishIndustry, SteamFarm). Detailed notes are kept locally in `scratch_probe/wc/FINDINGS.md` and `scratch_probe/mods/FINDINGS.md`, which are not in git.
+
+1. **Events, not timers.** SetSail binds `ModAPI.OnDayStart` (day number) and `ModAPI.OnEvent`, and SetSail and AutoDay bind the game's `onLoadingFinished`. Daily work can run once per day instead of on a looping timer.
+2. **Duplicate-copy guard.** BurrowLib's `BPC_BL_ModCopies` claims an actor tag with a mod id and build number so only the newest installed copy runs (for example a Workshop copy and a local test copy). Royal Claws has no such guard; see section 1.3.
+3. **HUD actions are the common route** for game actions: AutoDay ends the day and SetSail sends ships out through `HandleHudAction`, the same call as `dev_startQuest` above. AutoDay checks `HudAllowsConfirmation` and the HUD state first.
+4. **Patch a window once, update on events.** SetSail finds `UI_WorkDockView` with `GetAllWidgetsOfClass`, adds its widget once, and updates it from the dock's `ActivityTracker.UponActivityStateChange`. Cheaper than polling, as our dock medallion and portrait patches do.
+5. **Portraits on quest cards.** Whisker Church finds `HudQuestEntry_C` and `MessageQuestMissionCard_C` widgets, matches the quest by its key (not the title text) and calls `Portrait_C.SetIconDirectly`. Matching by key is the safer option once Claw quests have their own keys.
+6. **Translations.** FishIndustry and SteamFarm add eight languages with `AddTranslation`/`AddTranslations`; Flagship ships a `strings.txt` for translators.
+7. **Ships and buildings from data.** Flagship adds a hull through `ArcoWorkShipDefs`, `OceanShipPrototypeLookup`, `IndustryRecipes`, `GridActors` and `Unlocks`, and edits class defaults with `LoadCdoOfClass` and `MarkObjectTemplateForRetainedEditing`. FishIndustry and SteamFarm register buildings, recipes and unlocks the same way we do, and add no new resources.
