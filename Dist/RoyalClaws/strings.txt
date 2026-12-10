@@ -106,3 +106,5 @@ rc.dossier.t.rewards	• Coal, Iron Ore, Steel Ingots, Steam Parts & Tools\n• 
 rc.dossier.t.special	• BLOOD TITHE: Paying <100% forces a Colony Whisker Sacrifice!\n• Soot-Black Obsidian Sails & Scorched Blood-Crimson Hulls.
 rc.res.silver	Silver
 rc.res.silver.desc	Fine silver from distant shores. No mine or workshop in the colony can make it: only trade, gifts and plunder bring it in.
+rc.ownquest.title	Baron Maine: My Likeness (probe)
+rc.ownquest.body	(Own quest probe) A colony that loves its Baron hangs his portrait. Build one portrait of Baron Maine, and I shall send you 5 Silver for the frame.

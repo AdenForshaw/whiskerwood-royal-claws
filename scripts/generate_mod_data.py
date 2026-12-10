@@ -941,3 +941,6 @@ print("Generated and validated RoyalClaws v1.3.3 data files (direct pool_basic/m
 # Silver probe (test build only): the trade-only "silver" resource data on top of the generated files.
 import runpy
 runpy.run_path(str(Path(__file__).with_name("silver_probe_data.py")), run_name="__main__")
+
+# Own quest probe (test build only): one mod-added letter and quest row, copied from vanilla rows first.
+runpy.run_path(str(Path(__file__).with_name("own_quest_probe_data.py")), run_name="__main__")

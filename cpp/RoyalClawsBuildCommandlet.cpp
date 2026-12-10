@@ -6555,6 +6555,193 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				});
 			}
 
+			// --- 4. Own quest probe (test build only): a mod-added letter and quest row, started by the mod ---
+			// The rows come from startup.txt (scripts/own_quest_probe_data.py: every column copied from a vanilla row first).
+			// Pass 1 and every 10th: the game's view of both rows and whether the quest tracker has the quest.
+			// Pass 2 (about 60 s after load): unless the tracker already has it, start it with the game's own
+			// dev_startQuest HUD action on the play controller. Each call is wired only if it is Blueprint-callable and
+			// each property only if it is Blueprint-visible: the cook rejects anything else (builds 2 and 3).
+			{
+				const TCHAR* OqQuest = TEXT("quest.rc.probe");
+				const TCHAR* OqLetter = TEXT("letter.rc.probe");
+				auto OqLog = [&](UEdGraphPin*& Exec, const FString& Prefix, UEdGraphPin* Line) {
+					EmitLogPin(Graph, Schema, ModApiClass, Exec, SApi, SSelf, FString(TEXT("[RoyalClaws] OwnQuest ")) + Prefix, Line);
+				};
+				auto OqLogText = [&](UEdGraphPin*& Exec, const FString& Msg) {
+					EmitLog(Graph, Schema, ModApiClass, Exec, SApi, SSelf, FString(TEXT("[RoyalClaws] OwnQuest ")) + Msg);
+				};
+				auto OqRead = [&](UEdGraphPin*& Exec, const TCHAR* Table, const TCHAR* Row, const TCHAR* Col) -> UEdGraphPin* {
+					UK2Node_CallFunction* R = MakeModApiCall(Graph, ModApiClass, TEXT("ReadDataTableValue"), SApi, SSelf);
+					Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("datatableName"), EGPD_Input), Table);
+					Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("rowId"), EGPD_Input), Row);
+					Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("ColumnName"), EGPD_Input), Col);
+					if (R->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, R);
+					return SvStr(FindPinCI(R, TEXT("ReturnValue"), EGPD_Output), 0);
+				};
+				auto OqCallable = [](UFunction* F) { return F && F->HasAnyFunctionFlags(FUNC_BlueprintCallable | FUNC_BlueprintPure); };
+				auto OqVisible = [](FProperty* P) { return P && P->HasAnyPropertyFlags(CPF_BlueprintVisible); };
+				auto OqGetMember = [&](UEdGraphPin* Obj, FProperty* Prop, UClass* Owner) -> UEdGraphPin* {
+					UK2Node_VariableGet* N = NewObject<UK2Node_VariableGet>(Graph);
+					N->VariableReference.SetExternalMember(Prop->GetFName(), Owner);
+					Graph->AddNode(N, false, false);
+					N->CreateNewGuid();
+					N->PostPlacedNewNode();
+					N->AllocateDefaultPins();
+					if (UEdGraphPin* Self = N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input)) Schema->TryCreateConnection(Obj, Self);
+					return N->FindPin(Prop->GetFName(), EGPD_Output);
+				};
+
+				// HasQuestDef, wherever the game declares it.
+				UFunction* HasQuestFn = nullptr;
+				for (TObjectIterator<UClass> It; It && !HasQuestFn; ++It)
+				{
+					if (UFunction* F = It->FindFunctionByName(TEXT("HasQuestDef"), EIncludeSuperFlag::ExcludeSuper)) HasQuestFn = F;
+				}
+				UClass* HasQuestOwner = HasQuestFn ? HasQuestFn->GetOwnerClass() : nullptr;
+				const bool bHasQuestStatic = HasQuestFn && HasQuestFn->HasAnyFunctionFlags(FUNC_Static);
+				const bool bHasQuestUsable = OqCallable(HasQuestFn) && (bHasQuestStatic || (HasQuestOwner && (HasQuestOwner->IsChildOf(ModApiClass) || (GameInstClass && HasQuestOwner->IsChildOf(GameInstClass)))));
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[OwnQuest] HasQuestDef=%s usable=%d"), HasQuestFn ? *DescribeFunction(HasQuestFn) : TEXT("missing"), bHasQuestUsable ? 1 : 0);
+				auto OqHasQuest = [&](UEdGraphPin*& Exec) -> UEdGraphPin* {
+					if (!bHasQuestUsable) return SvLit(TEXT("?"));
+					UK2Node_CallFunction* N = MakeCall(Graph, HasQuestFn);
+					if (UEdGraphPin* Self = N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input))
+					{
+						if (HasQuestOwner->IsChildOf(ModApiClass)) Schema->TryCreateConnection(SApi, Self);
+						else
+						{
+							UK2Node_CallFunction* GI = SvFn(UGameplayStatics::StaticClass(), TEXT("GetGameInstance"));
+							Schema->TryCreateConnection(SSelf, FindPinCI(GI, TEXT("WorldContextObject"), EGPD_Input));
+							Schema->TryCreateConnection(SvPureCast(SvOut(GI), GameInstClass), Self);
+						}
+					}
+					for (UEdGraphPin* P : N->Pins)
+					{
+						if (!P || P->Direction != EGPD_Input || P->LinkedTo.Num() > 0 || P->PinName == UEdGraphSchema_K2::PN_Self) continue;
+						const FName PC = P->PinType.PinCategory;
+						if (PC == UEdGraphSchema_K2::PC_Name || PC == UEdGraphSchema_K2::PC_String) Schema->TrySetDefaultValue(*P, OqQuest);
+						else if (PC == UEdGraphSchema_K2::PC_Object) Schema->TryCreateConnection(SSelf, P);
+					}
+					if (N->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, N);
+					return SvStr(SvFirstOut(N), 0);
+				};
+
+				// The quest tracker on ArcoSystems and its started-quests list.
+				UClass* TrackerClass = SvFindClass(TEXT("QuestTracker"));
+				FObjectProperty* TrackerProp = nullptr;
+				if (TrackerClass)
+				{
+					for (TFieldIterator<FObjectProperty> P(ArcoSystemsClass); P; ++P)
+					{
+						if (P->PropertyClass && P->PropertyClass->IsChildOf(TrackerClass)) { TrackerProp = *P; break; }
+					}
+				}
+				FProperty* StartedProp = TrackerClass ? FindFProperty<FProperty>(TrackerClass, TEXT("m_startedQuests")) : nullptr;
+				FArrayProperty* StartedArr = CastField<FArrayProperty>(StartedProp);
+				const bool bStartedNames = StartedArr && (CastField<FNameProperty>(StartedArr->Inner) || CastField<FStrProperty>(StartedArr->Inner));
+				const bool bStartedCheck = OqVisible(TrackerProp) && OqVisible(StartedProp) && bStartedNames;
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[OwnQuest] QuestTracker=%s on ArcoSystems=%s visible=%d m_startedQuests=%s visible=%d -> started check %s"),
+					TrackerClass ? *TrackerClass->GetPathName() : TEXT("missing"), TrackerProp ? *TrackerProp->GetName() : TEXT("none"), OqVisible(TrackerProp) ? 1 : 0,
+					StartedProp ? *static_cast<FProperty*>(StartedProp)->GetCPPType() : TEXT("missing"), OqVisible(StartedProp) ? 1 : 0, bStartedCheck ? TEXT("on") : TEXT("off"));
+				auto OqStarted = [&](UEdGraphPin*& Exec) -> UEdGraphPin* {
+					if (!bStartedCheck) return nullptr;
+					UK2Node_CallFunction* GetSys = SvFn(UGameplayStatics::StaticClass(), TEXT("GetActorOfClass"));
+					Schema->TryCreateConnection(SSelf, FindPinCI(GetSys, TEXT("WorldContextObject"), EGPD_Input));
+					FindPinCI(GetSys, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
+					if (GetSys->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, GetSys);
+					UEdGraphPin* Tracker = OqGetMember(SvPureCast(SvOut(GetSys), ArcoSystemsClass), TrackerProp, ArcoSystemsClass);
+					UEdGraphPin* Started = OqGetMember(Tracker, StartedProp, TrackerClass);
+					UK2Node_CallArrayFunction* Has = MakeArrayFn(TEXT("Array_Contains"));
+					Schema->TryCreateConnection(Started, FindPinCI(Has, TEXT("TargetArray"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(Has, TEXT("ItemToFind"), EGPD_Input), OqQuest);
+					return SvOut(Has);
+				};
+				auto OqStateLine = [&](UEdGraphPin*& Exec, const TCHAR* Head) -> UEdGraphPin* {
+					UEdGraphPin* Line = SvLit(Head);
+					Line = SvCat(Line, SvCat(SvLit(TEXT(" letter.ID=")), OqRead(Exec, TEXT("MailManLetters"), OqLetter, TEXT("ID"))));
+					Line = SvCat(Line, SvCat(SvLit(TEXT(" letter.sender=")), OqRead(Exec, TEXT("MailManLetters"), OqLetter, TEXT("sender"))));
+					Line = SvCat(Line, SvCat(SvLit(TEXT(" letter.p2=")), OqRead(Exec, TEXT("MailManLetters"), OqLetter, TEXT("p2_key"))));
+					Line = SvCat(Line, SvCat(SvLit(TEXT(" quest.questDesc=")), OqRead(Exec, TEXT("Quests_Lookup"), OqQuest, TEXT("questDesc"))));
+					Line = SvCat(Line, SvCat(SvLit(TEXT(" quest.goal=")), OqRead(Exec, TEXT("Quests_Lookup"), OqQuest, TEXT("goal1_key"))));
+					Line = SvCat(Line, SvCat(SvLit(TEXT(" HasQuestDef=")), OqHasQuest(Exec)));
+					UEdGraphPin* St = OqStarted(Exec);
+					return SvCat(Line, SvCat(SvLit(TEXT(" started=")), St ? SvStr(St, 0) : SvLit(TEXT("?"))));
+				};
+
+				SvBranch(SExec, IsLogPass, [&](UEdGraphPin*& LExec) {
+					UEdGraphPin* Line = OqStateLine(LExec, TEXT("pass="));
+					OqLog(LExec, TEXT(""), SvCat(SvStr(MakeVarGet(TEXT("SilverProbePass")), 0), Line));
+				});
+
+				// The start: PlayerController_Play.HandleHudAction(HudAction{action=dev_startQuest, paramName=quest key}).
+				UFunction* HandleFn = PcPlayClass ? PcPlayClass->FindFunctionByName(TEXT("HandleHudAction")) : nullptr;
+				UEdGraphPin* ActionParam = nullptr;
+				UK2Node_CallFunction* Probe = nullptr;
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[OwnQuest] HandleHudAction=%s callable=%d HudAction=%s"), HandleFn ? *DescribeFunction(HandleFn) : TEXT("missing"),
+					OqCallable(HandleFn) ? 1 : 0, HudActionStruct ? *HudActionStruct->GetPathName() : TEXT("missing"));
+				if (HudActionStruct)
+				{
+					FString Fields;
+					for (TFieldIterator<FProperty> It(HudActionStruct); It; ++It) Fields += FString::Printf(TEXT(" %s:%s%s"), *It->GetName(), *It->GetCPPType(), OqVisible(*It) ? TEXT("") : TEXT("(hidden)"));
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[OwnQuest] HudAction fields:%s"), *Fields);
+				}
+				if (OqCallable(HandleFn) && HudActionStruct)
+				{
+					SvBranch(SExec, IsActPass, [&](UEdGraphPin*& AExec) {
+						UEdGraphPin* Before = OqStarted(AExec);
+						auto DoStart = [&](UEdGraphPin*& DExec) {
+							UK2Node_CallFunction* GetPc = SvFn(UGameplayStatics::StaticClass(), TEXT("GetPlayerController"));
+							Schema->TryCreateConnection(SSelf, FindPinCI(GetPc, TEXT("WorldContextObject"), EGPD_Input));
+							Schema->TrySetDefaultValue(*FindPinCI(GetPc, TEXT("PlayerIndex"), EGPD_Input), TEXT("0"));
+							UEdGraphPin* PcPin = SvPureCast(SvOut(GetPc), PcPlayClass);
+							SvBranch(DExec, EmitIsValid(Graph, Schema, PcPin), [&](UEdGraphPin*& VExec) {
+								UK2Node_MakeStruct* MakeHud = NewObject<UK2Node_MakeStruct>(Graph);
+								MakeHud->StructType = HudActionStruct;
+								MakeHud->bMadeAfterOverridePinRemoval = true;
+								Graph->AddNode(MakeHud, false, false);
+								MakeHud->CreateNewGuid();
+								MakeHud->PostPlacedNewNode();
+								MakeHud->AllocateDefaultPins();
+								if (UEdGraphPin* A = FindPinCI(MakeHud, TEXT("action"), EGPD_Input)) Schema->TrySetDefaultValue(*A, TEXT("dev_startQuest"));
+								if (UEdGraphPin* PN = FindPinCI(MakeHud, TEXT("paramName"), EGPD_Input)) Schema->TrySetDefaultValue(*PN, OqQuest);
+								if (UEdGraphPin* PS = FindPinCI(MakeHud, TEXT("paramString"), EGPD_Input)) Schema->TrySetDefaultValue(*PS, OqQuest);
+								UEdGraphPin* HudOut = nullptr;
+								for (UEdGraphPin* P : MakeHud->Pins) { if (P && P->Direction == EGPD_Output) { HudOut = P; break; } }
+								UK2Node_CallFunction* Call = MakeCall(Graph, HandleFn);
+								Schema->TryCreateConnection(PcPin, Call->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+								for (UEdGraphPin* P : Call->Pins)
+								{
+									if (P && P->Direction == EGPD_Input && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Struct && P->PinType.PinSubCategoryObject == HudActionStruct)
+									{
+										Schema->TryCreateConnection(HudOut, P);
+										break;
+									}
+								}
+								OqLogText(VExec, TEXT("start: sending dev_startQuest quest.rc.probe"));
+								LinkExec(VExec, Call);
+								UEdGraphPin* Line = OqStateLine(VExec, TEXT("start: sent;"));
+								OqLog(VExec, TEXT(""), Line);
+							});
+							SvBranch(DExec, SvNot(EmitIsValid(Graph, Schema, PcPin)), [&](UEdGraphPin*& NExec) {
+								OqLogText(NExec, TEXT("start: NOT sent - player controller 0 is not a PlayerController_Play"));
+							});
+						};
+						if (Before)
+						{
+							SvBranch(AExec, SvNot(Before), DoStart);
+							SvBranch(AExec, Before, [&](UEdGraphPin*& SExec2) { OqLogText(SExec2, TEXT("start: skipped - the quest tracker already has quest.rc.probe")); });
+						}
+						else
+						{
+							DoStart(AExec);
+						}
+					});
+				}
+				else
+				{
+					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[OwnQuest] start not wired (HandleHudAction or HudAction unusable)"));
+				}
+			}
+
 			for (int32 i = SvStart; i < Graph->Nodes.Num(); ++i) SilverNodes.Add(Graph->Nodes[i]);
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SilverProbe] wired %d nodes"), SilverNodes.Num());
 		}
