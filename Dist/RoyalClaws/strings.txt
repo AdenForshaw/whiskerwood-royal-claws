@@ -108,3 +108,12 @@ rc.res.silver	Silver
 rc.res.silver.desc	Fine silver from distant shores. No mine or workshop in the colony can make it: only trade, gifts and plunder bring it in.
 rc.ownquest.title	Baron Maine: My Likeness (probe)
 rc.ownquest.body	(Own quest probe) A colony that loves its Baron hangs his portrait. Build one portrait of Baron Maine, and I shall send you 5 Silver for the frame.
+rc.signoff.persiana	With warmest regards from the salon,\nLady Persiana
+rc.signoff.birman	By order of the Royal Navy,\nAdmiral Birman
+rc.signoff.maine	Yours in confidence,\nBaron Maine
+rc.fav.persiana.title	Lady Persiana: A Proper Likeness (probe)
+rc.fav.persiana.body	(Favour probe) Baron Maine has his face on your walls, I hear. Hang mine instead: build one portrait of me, and my court will remember it. The Baron will not be pleased.
+rc.fav.recon.title	Admiral Birman: Reconnaissance (probe)
+rc.fav.recon.body	(Favour probe) Pirates are nesting somewhere in these waters. Sail out and find one of their islands. No need to fight: just mark it on the chart. 5 Silver for your trouble.
+rc.fav.smuggle.title	Baron Maine: A Quiet Run (probe)
+rc.fav.smuggle.body	(Favour probe) A few crates must leave your docks without the Duke's clerks counting them. Smuggle 30 worth of goods, and 5 Silver will find its way to you.
