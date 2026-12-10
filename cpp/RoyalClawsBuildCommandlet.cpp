@@ -6406,7 +6406,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UScriptStruct* IslStateStruct = IslStateStructProp ? IslStateStructProp->Struct : nullptr;
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SilverProbe] NauticalIsland=%s state=%s struct=%s"), IslandClass ? *IslandClass->GetPathName() : TEXT("missing"),
 				IslStateProp ? *IslStateProp->GetCPPType() : TEXT("missing"), IslStateStruct ? *IslStateStruct->GetName() : TEXT("missing"));
-			if (IslandClass && IslStateStruct)
+			// Island write dropped after build 2: the cook rejects writing NauticalIsland.state from a Blueprint ("not blueprint
+			// writable", Make node pins missing), whatever the builder-side flags say.
+			constexpr bool bSilverIslandWrite = false;
+			if (bSilverIslandWrite && IslandClass && IslStateStruct)
 			{
 				// Open the state for reading and writing (Blueprint visible, not read-only), and each member so a Make
 				// node has a pin for every one: a member without a pin would be reset to its default by the write.
