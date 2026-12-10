@@ -1497,7 +1497,7 @@ namespace
 	struct FMuralLit { FString Path; TArray<FString> Params; TArray<TPair<FString, UTexture2D*>> Extra; };
 
 	UBlueprint* CreateMuralBP(const FString& AssetName, UClass* ParentClass, UMaterialInterface* FrameMat, const TCHAR* RowKey,
-		UClass* ModApiClass, UTexture2D* LitTex, const FMuralLit& Lit, int32 HeightCells = 2)
+		UClass* ModApiClass, UTexture2D* LitTex, const FMuralLit& Lit, int32 HeightCells, const TCHAR* DecorType, int32 DecorPower)
 	{
 		if (!FKismetEditorUtilities::CanCreateBlueprintOfClass(ParentClass))
 		{
@@ -1544,6 +1544,36 @@ namespace
 			ApplyVanillaDecorCollision(Bx);
 			Bx->SetHiddenInGame(true);
 			Attach(Node);
+		}
+
+		// The decoration effect itself: vanilla decorations carry the native Decorative component, whose
+		// m_decorativeEffect {decorType, power} is what whiskers walking past react to (AgentBehavior_FollowPath::
+		// processIntimidation takes a UDecorative). The GridActors decorType column alone does nothing.
+		{
+			UClass* DecorCls = FindObject<UClass>(nullptr, TEXT("/Script/ProjectArco.Decorative"));
+			if (!DecorCls)
+			{
+				UE_LOG(LogRoyalClawsBuild, Error, TEXT("Mural %s: /Script/ProjectArco.Decorative not found"), *AssetName);
+				return nullptr;
+			}
+			USCS_Node* Node = SCS->CreateNode(DecorCls, TEXT("MuralDecorative"));
+			UObject* T = Node->ComponentTemplate;
+			FStructProperty* EffP = CastField<FStructProperty>(DecorCls->FindPropertyByName(TEXT("m_decorativeEffect")));
+			FEnumProperty* TypeP = EffP ? CastField<FEnumProperty>(EffP->Struct->FindPropertyByName(TEXT("decorType"))) : nullptr;
+			FIntProperty* PowP = EffP ? CastField<FIntProperty>(EffP->Struct->FindPropertyByName(TEXT("power"))) : nullptr;
+			int64 TypeV = TypeP ? TypeP->GetEnum()->GetValueByNameString(DecorType) : INDEX_NONE;
+			if (TypeP && TypeV == INDEX_NONE) TypeV = TypeP->GetEnum()->GetValueByNameString(FString(TEXT("EDecorativeType::")) + DecorType);
+			if (!T || !TypeP || !PowP || TypeV == INDEX_NONE)
+			{
+				UE_LOG(LogRoyalClawsBuild, Error, TEXT("Mural %s: Decorative effect fields missing (struct=%d type=%d power=%d value=%lld)"),
+					*AssetName, EffP != nullptr, TypeP != nullptr, PowP != nullptr, TypeV);
+				return nullptr;
+			}
+			void* EffPtr = EffP->ContainerPtrToValuePtr<void>(T);
+			TypeP->GetUnderlyingProperty()->SetIntPropertyValue(TypeP->ContainerPtrToValuePtr<void>(EffPtr), TypeV);
+			PowP->SetPropertyValue_InContainer(EffPtr, DecorPower);
+			SCS->AddNode(Node);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("Mural %s: Decorative %s power %d"), *AssetName, DecorType, DecorPower);
 		}
 
 		// BeginPlay: load the banner shader, make a dynamic instance of it on the panel and set the portrait and neutral maps.
@@ -2060,24 +2090,27 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			{ TEXT("Diffuse/Alpha") },
 			{ { TEXT("Normal"), FlatNormalTex }, { TEXT("Ambient_Occlusion"), WhiteAOTex }, { TEXT("MetallicSmoothness"), MatteMSTex } },
 		};
-		struct FMuralDef { const TCHAR* Claw; UTexture2D* Portrait; FLinearColor Frame; const TCHAR* RowKey; const TCHAR* PosterRowKey; };
+		struct FMuralDef { const TCHAR* Claw; UTexture2D* Portrait; FLinearColor Frame; const TCHAR* RowKey; const TCHAR* PosterRowKey; const TCHAR* Decor; };
 		const FMuralDef Defs[] = {
-			{ TEXT("Persiana"), PersianaMuralTex, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), TEXT("rc_mural_persiana"), TEXT("rc_poster_persiana") },
-			{ TEXT("Birman"), CastChecked<UTexture2D>(ImportedTextures[1]), FLinearColor(0.08f, 0.15f, 0.35f, 1.0f), TEXT("rc_mural_birman"), TEXT("rc_poster_birman") },
-			{ TEXT("Tama"), CastChecked<UTexture2D>(ImportedTextures[2]), FLinearColor(0.18f, 0.16f, 0.15f, 1.0f), TEXT("rc_mural_maine"), TEXT("rc_poster_maine") },
+			{ TEXT("Persiana"), PersianaMuralTex, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), TEXT("rc_mural_persiana"), TEXT("rc_poster_persiana"), TEXT("Beauty") },
+			{ TEXT("Birman"), CastChecked<UTexture2D>(ImportedTextures[1]), FLinearColor(0.08f, 0.15f, 0.35f, 1.0f), TEXT("rc_mural_birman"), TEXT("rc_poster_birman"), TEXT("Beauty") },
+			{ TEXT("Tama"), CastChecked<UTexture2D>(ImportedTextures[2]), FLinearColor(0.18f, 0.16f, 0.15f, 1.0f), TEXT("rc_mural_maine"), TEXT("rc_poster_maine"), TEXT("Intimidation") },
 		};
+		// Effect strength: a portrait like a vanilla flowerbed or planter (quality 1), a poster like the water statue (2).
+		constexpr int32 PortraitPower = 1, PosterPower = 2;
 		for (const FMuralDef& D : Defs)
 		{
 			UMaterialInterface* FrameMic = CreateMuralFrameMIC(FString::Printf(TEXT("MI_RCMuralFrame_%s"), D.Claw), D.Frame);
 			if (!FrameMic) return 1;
-			UBlueprint* MBP = CreateMuralBP(FString::Printf(TEXT("BP_RCMural_%s"), D.Claw), GridActorCls, FrameMic, D.RowKey, ModApiClass, D.Portrait, Lit);
+			UBlueprint* MBP = CreateMuralBP(FString::Printf(TEXT("BP_RCMural_%s"), D.Claw), GridActorCls, FrameMic, D.RowKey, ModApiClass, D.Portrait, Lit,
+				2, D.Decor, PortraitPower);
 			if (!MBP) return 1;
 			MuralAssets.Add(FrameMic);
 			MuralAssets.Add(MBP);
 			MuralClasses[&D - Defs] = MBP->GeneratedClass;
 			// The poster shares the Claw's frame colour.
 			UBlueprint* PBP = CreateMuralBP(FString::Printf(TEXT("BP_RCPoster_%s"), D.Claw), GridActorCls, FrameMic, D.PosterRowKey, ModApiClass,
-				PosterTex[&D - Defs], Lit, 3);
+				PosterTex[&D - Defs], Lit, 3, D.Decor, PosterPower);
 			if (!PBP) return 1;
 			MuralAssets.Add(PBP);
 			PosterClasses[&D - Defs] = PBP->GeneratedClass;

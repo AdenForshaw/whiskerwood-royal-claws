@@ -290,7 +290,11 @@ for _row, _asset, _key, _house, _icon, _decor, _sort, _costs in _MURAL_ITEMS:
         ("workerColor", "(B=255,G=255,R=255,A=255)"), ("limitOne", "false"), ("customBuildCue", "None"),
         ("requiresConstruction", "false"), ("decorType", _decor), ("guildSpecialty", "None"), ("hardLabor", "false"),
         ("industrialLabor", "false"), ("constructionTime", "0"), ("catalyst", "None"), ("norefund", "false"),
-        ("randomlyRotate", "false"), ("refundRule", "fullrefund"), ("quality", "0"), ("isDraggableWall", "false"),
+        ("randomlyRotate", "false"), ("refundRule", "fullrefund"),
+        # quality matches the beauty power of the Decorative component (1 portrait, 2 poster), as vanilla beauty decor
+        # does; the vanilla intimidating statue has 0.
+        ("quality", "0" if _decor == "intimidation" else ("2" if _row.startswith("rc_poster") else "1")),
+        ("TooltipTags", '("tag.intimidating")' if _decor == "intimidation" else '("tag.decorative")'), ("isDraggableWall", "false"),
     ]
     startup_lines.append(f"ADD_ROW\tGridActors\t{_row}")
     for _col, _val in _cols:

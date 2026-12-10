@@ -68,7 +68,8 @@ WRITE	GridActors	rc_mural_persiana|catalyst	None
 WRITE	GridActors	rc_mural_persiana|norefund	false
 WRITE	GridActors	rc_mural_persiana|randomlyRotate	false
 WRITE	GridActors	rc_mural_persiana|refundRule	fullrefund
-WRITE	GridActors	rc_mural_persiana|quality	0
+WRITE	GridActors	rc_mural_persiana|quality	1
+WRITE	GridActors	rc_mural_persiana|TooltipTags	("tag.decorative")
 WRITE	GridActors	rc_mural_persiana|isDraggableWall	false
 ADD_ROW	BuildingIcons	rc_mural_persiana
 WRITE	BuildingIcons	rc_mural_persiana|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Persiana.T_Portrait_Persiana'
@@ -109,7 +110,8 @@ WRITE	GridActors	rc_mural_birman|catalyst	None
 WRITE	GridActors	rc_mural_birman|norefund	false
 WRITE	GridActors	rc_mural_birman|randomlyRotate	false
 WRITE	GridActors	rc_mural_birman|refundRule	fullrefund
-WRITE	GridActors	rc_mural_birman|quality	0
+WRITE	GridActors	rc_mural_birman|quality	1
+WRITE	GridActors	rc_mural_birman|TooltipTags	("tag.decorative")
 WRITE	GridActors	rc_mural_birman|isDraggableWall	false
 ADD_ROW	BuildingIcons	rc_mural_birman
 WRITE	BuildingIcons	rc_mural_birman|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Birman.T_Portrait_Birman'
@@ -151,6 +153,7 @@ WRITE	GridActors	rc_mural_maine|norefund	false
 WRITE	GridActors	rc_mural_maine|randomlyRotate	false
 WRITE	GridActors	rc_mural_maine|refundRule	fullrefund
 WRITE	GridActors	rc_mural_maine|quality	0
+WRITE	GridActors	rc_mural_maine|TooltipTags	("tag.intimidating")
 WRITE	GridActors	rc_mural_maine|isDraggableWall	false
 ADD_ROW	BuildingIcons	rc_mural_maine
 WRITE	BuildingIcons	rc_mural_maine|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Tama.T_Portrait_Tama'
@@ -191,7 +194,8 @@ WRITE	GridActors	rc_poster_persiana|catalyst	None
 WRITE	GridActors	rc_poster_persiana|norefund	false
 WRITE	GridActors	rc_poster_persiana|randomlyRotate	false
 WRITE	GridActors	rc_poster_persiana|refundRule	fullrefund
-WRITE	GridActors	rc_poster_persiana|quality	0
+WRITE	GridActors	rc_poster_persiana|quality	2
+WRITE	GridActors	rc_poster_persiana|TooltipTags	("tag.decorative")
 WRITE	GridActors	rc_poster_persiana|isDraggableWall	false
 ADD_ROW	BuildingIcons	rc_poster_persiana
 WRITE	BuildingIcons	rc_poster_persiana|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Poster_Persiana.T_Poster_Persiana'
@@ -232,7 +236,8 @@ WRITE	GridActors	rc_poster_birman|catalyst	None
 WRITE	GridActors	rc_poster_birman|norefund	false
 WRITE	GridActors	rc_poster_birman|randomlyRotate	false
 WRITE	GridActors	rc_poster_birman|refundRule	fullrefund
-WRITE	GridActors	rc_poster_birman|quality	0
+WRITE	GridActors	rc_poster_birman|quality	2
+WRITE	GridActors	rc_poster_birman|TooltipTags	("tag.decorative")
 WRITE	GridActors	rc_poster_birman|isDraggableWall	false
 ADD_ROW	BuildingIcons	rc_poster_birman
 WRITE	BuildingIcons	rc_poster_birman|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Poster_Birman.T_Poster_Birman'
@@ -274,6 +279,7 @@ WRITE	GridActors	rc_poster_maine|norefund	false
 WRITE	GridActors	rc_poster_maine|randomlyRotate	false
 WRITE	GridActors	rc_poster_maine|refundRule	fullrefund
 WRITE	GridActors	rc_poster_maine|quality	0
+WRITE	GridActors	rc_poster_maine|TooltipTags	("tag.intimidating")
 WRITE	GridActors	rc_poster_maine|isDraggableWall	false
 ADD_ROW	BuildingIcons	rc_poster_maine
 WRITE	BuildingIcons	rc_poster_maine|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Poster_Tama.T_Poster_Tama'
