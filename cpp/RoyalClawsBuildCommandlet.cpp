@@ -1955,6 +1955,28 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		ImportedTextures.Add(FoundTex);
 	}
 
+	// 2a. Silver probe (test build only): the icon of the trade-only resource "silver" (ResourceLookup row added at startup).
+	UTexture2D* SilverIconTex = nullptr;
+	{
+		UAutomatedAssetImportData* ImportData = NewObject<UAutomatedAssetImportData>();
+		ImportData->bReplaceExisting = true;
+		ImportData->DestinationPath = TEXT("/Game/Mods/RoyalClaws/Resources");
+		ImportData->Filenames = { PortraitsDir / TEXT("T_Icon_Silver.png") };
+		for (UObject* Obj : AssetToolsModule.Get().ImportAssetsAutomated(ImportData))
+		{
+			UTexture2D* Tex = Cast<UTexture2D>(Obj);
+			if (Tex && Tex->GetName() == TEXT("T_Icon_Silver")) { SilverIconTex = Tex; break; }
+		}
+		if (SilverIconTex)
+		{
+			SilverIconTex->LODGroup = TEXTUREGROUP_UI;
+			SilverIconTex->SRGB = true;
+			SilverIconTex->PostEditChange();
+			if (!SaveAssetPackage(SilverIconTex->GetOutermost(), SilverIconTex)) SilverIconTex = nullptr;
+		}
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SilverProbe] icon %s"), SilverIconTex ? *SilverIconTex->GetPathName() : TEXT("NOT imported"));
+	}
+
 	// 2b. Import the 3 Claw mission voiceover WAVs into /Game/Mods/RoyalClaws/Audio/
 	const FString AudioDir = InputRoot / TEXT("Audio");
 	TArray<FString> AudioNames = {
@@ -2483,6 +2505,15 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bKeepPaidGiftChoices"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LiveryLockTicks"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bSaveLoaded"), BoolType, TEXT("false"));
+		// Silver probe state (test build only), see SilverProbe.
+		{
+			FEdGraphPinType NameArrType(UEdGraphSchema_K2::PC_Name, NAME_None, nullptr, EPinContainerType::Array, false, FEdGraphTerminalType());
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SilverProbePass"), IntType, TEXT("0"));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bSilverIslandDone"), BoolType, TEXT("false"));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SilverIslands"), ActorArrType);
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SilverIslIdx"), IntType, TEXT("0"));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SilverItems"), NameArrType);
+		}
 		if (MailStyleNotifStruct)
 		{
 			FEdGraphPinType MailNotifType(UEdGraphSchema_K2::PC_Struct, NAME_None, MailStyleNotifStruct, EPinContainerType::None, false, FEdGraphTerminalType());
@@ -2745,6 +2776,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UK2Node_CustomEvent* DiscEvt = MakeCustomEvt(TEXT("ApplyMuralDiscount"));
 		TitheNodes.Add(TitheEvt);
 		DiscountNodes.Add(DiscEvt);
+		TArray<UEdGraphNode*> SilverNodes;
+		UK2Node_CustomEvent* SilverEvt = MakeCustomEvt(TEXT("SilverProbe"));
+		SilverNodes.Add(SilverEvt);
 		UK2Node_CustomEvent* DispatchEvt = MakeCustomEvt(TEXT("DispatchActiveHouse"));
 		UK2Node_CustomEvent* ReaddLangEvt = MakeCustomEvt(TEXT("ReaddActiveLanguage"));
 		UK2Node_CustomEvent* ApplyLangEvt = MakeCustomEvt(TEXT("ApplyLanguage"));
@@ -5454,7 +5488,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			LinkExec(BeginThen, FallbackTimer);
 
 			// PatchTitheCards every 0.25 s (it does nothing unless the reward screen is open) and ApplyMuralDiscount every 5 s.
-			for (const TPair<const TCHAR*, const TCHAR*>& T : { TPair<const TCHAR*, const TCHAR*>(TEXT("PatchTitheCards"), TEXT("0.25")), TPair<const TCHAR*, const TCHAR*>(TEXT("ApplyMuralDiscount"), TEXT("5.0")) })
+			for (const TPair<const TCHAR*, const TCHAR*>& T : { TPair<const TCHAR*, const TCHAR*>(TEXT("PatchTitheCards"), TEXT("0.25")), TPair<const TCHAR*, const TCHAR*>(TEXT("ApplyMuralDiscount"), TEXT("5.0")), TPair<const TCHAR*, const TCHAR*>(TEXT("SilverProbe"), TEXT("30.0")) })
 			{
 				UK2Node_CallFunction* LoopTimer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
 				Schema->TryCreateConnection(SelfPin, FindPinCI(LoopTimer, TEXT("Object"), EGPD_Input));
@@ -6009,8 +6043,519 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			EmitCallSelfEvt(DoHideExec, TEXT("HideEnvoyCard"));
 		}
 
+		// --- Wire SilverProbe (silver probe, test build only; 30 s timer from BeginPlay) ---
+		// Trade-only resource test. Data (scripts/silver_probe_data.py) adds the ResourceLookup row "silver", its strings,
+		// a silver gift in each Claw's basic pool, a silver pirate quest reward and a smuggle-goal Claw quest. This event
+		// logs "[RoyalClaws] SilverProbe ..." lines:
+		//  - pass 1 and every 10th: the game's own resource definition for silver (UArcoGameInstance::GetResourceDefCopy),
+		//    its category, and the colony's silver count if a PlayerBank getter is found;
+		//  - pass 2, once per session: APlayerController_Play::Arco_GiveResource(silver, 5), the game's cheat command;
+		//  - pass 2, once per session: islands. If one already offers silver (a save from an earlier session) it is logged;
+		//    otherwise silver is added to the offered items of the first known, traded island that is not the player's
+		//    or the Claws'.
+		// Optional: if BP_MapLoad does not compile with these nodes, Main drops them (SilverNodes) and builds on.
+		{
+			const int32 SvStart = Graph->Nodes.Num();
+			UEdGraphPin* SExec = FindPinCI(SilverEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UEdGraphPin* SSelf = nullptr;
+			UEdGraphPin* SApi = nullptr;
+			EmitGetModApi(Graph, ModApiClass, SExec, SSelf, SApi);
+			const FString SilverId = TEXT("silver");
+
+			auto SvFindClass = [](const TCHAR* Name) -> UClass* {
+				for (TObjectIterator<UClass> It; It; ++It) { if (It->GetName() == Name) return *It; }
+				return nullptr;
+			};
+			auto SvFn = [&](UClass* Lib, const TCHAR* Name) -> UK2Node_CallFunction* {
+				UFunction* F = Lib->FindFunctionByName(Name);
+				check(F);
+				return MakeCall(Graph, F);
+			};
+			auto SvOut = [&](UEdGraphNode* N) -> UEdGraphPin* { return FindPinCI(N, TEXT("ReturnValue"), EGPD_Output); };
+			auto SvLit = [&](const FString& S) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = SvFn(UKismetStringLibrary::StaticClass(), TEXT("Concat_StrStr"));
+				Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("A"), EGPD_Input), S);
+				return SvOut(C);
+			};
+			auto SvCat = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = SvFn(UKismetStringLibrary::StaticClass(), TEXT("Concat_StrStr"));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				return SvOut(C);
+			};
+			// Any pin as text: scalars, names, objects (by name), arrays (length, or the names joined for a name
+			// array), structs (Blueprint-visible members, two levels deep).
+			TFunction<UEdGraphPin*(UEdGraphPin*, int32)> SvStr;
+			SvStr = [&](UEdGraphPin* P, int32 Depth) -> UEdGraphPin* {
+				if (!P) return SvLit(TEXT("null"));
+				const FEdGraphPinType T = P->PinType;
+				const FName C = T.PinCategory;
+				auto Conv = [&](UClass* Lib, const TCHAR* FnName, const TCHAR* Arg) -> UEdGraphPin* {
+					UFunction* F = Lib->FindFunctionByName(FnName);
+					if (!F) return SvLit(TEXT("?"));
+					UK2Node_CallFunction* N = MakeCall(Graph, F);
+					if (!Schema->TryCreateConnection(P, FindPinCI(N, Arg, EGPD_Input))) return SvLit(TEXT("?"));
+					return SvOut(N);
+				};
+				if (T.IsArray())
+				{
+					UK2Node_CallArrayFunction* Len = MakeArrayFn(TEXT("Array_Length"));
+					if (!Schema->TryCreateConnection(P, FindPinCI(Len, TEXT("TargetArray"), EGPD_Input))) return SvLit(TEXT("[?]"));
+					UK2Node_CallFunction* I2S = SvFn(UKismetStringLibrary::StaticClass(), TEXT("Conv_IntToString"));
+					Schema->TryCreateConnection(SvOut(Len), FindPinCI(I2S, TEXT("InInt"), EGPD_Input));
+					return SvCat(SvCat(SvLit(TEXT("[")), SvOut(I2S)), SvLit(TEXT("]")));
+				}
+				if (T.IsSet() || T.IsMap()) return SvLit(TEXT("{set/map}"));
+				if (C == UEdGraphSchema_K2::PC_String) return P;
+				if (C == UEdGraphSchema_K2::PC_Text) return Conv(UKismetTextLibrary::StaticClass(), TEXT("Conv_TextToString"), TEXT("InText"));
+				if (C == UEdGraphSchema_K2::PC_Name) return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_NameToString"), TEXT("InName"));
+				if (C == UEdGraphSchema_K2::PC_Int) return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_IntToString"), TEXT("InInt"));
+				if (C == UEdGraphSchema_K2::PC_Int64) return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_Int64ToString"), TEXT("InInt"));
+				if (C == UEdGraphSchema_K2::PC_Real) return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_DoubleToString"), TEXT("InDouble"));
+				if (C == UEdGraphSchema_K2::PC_Boolean) return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"));
+				if (C == UEdGraphSchema_K2::PC_Byte && !T.PinSubCategoryObject.IsValid()) return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_ByteToString"), TEXT("InByte"));
+				if (C == UEdGraphSchema_K2::PC_Byte || C == UEdGraphSchema_K2::PC_Enum) return SvLit(TEXT("<enum>"));
+				if (C == UEdGraphSchema_K2::PC_Object) return Conv(UKismetSystemLibrary::StaticClass(), TEXT("GetObjectName"), TEXT("Object"));
+				if (C == UEdGraphSchema_K2::PC_SoftObject) return Conv(UKismetSystemLibrary::StaticClass(), TEXT("Conv_SoftObjectReferenceToString"), TEXT("SoftObjectReference"));
+				if (C == UEdGraphSchema_K2::PC_Class) return Conv(UKismetSystemLibrary::StaticClass(), TEXT("GetClassDisplayName"), TEXT("Class"));
+				if (C == UEdGraphSchema_K2::PC_Struct)
+				{
+					UScriptStruct* S = Cast<UScriptStruct>(T.PinSubCategoryObject.Get());
+					if (S == TBaseStructure<FVector>::Get()) return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_VectorToString"), TEXT("InVec"));
+					if (!S || Depth > 1 || S->HasMetaData(TEXT("HasNativeBreak")) || !UEdGraphSchema_K2::IsAllowableBlueprintVariableType(S, false))
+					{
+						return SvLit(FString::Printf(TEXT("<%s>"), S ? *S->GetName() : TEXT("?")));
+					}
+					UK2Node_BreakStruct* BN = NewObject<UK2Node_BreakStruct>(Graph);
+					BN->StructType = S;
+					Graph->AddNode(BN, false, false);
+					BN->CreateNewGuid();
+					BN->PostPlacedNewNode();
+					BN->AllocateDefaultPins();
+					UEdGraphPin* In = nullptr;
+					for (UEdGraphPin* BPin : BN->Pins) { if (BPin && BPin->Direction == EGPD_Input && BPin->PinType.PinCategory != UEdGraphSchema_K2::PC_Exec) { In = BPin; break; } }
+					if (!In || !Schema->TryCreateConnection(P, In)) return SvLit(FString::Printf(TEXT("<%s nobreak>"), *S->GetName()));
+					UEdGraphPin* Line = SvLit(TEXT("{"));
+					int32 Shown = 0;
+					TArray<UEdGraphPin*> Outs;
+					for (UEdGraphPin* Out : BN->Pins) { if (Out && Out->Direction == EGPD_Output && !Out->bHidden) Outs.Add(Out); }
+					for (UEdGraphPin* Out : Outs)
+					{
+						if (++Shown > 24) { Line = SvCat(Line, SvLit(TEXT(" ..."))); break; }
+						Line = SvCat(Line, SvLit(FString::Printf(TEXT("%s%s="), Shown > 1 ? TEXT(" ") : TEXT(""), *Out->PinName.ToString())));
+						Line = SvCat(Line, SvStr(Out, Depth + 1));
+					}
+					return SvCat(Line, SvLit(TEXT("}")));
+				}
+				return SvLit(FString::Printf(TEXT("?%s"), *C.ToString()));
+			};
+			auto SvPureCast = [&](UEdGraphPin* Obj, UClass* To) -> UEdGraphPin* {
+				UK2Node_DynamicCast* Cst = NewObject<UK2Node_DynamicCast>(Graph);
+				Cst->TargetType = To;
+				Graph->AddNode(Cst, false, false);
+				Cst->CreateNewGuid();
+				Cst->PostPlacedNewNode();
+				Cst->SetPurity(true);
+				Cst->AllocateDefaultPins();
+				Schema->TryCreateConnection(Obj, FindPinCI(Cst, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+				for (UEdGraphPin* P : Cst->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) return P; }
+				return nullptr;
+			};
+			auto SvBranch = [&](UEdGraphPin*& Exec, UEdGraphPin* Cond, TFunctionRef<void(UEdGraphPin*&)> Body) {
+				UK2Node_IfThenElse* Br = MakeBranch();
+				Schema->TryCreateConnection(Cond, Br->GetConditionPin());
+				Exec->MakeLinkTo(Br->GetExecPin());
+				UEdGraphPin* Then = Br->GetThenPin();
+				Body(Then);
+				UK2Node_VariableSet* M = MakeMergeSink();
+				UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				Then->MakeLinkTo(MIn);
+				Br->GetElsePin()->MakeLinkTo(MIn);
+				Exec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			};
+			auto SvAnd = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+				UK2Node_CallFunction* N = SvFn(UKismetMathLibrary::StaticClass(), TEXT("BooleanAND"));
+				Schema->TryCreateConnection(A, FindPinCI(N, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(B, FindPinCI(N, TEXT("B"), EGPD_Input));
+				return SvOut(N);
+			};
+			auto SvNot = [&](UEdGraphPin* A) -> UEdGraphPin* {
+				UK2Node_CallFunction* N = SvFn(UKismetMathLibrary::StaticClass(), TEXT("Not_PreBool"));
+				Schema->TryCreateConnection(A, FindPinCI(N, TEXT("A"), EGPD_Input));
+				return SvOut(N);
+			};
+			auto SvIntIs = [&](UEdGraphPin* A, const TCHAR* Op, int32 B) -> UEdGraphPin* {
+				UK2Node_CallFunction* N = SvFn(UKismetMathLibrary::StaticClass(), Op);
+				Schema->TryCreateConnection(A, FindPinCI(N, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(N, TEXT("B"), EGPD_Input), FString::FromInt(B));
+				return SvOut(N);
+			};
+			// Case-insensitive text compare of a name or string pin against a literal.
+			auto SvNameIs = [&](UEdGraphPin* NameOrStr, const TCHAR* Value) -> UEdGraphPin* {
+				UK2Node_CallFunction* N = SvFn(UKismetStringLibrary::StaticClass(), TEXT("EqualEqual_StriStri"));
+				Schema->TryCreateConnection(SvStr(NameOrStr, 0), FindPinCI(N, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(N, TEXT("B"), EGPD_Input), Value);
+				return SvOut(N);
+			};
+			auto SvSetBool = [&](UEdGraphPin*& Exec, const TCHAR* Var, bool bValue) {
+				UK2Node_VariableSet* S = MakeVarSet(Var);
+				Schema->TrySetDefaultValue(*FindPinCI(S, Var, EGPD_Input), bValue ? TEXT("true") : TEXT("false"));
+				LinkExec(Exec, S);
+			};
+			auto SvLog = [&](UEdGraphPin*& Exec, const FString& Prefix, UEdGraphPin* Line) {
+				EmitLogPin(Graph, Schema, ModApiClass, Exec, SApi, SSelf, FString(TEXT("[RoyalClaws] SilverProbe ")) + Prefix, Line);
+			};
+			auto SvLogText = [&](UEdGraphPin*& Exec, const FString& Msg) {
+				EmitLog(Graph, Schema, ModApiClass, Exec, SApi, SSelf, FString(TEXT("[RoyalClaws] SilverProbe ")) + Msg);
+			};
+			// Sets every input pin of a call that is a name, string or integer: names/strings to "silver", integers to Count.
+			auto SvFillParams = [&](UK2Node_CallFunction* N, int32 Count) {
+				for (UEdGraphPin* P : N->Pins)
+				{
+					if (!P || P->Direction != EGPD_Input || P->LinkedTo.Num() > 0 || P->PinName == UEdGraphSchema_K2::PN_Self) continue;
+					const FName PC = P->PinType.PinCategory;
+					if (PC == UEdGraphSchema_K2::PC_Name || PC == UEdGraphSchema_K2::PC_String) Schema->TrySetDefaultValue(*P, SilverId);
+					else if (PC == UEdGraphSchema_K2::PC_Int || PC == UEdGraphSchema_K2::PC_Int64) Schema->TrySetDefaultValue(*P, FString::FromInt(Count));
+					else if (PC == UEdGraphSchema_K2::PC_Object && P->PinName.ToString().Contains(TEXT("World"))) Schema->TryCreateConnection(SSelf, P);
+				}
+			};
+			// A function's first output data pin (its return value or first out parameter).
+			auto SvFirstOut = [&](UK2Node_CallFunction* N) -> UEdGraphPin* {
+				if (UEdGraphPin* R = N->FindPin(UEdGraphSchema_K2::PN_ReturnValue, EGPD_Output)) return R;
+				for (UEdGraphPin* P : N->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory != UEdGraphSchema_K2::PC_Exec) return P; }
+				return nullptr;
+			};
+
+			// Pass counter: pass 1 and every 10th log the resource; pass 2 does the one-off actions.
+			{
+				UK2Node_CallFunction* Add = SvFn(UKismetMathLibrary::StaticClass(), TEXT("Add_IntInt"));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("SilverProbePass")), FindPinCI(Add, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(Add, TEXT("B"), EGPD_Input), TEXT("1"));
+				UK2Node_VariableSet* S = MakeVarSet(TEXT("SilverProbePass"));
+				Schema->TryCreateConnection(SvOut(Add), FindPinCI(S, TEXT("SilverProbePass"), EGPD_Input));
+				LinkExec(SExec, S);
+			}
+			UK2Node_CallFunction* Mod10 = SvFn(UKismetMathLibrary::StaticClass(), TEXT("Percent_IntInt"));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("SilverProbePass")), FindPinCI(Mod10, TEXT("A"), EGPD_Input));
+			Schema->TrySetDefaultValue(*FindPinCI(Mod10, TEXT("B"), EGPD_Input), TEXT("10"));
+			UEdGraphPin* IsLogPass = SvIntIs(SvOut(Mod10), TEXT("EqualEqual_IntInt"), 1);
+
+			// --- 1. The game's view of silver ---
+			UClass* GameInstClass = SvFindClass(TEXT("ArcoGameInstance"));
+			UFunction* DefFn = GameInstClass ? GameInstClass->FindFunctionByName(TEXT("GetResourceDefCopy")) : nullptr;
+			UFunction* CatFn = GameInstClass ? GameInstClass->FindFunctionByName(TEXT("GetResourceCategory")) : nullptr;
+			UClass* BankClass = SvFindClass(TEXT("PlayerBank"));
+			UFunction* CountFn = BankClass ? BankClass->FindFunctionByName(TEXT("GetResourceCount")) : nullptr;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SilverProbe] ArcoGameInstance=%s GetResourceDefCopy=%s GetResourceCategory=%s PlayerBank=%s GetResourceCount=%s"),
+				GameInstClass ? *GameInstClass->GetPathName() : TEXT("missing"), DefFn ? *DescribeFunction(DefFn) : TEXT("missing"),
+				CatFn ? *DescribeFunction(CatFn) : TEXT("missing"), BankClass ? *BankClass->GetPathName() : TEXT("missing"),
+				CountFn ? *DescribeFunction(CountFn) : TEXT("missing"));
+			// How to reach the PlayerBank: any function (static, or on ArcoSystems / the game instance) or ArcoSystems
+			// property that returns one. Every candidate is logged; the first usable one is wired.
+			UFunction* BankGetter = nullptr;
+			FObjectProperty* BankProp = nullptr;
+			if (BankClass)
+			{
+				for (TObjectIterator<UClass> It; It; ++It)
+				{
+					for (TFieldIterator<UFunction> FIt(*It, EFieldIteratorFlags::ExcludeSuper); FIt; ++FIt)
+					{
+						FObjectProperty* Ret = CastField<FObjectProperty>(FIt->GetReturnProperty());
+						if (!Ret || !Ret->PropertyClass || !Ret->PropertyClass->IsChildOf(BankClass)) continue;
+						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SilverProbe] bank getter candidate %s"), *DescribeFunction(*FIt));
+						if (BankGetter) continue;
+						const bool bStatic = FIt->HasAnyFunctionFlags(FUNC_Static);
+						const bool bOnKnown = (*It == ArcoSystemsClass) || (GameInstClass && *It == GameInstClass);
+						int32 NonCtxParams = 0;
+						for (TFieldIterator<FProperty> PIt(*FIt); PIt && PIt->HasAnyPropertyFlags(CPF_Parm); ++PIt)
+						{
+							if (PIt->HasAnyPropertyFlags(CPF_ReturnParm)) continue;
+							if (!(CastField<FObjectProperty>(*PIt) && PIt->GetName().Contains(TEXT("World")))) ++NonCtxParams;
+						}
+						if (NonCtxParams == 0 && (bStatic || bOnKnown) && FIt->HasAnyFunctionFlags(FUNC_BlueprintCallable | FUNC_BlueprintPure)) BankGetter = *FIt;
+					}
+				}
+				for (TFieldIterator<FObjectProperty> PIt(ArcoSystemsClass); PIt; ++PIt)
+				{
+					if (PIt->PropertyClass && PIt->PropertyClass->IsChildOf(BankClass))
+					{
+						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SilverProbe] ArcoSystems bank property %s (%s) visible=%d"), *PIt->GetName(), *PIt->GetCPPType(),
+							PIt->HasAnyPropertyFlags(CPF_BlueprintVisible) ? 1 : 0);
+						if (!BankProp) BankProp = *PIt;
+					}
+				}
+			}
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SilverProbe] bank getter=%s property=%s"), BankGetter ? *DescribeFunction(BankGetter) : TEXT("none"),
+				BankProp ? *BankProp->GetName() : TEXT("none"));
+
+			// Wires the bank read on Exec and returns the silver count pin, or nullptr.
+			auto SvBankCount = [&](UEdGraphPin*& Exec) -> UEdGraphPin* {
+				if (!CountFn) return nullptr;
+				UEdGraphPin* BankPin = nullptr;
+				UEdGraphPin* SysPin = nullptr;
+				if ((BankGetter && BankGetter->GetOwnerClass() == ArcoSystemsClass && !BankGetter->HasAnyFunctionFlags(FUNC_Static)) || (!BankGetter && BankProp))
+				{
+					UK2Node_CallFunction* GetSys = SvFn(UGameplayStatics::StaticClass(), TEXT("GetActorOfClass"));
+					Schema->TryCreateConnection(SSelf, FindPinCI(GetSys, TEXT("WorldContextObject"), EGPD_Input));
+					FindPinCI(GetSys, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
+					if (GetSys->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, GetSys);
+					SysPin = SvPureCast(SvOut(GetSys), ArcoSystemsClass);
+				}
+				if (BankGetter)
+				{
+					UK2Node_CallFunction* G = MakeCall(Graph, BankGetter);
+					if (UEdGraphPin* Self = G->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input))
+					{
+						if (SysPin) Schema->TryCreateConnection(SysPin, Self);
+						else if (GameInstClass && BankGetter->GetOwnerClass() == GameInstClass)
+						{
+							UK2Node_CallFunction* GI = SvFn(UGameplayStatics::StaticClass(), TEXT("GetGameInstance"));
+							Schema->TryCreateConnection(SSelf, FindPinCI(GI, TEXT("WorldContextObject"), EGPD_Input));
+							Schema->TryCreateConnection(SvPureCast(SvOut(GI), GameInstClass), Self);
+						}
+					}
+					SvFillParams(G, 0);
+					if (G->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, G);
+					BankPin = SvOut(G);
+				}
+				else if (BankProp && SysPin)
+				{
+					BankProp->SetPropertyFlags(CPF_BlueprintVisible | CPF_BlueprintReadOnly | CPF_NativeAccessSpecifierPublic);
+					BankProp->ClearPropertyFlags(CPF_NativeAccessSpecifierPrivate | CPF_NativeAccessSpecifierProtected);
+					BankProp->SetMetaData(TEXT("AllowPrivateAccess"), TEXT("true"));
+					UK2Node_VariableGet* N = NewObject<UK2Node_VariableGet>(Graph);
+					N->VariableReference.SetExternalMember(BankProp->GetFName(), ArcoSystemsClass);
+					Graph->AddNode(N, false, false);
+					N->CreateNewGuid();
+					N->PostPlacedNewNode();
+					N->AllocateDefaultPins();
+					if (UEdGraphPin* Self = N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input)) Schema->TryCreateConnection(SysPin, Self);
+					BankPin = N->FindPin(BankProp->GetFName(), EGPD_Output);
+				}
+				if (!BankPin) return nullptr;
+				UK2Node_CallFunction* Cnt = MakeCall(Graph, CountFn);
+				Schema->TryCreateConnection(BankPin, Cnt->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+				SvFillParams(Cnt, 0);
+				if (Cnt->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, Cnt);
+				return SvFirstOut(Cnt);
+			};
+
+			SvBranch(SExec, IsLogPass, [&](UEdGraphPin*& LExec) {
+				UEdGraphPin* Line = SvCat(SvLit(TEXT("pass=")), SvStr(MakeVarGet(TEXT("SilverProbePass")), 0));
+				if (GameInstClass && (DefFn || CatFn))
+				{
+					UK2Node_CallFunction* GI = SvFn(UGameplayStatics::StaticClass(), TEXT("GetGameInstance"));
+					Schema->TryCreateConnection(SSelf, FindPinCI(GI, TEXT("WorldContextObject"), EGPD_Input));
+					UEdGraphPin* GIPin = SvPureCast(SvOut(GI), GameInstClass);
+					for (UFunction* F : { DefFn, CatFn })
+					{
+						if (!F) continue;
+						UK2Node_CallFunction* N = MakeCall(Graph, F);
+						Schema->TryCreateConnection(GIPin, N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+						SvFillParams(N, 0);
+						if (N->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(LExec, N);
+						// Every output (the return value and any out parameters), so an out-param struct is seen too.
+						for (UEdGraphPin* P : N->Pins)
+						{
+							if (P && P->Direction == EGPD_Output && P->PinType.PinCategory != UEdGraphSchema_K2::PC_Exec)
+							{
+								Line = SvCat(Line, SvCat(SvLit(FString::Printf(TEXT(" %s.%s="), *F->GetName(), *P->PinName.ToString())), SvStr(P, 0)));
+							}
+						}
+					}
+				}
+				if (UEdGraphPin* Cnt = SvBankCount(LExec)) Line = SvCat(Line, SvCat(SvLit(TEXT(" bank=")), SvStr(Cnt, 0)));
+				else Line = SvCat(Line, SvLit(TEXT(" bank=?")));
+				SvLog(LExec, TEXT(""), Line);
+			});
+
+			UEdGraphPin* IsActPass = SvIntIs(MakeVarGet(TEXT("SilverProbePass")), TEXT("EqualEqual_IntInt"), 2);
+
+			// --- 2. The game's cheat command: Arco_GiveResource on the play controller ---
+			UClass* PcPlayClass = SvFindClass(TEXT("PlayerController_Play"));
+			UFunction* GiveFn = PcPlayClass ? PcPlayClass->FindFunctionByName(TEXT("Arco_GiveResource")) : nullptr;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SilverProbe] PlayerController_Play=%s Arco_GiveResource=%s exec=%d"),
+				PcPlayClass ? *PcPlayClass->GetPathName() : TEXT("missing"), GiveFn ? *DescribeFunction(GiveFn) : TEXT("missing"),
+				GiveFn && GiveFn->HasAnyFunctionFlags(FUNC_Exec) ? 1 : 0);
+			if (GiveFn)
+			{
+				// Exec (console) functions are not BlueprintCallable; the flag is an editor-time rule on the stand-in only.
+				GiveFn->FunctionFlags |= FUNC_BlueprintCallable;
+				SvBranch(SExec, IsActPass, [&](UEdGraphPin*& GExec) {
+					UK2Node_CallFunction* GetPc = SvFn(UGameplayStatics::StaticClass(), TEXT("GetPlayerController"));
+					Schema->TryCreateConnection(SSelf, FindPinCI(GetPc, TEXT("WorldContextObject"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(GetPc, TEXT("PlayerIndex"), EGPD_Input), TEXT("0"));
+					UEdGraphPin* PcPin = SvPureCast(SvOut(GetPc), PcPlayClass);
+					SvBranch(GExec, EmitIsValid(Graph, Schema, PcPin), [&](UEdGraphPin*& VExec) {
+						SvLogText(VExec, TEXT("give: calling Arco_GiveResource(silver, 5)"));
+						UK2Node_CallFunction* Give = MakeCall(Graph, GiveFn);
+						Schema->TryCreateConnection(PcPin, Give->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+						SvFillParams(Give, 5);
+						LinkExec(VExec, Give);
+						UEdGraphPin* Line = SvLit(TEXT("give: returned"));
+						if (UEdGraphPin* Cnt = SvBankCount(VExec)) Line = SvCat(Line, SvCat(SvLit(TEXT(" bank=")), SvStr(Cnt, 0)));
+						SvLog(VExec, TEXT(""), Line);
+					});
+				});
+			}
+
+			// --- 3. Islands: add silver to one island's live offered items ---
+			UClass* IslandClass = SvFindClass(TEXT("NauticalIsland"));
+			FProperty* IslStateProp = IslandClass ? FindFProperty<FProperty>(IslandClass, TEXT("state")) : nullptr;
+			FStructProperty* IslStateStructProp = CastField<FStructProperty>(IslStateProp);
+			UScriptStruct* IslStateStruct = IslStateStructProp ? IslStateStructProp->Struct : nullptr;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SilverProbe] NauticalIsland=%s state=%s struct=%s"), IslandClass ? *IslandClass->GetPathName() : TEXT("missing"),
+				IslStateProp ? *IslStateProp->GetCPPType() : TEXT("missing"), IslStateStruct ? *IslStateStruct->GetName() : TEXT("missing"));
+			if (IslandClass && IslStateStruct)
+			{
+				// Open the state for reading and writing (Blueprint visible, not read-only), and each member so a Make
+				// node has a pin for every one: a member without a pin would be reset to its default by the write.
+				IslStateProp->SetPropertyFlags(CPF_BlueprintVisible | CPF_NativeAccessSpecifierPublic);
+				IslStateProp->ClearPropertyFlags(CPF_BlueprintReadOnly | CPF_NativeAccessSpecifierPrivate | CPF_NativeAccessSpecifierProtected);
+				IslStateProp->SetMetaData(TEXT("AllowPrivateAccess"), TEXT("true"));
+				IslStateStruct->SetMetaData(TEXT("BlueprintType"), TEXT("true"));
+				int32 NoPin = 0;
+				for (TFieldIterator<FProperty> It(IslStateStruct); It; ++It)
+				{
+					FEdGraphPinType PT;
+					if (!Schema->ConvertPropertyToPinType(*It, PT)) { ++NoPin; UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[SilverProbe] state member %s has no pin type"), *It->GetName()); continue; }
+					It->SetPropertyFlags(CPF_BlueprintVisible | CPF_NativeAccessSpecifierPublic);
+					It->ClearPropertyFlags(CPF_BlueprintReadOnly | CPF_NativeAccessSpecifierPrivate | CPF_NativeAccessSpecifierProtected);
+					It->SetMetaData(TEXT("AllowPrivateAccess"), TEXT("true"));
+				}
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SilverProbe] state members without a pin type: %d%s"), NoPin, NoPin ? TEXT(" (island write skipped)") : TEXT(""));
+
+				auto GetState = [&](UEdGraphPin* IslObj) -> UEdGraphPin* {
+					UK2Node_VariableGet* N = NewObject<UK2Node_VariableGet>(Graph);
+					N->VariableReference.SetExternalMember(IslStateProp->GetFName(), IslandClass);
+					Graph->AddNode(N, false, false);
+					N->CreateNewGuid();
+					N->PostPlacedNewNode();
+					N->AllocateDefaultPins();
+					if (UEdGraphPin* Self = N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input)) Schema->TryCreateConnection(IslObj, Self);
+					return N->FindPin(IslStateProp->GetFName(), EGPD_Output);
+				};
+				auto BreakState = [&](UEdGraphPin* StatePin) -> UK2Node_BreakStruct* {
+					UK2Node_BreakStruct* BN = NewObject<UK2Node_BreakStruct>(Graph);
+					BN->StructType = IslStateStruct;
+					Graph->AddNode(BN, false, false);
+					BN->CreateNewGuid();
+					BN->PostPlacedNewNode();
+					BN->AllocateDefaultPins();
+					for (UEdGraphPin* P : BN->Pins) { if (P && P->Direction == EGPD_Input && P->PinType.PinCategory != UEdGraphSchema_K2::PC_Exec) { Schema->TryCreateConnection(StatePin, P); break; } }
+					return BN;
+				};
+				auto Member = [&](UK2Node_BreakStruct* BN, const TCHAR* Name) -> UEdGraphPin* { return FindPinCI(BN, Name, EGPD_Output); };
+				auto HasSilver = [&](UEdGraphPin* NameArr) -> UEdGraphPin* {
+					UK2Node_CallArrayFunction* Has = MakeArrayFn(TEXT("Array_Contains"));
+					Schema->TryCreateConnection(NameArr, FindPinCI(Has, TEXT("TargetArray"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(Has, TEXT("ItemToFind"), EGPD_Input), SilverId);
+					return SvOut(Has);
+				};
+				auto IslandLine = [&](UEdGraphPin* IslObj, UK2Node_BreakStruct* BN) -> UEdGraphPin* {
+					UK2Node_CallFunction* Loc = SvFn(AActor::StaticClass(), TEXT("K2_GetActorLocation"));
+					Schema->TryCreateConnection(IslObj, FindPinCI(Loc, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					UEdGraphPin* Line = SvCat(SvLit(TEXT("name=")), SvStr(Member(BN, TEXT("DisplayName")), 0));
+					Line = SvCat(Line, SvCat(SvLit(TEXT(" faction=")), SvStr(Member(BN, TEXT("faction")), 0)));
+					Line = SvCat(Line, SvCat(SvLit(TEXT(" personality=")), SvStr(Member(BN, TEXT("personalityId")), 0)));
+					Line = SvCat(Line, SvCat(SvLit(TEXT(" offered=")), SvStr(Member(BN, TEXT("offeredItems")), 0)));
+					Line = SvCat(Line, SvCat(SvLit(TEXT(" desired=")), SvStr(Member(BN, TEXT("desiredItems")), 0)));
+					Line = SvCat(Line, SvCat(SvLit(TEXT(" margin=")), SvStr(Member(BN, TEXT("profitMargin")), 0)));
+					Line = SvCat(Line, SvCat(SvLit(TEXT(" volume=")), SvStr(Member(BN, TEXT("offerVolume")), 0)));
+					return SvCat(Line, SvCat(SvLit(TEXT(" loc=")), SvStr(SvOut(Loc), 0)));
+				};
+
+				SvBranch(SExec, IsActPass, [&](UEdGraphPin*& IExec) {
+					UK2Node_CallFunction* GetAllIsl = SvFn(UGameplayStatics::StaticClass(), TEXT("GetAllActorsOfClass"));
+					Schema->TryCreateConnection(SSelf, FindPinCI(GetAllIsl, TEXT("WorldContextObject"), EGPD_Input));
+					FindPinCI(GetAllIsl, TEXT("ActorClass"), EGPD_Input)->DefaultObject = IslandClass;
+					LinkExec(IExec, GetAllIsl);
+					UK2Node_VariableSet* SetIsl = MakeVarSet(TEXT("SilverIslands"));
+					Schema->TryCreateConnection(FindPinCI(GetAllIsl, TEXT("OutActors"), EGPD_Output), FindPinCI(SetIsl, TEXT("SilverIslands"), EGPD_Input));
+					LinkExec(IExec, SetIsl);
+					SvSetBool(IExec, TEXT("bSilverIslandDone"), false);
+
+					// Loop 1: islands that already offer silver (written in an earlier session and kept by the save).
+					EmitForEachVarArray(IExec, TEXT("SilverIslands"), TEXT("SilverIslIdx"), [&](UEdGraphPin*& LExec, UEdGraphPin* IslPin) {
+						UEdGraphPin* Isl = SvPureCast(IslPin, IslandClass);
+						UK2Node_BreakStruct* BN = BreakState(GetState(Isl));
+						SvBranch(LExec, HasSilver(Member(BN, TEXT("offeredItems"))), [&](UEdGraphPin*& HExec) {
+							SvSetBool(HExec, TEXT("bSilverIslandDone"), true);
+							SvLog(HExec, TEXT("island already offers silver: "), IslandLine(Isl, BN));
+						});
+					});
+
+					// Loop 2 (none found): add silver to the first known, traded island that is not the player's or the Claws'.
+					if (NoPin == 0)
+					{
+						SvBranch(IExec, SvNot(MakeVarGet(TEXT("bSilverIslandDone"))), [&](UEdGraphPin*& AExec) {
+							EmitForEachVarArray(AExec, TEXT("SilverIslands"), TEXT("SilverIslIdx"), [&](UEdGraphPin*& LExec, UEdGraphPin* IslPin) {
+								UEdGraphPin* Isl = SvPureCast(IslPin, IslandClass);
+								UK2Node_BreakStruct* BN = BreakState(GetState(Isl));
+								UEdGraphPin* Ok = SvNot(MakeVarGet(TEXT("bSilverIslandDone")));
+								Ok = SvAnd(Ok, Member(BN, TEXT("isKnownIsland")));
+								Ok = SvAnd(Ok, SvNot(SvNameIs(Member(BN, TEXT("faction")), TEXT("Player"))));
+								Ok = SvAnd(Ok, SvNot(SvNameIs(Member(BN, TEXT("faction")), TEXT("claw"))));
+								Ok = SvAnd(Ok, SvNot(SvNameIs(Member(BN, TEXT("personalityId")), TEXT("None"))));
+								SvBranch(LExec, Ok, [&](UEdGraphPin*& WExec) {
+									SvLog(WExec, TEXT("island before: "), IslandLine(Isl, BN));
+									UK2Node_VariableSet* CopyItems = MakeVarSet(TEXT("SilverItems"));
+									Schema->TryCreateConnection(Member(BN, TEXT("offeredItems")), FindPinCI(CopyItems, TEXT("SilverItems"), EGPD_Input));
+									LinkExec(WExec, CopyItems);
+									UK2Node_CallArrayFunction* AddItem = MakeArrayFn(TEXT("Array_Add"));
+									Schema->TryCreateConnection(MakeVarGet(TEXT("SilverItems")), FindPinCI(AddItem, TEXT("TargetArray"), EGPD_Input));
+									Schema->TrySetDefaultValue(*FindPinCI(AddItem, TEXT("NewItem"), EGPD_Input), SilverId);
+									LinkExec(WExec, AddItem);
+									// Make a new state from every member of the old one, with the longer offered list.
+									UK2Node_MakeStruct* MS = NewObject<UK2Node_MakeStruct>(Graph);
+									MS->StructType = IslStateStruct;
+									MS->bMadeAfterOverridePinRemoval = true;
+									Graph->AddNode(MS, false, false);
+									MS->CreateNewGuid();
+									MS->PostPlacedNewNode();
+									MS->AllocateDefaultPins();
+									int32 Wired = 0, Inputs = 0;
+									for (UEdGraphPin* In : MS->Pins)
+									{
+										if (!In || In->Direction != EGPD_Input || In->PinType.PinCategory == UEdGraphSchema_K2::PC_Exec) continue;
+										++Inputs;
+										UEdGraphPin* Src = In->PinName == FName(TEXT("offeredItems")) ? MakeVarGet(TEXT("SilverItems")) : FindPinCI(BN, In->PinName.ToString(), EGPD_Output);
+										if (Src && Schema->TryCreateConnection(Src, In)) ++Wired;
+										else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[SilverProbe] make state: member %s not wired"), *In->PinName.ToString());
+									}
+									UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SilverProbe] make state: %d of %d members wired"), Wired, Inputs);
+									UK2Node_VariableSet* SetState = NewObject<UK2Node_VariableSet>(Graph);
+									SetState->VariableReference.SetExternalMember(IslStateProp->GetFName(), IslandClass);
+									Graph->AddNode(SetState, false, false);
+									SetState->CreateNewGuid();
+									SetState->PostPlacedNewNode();
+									SetState->AllocateDefaultPins();
+									Schema->TryCreateConnection(Isl, SetState->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+									UEdGraphPin* MSOut = nullptr;
+									for (UEdGraphPin* P : MS->Pins) { if (P && P->Direction == EGPD_Output) { MSOut = P; break; } }
+									Schema->TryCreateConnection(MSOut, SetState->FindPin(IslStateProp->GetFName(), EGPD_Input));
+									LinkExec(WExec, SetState);
+									SvSetBool(WExec, TEXT("bSilverIslandDone"), true);
+									// Read the state back from the island to confirm the write took.
+									UK2Node_BreakStruct* After = BreakState(GetState(Isl));
+									UEdGraphPin* Line = SvCat(IslandLine(Isl, After), SvCat(SvLit(TEXT(" hasSilver=")), SvStr(HasSilver(Member(After, TEXT("offeredItems"))), 0)));
+									SvLog(WExec, TEXT("island after: "), Line);
+								});
+							});
+							SvBranch(AExec, SvNot(MakeVarGet(TEXT("bSilverIslandDone"))), [&](UEdGraphPin*& NExec) {
+								SvLogText(NExec, TEXT("island: no known traded island found to add silver to"));
+							});
+						});
+					}
+				});
+			}
+
+			for (int32 i = SvStart; i < Graph->Nodes.Num(); ++i) SilverNodes.Add(Graph->Nodes[i]);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SilverProbe] wired %d nodes"), SilverNodes.Num());
+		}
+
 		// Safety net for the optional parts: trial compile; if BP_MapLoad has errors, log them and drop that part's nodes.
-		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Blood Tithe cards"), &TitheNodes),
+		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("silver probe"), &SilverNodes), TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Blood Tithe cards"), &TitheNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("mural discount"), &DiscountNodes) })
 		{
 			FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
@@ -6025,7 +6570,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				if (N && N->bHasCompilerMessage && N->ErrorType <= 1 /* EMessageSeverity::Error */)
 				{
 					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("BP_MapLoad compile error on %s (%s): %s"), *N->GetName(),
-						TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
+						SilverNodes.Contains(N) ? TEXT("silver probe") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
 				}
 			}
 			int32 Removed = 0;
@@ -6051,6 +6596,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		for (UObject* Obj : ImportedTextures) Pal->ExplicitAssets.Add(Obj);
 		for (UObject* Obj : ImportedAudio) Pal->ExplicitAssets.Add(Obj);
 		for (UObject* Obj : MuralAssets) Pal->ExplicitAssets.Add(Obj);
+		if (SilverIconTex) Pal->ExplicitAssets.Add(SilverIconTex);
 		for (int32 i = 0; i < 3; ++i) Pal->ExplicitAssets.Add(TaxDossiers[i]);
 		for (int32 i = 0; i < 3; ++i) Pal->ExplicitAssets.Add(DockMedallions[i]);
 		Pal->PostEditChange();

@@ -83,7 +83,7 @@ rc.quest.t.1.body	My furnaces are going cold, and cold furnaces cost me money. D
 rc.quest.t.2.body	Surrender 15 Steel Bars for Baron Maine's armored hulls.
 rc.quest.t.3.body	Ship 35 Iron Bars to satisfy Baron Maine's fortress quota.
 rc.quest.t.4.body	Sink 1 Smuggler ship undermining Baron Maine's monopoly.
-rc.quest.t.5.body	Tribute 21 Gold Bullion to appease Baron Maine's greed.
+rc.quest.t.5.body	(Silver probe) Earn 30 in smuggling profits on your ships' trade runs, and Baron Maine will pay you 5 Silver.
 rc.claw.p.name	Lady Persiana
 rc.claw.b.name	Admiral Birman
 rc.claw.t.name	Baron Maine
@@ -104,3 +104,5 @@ rc.dossier.t.motto	Cruel Industrial Tyrant — extracts heavy tribute from his i
 rc.dossier.t.thresholds	• 110% Standard Tribute: Required to avoid punishment!\n• 140%+ Foundry Bonus: Medium Pool (2 Choices!)\n• 185%+ Overdrive: Advanced Heavy Foundry Pool\n• <100% Shortfall / Late: TRIGGERS BLOOD TITHE!
 rc.dossier.t.rewards	• Coal, Iron Ore, Steel Ingots, Steam Parts & Tools\n• Heavy Foundry Blueprints & Industrial Workforce\n• High-yield industrial shipments when quotas are exceeded
 rc.dossier.t.special	• BLOOD TITHE: Paying <100% forces a Colony Whisker Sacrifice!\n• Soot-Black Obsidian Sails & Scorched Blood-Crimson Hulls.
+rc.res.silver	Silver
+rc.res.silver.desc	Fine silver from distant shores. No mine or workshop in the colony can make it: only trade, gifts and plunder bring it in.

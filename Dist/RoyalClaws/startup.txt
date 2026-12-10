@@ -283,3 +283,35 @@ WRITE	GridActors	rc_poster_maine|TooltipTags	("tag.intimidating")
 WRITE	GridActors	rc_poster_maine|isDraggableWall	false
 ADD_ROW	BuildingIcons	rc_poster_maine
 WRITE	BuildingIcons	rc_poster_maine|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Poster_Tama.T_Poster_Tama'
+# silver probe
+ADD_ROW	ResourceLookup	silver
+WRITE	ResourceLookup	silver|stringKey	rc.res.silver
+WRITE	ResourceLookup	silver|descriptionKey	rc.res.silver.desc
+WRITE	ResourceLookup	silver|Category	drygoods
+WRITE	ResourceLookup	silver|subCategory	subcat.refined
+WRITE	ResourceLookup	silver|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Resources/T_Icon_Silver.T_Icon_Silver'
+WRITE	ResourceLookup	silver|haulMesh	/Script/Engine.StaticMesh'/Game/Assets/Meshes/ResourceMeshes/ingotVariants/ingots_steel.ingots_steel'
+WRITE	ResourceLookup	silver|stackingHeight	6
+WRITE	ResourceLookup	silver|storageVisualWidth	1
+WRITE	ResourceLookup	silver|isNonPhysical	false
+WRITE	ResourceLookup	silver|baseTradeValue	55
+WRITE	ResourceLookup	silver|questItem	false
+WRITE	ResourceLookup	silver|SortOrder	101
+WRITE	ResourceLookup	silver|oceanFishNutrients	0
+WRITE	ResourceLookup	silver|starRatingOverride	0
+ADD_ROW	ActionResults	rc_reward_silver
+WRITE	ActionResults	reward_bricks_small|resource1	silver
+WRITE	ActionResults	reward_bricks_small|resourceCt1	5
+WRITE	Quests_Lookup	quest.radient.pirate.1|successAction2	reward_bricks_small
+WRITE	Quests_Lookup	quest.radient.pirate.2|successAction2	reward_bricks_small
+WRITE	Quests_Lookup	quest.radient.pirate.3|successAction3	reward_bricks_small
+WRITE	Quests_Lookup	quest.radient.pirate.4|successAction2	reward_bricks_small
+WRITE	Quests_Lookup	quest.radient.pirate.5|successAction2	reward_bricks_small
+WRITE	Quests_Lookup	quest.radient.pirate.6|successAction2	reward_bricks_small
+WRITE	Quests_Lookup	quest.radient.pirate.7|successAction2	reward_bricks_small
+WRITE	Quests_Lookup	quest.radient.pirate.8|successAction2	reward_bricks_small
+WRITE	Quests_Lookup	quest.radient.pirate.9|successAction2	reward_bricks_small
+WRITE	Quests_Lookup	quest.radient.pirate.10|successAction2	reward_bricks_small
+WRITE	Quests_Lookup	quest.radient.pirate.11|successAction2	reward_bricks_small
+WRITE	Quests_Lookup	quest.radient.pirate.12|successAction2	reward_bricks_small
+WRITE	Quests_Lookup	quest.radient.pirate.13|successAction2	reward_bricks_small
