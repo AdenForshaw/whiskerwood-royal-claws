@@ -2511,9 +2511,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			FEdGraphPinType NameArrType(UEdGraphSchema_K2::PC_Name, NAME_None, nullptr, EPinContainerType::Array, false, FEdGraphTerminalType());
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SilverProbePass"), IntType, TEXT("0"));
 			// Named-island recon probe state (test build only), see the recon block in SilverProbe.
-			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("RcTgtName"), TEXT("RcTgtLabel"), TEXT("RcPirates"), TEXT("RcNearShip") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType);
+			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("RcTgtName"), TEXT("RcTgtLabel"), TEXT("RcPirates"), TEXT("RcNearShip"), TEXT("RcSlot"), TEXT("RcSaved") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType);
 			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("RcTgtX"), TEXT("RcTgtY"), TEXT("RcTgtBest"), TEXT("RcHomeX"), TEXT("RcHomeY"), TEXT("RcNear") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
-			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("bRcTgtPicked"), TEXT("bRcTgtKnown"), TEXT("bRcReconHit"), TEXT("bRcReconDone"), TEXT("bRcReportDue") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, BoolType, TEXT("false"));
+			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("bRcTgtPicked"), TEXT("bRcTgtKnown"), TEXT("bRcReconHit"), TEXT("bRcReconDone"), TEXT("bRcReportDue"), TEXT("bRcTgtStored") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bSilverIslandDone"), BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SilverIslands"), ActorArrType);
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SilverIslIdx"), IntType, TEXT("0"));
@@ -6835,6 +6835,36 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						}
 						return SvCat(SvCat(SvStr(GX, 0), SvLit(TEXT(","))), SvStr(GY, 0));
 					};
+					// Birman's target is kept in a mod save slot named after the colony (home island name and seed), through the
+					// game's GenericSaveGame (string keys), so a reload watches the same island instead of picking again.
+					UClass* GenSaveCls = SvFindClass(TEXT("GenericSaveGame"));
+					UFunction* GsGet = GenSaveCls ? GenSaveCls->FindFunctionByName(TEXT("GetString")) : nullptr;
+					UFunction* GsSet = GenSaveCls ? GenSaveCls->FindFunctionByName(TEXT("SetString")) : nullptr;
+					UFunction* GsHas = GenSaveCls ? GenSaveCls->FindFunctionByName(TEXT("HasString")) : nullptr;
+					const bool bStore = GsGet && GsSet && GsHas;
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Recon] GenericSaveGame=%s Get=%s Set=%s Has=%s"), GenSaveCls ? *GenSaveCls->GetPathName() : TEXT("missing"),
+						GsGet ? *DescribeFunction(GsGet) : TEXT("-"), GsSet ? *DescribeFunction(GsSet) : TEXT("-"), GsHas ? *DescribeFunction(GsHas) : TEXT("-"));
+					auto GsCall = [&](UEdGraphPin*& Exec, UFunction* Fn, UEdGraphPin* Obj, const TCHAR* Key, UEdGraphPin* Value) -> UK2Node_CallFunction* {
+						UK2Node_CallFunction* N = MakeCall(Graph, Fn);
+						Schema->TryCreateConnection(Obj, N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+						int32 StrIdx = 0;
+						for (UEdGraphPin* P : N->Pins)
+						{
+							if (!P || P->Direction != EGPD_Input || P->PinType.PinCategory != UEdGraphSchema_K2::PC_String) continue;
+							if (StrIdx == 0) Schema->TrySetDefaultValue(*P, Key);
+							else if (Value) Schema->TryCreateConnection(Value, P);
+							++StrIdx;
+						}
+						if (N->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, N);
+						return N;
+					};
+					auto GsStatic = [&](UEdGraphPin*& Exec, const TCHAR* Fn) -> UK2Node_CallFunction* {
+						UK2Node_CallFunction* N = SvFn(UGameplayStatics::StaticClass(), Fn);
+						if (UEdGraphPin* Slot = FindPinCI(N, TEXT("SlotName"), EGPD_Input)) Schema->TryCreateConnection(MakeVarGet(TEXT("RcSlot")), Slot);
+						if (UEdGraphPin* U = FindPinCI(N, TEXT("UserIndex"), EGPD_Input)) Schema->TrySetDefaultValue(*U, TEXT("0"));
+						if (N->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, N);
+						return N;
+					};
 
 					if (bReady)
 					{
@@ -6854,16 +6884,43 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								OqLog(EExec, Line);
 								SvBranch(EExec, OqStrEq(IslState(Isl, TEXT("faction")), TEXT("Player")), [&](UEdGraphPin*& HExec) {
 									OqSet(HExec, TEXT("RcHomeX"), GX, nullptr);
+									OqSet(HExec, TEXT("RcSlot"), SvCat(SvCat(SvLit(TEXT("RoyalClaws_")), SvStr(IslState(Isl, TEXT("DisplayName")), 0)),
+										SvCat(SvLit(TEXT("_")), SvStr(IslState(Isl, TEXT("Seed")), 0))), nullptr);
 									OqSet(HExec, TEXT("RcHomeY"), GY, nullptr);
 								});
 							});
+							OqSet(PExec, TEXT("RcSaved"), nullptr, TEXT(""));
+							if (bStore)
+							{
+								UK2Node_CallFunction* Exists = GsStatic(PExec, TEXT("DoesSaveGameExist"));
+								SvBranch(PExec, SvOut(Exists), [&](UEdGraphPin*& LExec) {
+									UK2Node_CallFunction* Load = GsStatic(LExec, TEXT("LoadGameFromSlot"));
+									UEdGraphPin* Obj = SvPureCast(SvOut(Load), GenSaveCls);
+									SvBranch(LExec, EmitIsValid(Graph, Schema, Obj), [&](UEdGraphPin*& OExec) {
+										UK2Node_CallFunction* Has = GsCall(OExec, GsHas, Obj, TEXT("recon2.target"), nullptr);
+										SvBranch(OExec, SvFirstOut(Has), [&](UEdGraphPin*& HExec2) {
+											UK2Node_CallFunction* Get = GsCall(HExec2, GsGet, Obj, TEXT("recon2.target"), nullptr);
+											OqSet(HExec2, TEXT("RcSaved"), SvStr(SvFirstOut(Get), 0), nullptr);
+											OqSet(HExec2, TEXT("bRcTgtStored"), nullptr, TEXT("true"));
+										});
+									});
+								});
+								OqLog(PExec, SvCat(SvCat(SvLit(TEXT("recon: save slot ")), MakeVarGet(TEXT("RcSlot"))), SvCat(SvLit(TEXT(" saved target=")), MakeVarGet(TEXT("RcSaved")))));
+							}
 							// Second pass over the same islands: the target, scored by distance from home, unknown islands first.
+							// A target kept in the save wins whatever its owner is now.
 							EmitForEachVarArray(PExec, TEXT("TempActors"), TEXT("LoopIdxA"), [&](UEdGraphPin*& EExec, UEdGraphPin* ElemPin) {
 								UEdGraphPin* Isl = SvPureCast(ElemPin, IslandCls);
 								UEdGraphPin *GX = nullptr, *GY = nullptr;
 								OqGridXY(EExec, ElemPin, GX, GY);
 								UEdGraphPin* Grid = OqLastGrid;
-								SvBranch(EExec, OqStrEq(IslState(Isl, TEXT("faction")), TEXT("pirate")), [&](UEdGraphPin*& TExec) {
+								UK2Node_CallFunction* IsSaved = SvFn(UKismetStringLibrary::StaticClass(), TEXT("EqualEqual_StrStr"));
+								Schema->TryCreateConnection(SvStr(IslState(Isl, TEXT("DisplayName")), 0), FindPinCI(IsSaved, TEXT("A"), EGPD_Input));
+								Schema->TryCreateConnection(MakeVarGet(TEXT("RcSaved")), FindPinCI(IsSaved, TEXT("B"), EGPD_Input));
+								UK2Node_CallFunction* PickOr = SvFn(UKismetMathLibrary::StaticClass(), TEXT("BooleanOR"));
+								Schema->TryCreateConnection(OqStrEq(IslState(Isl, TEXT("faction")), TEXT("pirate")), FindPinCI(PickOr, TEXT("A"), EGPD_Input));
+								Schema->TryCreateConnection(SvOut(IsSaved), FindPinCI(PickOr, TEXT("B"), EGPD_Input));
+								SvBranch(EExec, SvOut(PickOr), [&](UEdGraphPin*& TExec) {
 									OqSet(TExec, TEXT("RcPirates"), SvCat(SvCat(MakeVarGet(TEXT("RcPirates")), SvStr(IslState(Isl, TEXT("DisplayName")), 0)), SvLit(TEXT("|"))), nullptr);
 									UEdGraphPin* DX = OqInt(TEXT("Subtract_IntInt"), GX, MakeVarGet(TEXT("RcHomeX")));
 									UEdGraphPin* DY = OqInt(TEXT("Subtract_IntInt"), GY, MakeVarGet(TEXT("RcHomeY")));
@@ -6872,7 +6929,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 									Schema->TrySetDefaultValue(*FindPinCI(Sel, TEXT("A"), EGPD_Input), TEXT("0"));
 									Schema->TrySetDefaultValue(*FindPinCI(Sel, TEXT("B"), EGPD_Input), TEXT("100000"));
 									Schema->TryCreateConnection(IslState(Isl, TEXT("isKnownIsland")), FindPinCI(Sel, TEXT("bPickA"), EGPD_Input));
-									UEdGraphPin* Score = OqInt(TEXT("Add_IntInt"), D2, SvOut(Sel));
+									UK2Node_CallFunction* SavedBonus = SvFn(UKismetMathLibrary::StaticClass(), TEXT("SelectInt"));
+									Schema->TrySetDefaultValue(*FindPinCI(SavedBonus, TEXT("A"), EGPD_Input), TEXT("100000000"));
+									Schema->TrySetDefaultValue(*FindPinCI(SavedBonus, TEXT("B"), EGPD_Input), TEXT("0"));
+									Schema->TryCreateConnection(SvOut(IsSaved), FindPinCI(SavedBonus, TEXT("bPickA"), EGPD_Input));
+									UEdGraphPin* Score = OqInt(TEXT("Add_IntInt"), OqInt(TEXT("Add_IntInt"), D2, SvOut(Sel)), SvOut(SavedBonus));
 									SvBranch(TExec, OqInt(TEXT("Greater_IntInt"), Score, MakeVarGet(TEXT("RcTgtBest"))), [&](UEdGraphPin*& BExec) {
 										OqSet(BExec, TEXT("RcTgtBest"), Score, nullptr);
 										OqSet(BExec, TEXT("RcTgtName"), SvStr(IslState(Isl, TEXT("DisplayName")), 0), nullptr);
@@ -6971,6 +7032,20 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								});
 							});
 							SvBranch(WExec, Watching(), [&](UEdGraphPin*& QExec) {
+								if (bStore)
+								{
+									SvBranch(QExec, SvNot(MakeVarGet(TEXT("bRcTgtStored"))), [&](UEdGraphPin*& StExec) {
+										UK2Node_CallFunction* Create = SvFn(UGameplayStatics::StaticClass(), TEXT("CreateSaveGameObject"));
+										FindPinCI(Create, TEXT("SaveGameClass"), EGPD_Input)->DefaultObject = GenSaveCls;
+										if (Create->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(StExec, Create);
+										UEdGraphPin* Obj = SvPureCast(SvOut(Create), GenSaveCls);
+										GsCall(StExec, GsSet, Obj, TEXT("recon2.target"), MakeVarGet(TEXT("RcTgtName")));
+										UK2Node_CallFunction* Save = GsStatic(StExec, TEXT("SaveGameToSlot"));
+										Schema->TryCreateConnection(SvOut(Create), FindPinCI(Save, TEXT("SaveGameObject"), EGPD_Input));
+										OqSet(StExec, TEXT("bRcTgtStored"), nullptr, TEXT("true"));
+										OqLog(StExec, SvCat(SvCat(SvLit(TEXT("recon: kept target ")), MakeVarGet(TEXT("RcTgtName"))), SvCat(SvLit(TEXT(" in save slot ")), MakeVarGet(TEXT("RcSlot")))));
+									});
+								}
 								OqSet(QExec, TEXT("RcNear"), nullptr, TEXT("999"));
 								OqSet(QExec, TEXT("RcNearShip"), nullptr, TEXT("none"));
 								OqGetAll(QExec, NauticalShipClass);
