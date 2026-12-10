@@ -6216,7 +6216,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					const FName PC = P->PinType.PinCategory;
 					if (PC == UEdGraphSchema_K2::PC_Name || PC == UEdGraphSchema_K2::PC_String) Schema->TrySetDefaultValue(*P, SilverId);
 					else if (PC == UEdGraphSchema_K2::PC_Int || PC == UEdGraphSchema_K2::PC_Int64) Schema->TrySetDefaultValue(*P, FString::FromInt(Count));
-					else if (PC == UEdGraphSchema_K2::PC_Object && P->PinName.ToString().Contains(TEXT("World"))) Schema->TryCreateConnection(SSelf, P);
+					else if (PC == UEdGraphSchema_K2::PC_Object && (P->PinName.ToString().Contains(TEXT("World")) || P->PinName.ToString().Contains(TEXT("Context")))) Schema->TryCreateConnection(SSelf, P);  // GetResourceDefCopy/GetResourceCategory call it "Context": left empty, the game crashed on a null context
 				}
 			};
 			// A function's first output data pin (its return value or first out parameter).
