@@ -361,11 +361,11 @@ WRITE	Quests_Lookup	quest.rc.probe|successMessage	None
 WRITE	Quests_Lookup	quest.rc.probe|permenantUnlocksOnStart	()
 # favour probe
 ADD_ROW	ResourceLookup	rc_favour_persiana
-WRITE	ResourceLookup	rc_favour_persiana|stringKey	None
-WRITE	ResourceLookup	rc_favour_persiana|descriptionKey	None
+WRITE	ResourceLookup	rc_favour_persiana|stringKey	rc.res.favour.p
+WRITE	ResourceLookup	rc_favour_persiana|descriptionKey	rc.res.favour.p
 WRITE	ResourceLookup	rc_favour_persiana|Category	None
 WRITE	ResourceLookup	rc_favour_persiana|subCategory	None
-WRITE	ResourceLookup	rc_favour_persiana|Icon	None
+WRITE	ResourceLookup	rc_favour_persiana|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Persiana.T_Portrait_Persiana'
 WRITE	ResourceLookup	rc_favour_persiana|haulMesh	None
 WRITE	ResourceLookup	rc_favour_persiana|stackingHeight	10
 WRITE	ResourceLookup	rc_favour_persiana|storageVisualWidth	1
@@ -376,11 +376,11 @@ WRITE	ResourceLookup	rc_favour_persiana|SortOrder	0
 WRITE	ResourceLookup	rc_favour_persiana|oceanFishNutrients	0
 WRITE	ResourceLookup	rc_favour_persiana|starRatingOverride	0
 ADD_ROW	ResourceLookup	rc_favour_birman
-WRITE	ResourceLookup	rc_favour_birman|stringKey	None
-WRITE	ResourceLookup	rc_favour_birman|descriptionKey	None
+WRITE	ResourceLookup	rc_favour_birman|stringKey	rc.res.favour.b
+WRITE	ResourceLookup	rc_favour_birman|descriptionKey	rc.res.favour.b
 WRITE	ResourceLookup	rc_favour_birman|Category	None
 WRITE	ResourceLookup	rc_favour_birman|subCategory	None
-WRITE	ResourceLookup	rc_favour_birman|Icon	None
+WRITE	ResourceLookup	rc_favour_birman|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Birman.T_Portrait_Birman'
 WRITE	ResourceLookup	rc_favour_birman|haulMesh	None
 WRITE	ResourceLookup	rc_favour_birman|stackingHeight	10
 WRITE	ResourceLookup	rc_favour_birman|storageVisualWidth	1
@@ -391,11 +391,11 @@ WRITE	ResourceLookup	rc_favour_birman|SortOrder	0
 WRITE	ResourceLookup	rc_favour_birman|oceanFishNutrients	0
 WRITE	ResourceLookup	rc_favour_birman|starRatingOverride	0
 ADD_ROW	ResourceLookup	rc_favour_maine
-WRITE	ResourceLookup	rc_favour_maine|stringKey	None
-WRITE	ResourceLookup	rc_favour_maine|descriptionKey	None
+WRITE	ResourceLookup	rc_favour_maine|stringKey	rc.res.favour.t
+WRITE	ResourceLookup	rc_favour_maine|descriptionKey	rc.res.favour.t
 WRITE	ResourceLookup	rc_favour_maine|Category	None
 WRITE	ResourceLookup	rc_favour_maine|subCategory	None
-WRITE	ResourceLookup	rc_favour_maine|Icon	None
+WRITE	ResourceLookup	rc_favour_maine|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Tama.T_Portrait_Tama'
 WRITE	ResourceLookup	rc_favour_maine|haulMesh	None
 WRITE	ResourceLookup	rc_favour_maine|stackingHeight	10
 WRITE	ResourceLookup	rc_favour_maine|storageVisualWidth	1
@@ -405,6 +405,51 @@ WRITE	ResourceLookup	rc_favour_maine|questItem	false
 WRITE	ResourceLookup	rc_favour_maine|SortOrder	0
 WRITE	ResourceLookup	rc_favour_maine|oceanFishNutrients	0
 WRITE	ResourceLookup	rc_favour_maine|starRatingOverride	0
+ADD_ROW	ResourceLookup	rc_disfavour_persiana
+WRITE	ResourceLookup	rc_disfavour_persiana|stringKey	rc.res.disfavour.p
+WRITE	ResourceLookup	rc_disfavour_persiana|descriptionKey	rc.res.disfavour.p
+WRITE	ResourceLookup	rc_disfavour_persiana|Category	None
+WRITE	ResourceLookup	rc_disfavour_persiana|subCategory	None
+WRITE	ResourceLookup	rc_disfavour_persiana|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Persiana.T_Portrait_Persiana'
+WRITE	ResourceLookup	rc_disfavour_persiana|haulMesh	None
+WRITE	ResourceLookup	rc_disfavour_persiana|stackingHeight	10
+WRITE	ResourceLookup	rc_disfavour_persiana|storageVisualWidth	1
+WRITE	ResourceLookup	rc_disfavour_persiana|isNonPhysical	true
+WRITE	ResourceLookup	rc_disfavour_persiana|baseTradeValue	1
+WRITE	ResourceLookup	rc_disfavour_persiana|questItem	false
+WRITE	ResourceLookup	rc_disfavour_persiana|SortOrder	0
+WRITE	ResourceLookup	rc_disfavour_persiana|oceanFishNutrients	0
+WRITE	ResourceLookup	rc_disfavour_persiana|starRatingOverride	0
+ADD_ROW	ResourceLookup	rc_disfavour_maine
+WRITE	ResourceLookup	rc_disfavour_maine|stringKey	rc.res.disfavour.t
+WRITE	ResourceLookup	rc_disfavour_maine|descriptionKey	rc.res.disfavour.t
+WRITE	ResourceLookup	rc_disfavour_maine|Category	None
+WRITE	ResourceLookup	rc_disfavour_maine|subCategory	None
+WRITE	ResourceLookup	rc_disfavour_maine|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Tama.T_Portrait_Tama'
+WRITE	ResourceLookup	rc_disfavour_maine|haulMesh	None
+WRITE	ResourceLookup	rc_disfavour_maine|stackingHeight	10
+WRITE	ResourceLookup	rc_disfavour_maine|storageVisualWidth	1
+WRITE	ResourceLookup	rc_disfavour_maine|isNonPhysical	true
+WRITE	ResourceLookup	rc_disfavour_maine|baseTradeValue	1
+WRITE	ResourceLookup	rc_disfavour_maine|questItem	false
+WRITE	ResourceLookup	rc_disfavour_maine|SortOrder	0
+WRITE	ResourceLookup	rc_disfavour_maine|oceanFishNutrients	0
+WRITE	ResourceLookup	rc_disfavour_maine|starRatingOverride	0
+ADD_ROW	ResourceLookup	rc_recon_token
+WRITE	ResourceLookup	rc_recon_token|stringKey	rc.res.recon
+WRITE	ResourceLookup	rc_recon_token|descriptionKey	rc.res.recon
+WRITE	ResourceLookup	rc_recon_token|Category	None
+WRITE	ResourceLookup	rc_recon_token|subCategory	None
+WRITE	ResourceLookup	rc_recon_token|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Birman.T_Portrait_Birman'
+WRITE	ResourceLookup	rc_recon_token|haulMesh	None
+WRITE	ResourceLookup	rc_recon_token|stackingHeight	10
+WRITE	ResourceLookup	rc_recon_token|storageVisualWidth	1
+WRITE	ResourceLookup	rc_recon_token|isNonPhysical	true
+WRITE	ResourceLookup	rc_recon_token|baseTradeValue	1
+WRITE	ResourceLookup	rc_recon_token|questItem	false
+WRITE	ResourceLookup	rc_recon_token|SortOrder	0
+WRITE	ResourceLookup	rc_recon_token|oceanFishNutrients	0
+WRITE	ResourceLookup	rc_recon_token|starRatingOverride	0
 ADD_ROW	ActionResults	rc_favour_persiana_up3
 WRITE	ActionResults	rc_favour_persiana_up3|EffectType	ResourceReward
 WRITE	ActionResults	rc_favour_persiana_up3|asCount	0
@@ -458,11 +503,11 @@ WRITE	ActionResults	rc_favour_maine_up2|resourceCt3	0
 WRITE	ActionResults	rc_favour_maine_up2|mustHaveResourceToTrigger	false
 WRITE	ActionResults	rc_favour_maine_up2|agentSpawnParams	()
 ADD_ROW	ActionResults	rc_favour_persiana_down2
-WRITE	ActionResults	rc_favour_persiana_down2|EffectType	ResourceLoss
+WRITE	ActionResults	rc_favour_persiana_down2|EffectType	ResourceReward
 WRITE	ActionResults	rc_favour_persiana_down2|asCount	0
 WRITE	ActionResults	rc_favour_persiana_down2|asEffectToSpawn	None
 WRITE	ActionResults	rc_favour_persiana_down2|asUnlock	None
-WRITE	ActionResults	rc_favour_persiana_down2|resource1	rc_favour_persiana
+WRITE	ActionResults	rc_favour_persiana_down2|resource1	rc_disfavour_persiana
 WRITE	ActionResults	rc_favour_persiana_down2|resourceCt1	2
 WRITE	ActionResults	rc_favour_persiana_down2|resource2	None
 WRITE	ActionResults	rc_favour_persiana_down2|resourceCt2	0
@@ -471,11 +516,11 @@ WRITE	ActionResults	rc_favour_persiana_down2|resourceCt3	0
 WRITE	ActionResults	rc_favour_persiana_down2|mustHaveResourceToTrigger	false
 WRITE	ActionResults	rc_favour_persiana_down2|agentSpawnParams	()
 ADD_ROW	ActionResults	rc_favour_maine_down2
-WRITE	ActionResults	rc_favour_maine_down2|EffectType	ResourceLoss
+WRITE	ActionResults	rc_favour_maine_down2|EffectType	ResourceReward
 WRITE	ActionResults	rc_favour_maine_down2|asCount	0
 WRITE	ActionResults	rc_favour_maine_down2|asEffectToSpawn	None
 WRITE	ActionResults	rc_favour_maine_down2|asUnlock	None
-WRITE	ActionResults	rc_favour_maine_down2|resource1	rc_favour_maine
+WRITE	ActionResults	rc_favour_maine_down2|resource1	rc_disfavour_maine
 WRITE	ActionResults	rc_favour_maine_down2|resourceCt1	2
 WRITE	ActionResults	rc_favour_maine_down2|resource2	None
 WRITE	ActionResults	rc_favour_maine_down2|resourceCt2	0
@@ -525,6 +570,20 @@ WRITE	MailManLetters	letter.rc.smuggle|p3_key	rc.signoff.maine
 WRITE	MailManLetters	letter.rc.smuggle|p3_vo	None
 WRITE	MailManLetters	letter.rc.smuggle|p4_key	None
 WRITE	MailManLetters	letter.rc.smuggle|p4_vo	None
+ADD_ROW	MailManLetters	letter.rc.recon2
+WRITE	MailManLetters	letter.rc.recon2|ID	letter.rc.recon2
+WRITE	MailManLetters	letter.rc.recon2|swapGroupOverrideId	None
+WRITE	MailManLetters	letter.rc.recon2|sender	claw.birman
+WRITE	MailManLetters	letter.rc.recon2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Q2.VO_Birman_Q2
+WRITE	MailManLetters	letter.rc.recon2|voiceover_extra	None
+WRITE	MailManLetters	letter.rc.recon2|p1_key	story.common.intro1
+WRITE	MailManLetters	letter.rc.recon2|p1_vo	None
+WRITE	MailManLetters	letter.rc.recon2|p2_key	rc.fav.recon2.body
+WRITE	MailManLetters	letter.rc.recon2|p2_vo	None
+WRITE	MailManLetters	letter.rc.recon2|p3_key	rc.signoff.birman
+WRITE	MailManLetters	letter.rc.recon2|p3_vo	None
+WRITE	MailManLetters	letter.rc.recon2|p4_key	None
+WRITE	MailManLetters	letter.rc.recon2|p4_vo	None
 ADD_ROW	Quests_Lookup	quest.rc.persiana
 WRITE	Quests_Lookup	quest.rc.persiana|questTitle	rc.fav.persiana.title
 WRITE	Quests_Lookup	quest.rc.persiana|questDesc	letter.rc.persiana
@@ -612,6 +671,35 @@ WRITE	Quests_Lookup	quest.rc.smuggle|questStartWorldEffect	None
 WRITE	Quests_Lookup	quest.rc.smuggle|failureMessage	None
 WRITE	Quests_Lookup	quest.rc.smuggle|successMessage	None
 WRITE	Quests_Lookup	quest.rc.smuggle|permenantUnlocksOnStart	()
+ADD_ROW	Quests_Lookup	quest.rc.recon2
+WRITE	Quests_Lookup	quest.rc.recon2|questTitle	rc.fav.recon2.title
+WRITE	Quests_Lookup	quest.rc.recon2|questDesc	letter.rc.recon2
+WRITE	Quests_Lookup	quest.rc.recon2|demoLocked	false
+WRITE	Quests_Lookup	quest.rc.recon2|acceptText	choice.acceptQuest
+WRITE	Quests_Lookup	quest.rc.recon2|declineText	choice.refuse
+WRITE	Quests_Lookup	quest.rc.recon2|Icon	None
+WRITE	Quests_Lookup	quest.rc.recon2|SoundCue	None
+WRITE	Quests_Lookup	quest.rc.recon2|daysToComplete	0
+WRITE	Quests_Lookup	quest.rc.recon2|useLocalTracking	false
+WRITE	Quests_Lookup	quest.rc.recon2|issuingFaction	claws
+WRITE	Quests_Lookup	quest.rc.recon2|goal1_type	ResourceEarned
+WRITE	Quests_Lookup	quest.rc.recon2|goal1_key	rc_recon_token
+WRITE	Quests_Lookup	quest.rc.recon2|goal1_count	1
+WRITE	Quests_Lookup	quest.rc.recon2|goal2_type	None
+WRITE	Quests_Lookup	quest.rc.recon2|goal2_key	None
+WRITE	Quests_Lookup	quest.rc.recon2|goal2_count	0
+WRITE	Quests_Lookup	quest.rc.recon2|successAction1	reward_bricks_small
+WRITE	Quests_Lookup	quest.rc.recon2|successAction2	rc_favour_birman_up3
+WRITE	Quests_Lookup	quest.rc.recon2|successAction3	None
+WRITE	Quests_Lookup	quest.rc.recon2|failureAction1	None
+WRITE	Quests_Lookup	quest.rc.recon2|failureAction2	None
+WRITE	Quests_Lookup	quest.rc.recon2|failureAction3	None
+WRITE	Quests_Lookup	quest.rc.recon2|questType	Standard
+WRITE	Quests_Lookup	quest.rc.recon2|questStartUnlocks	()
+WRITE	Quests_Lookup	quest.rc.recon2|questStartWorldEffect	None
+WRITE	Quests_Lookup	quest.rc.recon2|failureMessage	None
+WRITE	Quests_Lookup	quest.rc.recon2|successMessage	None
+WRITE	Quests_Lookup	quest.rc.recon2|permenantUnlocksOnStart	()
 WRITE	MailManLetters	letter.rc.probe|p3_key	rc.signoff.maine
 WRITE	Quests_Lookup	quest.rc.probe|successAction2	rc_favour_maine_up3
 WRITE	Quests_Lookup	quest.rc.probe|successAction3	rc_favour_persiana_down2

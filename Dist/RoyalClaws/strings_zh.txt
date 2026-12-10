@@ -106,3 +106,9 @@ rc.dossier.t.rewards	• 煤炭、铁矿石、钢锭、蒸汽零件与金属工�
 rc.dossier.t.special	• 血税：缴纳不足 100% 将强制献祭聚居地鼠鼠！\n• 煤黑黑曜石船帆与焦灼血红船体。
 rc.res.silver	白银
 rc.res.silver.desc	来自远方海岸的上等白银。殖民地的矿井和作坊都造不出它，只能靠贸易、礼物和掠夺获得。
+rc.res.favour.p	佩尔西安娜夫人的青睐
+rc.res.favour.b	伯曼上将的青睐
+rc.res.favour.t	缅因男爵的青睐
+rc.res.disfavour.p	佩尔西安娜夫人的不满
+rc.res.disfavour.t	缅因男爵的不满
+rc.res.recon	侦察报告

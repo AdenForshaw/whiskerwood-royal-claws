@@ -106,3 +106,9 @@ rc.dossier.t.rewards	• 石炭、鉄鉱石、鋼鉄の延べ棒、蒸気部品�
 rc.dossier.t.special	• 血の徴収：100%未満の納付で髭の民の犠牲を強制！\n• 煤けた黒曜石の帆と焦げた血紅の船体。
 rc.res.silver	銀
 rc.res.silver.desc	遠い岸辺から届いた上質な銀。植民地の鉱山や工房では作れず、交易や贈り物、略奪でしか手に入らない。
+rc.res.favour.p	レディ・ペルシアナの寵愛
+rc.res.favour.b	バーマン提督の寵愛
+rc.res.favour.t	メイン男爵の寵愛
+rc.res.disfavour.p	レディ・ペルシアナの不興
+rc.res.disfavour.t	メイン男爵の不興
+rc.res.recon	偵察報告

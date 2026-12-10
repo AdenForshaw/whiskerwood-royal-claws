@@ -106,3 +106,9 @@ rc.dossier.t.rewards	• Kohle, Eisenerz, Stahlbarren, Dampfteile & Metallwerkze
 rc.dossier.t.special	• BLUTZEHNT: Unter 100 % erzwingt ein Fiepser-Opfer!\n• Rußschwarze Obsidiansegel & versengte blutrote Rümpfe.
 rc.res.silver	Silber
 rc.res.silver.desc	Feines Silber von fernen Küsten. Keine Mine und keine Werkstatt der Kolonie kann es herstellen: Nur Handel, Geschenke und Beute bringen es ein.
+rc.res.favour.p	Gunst von Lady Persiana
+rc.res.favour.b	Gunst von Admiral Birman
+rc.res.favour.t	Gunst von Baron Maine
+rc.res.disfavour.p	Unmut von Lady Persiana
+rc.res.disfavour.t	Unmut von Baron Maine
+rc.res.recon	Aufklärungsbericht

@@ -106,3 +106,9 @@ rc.dossier.t.rewards	• 석탄, 철광석, 강철 주괴, 증기 부품, 금속
 rc.dossier.t.special	• 피의 십일조: 100% 미만 납부 시 위스커 희생 강제!\n• 그을린 흑요석 돛과 검붉게 탄 선체.
 rc.res.silver	은
 rc.res.silver.desc	먼 해안에서 온 고급 은. 식민지의 광산이나 작업장에서는 만들 수 없으며, 교역과 선물, 약탈로만 얻을 수 있다.
+rc.res.favour.p	레이디 페르시아나의 총애
+rc.res.favour.b	버만 제독의 총애
+rc.res.favour.t	메인 남작의 총애
+rc.res.disfavour.p	레이디 페르시아나의 불만
+rc.res.disfavour.t	메인 남작의 불만
+rc.res.recon	정찰 보고서

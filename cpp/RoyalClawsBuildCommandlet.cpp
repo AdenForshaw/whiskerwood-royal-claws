@@ -2510,6 +2510,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		{
 			FEdGraphPinType NameArrType(UEdGraphSchema_K2::PC_Name, NAME_None, nullptr, EPinContainerType::Array, false, FEdGraphTerminalType());
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SilverProbePass"), IntType, TEXT("0"));
+			// Named-island recon probe state (test build only), see the recon block in SilverProbe.
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcTgtName"), StrType);
+			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("RcTgtX"), TEXT("RcTgtY"), TEXT("RcTgtBest"), TEXT("RcHomeX"), TEXT("RcHomeY") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
+			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("bRcTgtPicked"), TEXT("bRcTgtKnown"), TEXT("bRcReconHit"), TEXT("bRcReconDone") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bSilverIslandDone"), BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SilverIslands"), ActorArrType);
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SilverIslIdx"), IntType, TEXT("0"));
@@ -6572,8 +6576,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			{
 				struct FOqQuest { const TCHAR* Key; int32 Pass; };
 				const FOqQuest OqQuests[] = {
-					{ TEXT("quest.rc.probe"), 2 }, { TEXT("quest.rc.persiana"), 3 }, { TEXT("quest.rc.recon"), 4 }, { TEXT("quest.rc.smuggle"), 5 } };
-				const TCHAR* OqFavours[] = { TEXT("rc_favour_persiana"), TEXT("rc_favour_birman"), TEXT("rc_favour_maine") };
+					{ TEXT("quest.rc.probe"), 2 }, { TEXT("quest.rc.persiana"), 3 }, { TEXT("quest.rc.recon"), 4 }, { TEXT("quest.rc.smuggle"), 5 }, { TEXT("quest.rc.recon2"), 6 } };
+				const TCHAR* OqFavours[] = { TEXT("rc_favour_persiana"), TEXT("rc_favour_birman"), TEXT("rc_favour_maine"), TEXT("rc_disfavour_persiana"), TEXT("rc_disfavour_maine"), TEXT("rc_recon_token") };
 				auto OqLog = [&](UEdGraphPin*& Exec, UEdGraphPin* Line) {
 					EmitLogPin(Graph, Schema, ModApiClass, Exec, SApi, SSelf, TEXT("[RoyalClaws] Favour "), Line);
 				};
@@ -6698,7 +6702,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				SvBranch(SExec, IsLogPass, [&](UEdGraphPin*& LExec) {
 					UEdGraphPin* Line = SvCat(SvLit(TEXT("pass=")), SvStr(MakeVarGet(TEXT("SilverProbePass")), 0));
 					Line = SvCat(Line, SvLit(TEXT(" favour")));
-					for (const TCHAR* Fav : OqFavours) Line = SvCat(Line, SvCat(SvLit(*FString::Printf(TEXT(" %s="), Fav + 10)), OqFavour(LExec, Fav)));
+					for (const TCHAR* Fav : OqFavours) Line = SvCat(Line, SvCat(SvLit(*FString::Printf(TEXT(" %s="), Fav + 3)), OqFavour(LExec, Fav)));
 					for (const FOqQuest& Q : OqQuests)
 					{
 						Line = SvCat(Line, SvLit(*FString::Printf(TEXT(" | %s def="), Q.Key)));
@@ -6712,139 +6716,219 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					OqLog(LExec, Line);
 				});
 
-				// --- Recon probe: what a mod can read about islands and ships, and completing a quest from mod logic ---
-				// Pass 1 and every 10th: one line per NauticalIsland, ArcoWorkShip and NauticalShip with its name, location,
-				// map grid cell (CalcMapGridFromWorld, where callable) and every Blueprint-visible field and no-argument pure
-				// getter the class declares outside the engine. Pass 6: if Birman's recon quest has started, write its goal
-				// count to 0 at runtime and read it back; pass 7 logs the recon quest's state, to see whether that completes it.
+				// --- Named-island recon probe (test build only) ---
+				// Pass 1: one short line per island (name, owner, known, grid) and per player ship, then Birman's target:
+				// the farthest undiscovered pirate island from the colony, else the farthest pirate island. The rule gives
+				// the same island after a reload. Its name and square go into the recon letter's body at runtime
+				// (AddNewStrings). Every pass after the recon quest has started: the quest is done when the target becomes
+				// discovered or a player ship is within one square of it; the mod then writes the quest's goal count to 0.
 				{
 					UClass* IslandCls = SvFindClass(TEXT("NauticalIsland"));
-					UClass* WorkShipCls = SvFindClass(TEXT("ArcoWorkShip"));
-					auto IsEngineOwned = [](const UStruct* O) {
-						const FString Path = O ? O->GetPathName() : FString();
-						return Path.StartsWith(TEXT("/Script/Engine")) || Path.StartsWith(TEXT("/Script/CoreUObject"));
-					};
-
-					// The grid helper, wherever the game declares it; wired only if static or on the game instance.
+					FStructProperty* IslStateP = IslandCls ? CastField<FStructProperty>(FindFProperty<FProperty>(IslandCls, TEXT("State"))) : nullptr;
+					FStructProperty* ShipStateP = NauticalShipClass ? CastField<FStructProperty>(FindFProperty<FProperty>(NauticalShipClass, TEXT("State"))) : nullptr;
+					FObjectProperty* OwningP = NauticalShipClass ? CastField<FObjectProperty>(FindFProperty<FProperty>(NauticalShipClass, TEXT("owningIsland"))) : nullptr;
 					UFunction* GridFn = nullptr;
 					for (TObjectIterator<UClass> It; It && !GridFn; ++It)
 					{
 						if (UFunction* Fn = It->FindFunctionByName(TEXT("CalcMapGridFromWorld"), EIncludeSuperFlag::ExcludeSuper)) GridFn = Fn;
 					}
-					const bool bGridStatic = GridFn && GridFn->HasAnyFunctionFlags(FUNC_Static);
-					const bool bGridOnGi = GridFn && GameInstClass && GridFn->GetOwnerClass()->IsChildOf(GameInstClass);
-					const bool bGridUsable = OqCallable(GridFn) && (bGridStatic || bGridOnGi);
-					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Recon] CalcMapGridFromWorld=%s usable=%d"), GridFn ? *DescribeFunction(GridFn) : TEXT("missing"), bGridUsable ? 1 : 0);
-					auto OqGrid = [&](UEdGraphPin*& Exec, UEdGraphPin* ActorPin) -> UEdGraphPin* {
-						if (!bGridUsable) return SvLit(TEXT("?"));
+					const bool bReady = IslandCls && OqVisible(IslStateP) && ShipStateP && OqVisible(OwningP) && OqCallable(GridFn) && GridFn->HasAnyFunctionFlags(FUNC_Static);
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Recon] island=%s state=%s ship state=%s owningIsland=%s grid=%s -> named recon %s"),
+						IslandCls ? TEXT("ok") : TEXT("missing"), IslStateP ? *IslStateP->Struct->GetName() : TEXT("missing"), ShipStateP ? TEXT("ok") : TEXT("missing"),
+						OwningP ? TEXT("ok") : TEXT("missing"), GridFn ? *DescribeFunction(GridFn) : TEXT("missing"), bReady ? TEXT("on") : TEXT("off"));
+
+					auto OqBreakPin = [&](UEdGraphPin* StructPin, UScriptStruct* S, const TCHAR* Member) -> UEdGraphPin* {
+						UK2Node_BreakStruct* BN = NewObject<UK2Node_BreakStruct>(Graph);
+						BN->StructType = S;
+						Graph->AddNode(BN, false, false);
+						BN->CreateNewGuid();
+						BN->PostPlacedNewNode();
+						BN->AllocateDefaultPins();
+						for (UEdGraphPin* In : BN->Pins) { if (In && In->Direction == EGPD_Input) { Schema->TryCreateConnection(StructPin, In); break; } }
+						UEdGraphPin* Out = FindPinCI(BN, Member, EGPD_Output);
+						if (!Out) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Recon] %s has no member %s"), *S->GetName(), Member);
+						return Out;
+					};
+					// Grid cell of an actor: X and Y pins (the call is not pure, so it joins the exec chain).
+					auto OqGridXY = [&](UEdGraphPin*& Exec, UEdGraphPin* ActorPin, UEdGraphPin*& OutX, UEdGraphPin*& OutY) {
 						UK2Node_CallFunction* Loc = SvFn(AActor::StaticClass(), TEXT("K2_GetActorLocation"));
 						Schema->TryCreateConnection(ActorPin, Loc->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
 						UK2Node_CallFunction* N = MakeCall(Graph, GridFn);
-						if (UEdGraphPin* Self = N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input))
-						{
-							UK2Node_CallFunction* GI = SvFn(UGameplayStatics::StaticClass(), TEXT("GetGameInstance"));
-							Schema->TryCreateConnection(SSelf, FindPinCI(GI, TEXT("WorldContextObject"), EGPD_Input));
-							Schema->TryCreateConnection(SvPureCast(SvOut(GI), GameInstClass), Self);
-						}
 						for (UEdGraphPin* P : N->Pins)
 						{
-							if (!P || P->Direction != EGPD_Input || P->LinkedTo.Num() > 0 || P->PinName == UEdGraphSchema_K2::PN_Self || P->PinType.PinCategory == UEdGraphSchema_K2::PC_Exec) continue;
-							if (P->PinType.PinCategory == UEdGraphSchema_K2::PC_Struct && P->PinType.PinSubCategoryObject == TBaseStructure<FVector>::Get()) Schema->TryCreateConnection(SvOut(Loc), P);
-							else if (P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) Schema->TryCreateConnection(SSelf, P);
+							if (P && P->Direction == EGPD_Input && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Struct) Schema->TryCreateConnection(SvOut(Loc), P);
 						}
 						if (N->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, N);
-						return SvStr(SvFirstOut(N), 0);
+						UEdGraphPin* G = SvFirstOut(N);
+						UScriptStruct* GS = G ? Cast<UScriptStruct>(G->PinType.PinSubCategoryObject.Get()) : nullptr;
+						OutX = GS ? OqBreakPin(G, GS, TEXT("X")) : nullptr;
+						OutY = GS ? OqBreakPin(G, GS, TEXT("Y")) : nullptr;
 					};
-
-					// Every Blueprint-visible field and no-argument pure getter a class declares outside the engine.
-					auto OqDescribe = [&](UEdGraphPin*& Exec, UEdGraphPin* Obj, UClass* Cls) -> UEdGraphPin* {
-						UEdGraphPin* Line = SvLit(TEXT(""));
-						FString Used;
-						int32 N = 0;
-						for (TFieldIterator<FProperty> P(Cls, EFieldIteratorFlags::IncludeSuper); P; ++P)
-						{
-							UClass* Owner = P->GetOwnerClass();
-							if (!Owner || IsEngineOwned(Owner) || !OqVisible(*P)) continue;
-							if (CastField<FMulticastDelegateProperty>(*P) || CastField<FDelegateProperty>(*P) || CastField<FMapProperty>(*P) || CastField<FSetProperty>(*P)) continue;
-							if (++N > 30) break;
-							Used += FString::Printf(TEXT(" %s:%s"), *P->GetName(), *P->GetCPPType());
-							Line = SvCat(Line, SvCat(SvLit(FString::Printf(TEXT(" %s="), *P->GetName())), SvStr(OqGetMember(Obj, *P, Owner), 0)));
-						}
-						for (TFieldIterator<UFunction> F(Cls, EFieldIteratorFlags::IncludeSuper); F; ++F)
-						{
-							UClass* Owner = F->GetOwnerClass();
-							if (!Owner || IsEngineOwned(Owner) || !F->HasAnyFunctionFlags(FUNC_BlueprintPure) || F->HasAnyFunctionFlags(FUNC_Static)) continue;
-							const FString Name = F->GetName();
-							if (!(Name.StartsWith(TEXT("Get")) || Name.StartsWith(TEXT("Is")) || Name.StartsWith(TEXT("Has")) || Name.StartsWith(TEXT("Can")) || Name.StartsWith(TEXT("Calc")))) continue;
-							int32 Inputs = 0;
-							bool bRet = false;
-							for (TFieldIterator<FProperty> A(*F); A; ++A)
-							{
-								if (A->HasAnyPropertyFlags(CPF_ReturnParm) || (A->HasAnyPropertyFlags(CPF_OutParm) && !A->HasAnyPropertyFlags(CPF_ReferenceParm))) bRet = true;
-								else if (A->HasAnyPropertyFlags(CPF_Parm)) ++Inputs;
-							}
-							if (Inputs || !bRet || ++N > 45) continue;
-							Used += FString::Printf(TEXT(" %s()"), *Name);
-							UK2Node_CallFunction* C = MakeCall(Graph, *F);
-							Schema->TryCreateConnection(Obj, C->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
-							Line = SvCat(Line, SvCat(SvLit(FString::Printf(TEXT(" %s()="), *Name)), SvStr(SvFirstOut(C), 0)));
-						}
-						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Recon] %s logs:%s"), *Cls->GetName(), *Used);
-						return Line;
+					auto OqStrEq = [&](UEdGraphPin* A, const TCHAR* B) -> UEdGraphPin* {
+						UK2Node_CallFunction* N = SvFn(UKismetStringLibrary::StaticClass(), TEXT("EqualEqual_StriStri"));
+						Schema->TryCreateConnection(SvStr(A, 0), FindPinCI(N, TEXT("A"), EGPD_Input));
+						Schema->TrySetDefaultValue(*FindPinCI(N, TEXT("B"), EGPD_Input), B);
+						return SvOut(N);
 					};
+					auto OqInt = [&](const TCHAR* Fn, UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+						UK2Node_CallFunction* N = SvFn(UKismetMathLibrary::StaticClass(), Fn);
+						Schema->TryCreateConnection(A, FindPinCI(N, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(B, FindPinCI(N, TEXT("B"), EGPD_Input));
+						return SvOut(N);
+					};
+					auto OqAbs = [&](UEdGraphPin* A) -> UEdGraphPin* {
+						UK2Node_CallFunction* N = SvFn(UKismetMathLibrary::StaticClass(), TEXT("Abs_Int"));
+						Schema->TryCreateConnection(A, FindPinCI(N, TEXT("A"), EGPD_Input));
+						return SvOut(N);
+					};
+					auto OqSet = [&](UEdGraphPin*& Exec, const TCHAR* Var, UEdGraphPin* Value, const TCHAR* Literal) {
+						UK2Node_VariableSet* S = MakeVarSet(Var);
+						UEdGraphPin* In = FindPinCI(S, Var, EGPD_Input);
+						if (Value) Schema->TryCreateConnection(Value, In); else Schema->TrySetDefaultValue(*In, Literal);
+						LinkExec(Exec, S);
+					};
+					auto OqGetAll = [&](UEdGraphPin*& Exec, UClass* Cls) {
+						UK2Node_CallFunction* GetAll = SvFn(UGameplayStatics::StaticClass(), TEXT("GetAllActorsOfClass"));
+						Schema->TryCreateConnection(SSelf, FindPinCI(GetAll, TEXT("WorldContextObject"), EGPD_Input));
+						FindPinCI(GetAll, TEXT("ActorClass"), EGPD_Input)->DefaultObject = Cls;
+						LinkExec(Exec, GetAll);
+						OqSet(Exec, TEXT("TempActors"), FindPinCI(GetAll, TEXT("OutActors"), EGPD_Output), nullptr);
+					};
+					UScriptStruct* IslS = bReady ? IslStateP->Struct : nullptr;
+					UScriptStruct* ShipS = bReady ? ShipStateP->Struct : nullptr;
+					auto IslState = [&](UEdGraphPin* Isl, const TCHAR* Member) { return OqBreakPin(OqGetMember(Isl, IslStateP, IslandCls), IslS, Member); };
 
-					SvBranch(SExec, IsLogPass, [&](UEdGraphPin*& LExec) {
-						for (UClass* Cls : { IslandCls, WorkShipCls, NauticalShipClass })
-						{
-							if (!Cls) { UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Recon] a class is missing")); continue; }
-							UK2Node_CallFunction* GetAll = SvFn(UGameplayStatics::StaticClass(), TEXT("GetAllActorsOfClass"));
-							Schema->TryCreateConnection(SSelf, FindPinCI(GetAll, TEXT("WorldContextObject"), EGPD_Input));
-							FindPinCI(GetAll, TEXT("ActorClass"), EGPD_Input)->DefaultObject = Cls;
-							LinkExec(LExec, GetAll);
-							UK2Node_VariableSet* Save = MakeVarSet(TEXT("TempActors"));
-							Schema->TryCreateConnection(FindPinCI(GetAll, TEXT("OutActors"), EGPD_Output), FindPinCI(Save, TEXT("TempActors"), EGPD_Input));
-							LinkExec(LExec, Save);
-							OqLog(LExec, SvCat(SvLit(FString::Printf(TEXT("recon: %s count="), *Cls->GetName())), SvStr(MakeVarGet(TEXT("TempActors")), 0)));
-							EmitForEachVarArray(LExec, TEXT("TempActors"), TEXT("LoopIdxA"), [&](UEdGraphPin*& EExec, UEdGraphPin* ElemPin) {
-								UEdGraphPin* Obj = SvPureCast(ElemPin, Cls);
-								UK2Node_CallFunction* Loc = SvFn(AActor::StaticClass(), TEXT("K2_GetActorLocation"));
-								Schema->TryCreateConnection(ElemPin, Loc->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
-								UEdGraphPin* Line = SvCat(SvLit(FString::Printf(TEXT("recon: %s "), *Cls->GetName())), SvStr(ElemPin, 0));
-								Line = SvCat(Line, SvCat(SvLit(TEXT(" loc=")), SvStr(SvOut(Loc), 0)));
-								Line = SvCat(Line, SvCat(SvLit(TEXT(" grid=")), OqGrid(EExec, ElemPin)));
-								Line = SvCat(Line, OqDescribe(EExec, Obj, Cls));
+					if (bReady)
+					{
+						// Pass 1: the summary, home square and the target.
+						SvBranch(SExec, SvIntIs(MakeVarGet(TEXT("SilverProbePass")), TEXT("EqualEqual_IntInt"), 1), [&](UEdGraphPin*& PExec) {
+							OqSet(PExec, TEXT("RcTgtBest"), nullptr, TEXT("-1"));
+							OqGetAll(PExec, IslandCls);
+							EmitForEachVarArray(PExec, TEXT("TempActors"), TEXT("LoopIdxA"), [&](UEdGraphPin*& EExec, UEdGraphPin* ElemPin) {
+								UEdGraphPin* Isl = SvPureCast(ElemPin, IslandCls);
+								UEdGraphPin *GX = nullptr, *GY = nullptr;
+								OqGridXY(EExec, ElemPin, GX, GY);
+								UEdGraphPin* Line = SvCat(SvLit(TEXT("recon: island ")), SvStr(IslState(Isl, TEXT("DisplayName")), 0));
+								Line = SvCat(Line, SvCat(SvLit(TEXT(" owner=")), SvStr(IslState(Isl, TEXT("faction")), 0)));
+								Line = SvCat(Line, SvCat(SvLit(TEXT(" known=")), SvStr(IslState(Isl, TEXT("isKnownIsland")), 0)));
+								Line = SvCat(Line, SvCat(SvCat(SvLit(TEXT(" square=")), SvStr(GX, 0)), SvCat(SvLit(TEXT(",")), SvStr(GY, 0))));
 								OqLog(EExec, Line);
+								SvBranch(EExec, OqStrEq(IslState(Isl, TEXT("faction")), TEXT("Player")), [&](UEdGraphPin*& HExec) {
+									OqSet(HExec, TEXT("RcHomeX"), GX, nullptr);
+									OqSet(HExec, TEXT("RcHomeY"), GY, nullptr);
+								});
 							});
-						}
-					});
+							// Second pass over the same islands: the target, scored by distance from home, unknown islands first.
+							EmitForEachVarArray(PExec, TEXT("TempActors"), TEXT("LoopIdxA"), [&](UEdGraphPin*& EExec, UEdGraphPin* ElemPin) {
+								UEdGraphPin* Isl = SvPureCast(ElemPin, IslandCls);
+								UEdGraphPin *GX = nullptr, *GY = nullptr;
+								OqGridXY(EExec, ElemPin, GX, GY);
+								SvBranch(EExec, OqStrEq(IslState(Isl, TEXT("faction")), TEXT("pirate")), [&](UEdGraphPin*& TExec) {
+									UEdGraphPin* DX = OqInt(TEXT("Subtract_IntInt"), GX, MakeVarGet(TEXT("RcHomeX")));
+									UEdGraphPin* DY = OqInt(TEXT("Subtract_IntInt"), GY, MakeVarGet(TEXT("RcHomeY")));
+									UEdGraphPin* D2 = OqInt(TEXT("Add_IntInt"), OqInt(TEXT("Multiply_IntInt"), DX, DX), OqInt(TEXT("Multiply_IntInt"), DY, DY));
+									UK2Node_CallFunction* Sel = SvFn(UKismetMathLibrary::StaticClass(), TEXT("SelectInt"));
+									Schema->TrySetDefaultValue(*FindPinCI(Sel, TEXT("A"), EGPD_Input), TEXT("0"));
+									Schema->TrySetDefaultValue(*FindPinCI(Sel, TEXT("B"), EGPD_Input), TEXT("100000"));
+									Schema->TryCreateConnection(IslState(Isl, TEXT("isKnownIsland")), FindPinCI(Sel, TEXT("bPickA"), EGPD_Input));
+									UEdGraphPin* Score = OqInt(TEXT("Add_IntInt"), D2, SvOut(Sel));
+									SvBranch(TExec, OqInt(TEXT("Greater_IntInt"), Score, MakeVarGet(TEXT("RcTgtBest"))), [&](UEdGraphPin*& BExec) {
+										OqSet(BExec, TEXT("RcTgtBest"), Score, nullptr);
+										OqSet(BExec, TEXT("RcTgtName"), SvStr(IslState(Isl, TEXT("DisplayName")), 0), nullptr);
+										OqSet(BExec, TEXT("RcTgtX"), GX, nullptr);
+										OqSet(BExec, TEXT("RcTgtY"), GY, nullptr);
+										OqSet(BExec, TEXT("bRcTgtKnown"), IslState(Isl, TEXT("isKnownIsland")), nullptr);
+										OqSet(BExec, TEXT("bRcTgtPicked"), nullptr, TEXT("true"));
+									});
+								});
+							});
+							OqGetAll(PExec, NauticalShipClass);
+							EmitForEachVarArray(PExec, TEXT("TempActors"), TEXT("LoopIdxA"), [&](UEdGraphPin*& EExec, UEdGraphPin* ElemPin) {
+								UEdGraphPin* Ship = SvPureCast(ElemPin, NauticalShipClass);
+								UEdGraphPin* Home = OqGetMember(Ship, OwningP, NauticalShipClass);
+								SvBranch(EExec, EmitIsValid(Graph, Schema, Home), [&](UEdGraphPin*& VExec) {
+									SvBranch(VExec, OqStrEq(IslState(Home, TEXT("faction")), TEXT("Player")), [&](UEdGraphPin*& SExec3) {
+										UEdGraphPin *GX = nullptr, *GY = nullptr;
+										OqGridXY(SExec3, ElemPin, GX, GY);
+										UEdGraphPin* Line = SvCat(SvLit(TEXT("recon: your ship ")), SvStr(OqBreakPin(OqGetMember(Ship, ShipStateP, NauticalShipClass), ShipS, TEXT("shipName")), 0));
+										Line = SvCat(Line, SvCat(SvCat(SvLit(TEXT(" square=")), SvStr(GX, 0)), SvCat(SvLit(TEXT(",")), SvStr(GY, 0))));
+										OqLog(SExec3, Line);
+									});
+								});
+							});
+							SvBranch(PExec, MakeVarGet(TEXT("bRcTgtPicked")), [&](UEdGraphPin*& KExec) {
+								UEdGraphPin* Sq = SvCat(SvCat(SvStr(MakeVarGet(TEXT("RcTgtX")), 0), SvLit(TEXT(","))), SvStr(MakeVarGet(TEXT("RcTgtY")), 0));
+								OqLog(KExec, SvCat(SvCat(SvCat(SvLit(TEXT("recon: Birman's target ")), MakeVarGet(TEXT("RcTgtName"))), SvCat(SvLit(TEXT(" square=")), Sq)),
+									SvCat(SvCat(SvLit(TEXT(" known=")), SvStr(MakeVarGet(TEXT("bRcTgtKnown")), 0)),
+										SvCat(SvCat(SvLit(TEXT(" home=")), SvStr(MakeVarGet(TEXT("RcHomeX")), 0)), SvCat(SvLit(TEXT(",")), SvStr(MakeVarGet(TEXT("RcHomeY")), 0))))));
+								UEdGraphPin* Body = SvCat(SvLit(TEXT("(Recon probe) Our charts mark a pirate nest at ")), MakeVarGet(TEXT("RcTgtName")));
+								Body = SvCat(Body, SvCat(SvCat(SvLit(TEXT(", square ")), Sq), SvLit(TEXT(" on your sea map. Bring a ship within one square of it, or put it on our charts if it is not there yet. No fighting needed: I want eyes on it. 5 Silver for your trouble."))));
+								for (const TCHAR* Lang : std::initializer_list<const TCHAR*>{ TEXT("dev"), TEXT("en") })
+								{
+									UK2Node_CallFunction* AddStr = MakeModApiCall(Graph, ModApiClass, TEXT("AddNewStrings"), SApi, SSelf);
+									Schema->TrySetDefaultValue(*FindPinCI(AddStr, TEXT("langId"), EGPD_Input), Lang);
+									TArray<UEdGraphPin*> KeyPins, ValPins;
+									MakeStringMapInto(Graph, Schema, FindPinCI(AddStr, TEXT("idStringPairs"), EGPD_Input), 1, KeyPins, ValPins);
+									Schema->TrySetDefaultValue(*KeyPins[0], TEXT("rc.fav.recon2.body"));
+									Schema->TryCreateConnection(Body, ValPins[0]);
+									LinkExec(KExec, AddStr);
+								}
+							});
+						});
 
-					// Completing a quest from mod logic: the recon quest's goal count written to 0 at runtime.
-					SvBranch(SExec, SvIntIs(MakeVarGet(TEXT("SilverProbePass")), TEXT("EqualEqual_IntInt"), 6), [&](UEdGraphPin*& CExec) {
-						UEdGraphPin* St = OqHas(CExec, StartedProp, StartedKind, TEXT("quest.rc.recon"));
-						auto DoWrite = [&](UEdGraphPin*& WExec) {
-							UK2Node_CallFunction* W = MakeModApiCall(Graph, ModApiClass, TEXT("WriteDataTableValue"), SApi, SSelf);
-							Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("datatableName"), EGPD_Input), TEXT("Quests_Lookup"));
-							Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("rowId"), EGPD_Input), TEXT("quest.rc.recon"));
-							Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("ColumnName"), EGPD_Input), TEXT("goal1_count"));
-							Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("valueStringified"), EGPD_Input), TEXT("0"));
-							LinkExec(WExec, W);
-							UK2Node_CallFunction* R = MakeModApiCall(Graph, ModApiClass, TEXT("ReadDataTableValue"), SApi, SSelf);
-							Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("datatableName"), EGPD_Input), TEXT("Quests_Lookup"));
-							Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("rowId"), EGPD_Input), TEXT("quest.rc.recon"));
-							Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("ColumnName"), EGPD_Input), TEXT("goal1_count"));
-							if (R->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(WExec, R);
-							OqLog(WExec, SvCat(SvCat(SvLit(TEXT("recon: wrote quest.rc.recon goal1_count=0, write ok=")), SvStr(SvFirstOut(W), 0)),
-								SvCat(SvLit(TEXT(" read back=")), SvStr(FindPinCI(R, TEXT("ReturnValue"), EGPD_Output), 0))));
-						};
-						if (St) SvBranch(CExec, St, DoWrite);
-						else DoWrite(CExec);
-					});
-					SvBranch(SExec, SvIntIs(MakeVarGet(TEXT("SilverProbePass")), TEXT("EqualEqual_IntInt"), 7), [&](UEdGraphPin*& QExec) {
-						UEdGraphPin* St = OqHas(QExec, StartedProp, StartedKind, TEXT("quest.rc.recon"));
-						UEdGraphPin* Ac = OqHas(QExec, ActiveProp, ActiveKind, TEXT("quest.rc.recon"));
-						OqLog(QExec, SvCat(SvCat(SvLit(TEXT("recon: 30 s after the write, started=")), St ? SvStr(St, 0) : SvLit(TEXT("?"))),
-							SvCat(SvLit(TEXT(" active=")), Ac ? SvStr(Ac, 0) : SvLit(TEXT("?")))));
-					});
+						// Every pass from 2: watch the target while the recon quest has started and is not done.
+						UEdGraphPin* Started = OqHas(SExec, StartedProp, StartedKind, TEXT("quest.rc.recon2"));
+						UEdGraphPin* Watch = SvAnd(MakeVarGet(TEXT("bRcTgtPicked")), SvNot(MakeVarGet(TEXT("bRcReconDone"))));
+						Watch = SvAnd(Watch, SvIntIs(MakeVarGet(TEXT("SilverProbePass")), TEXT("Greater_IntInt"), 1));
+						if (Started) Watch = SvAnd(Watch, Started);
+						SvBranch(SExec, Watch, [&](UEdGraphPin*& WExec) {
+							OqSet(WExec, TEXT("bRcReconHit"), nullptr, TEXT("false"));
+							OqGetAll(WExec, IslandCls);
+							EmitForEachVarArray(WExec, TEXT("TempActors"), TEXT("LoopIdxA"), [&](UEdGraphPin*& EExec, UEdGraphPin* ElemPin) {
+								UEdGraphPin* Isl = SvPureCast(ElemPin, IslandCls);
+								UK2Node_CallFunction* Eq = SvFn(UKismetStringLibrary::StaticClass(), TEXT("EqualEqual_StrStr"));
+								Schema->TryCreateConnection(SvStr(IslState(Isl, TEXT("DisplayName")), 0), FindPinCI(Eq, TEXT("A"), EGPD_Input));
+								Schema->TryCreateConnection(MakeVarGet(TEXT("RcTgtName")), FindPinCI(Eq, TEXT("B"), EGPD_Input));
+								UEdGraphPin* NewlyKnown = SvAnd(IslState(Isl, TEXT("isKnownIsland")), SvNot(MakeVarGet(TEXT("bRcTgtKnown"))));
+								SvBranch(EExec, SvAnd(SvOut(Eq), NewlyKnown), [&](UEdGraphPin*& DExec) {
+									OqLogText(DExec, TEXT("recon: the target island is now discovered"));
+									OqSet(DExec, TEXT("bRcReconHit"), nullptr, TEXT("true"));
+								});
+							});
+							OqGetAll(WExec, NauticalShipClass);
+							EmitForEachVarArray(WExec, TEXT("TempActors"), TEXT("LoopIdxA"), [&](UEdGraphPin*& EExec, UEdGraphPin* ElemPin) {
+								UEdGraphPin* Ship = SvPureCast(ElemPin, NauticalShipClass);
+								UEdGraphPin* Home = OqGetMember(Ship, OwningP, NauticalShipClass);
+								SvBranch(EExec, EmitIsValid(Graph, Schema, Home), [&](UEdGraphPin*& VExec) {
+									SvBranch(VExec, OqStrEq(IslState(Home, TEXT("faction")), TEXT("Player")), [&](UEdGraphPin*& SExec3) {
+										UEdGraphPin *GX = nullptr, *GY = nullptr;
+										OqGridXY(SExec3, ElemPin, GX, GY);
+										UEdGraphPin* NearX = SvIntIs(OqAbs(OqInt(TEXT("Subtract_IntInt"), GX, MakeVarGet(TEXT("RcTgtX")))), TEXT("LessEqual_IntInt"), 1);
+										UEdGraphPin* NearY = SvIntIs(OqAbs(OqInt(TEXT("Subtract_IntInt"), GY, MakeVarGet(TEXT("RcTgtY")))), TEXT("LessEqual_IntInt"), 1);
+										SvBranch(SExec3, SvAnd(NearX, NearY), [&](UEdGraphPin*& NExec) {
+											UEdGraphPin* Name = SvStr(OqBreakPin(OqGetMember(Ship, ShipStateP, NauticalShipClass), ShipS, TEXT("shipName")), 0);
+											OqLog(NExec, SvCat(SvCat(SvLit(TEXT("recon: ")), Name), SvCat(SvCat(SvLit(TEXT(" is at the target, square ")), SvStr(GX, 0)), SvCat(SvLit(TEXT(",")), SvStr(GY, 0)))));
+											OqSet(NExec, TEXT("bRcReconHit"), nullptr, TEXT("true"));
+										});
+									});
+								});
+							});
+							SvBranch(WExec, MakeVarGet(TEXT("bRcReconHit")), [&](UEdGraphPin*& CExec) {
+								UK2Node_CallFunction* W = MakeModApiCall(Graph, ModApiClass, TEXT("WriteDataTableValue"), SApi, SSelf);
+								Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("datatableName"), EGPD_Input), TEXT("Quests_Lookup"));
+								Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("rowId"), EGPD_Input), TEXT("quest.rc.recon2"));
+								Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("ColumnName"), EGPD_Input), TEXT("goal1_count"));
+								Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("valueStringified"), EGPD_Input), TEXT("0"));
+								LinkExec(CExec, W);
+								OqSet(CExec, TEXT("bRcReconDone"), nullptr, TEXT("true"));
+								OqLog(CExec, SvCat(SvLit(TEXT("recon: wrote quest.rc.recon2 goal1_count=0 to complete it, write ok=")), SvStr(SvFirstOut(W), 0)));
+							});
+						});
+						// The pass after the write: does the game still list it? (started stays true; the card should close)
+						SvBranch(SExec, SvAnd(MakeVarGet(TEXT("bRcReconDone")), IsLogPass), [&](UEdGraphPin*& LExec) {
+							OqLogText(LExec, TEXT("recon: quest.rc.recon2 was marked done this session"));
+						});
+					}
 				}
 
 				// The start: PlayerController_Play.HandleHudAction(HudAction{action=dev_startQuest, paramName=quest key}).

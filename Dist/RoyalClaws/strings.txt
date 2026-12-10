@@ -115,5 +115,13 @@ rc.fav.persiana.title	Lady Persiana: A Proper Likeness (probe)
 rc.fav.persiana.body	(Favour probe) Baron Maine has his face on your walls, I hear. Hang mine instead: build one portrait of me, and my court will remember it. The Baron will not be pleased.
 rc.fav.recon.title	Admiral Birman: Reconnaissance (probe)
 rc.fav.recon.body	(Favour probe) Pirates are nesting somewhere in these waters. Sail out and find one of their islands. No need to fight: just mark it on the chart. 5 Silver for your trouble.
+rc.fav.recon2.title	Admiral Birman: Eyes on the Pirates (probe)
+rc.fav.recon2.body	(Recon probe) The island to scout will be named here once the mod has read your sea map.
+rc.res.favour.p	Lady Persiana's Favour
+rc.res.favour.b	Admiral Birman's Favour
+rc.res.favour.t	Baron Maine's Favour
+rc.res.disfavour.p	Lady Persiana's Displeasure
+rc.res.disfavour.t	Baron Maine's Displeasure
+rc.res.recon	Recon report
 rc.fav.smuggle.title	Baron Maine: A Quiet Run (probe)
 rc.fav.smuggle.body	(Favour probe) A few crates must leave your docks without the Duke's clerks counting them. Smuggle 30 worth of goods, and 5 Silver will find its way to you.
