@@ -3524,6 +3524,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 			UEdGraphPin* QC = OrPins(MakeVarGet(TEXT("bQuestFamilyWidget")), HasSub(TEXT("MissionCard")));
 			QC = OrPins(QC, HasSub(TEXT("MailLetter")));
+			// The HUD messages list (Quest Start / Quest Complete rows) shows the issuing faction's face, which for every
+			// "claws" quest is the Claw in residence; scanning its text for a Claw name puts the right face on our rows.
+			QC = OrPins(QC, HasSub(TEXT("EventNotif")));
 			SetBool(Exec, TEXT("bIsQuestCardWidget"), QC);
 
 			UEdGraphPin* Want = OrPins(MakeVarGet(TEXT("bTaxFamilyWidget")), MakeVarGet(TEXT("bIsQuestCardWidget")));
@@ -7148,7 +7151,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					};
 					for (const FOqQuest& Q : OqQuests)
 					{
-						StartOne(Q.Key, SvIntIs(MakeVarGet(TEXT("SilverProbePass")), TEXT("EqualEqual_IntInt"), Q.Pass));
+						UEdGraphPin* Due = SvIntIs(MakeVarGet(TEXT("SilverProbePass")), TEXT("EqualEqual_IntInt"), Q.Pass);
+						// Birman's named recon is only offered when the mod found a pirate island to send the player to.
+						if (FCString::Strcmp(Q.Key, TEXT("quest.rc.recon2")) == 0) Due = SvAnd(Due, MakeVarGet(TEXT("bRcTgtPicked")));
+						StartOne(Q.Key, Due);
 					}
 					// Birman's report notice, once a ship has reached his target (set by the recon watch above).
 					StartOne(TEXT("quest.rc.recon2.report"), MakeVarGet(TEXT("bRcReportDue")));
