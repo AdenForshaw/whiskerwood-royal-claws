@@ -6377,7 +6377,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SilverProbe] PlayerController_Play=%s Arco_GiveResource=%s exec=%d"),
 				PcPlayClass ? *PcPlayClass->GetPathName() : TEXT("missing"), GiveFn ? *DescribeFunction(GiveFn) : TEXT("missing"),
 				GiveFn && GiveFn->HasAnyFunctionFlags(FUNC_Exec) ? 1 : 0);
-			if (GiveFn)
+			// Give call dropped after build 3: the cook refuses exec-only functions in a Blueprint ("should not be called from a Blueprint").
+			constexpr bool bSilverGive = false;
+			if (bSilverGive && GiveFn)
 			{
 				// Exec (console) functions are not BlueprintCallable; the flag is an editor-time rule on the stand-in only.
 				GiveFn->FunctionFlags |= FUNC_BlueprintCallable;
