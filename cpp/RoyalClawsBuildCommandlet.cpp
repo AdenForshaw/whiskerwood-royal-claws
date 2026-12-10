@@ -2513,7 +2513,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			// Named-island recon probe state (test build only), see the recon block in SilverProbe.
 			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("RcTgtName"), TEXT("RcTgtLabel"), TEXT("RcPirates"), TEXT("RcNearShip") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType);
 			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("RcTgtX"), TEXT("RcTgtY"), TEXT("RcTgtBest"), TEXT("RcHomeX"), TEXT("RcHomeY"), TEXT("RcNear") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
-			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("bRcTgtPicked"), TEXT("bRcTgtKnown"), TEXT("bRcReconHit"), TEXT("bRcReconDone") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, BoolType, TEXT("false"));
+			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("bRcTgtPicked"), TEXT("bRcTgtKnown"), TEXT("bRcReconHit"), TEXT("bRcReconDone"), TEXT("bRcReportDue") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bSilverIslandDone"), BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SilverIslands"), ActorArrType);
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SilverIslIdx"), IntType, TEXT("0"));
@@ -7001,20 +7001,15 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 									OqSet(NExec, TEXT("bRcReconHit"), nullptr, TEXT("true"));
 								});
 								SvBranch(QExec, MakeVarGet(TEXT("bRcReconHit")), [&](UEdGraphPin*& CExec) {
-									UK2Node_CallFunction* W = MakeModApiCall(Graph, ModApiClass, TEXT("WriteDataTableValue"), SApi, SSelf);
-									Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("datatableName"), EGPD_Input), TEXT("Quests_Lookup"));
-									Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("rowId"), EGPD_Input), TEXT("quest.rc.recon2"));
-									Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("ColumnName"), EGPD_Input), TEXT("goal1_count"));
-									Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("valueStringified"), EGPD_Input), TEXT("0"));
-									LinkExec(CExec, W);
 									OqSet(CExec, TEXT("bRcReconDone"), nullptr, TEXT("true"));
-									OqLog(CExec, SvCat(SvLit(TEXT("recon: wrote quest.rc.recon2 goal1_count=0 to complete it, write ok=")), SvStr(SvFirstOut(W), 0)));
+									OqSet(CExec, TEXT("bRcReportDue"), nullptr, TEXT("true"));
+									OqLogText(CExec, TEXT("recon: target reached - sending Birman's report notice (quest.rc.recon2.report)"));
 								});
 							});
 						});
 						// The pass after the write: does the game still list it? (started stays true; the card should close)
 						SvBranch(SExec, SvAnd(MakeVarGet(TEXT("bRcReconDone")), IsLogPass), [&](UEdGraphPin*& LExec) {
-							OqLogText(LExec, TEXT("recon: quest.rc.recon2 was marked done this session"));
+							OqLogText(LExec, TEXT("recon: report notice sent this session; the Recon report count above shows whether it paid"));
 						});
 					}
 				}
@@ -7025,9 +7020,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					HudActionStruct ? *HudActionStruct->GetPathName() : TEXT("missing"));
 				if (OqCallable(HandleFn) && HudActionStruct)
 				{
-					for (const FOqQuest& Q : OqQuests)
-					{
-						UEdGraphPin* IsPass = SvIntIs(MakeVarGet(TEXT("SilverProbePass")), TEXT("EqualEqual_IntInt"), Q.Pass);
+					auto StartOne = [&](const TCHAR* QKey, UEdGraphPin* IsPass) {
+						struct { const TCHAR* Key; } Q{ QKey };
 						SvBranch(SExec, IsPass, [&](UEdGraphPin*& AExec) {
 							auto DoStart = [&](UEdGraphPin*& DExec) {
 								UK2Node_CallFunction* GetPc = SvFn(UGameplayStatics::StaticClass(), TEXT("GetPlayerController"));
@@ -7076,6 +7070,17 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								DoStart(AExec);
 							}
 						});
+					};
+					for (const FOqQuest& Q : OqQuests)
+					{
+						StartOne(Q.Key, SvIntIs(MakeVarGet(TEXT("SilverProbePass")), TEXT("EqualEqual_IntInt"), Q.Pass));
+					}
+					// Birman's report notice, once a ship has reached his target (set by the recon watch above).
+					StartOne(TEXT("quest.rc.recon2.report"), MakeVarGet(TEXT("bRcReportDue")));
+					{
+						UK2Node_VariableSet* Clr = MakeVarSet(TEXT("bRcReportDue"));
+						Schema->TrySetDefaultValue(*FindPinCI(Clr, TEXT("bRcReportDue"), EGPD_Input), TEXT("false"));
+						LinkExec(SExec, Clr);
 					}
 				}
 				else

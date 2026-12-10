@@ -44,6 +44,7 @@ GAINS = {  # ActionResults key: (resource, amount)
     "rc_favour_birman_up3": ("rc_favour_birman", 3),
     "rc_favour_maine_up3": ("rc_favour_maine", 3),
     "rc_favour_maine_up2": ("rc_favour_maine", 2),
+    "rc_recon_token_up1": ("rc_recon_token", 1),
     "rc_favour_persiana_down2": ("rc_disfavour_persiana", 2),
     "rc_favour_maine_down2": ("rc_disfavour_maine", 2),
 }
@@ -53,6 +54,7 @@ LETTERS = {  # key: (sender, VO, body key, sign-off key)
     "letter.rc.recon": ("claw.birman", "VO_Birman_Mission", "rc.fav.recon.body", "rc.signoff.birman"),
     "letter.rc.smuggle": ("claw.captaintama", "VO_Tama_Q3", "rc.fav.smuggle.body", "rc.signoff.maine"),
     "letter.rc.recon2": ("claw.birman", "VO_Birman_Q2", "rc.fav.recon2.body", "rc.signoff.birman"),
+    "letter.rc.recon2.report": ("claw.birman", "VO_Birman_Mission", "rc.fav.recon2.report.body", "rc.signoff.birman"),
 }
 QUESTS = {  # key: (template, letter, title, goal type, goal key, goal count, rewards)
     "quest.rc.persiana": ("quest.shipyard", "letter.rc.persiana", "rc.fav.persiana.title", "BuildingTypeCount", "rc_mural_persiana", 1,
@@ -65,6 +67,10 @@ QUESTS = {  # key: (template, letter, title, goal type, goal key, goal count, re
     # count to 0 when a ship reaches the island it picked, or that island becomes discovered).
     "quest.rc.recon2": ("quest.radient.pirate.1", "letter.rc.recon2", "rc.fav.recon2.title", "ResourceEarned", "rc_recon_token", 1,
                         ["reward_bricks_small", "rc_favour_birman_up3", "None"]),
+    # Notice (OK only, like the story's quest.32) the mod starts when a ship reaches the target: dismissing it gives the
+    # Recon report, which completes quest.rc.recon2 through the game's own goal check.
+    "quest.rc.recon2.report": ("quest.32", "letter.rc.recon2.report", "rc.fav.recon2.report.title", "None", "None", 0,
+                               ["rc_recon_token_up1", "None", "None"]),
 }
 STRINGS = {
     "rc.signoff.persiana": "With warmest regards from the salon,\\nLady Persiana",
@@ -76,6 +82,8 @@ STRINGS = {
     "rc.fav.recon.body": "(Favour probe) Pirates are nesting somewhere in these waters. Sail out and find one of their islands. No need to fight: just mark it on the chart. 5 Silver for your trouble.",
     "rc.fav.recon2.title": "Admiral Birman: Eyes on the Pirates (probe)",
     "rc.fav.recon2.body": "(Recon probe) The island to scout will be named here once the mod has read your sea map.",
+    "rc.fav.recon2.report.title": "Admiral Birman: Report Received (probe)",
+    "rc.fav.recon2.report.body": "(Recon probe) Your captain's report is on my desk and the charts are updated. Well sailed. Your payment follows with the closing of the mission.",
     "rc.res.favour.p": "Lady Persiana's Favour",
     "rc.res.favour.b": "Admiral Birman's Favour",
     "rc.res.favour.t": "Baron Maine's Favour",

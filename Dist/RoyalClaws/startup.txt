@@ -502,6 +502,19 @@ WRITE	ActionResults	rc_favour_maine_up2|resource3	None
 WRITE	ActionResults	rc_favour_maine_up2|resourceCt3	0
 WRITE	ActionResults	rc_favour_maine_up2|mustHaveResourceToTrigger	false
 WRITE	ActionResults	rc_favour_maine_up2|agentSpawnParams	()
+ADD_ROW	ActionResults	rc_recon_token_up1
+WRITE	ActionResults	rc_recon_token_up1|EffectType	ResourceReward
+WRITE	ActionResults	rc_recon_token_up1|asCount	0
+WRITE	ActionResults	rc_recon_token_up1|asEffectToSpawn	None
+WRITE	ActionResults	rc_recon_token_up1|asUnlock	None
+WRITE	ActionResults	rc_recon_token_up1|resource1	rc_recon_token
+WRITE	ActionResults	rc_recon_token_up1|resourceCt1	1
+WRITE	ActionResults	rc_recon_token_up1|resource2	None
+WRITE	ActionResults	rc_recon_token_up1|resourceCt2	0
+WRITE	ActionResults	rc_recon_token_up1|resource3	None
+WRITE	ActionResults	rc_recon_token_up1|resourceCt3	0
+WRITE	ActionResults	rc_recon_token_up1|mustHaveResourceToTrigger	false
+WRITE	ActionResults	rc_recon_token_up1|agentSpawnParams	()
 ADD_ROW	ActionResults	rc_favour_persiana_down2
 WRITE	ActionResults	rc_favour_persiana_down2|EffectType	ResourceReward
 WRITE	ActionResults	rc_favour_persiana_down2|asCount	0
@@ -584,6 +597,20 @@ WRITE	MailManLetters	letter.rc.recon2|p3_key	rc.signoff.birman
 WRITE	MailManLetters	letter.rc.recon2|p3_vo	None
 WRITE	MailManLetters	letter.rc.recon2|p4_key	None
 WRITE	MailManLetters	letter.rc.recon2|p4_vo	None
+ADD_ROW	MailManLetters	letter.rc.recon2.report
+WRITE	MailManLetters	letter.rc.recon2.report|ID	letter.rc.recon2.report
+WRITE	MailManLetters	letter.rc.recon2.report|swapGroupOverrideId	None
+WRITE	MailManLetters	letter.rc.recon2.report|sender	claw.birman
+WRITE	MailManLetters	letter.rc.recon2.report|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Mission.VO_Birman_Mission
+WRITE	MailManLetters	letter.rc.recon2.report|voiceover_extra	None
+WRITE	MailManLetters	letter.rc.recon2.report|p1_key	story.common.intro1
+WRITE	MailManLetters	letter.rc.recon2.report|p1_vo	None
+WRITE	MailManLetters	letter.rc.recon2.report|p2_key	rc.fav.recon2.report.body
+WRITE	MailManLetters	letter.rc.recon2.report|p2_vo	None
+WRITE	MailManLetters	letter.rc.recon2.report|p3_key	rc.signoff.birman
+WRITE	MailManLetters	letter.rc.recon2.report|p3_vo	None
+WRITE	MailManLetters	letter.rc.recon2.report|p4_key	None
+WRITE	MailManLetters	letter.rc.recon2.report|p4_vo	None
 ADD_ROW	Quests_Lookup	quest.rc.persiana
 WRITE	Quests_Lookup	quest.rc.persiana|questTitle	rc.fav.persiana.title
 WRITE	Quests_Lookup	quest.rc.persiana|questDesc	letter.rc.persiana
@@ -700,6 +727,35 @@ WRITE	Quests_Lookup	quest.rc.recon2|questStartWorldEffect	None
 WRITE	Quests_Lookup	quest.rc.recon2|failureMessage	None
 WRITE	Quests_Lookup	quest.rc.recon2|successMessage	None
 WRITE	Quests_Lookup	quest.rc.recon2|permenantUnlocksOnStart	()
+ADD_ROW	Quests_Lookup	quest.rc.recon2.report
+WRITE	Quests_Lookup	quest.rc.recon2.report|questTitle	rc.fav.recon2.report.title
+WRITE	Quests_Lookup	quest.rc.recon2.report|questDesc	letter.rc.recon2.report
+WRITE	Quests_Lookup	quest.rc.recon2.report|demoLocked	false
+WRITE	Quests_Lookup	quest.rc.recon2.report|acceptText	
+WRITE	Quests_Lookup	quest.rc.recon2.report|declineText	
+WRITE	Quests_Lookup	quest.rc.recon2.report|Icon	None
+WRITE	Quests_Lookup	quest.rc.recon2.report|SoundCue	None
+WRITE	Quests_Lookup	quest.rc.recon2.report|daysToComplete	0
+WRITE	Quests_Lookup	quest.rc.recon2.report|useLocalTracking	false
+WRITE	Quests_Lookup	quest.rc.recon2.report|issuingFaction	claws
+WRITE	Quests_Lookup	quest.rc.recon2.report|goal1_type	None
+WRITE	Quests_Lookup	quest.rc.recon2.report|goal1_key	None
+WRITE	Quests_Lookup	quest.rc.recon2.report|goal1_count	0
+WRITE	Quests_Lookup	quest.rc.recon2.report|goal2_type	None
+WRITE	Quests_Lookup	quest.rc.recon2.report|goal2_key	None
+WRITE	Quests_Lookup	quest.rc.recon2.report|goal2_count	0
+WRITE	Quests_Lookup	quest.rc.recon2.report|successAction1	rc_recon_token_up1
+WRITE	Quests_Lookup	quest.rc.recon2.report|successAction2	None
+WRITE	Quests_Lookup	quest.rc.recon2.report|successAction3	None
+WRITE	Quests_Lookup	quest.rc.recon2.report|failureAction1	None
+WRITE	Quests_Lookup	quest.rc.recon2.report|failureAction2	None
+WRITE	Quests_Lookup	quest.rc.recon2.report|failureAction3	None
+WRITE	Quests_Lookup	quest.rc.recon2.report|questType	notice
+WRITE	Quests_Lookup	quest.rc.recon2.report|questStartUnlocks	()
+WRITE	Quests_Lookup	quest.rc.recon2.report|questStartWorldEffect	None
+WRITE	Quests_Lookup	quest.rc.recon2.report|failureMessage	None
+WRITE	Quests_Lookup	quest.rc.recon2.report|successMessage	None
+WRITE	Quests_Lookup	quest.rc.recon2.report|permenantUnlocksOnStart	()
 WRITE	MailManLetters	letter.rc.probe|p3_key	rc.signoff.maine
 WRITE	Quests_Lookup	quest.rc.probe|successAction2	rc_favour_maine_up3
 WRITE	Quests_Lookup	quest.rc.probe|successAction3	rc_favour_persiana_down2

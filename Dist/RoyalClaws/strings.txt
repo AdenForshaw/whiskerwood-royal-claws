@@ -117,6 +117,8 @@ rc.fav.recon.title	Admiral Birman: Reconnaissance (probe)
 rc.fav.recon.body	(Favour probe) Pirates are nesting somewhere in these waters. Sail out and find one of their islands. No need to fight: just mark it on the chart. 5 Silver for your trouble.
 rc.fav.recon2.title	Admiral Birman: Eyes on the Pirates (probe)
 rc.fav.recon2.body	(Recon probe) The island to scout will be named here once the mod has read your sea map.
+rc.fav.recon2.report.title	Admiral Birman: Report Received (probe)
+rc.fav.recon2.report.body	(Recon probe) Your captain's report is on my desk and the charts are updated. Well sailed. Your payment follows with the closing of the mission.
 rc.res.favour.p	Lady Persiana's Favour
 rc.res.favour.b	Admiral Birman's Favour
 rc.res.favour.t	Baron Maine's Favour
