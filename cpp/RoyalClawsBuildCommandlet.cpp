@@ -54,6 +54,7 @@
 #include "K2Node_Self.h"
 #include "K2Node_VariableGet.h"
 #include "K2Node_VariableSet.h"
+#include "Kismet/BlueprintMapLibrary.h"
 #include "Kismet/BlueprintSetLibrary.h"
 #include "Components/PanelWidget.h"
 #include "Kismet/GameplayStatics.h"
@@ -6114,7 +6115,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				if (C == UEdGraphSchema_K2::PC_Real) return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_DoubleToString"), TEXT("InDouble"));
 				if (C == UEdGraphSchema_K2::PC_Boolean) return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"));
 				if (C == UEdGraphSchema_K2::PC_Byte && !T.PinSubCategoryObject.IsValid()) return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_ByteToString"), TEXT("InByte"));
-				if (C == UEdGraphSchema_K2::PC_Byte || C == UEdGraphSchema_K2::PC_Enum) return SvLit(TEXT("<enum>"));
+				if (C == UEdGraphSchema_K2::PC_Byte || C == UEdGraphSchema_K2::PC_Enum)
+				{
+					UK2Node_CallFunction* N = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_ByteToString")));
+					if (Schema->TryCreateConnection(P, FindPinCI(N, TEXT("InByte"), EGPD_Input))) return SvCat(SvLit(TEXT("enum#")), SvOut(N));
+					return SvLit(TEXT("<enum>"));
+				}
 				if (C == UEdGraphSchema_K2::PC_Object) return Conv(UKismetSystemLibrary::StaticClass(), TEXT("GetObjectName"), TEXT("Object"));
 				if (C == UEdGraphSchema_K2::PC_SoftObject) return Conv(UKismetSystemLibrary::StaticClass(), TEXT("Conv_SoftObjectReferenceToString"), TEXT("SoftObjectReference"));
 				if (C == UEdGraphSchema_K2::PC_Class) return Conv(UKismetSystemLibrary::StaticClass(), TEXT("GetClassDisplayName"), TEXT("Class"));
@@ -6638,6 +6644,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					if (!OqVisible(P)) return 0;
 					if (FArrayProperty* A = CastField<FArrayProperty>(P)) return (CastField<FNameProperty>(A->Inner) || CastField<FStrProperty>(A->Inner)) ? 1 : 0;
 					if (FSetProperty* S = CastField<FSetProperty>(P)) return (CastField<FNameProperty>(S->ElementProp) || CastField<FStrProperty>(S->ElementProp)) ? 2 : 0;
+					if (FMapProperty* M = CastField<FMapProperty>(P)) return (CastField<FNameProperty>(M->KeyProp) || CastField<FStrProperty>(M->KeyProp)) ? 3 : 0;
 					return 0;
 				};
 				FProperty* StartedProp = TrackerClass ? FindFProperty<FProperty>(TrackerClass, TEXT("m_startedQuests")) : nullptr;
@@ -6645,12 +6652,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				const bool bTracker = OqVisible(TrackerProp);
 				const int32 StartedKind = bTracker ? OqKind(StartedProp) : 0;
 				const int32 ActiveKind = bTracker ? OqKind(ActiveProp) : 0;
-				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Favour] tracker on ArcoSystems=%s visible=%d m_startedQuests kind=%d m_activeQuests kind=%d (1 array, 2 set, 0 unusable)"),
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Favour] tracker on ArcoSystems=%s visible=%d m_startedQuests kind=%d m_activeQuests kind=%d (1 array, 2 set, 3 map keyed by name, 0 unusable)"),
 					TrackerProp ? *TrackerProp->GetName() : TEXT("none"), bTracker ? 1 : 0, StartedKind, ActiveKind);
 				UFunction* SetContainsFn = UBlueprintSetLibrary::StaticClass()->FindFunctionByName(TEXT("Set_Contains"));
+				UFunction* MapContainsFn = UBlueprintMapLibrary::StaticClass()->FindFunctionByName(TEXT("Map_Contains"));
+				if (FMapProperty* AM = CastField<FMapProperty>(ActiveProp)) UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Favour] m_activeQuests key=%s value=%s"), *AM->KeyProp->GetCPPType(), *AM->ValueProp->GetCPPType());
 				// Whether the tracker's container holds the key, or nullptr if that cannot be wired.
 				auto OqHas = [&](UEdGraphPin*& Exec, FProperty* Prop, int32 Kind, const TCHAR* Key) -> UEdGraphPin* {
-					if (Kind == 0 || (Kind == 2 && !SetContainsFn)) return nullptr;
+					if (Kind == 0 || (Kind == 2 && !SetContainsFn) || (Kind == 3 && !MapContainsFn)) return nullptr;
 					UK2Node_CallFunction* GetSys = SvFn(UGameplayStatics::StaticClass(), TEXT("GetActorOfClass"));
 					Schema->TryCreateConnection(SSelf, FindPinCI(GetSys, TEXT("WorldContextObject"), EGPD_Input));
 					FindPinCI(GetSys, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
@@ -6664,13 +6673,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						Schema->TrySetDefaultValue(*FindPinCI(Has, TEXT("ItemToFind"), EGPD_Input), Key);
 						return SvOut(Has);
 					}
-					UK2Node_CallFunction* Has = MakeCall(Graph, SetContainsFn);
-					UEdGraphPin* SetPin = FindPinCI(Has, TEXT("TargetSet"), EGPD_Input);
-					Schema->TryCreateConnection(Container, SetPin);
-					UEdGraphPin* Item = FindPinCI(Has, TEXT("ItemToFind"), EGPD_Input);
+					UK2Node_CallFunction* Has = MakeCall(Graph, Kind == 3 ? MapContainsFn : SetContainsFn);
+					Schema->TryCreateConnection(Container, FindPinCI(Has, Kind == 3 ? TEXT("TargetMap") : TEXT("TargetSet"), EGPD_Input));
+					UEdGraphPin* Item = FindPinCI(Has, Kind == 3 ? TEXT("Key") : TEXT("ItemToFind"), EGPD_Input);
 					if (!Item || Item->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard)
 					{
-						UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Favour] Set_Contains kept a wildcard item pin: set check skipped"));
+						UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Favour] Set/Map_Contains kept a wildcard pin: check skipped (kind %d)"), Kind);
 						Has->BreakAllNodeLinks();
 						Graph->RemoveNode(Has);
 						return nullptr;
@@ -6703,6 +6711,141 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					}
 					OqLog(LExec, Line);
 				});
+
+				// --- Recon probe: what a mod can read about islands and ships, and completing a quest from mod logic ---
+				// Pass 1 and every 10th: one line per NauticalIsland, ArcoWorkShip and NauticalShip with its name, location,
+				// map grid cell (CalcMapGridFromWorld, where callable) and every Blueprint-visible field and no-argument pure
+				// getter the class declares outside the engine. Pass 6: if Birman's recon quest has started, write its goal
+				// count to 0 at runtime and read it back; pass 7 logs the recon quest's state, to see whether that completes it.
+				{
+					UClass* IslandCls = SvFindClass(TEXT("NauticalIsland"));
+					UClass* WorkShipCls = SvFindClass(TEXT("ArcoWorkShip"));
+					auto IsEngineOwned = [](const UStruct* O) {
+						const FString Path = O ? O->GetPathName() : FString();
+						return Path.StartsWith(TEXT("/Script/Engine")) || Path.StartsWith(TEXT("/Script/CoreUObject"));
+					};
+
+					// The grid helper, wherever the game declares it; wired only if static or on the game instance.
+					UFunction* GridFn = nullptr;
+					for (TObjectIterator<UClass> It; It && !GridFn; ++It)
+					{
+						if (UFunction* Fn = It->FindFunctionByName(TEXT("CalcMapGridFromWorld"), EIncludeSuperFlag::ExcludeSuper)) GridFn = Fn;
+					}
+					const bool bGridStatic = GridFn && GridFn->HasAnyFunctionFlags(FUNC_Static);
+					const bool bGridOnGi = GridFn && GameInstClass && GridFn->GetOwnerClass()->IsChildOf(GameInstClass);
+					const bool bGridUsable = OqCallable(GridFn) && (bGridStatic || bGridOnGi);
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Recon] CalcMapGridFromWorld=%s usable=%d"), GridFn ? *DescribeFunction(GridFn) : TEXT("missing"), bGridUsable ? 1 : 0);
+					auto OqGrid = [&](UEdGraphPin*& Exec, UEdGraphPin* ActorPin) -> UEdGraphPin* {
+						if (!bGridUsable) return SvLit(TEXT("?"));
+						UK2Node_CallFunction* Loc = SvFn(AActor::StaticClass(), TEXT("K2_GetActorLocation"));
+						Schema->TryCreateConnection(ActorPin, Loc->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+						UK2Node_CallFunction* N = MakeCall(Graph, GridFn);
+						if (UEdGraphPin* Self = N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input))
+						{
+							UK2Node_CallFunction* GI = SvFn(UGameplayStatics::StaticClass(), TEXT("GetGameInstance"));
+							Schema->TryCreateConnection(SSelf, FindPinCI(GI, TEXT("WorldContextObject"), EGPD_Input));
+							Schema->TryCreateConnection(SvPureCast(SvOut(GI), GameInstClass), Self);
+						}
+						for (UEdGraphPin* P : N->Pins)
+						{
+							if (!P || P->Direction != EGPD_Input || P->LinkedTo.Num() > 0 || P->PinName == UEdGraphSchema_K2::PN_Self || P->PinType.PinCategory == UEdGraphSchema_K2::PC_Exec) continue;
+							if (P->PinType.PinCategory == UEdGraphSchema_K2::PC_Struct && P->PinType.PinSubCategoryObject == TBaseStructure<FVector>::Get()) Schema->TryCreateConnection(SvOut(Loc), P);
+							else if (P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) Schema->TryCreateConnection(SSelf, P);
+						}
+						if (N->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, N);
+						return SvStr(SvFirstOut(N), 0);
+					};
+
+					// Every Blueprint-visible field and no-argument pure getter a class declares outside the engine.
+					auto OqDescribe = [&](UEdGraphPin*& Exec, UEdGraphPin* Obj, UClass* Cls) -> UEdGraphPin* {
+						UEdGraphPin* Line = SvLit(TEXT(""));
+						FString Used;
+						int32 N = 0;
+						for (TFieldIterator<FProperty> P(Cls, EFieldIteratorFlags::IncludeSuper); P; ++P)
+						{
+							UClass* Owner = P->GetOwnerClass();
+							if (!Owner || IsEngineOwned(Owner) || !OqVisible(*P)) continue;
+							if (CastField<FMulticastDelegateProperty>(*P) || CastField<FDelegateProperty>(*P) || CastField<FMapProperty>(*P) || CastField<FSetProperty>(*P)) continue;
+							if (++N > 30) break;
+							Used += FString::Printf(TEXT(" %s:%s"), *P->GetName(), *P->GetCPPType());
+							Line = SvCat(Line, SvCat(SvLit(FString::Printf(TEXT(" %s="), *P->GetName())), SvStr(OqGetMember(Obj, *P, Owner), 0)));
+						}
+						for (TFieldIterator<UFunction> F(Cls, EFieldIteratorFlags::IncludeSuper); F; ++F)
+						{
+							UClass* Owner = F->GetOwnerClass();
+							if (!Owner || IsEngineOwned(Owner) || !F->HasAnyFunctionFlags(FUNC_BlueprintPure) || F->HasAnyFunctionFlags(FUNC_Static)) continue;
+							const FString Name = F->GetName();
+							if (!(Name.StartsWith(TEXT("Get")) || Name.StartsWith(TEXT("Is")) || Name.StartsWith(TEXT("Has")) || Name.StartsWith(TEXT("Can")) || Name.StartsWith(TEXT("Calc")))) continue;
+							int32 Inputs = 0;
+							bool bRet = false;
+							for (TFieldIterator<FProperty> A(*F); A; ++A)
+							{
+								if (A->HasAnyPropertyFlags(CPF_ReturnParm) || (A->HasAnyPropertyFlags(CPF_OutParm) && !A->HasAnyPropertyFlags(CPF_ReferenceParm))) bRet = true;
+								else if (A->HasAnyPropertyFlags(CPF_Parm)) ++Inputs;
+							}
+							if (Inputs || !bRet || ++N > 45) continue;
+							Used += FString::Printf(TEXT(" %s()"), *Name);
+							UK2Node_CallFunction* C = MakeCall(Graph, *F);
+							Schema->TryCreateConnection(Obj, C->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+							Line = SvCat(Line, SvCat(SvLit(FString::Printf(TEXT(" %s()="), *Name)), SvStr(SvFirstOut(C), 0)));
+						}
+						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Recon] %s logs:%s"), *Cls->GetName(), *Used);
+						return Line;
+					};
+
+					SvBranch(SExec, IsLogPass, [&](UEdGraphPin*& LExec) {
+						for (UClass* Cls : { IslandCls, WorkShipCls, NauticalShipClass })
+						{
+							if (!Cls) { UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Recon] a class is missing")); continue; }
+							UK2Node_CallFunction* GetAll = SvFn(UGameplayStatics::StaticClass(), TEXT("GetAllActorsOfClass"));
+							Schema->TryCreateConnection(SSelf, FindPinCI(GetAll, TEXT("WorldContextObject"), EGPD_Input));
+							FindPinCI(GetAll, TEXT("ActorClass"), EGPD_Input)->DefaultObject = Cls;
+							LinkExec(LExec, GetAll);
+							UK2Node_VariableSet* Save = MakeVarSet(TEXT("TempActors"));
+							Schema->TryCreateConnection(FindPinCI(GetAll, TEXT("OutActors"), EGPD_Output), FindPinCI(Save, TEXT("TempActors"), EGPD_Input));
+							LinkExec(LExec, Save);
+							OqLog(LExec, SvCat(SvLit(FString::Printf(TEXT("recon: %s count="), *Cls->GetName())), SvStr(MakeVarGet(TEXT("TempActors")), 0)));
+							EmitForEachVarArray(LExec, TEXT("TempActors"), TEXT("LoopIdxA"), [&](UEdGraphPin*& EExec, UEdGraphPin* ElemPin) {
+								UEdGraphPin* Obj = SvPureCast(ElemPin, Cls);
+								UK2Node_CallFunction* Loc = SvFn(AActor::StaticClass(), TEXT("K2_GetActorLocation"));
+								Schema->TryCreateConnection(ElemPin, Loc->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+								UEdGraphPin* Line = SvCat(SvLit(FString::Printf(TEXT("recon: %s "), *Cls->GetName())), SvStr(ElemPin, 0));
+								Line = SvCat(Line, SvCat(SvLit(TEXT(" loc=")), SvStr(SvOut(Loc), 0)));
+								Line = SvCat(Line, SvCat(SvLit(TEXT(" grid=")), OqGrid(EExec, ElemPin)));
+								Line = SvCat(Line, OqDescribe(EExec, Obj, Cls));
+								OqLog(EExec, Line);
+							});
+						}
+					});
+
+					// Completing a quest from mod logic: the recon quest's goal count written to 0 at runtime.
+					SvBranch(SExec, SvIntIs(MakeVarGet(TEXT("SilverProbePass")), TEXT("EqualEqual_IntInt"), 6), [&](UEdGraphPin*& CExec) {
+						UEdGraphPin* St = OqHas(CExec, StartedProp, StartedKind, TEXT("quest.rc.recon"));
+						auto DoWrite = [&](UEdGraphPin*& WExec) {
+							UK2Node_CallFunction* W = MakeModApiCall(Graph, ModApiClass, TEXT("WriteDataTableValue"), SApi, SSelf);
+							Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("datatableName"), EGPD_Input), TEXT("Quests_Lookup"));
+							Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("rowId"), EGPD_Input), TEXT("quest.rc.recon"));
+							Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("ColumnName"), EGPD_Input), TEXT("goal1_count"));
+							Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("valueStringified"), EGPD_Input), TEXT("0"));
+							LinkExec(WExec, W);
+							UK2Node_CallFunction* R = MakeModApiCall(Graph, ModApiClass, TEXT("ReadDataTableValue"), SApi, SSelf);
+							Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("datatableName"), EGPD_Input), TEXT("Quests_Lookup"));
+							Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("rowId"), EGPD_Input), TEXT("quest.rc.recon"));
+							Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("ColumnName"), EGPD_Input), TEXT("goal1_count"));
+							if (R->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(WExec, R);
+							OqLog(WExec, SvCat(SvCat(SvLit(TEXT("recon: wrote quest.rc.recon goal1_count=0, write ok=")), SvStr(SvFirstOut(W), 0)),
+								SvCat(SvLit(TEXT(" read back=")), SvStr(FindPinCI(R, TEXT("ReturnValue"), EGPD_Output), 0))));
+						};
+						if (St) SvBranch(CExec, St, DoWrite);
+						else DoWrite(CExec);
+					});
+					SvBranch(SExec, SvIntIs(MakeVarGet(TEXT("SilverProbePass")), TEXT("EqualEqual_IntInt"), 7), [&](UEdGraphPin*& QExec) {
+						UEdGraphPin* St = OqHas(QExec, StartedProp, StartedKind, TEXT("quest.rc.recon"));
+						UEdGraphPin* Ac = OqHas(QExec, ActiveProp, ActiveKind, TEXT("quest.rc.recon"));
+						OqLog(QExec, SvCat(SvCat(SvLit(TEXT("recon: 30 s after the write, started=")), St ? SvStr(St, 0) : SvLit(TEXT("?"))),
+							SvCat(SvLit(TEXT(" active=")), Ac ? SvStr(Ac, 0) : SvLit(TEXT("?")))));
+					});
+				}
 
 				// The start: PlayerController_Play.HandleHudAction(HudAction{action=dev_startQuest, paramName=quest key}).
 				UFunction* HandleFn = PcPlayClass ? PcPlayClass->FindFunctionByName(TEXT("HandleHudAction")) : nullptr;
