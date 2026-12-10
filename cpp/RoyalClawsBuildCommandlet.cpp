@@ -6279,7 +6279,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				{
 					if (PIt->PropertyClass && PIt->PropertyClass->IsChildOf(BankClass))
 					{
-						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SilverProbe] ArcoSystems bank property %s (%s) visible=%d"), *PIt->GetName(), *PIt->GetCPPType(),
+						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SilverProbe] ArcoSystems bank property %s (%s) visible=%d"), *PIt->GetName(), *static_cast<FProperty*>(*PIt)->GetCPPType(),
 							PIt->HasAnyPropertyFlags(CPF_BlueprintVisible) ? 1 : 0);
 						if (!BankProp) BankProp = *PIt;
 					}
