@@ -174,6 +174,10 @@ def main() -> None:
             lines += oq.row_lines("ActionResults", key, gain_tpl, {
                 "EffectType": "ResourceReward", "resource1": res, "resourceCt1": str(n),
                 "resource2": "None", "resourceCt2": "0", "resource3": "None", "resourceCt3": "0"})
+        # Icon keys for the mood notices, one per Claw (cropped faces: the portrait painter leaves T_Face_* alone).
+        icon_tpl = oq.template_row("CommonIcons.json", "portrait_claws")
+        for code, tex in (("persiana", "T_Face_Persiana"), ("birman", "T_Face_Birman"), ("maine", "T_Face_Tama")):
+            lines += oq.row_lines("CommonIcons", f"rc_face_{code}", icon_tpl, {"iconTexture": PORTRAIT.format(tex)})
         letter_tpl = oq.template_row("MailManLetters.json", oq.LETTER_TEMPLATE)
         for key, (sender, vo, body, signoff) in LETTERS.items():
             lines += oq.row_lines("MailManLetters", key, letter_tpl, {

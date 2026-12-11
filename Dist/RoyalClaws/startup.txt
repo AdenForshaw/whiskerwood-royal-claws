@@ -541,6 +541,15 @@ WRITE	ActionResults	rc_favour_maine_down2|resource3	None
 WRITE	ActionResults	rc_favour_maine_down2|resourceCt3	0
 WRITE	ActionResults	rc_favour_maine_down2|mustHaveResourceToTrigger	false
 WRITE	ActionResults	rc_favour_maine_down2|agentSpawnParams	()
+ADD_ROW	CommonIcons	rc_face_persiana
+WRITE	CommonIcons	rc_face_persiana|iconTexture	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Face_Persiana.T_Face_Persiana'
+WRITE	CommonIcons	rc_face_persiana|defaultColor	(B=0,G=0,R=0,A=0)
+ADD_ROW	CommonIcons	rc_face_birman
+WRITE	CommonIcons	rc_face_birman|iconTexture	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Face_Birman.T_Face_Birman'
+WRITE	CommonIcons	rc_face_birman|defaultColor	(B=0,G=0,R=0,A=0)
+ADD_ROW	CommonIcons	rc_face_maine
+WRITE	CommonIcons	rc_face_maine|iconTexture	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Face_Tama.T_Face_Tama'
+WRITE	CommonIcons	rc_face_maine|defaultColor	(B=0,G=0,R=0,A=0)
 ADD_ROW	MailManLetters	letter.rc.persiana
 WRITE	MailManLetters	letter.rc.persiana|ID	letter.rc.persiana
 WRITE	MailManLetters	letter.rc.persiana|swapGroupOverrideId	None

@@ -1417,7 +1417,13 @@ namespace
 						if (FProperty* PText = SP->Struct->FindPropertyByName(TEXT("customText")))
 							PText->ImportText_Direct(N.Body, PText->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
 						if (FProperty* PIcon = SP->Struct->FindPropertyByName(TEXT("customIconKey")))
-							PIcon->ImportText_Direct(TEXT("portrait_claws"), PIcon->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
+						{
+							// Mood notices carry their own Claw's face (CommonIcons rc_face_*); the envoy keeps the resident Claw.
+							const FString V = N.Var;
+							const TCHAR* Icon = V.StartsWith(TEXT("RcMood_p")) ? TEXT("rc_face_persiana") : V.StartsWith(TEXT("RcMood_b")) ? TEXT("rc_face_birman")
+								: V.StartsWith(TEXT("RcMood_t")) ? TEXT("rc_face_maine") : TEXT("portrait_claws");
+							PIcon->ImportText_Direct(Icon, PIcon->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
+						}
 					}
 				}
 				// BP_MapLoad drives the per-frame portrait pass; BP_Startup has no Tick work and must not tick.
