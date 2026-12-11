@@ -3853,6 +3853,114 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				ScanWExec->MakeLinkTo(QCBr->GetExecPin());
 				UEdGraphPin* DoQCExec = QCBr->GetThenPin();
 
+				// Messages-list rows (EventNotif) carry their quest key in data.quest, and some ("Quest Completable") name no
+				// Claw at all. For the mod's own quests (keys with "rc."), the row's Claw comes from the quest's letter sender:
+				// Quests.questDesc -> MailManLetters.sender (claw.dukemicalico = Persiana, claw.birman, claw.captaintama = Maine).
+				if (UClass* EvCls = StaticLoadClass(UObject::StaticClass(), nullptr, TEXT("/Game/UI/Events_Revisit/EventNotif.EventNotif_C")))
+				{
+					FStructProperty* DataP = FindFProperty<FStructProperty>(EvCls, TEXT("data"));
+					FString Members;
+					if (DataP) for (TFieldIterator<FProperty> It(DataP->Struct); It; ++It) Members += FString::Printf(TEXT(" %s:%s"), *It->GetName(), *It->GetCPPType());
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[RowPainter] EventNotif data=%s members:%s"), DataP ? *DataP->Struct->GetName() : TEXT("missing"), *Members);
+					FProperty* QuestM = nullptr;
+					if (DataP) for (TFieldIterator<FProperty> It(DataP->Struct); It; ++It) { if (It->GetName().StartsWith(TEXT("quest"))) { QuestM = *It; break; } }
+					UScriptStruct* DataS = DataP ? Cast<UScriptStruct>(DataP->Struct) : nullptr;
+					if (DataS && QuestM)
+					{
+						UK2Node_DynamicCast* CastEv = NewObject<UK2Node_DynamicCast>(Graph);
+						CastEv->TargetType = EvCls;
+						Graph->AddNode(CastEv, false, false);
+						CastEv->CreateNewGuid();
+						CastEv->PostPlacedNewNode();
+						CastEv->SetPurity(false);
+						CastEv->AllocateDefaultPins();
+						Schema->TryCreateConnection(WPin, FindPinCI(CastEv, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+						DoQCExec->MakeLinkTo(FindPinCI(CastEv, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+						UEdGraphPin* EvObj = nullptr;
+						for (UEdGraphPin* P : CastEv->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { EvObj = P; break; } }
+						UEdGraphPin* EvExec = FindPinCI(CastEv, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
+
+						UK2Node_VariableGet* GetData = NewObject<UK2Node_VariableGet>(Graph);
+						GetData->VariableReference.SetExternalMember(DataP->GetFName(), EvCls);
+						Graph->AddNode(GetData, false, false);
+						GetData->CreateNewGuid();
+						GetData->PostPlacedNewNode();
+						GetData->AllocateDefaultPins();
+						Schema->TryCreateConnection(EvObj, GetData->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+						UK2Node_BreakStruct* BrData = NewObject<UK2Node_BreakStruct>(Graph);
+						BrData->StructType = DataS;
+						Graph->AddNode(BrData, false, false);
+						BrData->CreateNewGuid();
+						BrData->PostPlacedNewNode();
+						BrData->AllocateDefaultPins();
+						for (UEdGraphPin* In : BrData->Pins) { if (In && In->Direction == EGPD_Input) { Schema->TryCreateConnection(GetData->FindPin(DataP->GetFName(), EGPD_Output), In); break; } }
+						UEdGraphPin* QPin = FindPinCI(BrData, QuestM->GetName(), EGPD_Output);
+						check(QPin);
+						UEdGraphPin* QStr = QPin;
+						if (QPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Name)
+						{
+							UK2Node_CallFunction* N2S = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_NameToString")));
+							Schema->TryCreateConnection(QPin, FindPinCI(N2S, TEXT("InName"), EGPD_Input));
+							QStr = FindPinCI(N2S, TEXT("ReturnValue"), EGPD_Output);
+						}
+						auto StrHas = [&](UEdGraphPin* In, const TCHAR* Sub) -> UEdGraphPin* {
+							UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Contains")));
+							Schema->TryCreateConnection(In, FindPinCI(C, TEXT("SearchIn"), EGPD_Input));
+							Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("Substring"), EGPD_Input), Sub);
+							return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
+						};
+						UK2Node_IfThenElse* IsRc = MakeBranch();
+						Schema->TryCreateConnection(StrHas(QStr, TEXT("rc.")), IsRc->GetConditionPin());
+						EvExec->MakeLinkTo(IsRc->GetExecPin());
+						UEdGraphPin* RcExec = IsRc->GetThenPin();
+
+						UEdGraphPin *RSelf = nullptr, *RApi = nullptr;
+						EmitGetModApi(Graph, ModApiClass, RcExec, RSelf, RApi);
+						auto ReadCell = [&](const TCHAR* Table, UEdGraphPin* Row, const TCHAR* Col) -> UEdGraphPin* {
+							UK2Node_CallFunction* R = MakeModApiCall(Graph, ModApiClass, TEXT("ReadDataTableValue"), RApi, RSelf);
+							Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("datatableName"), EGPD_Input), Table);
+							UEdGraphPin* RowIn = FindPinCI(R, TEXT("rowId"), EGPD_Input);
+							if (RowIn->PinType.PinCategory == UEdGraphSchema_K2::PC_Name)
+							{
+								UK2Node_CallFunction* S2N = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_StringToName")));
+								Schema->TryCreateConnection(Row, FindPinCI(S2N, TEXT("InString"), EGPD_Input));
+								Schema->TryCreateConnection(FindPinCI(S2N, TEXT("ReturnValue"), EGPD_Output), RowIn);
+							}
+							else Schema->TryCreateConnection(Row, RowIn);
+							Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("ColumnName"), EGPD_Input), Col);
+							LinkExec(RcExec, R);
+							return FindPinCI(R, TEXT("ReturnValue"), EGPD_Output);
+						};
+						UEdGraphPin* Letter = ReadCell(TEXT("Quests"), QStr, TEXT("questDesc"));
+						UEdGraphPin* Sender = ReadCell(TEXT("MailManLetters"), Letter, TEXT("sender"));
+
+						UK2Node_VariableSet* EvMerge = MakeVarSet(TEXT("LoopIdxC"));
+						Schema->TrySetDefaultValue(*FindPinCI(EvMerge, TEXT("LoopIdxC"), EGPD_Input), TEXT("0"));
+						UEdGraphPin* EvMergeIn = FindPinCI(EvMerge, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+						FindPinCI(CastEv, UEdGraphSchema_K2::PN_CastFailed.ToString(), EGPD_Output)->MakeLinkTo(EvMergeIn);
+						IsRc->GetElsePin()->MakeLinkTo(EvMergeIn);
+						const TPair<const TCHAR*, const TCHAR*> SenderClaw[] = {
+							{ TEXT("dukemicalico"), TEXT("PinnedPortrait_0") }, { TEXT("birman"), TEXT("PinnedPortrait_1") }, { TEXT("captaintama"), TEXT("PinnedPortrait_2") } };
+						for (const TPair<const TCHAR*, const TCHAR*>& SC : SenderClaw)
+						{
+							UK2Node_IfThenElse* SBr = MakeBranch();
+							Schema->TryCreateConnection(StrHas(Sender, SC.Key), SBr->GetConditionPin());
+							RcExec->MakeLinkTo(SBr->GetExecPin());
+							UEdGraphPin* Hit = SBr->GetThenPin();
+							UK2Node_VariableSet* SetTex = MakeVarSet(TEXT("WidgetPortraitTex"));
+							Schema->TryCreateConnection(MakeVarGet(SC.Value), FindPinCI(SetTex, TEXT("WidgetPortraitTex"), EGPD_Input));
+							LinkExec(Hit, SetTex);
+							UK2Node_VariableSet* Mark = MakeVarSet(TEXT("bMatchedQuestOwner"));
+							Schema->TrySetDefaultValue(*FindPinCI(Mark, TEXT("bMatchedQuestOwner"), EGPD_Input), TEXT("true"));
+							LinkExec(Hit, Mark);
+							Hit->MakeLinkTo(EvMergeIn);
+							RcExec = SBr->GetElsePin();
+						}
+						RcExec->MakeLinkTo(EvMergeIn);
+						DoQCExec = FindPinCI(EvMerge, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+					}
+				}
+
 				UK2Node_CallFunction* FindTxts = MakeCall(Graph, FindDescFn);
 				Schema->TryCreateConnection(WPin, FindPinCI(FindTxts, TEXT("searchRoot"), EGPD_Input));
 				Schema->TryCreateConnection(MakeVarGet(TEXT("TextBlockClassArr")), FindPinCI(FindTxts, TEXT("candidateClasses"), EGPD_Input));
