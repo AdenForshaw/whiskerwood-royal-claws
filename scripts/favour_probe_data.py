@@ -28,16 +28,17 @@ spec.loader.exec_module(oq)
 DIST_DIR = oq.DIST_DIR
 VO = "/Game/Mods/RoyalClaws/Audio/{0}.{0}"
 
-PORTRAIT = "/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/{0}.{0}'"
+# Poster images, not T_Portrait_*: the quest-card painter repaints T_Portrait_* images with the card owner's face.
+PORTRAIT = "/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/{0}.{0}'"
 # Hidden favour and displeasure per Claw: (resource, name key, portrait). A penalty is a gain of displeasure, never a
 # take: the first favour probe showed a take the player cannot pay cancels the quest's other rewards too.
 FAVOUR_RES = [
-    ("rc_favour_persiana", "rc.res.favour.p", "T_Portrait_Persiana"),
-    ("rc_favour_birman", "rc.res.favour.b", "T_Portrait_Birman"),
-    ("rc_favour_maine", "rc.res.favour.t", "T_Portrait_Tama"),
-    ("rc_disfavour_persiana", "rc.res.disfavour.p", "T_Portrait_Persiana"),
-    ("rc_disfavour_maine", "rc.res.disfavour.t", "T_Portrait_Tama"),
-    ("rc_recon_token", "rc.res.recon", "T_Portrait_Birman"),
+    ("rc_favour_persiana", "rc.res.favour.p", "T_Poster_Persiana"),
+    ("rc_favour_birman", "rc.res.favour.b", "T_Poster_Birman"),
+    ("rc_favour_maine", "rc.res.favour.t", "T_Poster_Tama"),
+    ("rc_disfavour_persiana", "rc.res.disfavour.p", "T_Poster_Persiana"),
+    ("rc_disfavour_maine", "rc.res.disfavour.t", "T_Poster_Tama"),
+    ("rc_recon_token", "rc.res.recon", "T_Poster_Birman"),
 ]
 GAINS = {  # ActionResults key: (resource, amount)
     "rc_favour_persiana_up3": ("rc_favour_persiana", 3),

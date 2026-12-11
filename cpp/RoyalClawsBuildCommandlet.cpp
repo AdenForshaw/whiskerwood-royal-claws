@@ -2510,8 +2510,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		{
 			FEdGraphPinType NameArrType(UEdGraphSchema_K2::PC_Name, NAME_None, nullptr, EPinContainerType::Array, false, FEdGraphTerminalType());
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SilverProbePass"), IntType, TEXT("0"));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcWidgets"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, UUserWidget::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType()));
 			// Named-island recon probe state (test build only), see the recon block in SilverProbe.
-			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("RcTgtName"), TEXT("RcTgtLabel"), TEXT("RcPirates"), TEXT("RcNearShip"), TEXT("RcSlot"), TEXT("RcSaved") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType);
+			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("RcTgtName"), TEXT("RcTgtLabel"), TEXT("RcPirates"), TEXT("RcNearShip"), TEXT("RcSlot"), TEXT("RcSaved"), TEXT("RcSeenClasses") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType);
 			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("RcTgtX"), TEXT("RcTgtY"), TEXT("RcTgtBest"), TEXT("RcHomeX"), TEXT("RcHomeY"), TEXT("RcNear") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
 			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("bRcTgtPicked"), TEXT("bRcTgtKnown"), TEXT("bRcReconHit"), TEXT("bRcReconDone"), TEXT("bRcReportDue"), TEXT("bRcTgtStored") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bSilverIslandDone"), BoolType, TEXT("false"));
@@ -7103,6 +7104,55 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							OqLogText(LExec, TEXT("recon: report notice sent this session; the Recon report count above shows whether it paid"));
 						});
 					}
+				}
+
+				// One-off: name the widget classes that draw HUD message rows (pass 12, once quests are listed), so the
+				// quest-card painter can be pointed at the Messages list.
+				{
+					SvBranch(SExec, SvIntIs(MakeVarGet(TEXT("SilverProbePass")), TEXT("EqualEqual_IntInt"), 12), [&](UEdGraphPin*& WExec) {
+						UK2Node_CallFunction* All = SvFn(UWidgetBlueprintLibrary::StaticClass(), TEXT("GetAllWidgetsOfClass"));
+						Schema->TryCreateConnection(SSelf, FindPinCI(All, TEXT("WorldContextObject"), EGPD_Input));
+						FindPinCI(All, TEXT("WidgetClass"), EGPD_Input)->DefaultObject = UUserWidget::StaticClass();
+						Schema->TrySetDefaultValue(*FindPinCI(All, TEXT("TopLevelOnly"), EGPD_Input), TEXT("false"));
+						LinkExec(WExec, All);
+						UK2Node_VariableSet* Keep = MakeVarSet(TEXT("RcWidgets"));
+						Schema->TryCreateConnection(FindPinCI(All, TEXT("FoundWidgets"), EGPD_Output), FindPinCI(Keep, TEXT("RcWidgets"), EGPD_Input));
+						LinkExec(WExec, Keep);
+						UK2Node_VariableSet* Clr = MakeVarSet(TEXT("RcSeenClasses"));
+						Schema->TrySetDefaultValue(*FindPinCI(Clr, TEXT("RcSeenClasses"), EGPD_Input), TEXT("|"));
+						LinkExec(WExec, Clr);
+						EmitForEachVarArray(WExec, TEXT("RcWidgets"), TEXT("LoopIdxA"), [&](UEdGraphPin*& EExec, UEdGraphPin* ElemPin) {
+							UK2Node_CallFunction* Cls = SvFn(UGameplayStatics::StaticClass(), TEXT("GetObjectClass"));
+							Schema->TryCreateConnection(ElemPin, FindPinCI(Cls, TEXT("Object"), EGPD_Input));
+							UK2Node_CallFunction* Nm = SvFn(UKismetSystemLibrary::StaticClass(), TEXT("GetObjectName"));
+							Schema->TryCreateConnection(SvOut(Cls), FindPinCI(Nm, TEXT("Object"), EGPD_Input));
+							UEdGraphPin* Name = SvOut(Nm);
+							auto Has = [&](UEdGraphPin* In, UEdGraphPin* Sub, const TCHAR* Lit) -> UEdGraphPin* {
+								UK2Node_CallFunction* C = SvFn(UKismetStringLibrary::StaticClass(), TEXT("Contains"));
+								Schema->TryCreateConnection(In, FindPinCI(C, TEXT("SearchIn"), EGPD_Input));
+								if (Sub) Schema->TryCreateConnection(Sub, FindPinCI(C, TEXT("Substring"), EGPD_Input));
+								else Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("Substring"), EGPD_Input), Lit);
+								return SvOut(C);
+							};
+							UEdGraphPin* Want = nullptr;
+							for (const TCHAR* W : std::initializer_list<const TCHAR*>{ TEXT("Notif"), TEXT("Message"), TEXT("Event"), TEXT("Entry"), TEXT("Announce"), TEXT("Row") })
+							{
+								UEdGraphPin* H = Has(Name, nullptr, W);
+								if (!Want) { Want = H; continue; }
+								UK2Node_CallFunction* Or = SvFn(UKismetMathLibrary::StaticClass(), TEXT("BooleanOR"));
+								Schema->TryCreateConnection(Want, FindPinCI(Or, TEXT("A"), EGPD_Input));
+								Schema->TryCreateConnection(H, FindPinCI(Or, TEXT("B"), EGPD_Input));
+								Want = SvOut(Or);
+							}
+							UEdGraphPin* Bar = SvCat(SvCat(SvLit(TEXT("|")), Name), SvLit(TEXT("|")));
+							SvBranch(EExec, SvAnd(Want, SvNot(Has(MakeVarGet(TEXT("RcSeenClasses")), Bar, nullptr))), [&](UEdGraphPin*& NExec) {
+								UK2Node_VariableSet* Add = MakeVarSet(TEXT("RcSeenClasses"));
+								Schema->TryCreateConnection(SvCat(MakeVarGet(TEXT("RcSeenClasses")), SvCat(Name, SvLit(TEXT("|")))), FindPinCI(Add, TEXT("RcSeenClasses"), EGPD_Input));
+								LinkExec(NExec, Add);
+								OqLog(NExec, SvCat(SvLit(TEXT("widgets: HUD row class ")), Name));
+							});
+						});
+					});
 				}
 
 				// The start: PlayerController_Play.HandleHudAction(HudAction{action=dev_startQuest, paramName=quest key}).
