@@ -112,6 +112,7 @@ rc.res.favour.t	メイン男爵の寵愛
 rc.res.disfavour.p	レディ・ペルシアナの不興
 rc.res.disfavour.t	メイン男爵の不興
 rc.res.recon	偵察報告
+rc.res.report	船長の報告を届けた
 rc.regard.prefix	評価：
 rc.regard.band.0	冷淡
 rc.regard.band.1	不満

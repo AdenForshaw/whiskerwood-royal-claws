@@ -125,6 +125,7 @@ rc.res.favour.t	Baron Maine's Favour
 rc.res.disfavour.p	Lady Persiana's Displeasure
 rc.res.disfavour.t	Baron Maine's Displeasure
 rc.res.recon	Recon report
+rc.res.report	Captain's report delivered
 rc.fav.smuggle.title	Baron Maine: A Quiet Run (probe)
 rc.fav.smuggle.body	(Favour probe) A few crates must leave your docks without the Duke's clerks counting them. Smuggle 30 worth of goods, and 5 Silver will find its way to you.
 rc.regard.prefix	Regard:

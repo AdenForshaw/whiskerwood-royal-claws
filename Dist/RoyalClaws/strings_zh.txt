@@ -112,6 +112,7 @@ rc.res.favour.t	缅因男爵的青睐
 rc.res.disfavour.p	佩尔西安娜夫人的不满
 rc.res.disfavour.t	缅因男爵的不满
 rc.res.recon	侦察报告
+rc.res.report	船长报告已送达
 rc.regard.prefix	好感：
 rc.regard.band.0	冷淡
 rc.regard.band.1	不悦

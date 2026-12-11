@@ -450,6 +450,21 @@ WRITE	ResourceLookup	rc_recon_token|questItem	false
 WRITE	ResourceLookup	rc_recon_token|SortOrder	0
 WRITE	ResourceLookup	rc_recon_token|oceanFishNutrients	0
 WRITE	ResourceLookup	rc_recon_token|starRatingOverride	0
+ADD_ROW	ResourceLookup	rc_report_delivered
+WRITE	ResourceLookup	rc_report_delivered|stringKey	rc.res.report
+WRITE	ResourceLookup	rc_report_delivered|descriptionKey	rc.res.report
+WRITE	ResourceLookup	rc_report_delivered|Category	None
+WRITE	ResourceLookup	rc_report_delivered|subCategory	None
+WRITE	ResourceLookup	rc_report_delivered|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Face_Birman.T_Face_Birman'
+WRITE	ResourceLookup	rc_report_delivered|haulMesh	None
+WRITE	ResourceLookup	rc_report_delivered|stackingHeight	10
+WRITE	ResourceLookup	rc_report_delivered|storageVisualWidth	1
+WRITE	ResourceLookup	rc_report_delivered|isNonPhysical	true
+WRITE	ResourceLookup	rc_report_delivered|baseTradeValue	1
+WRITE	ResourceLookup	rc_report_delivered|questItem	false
+WRITE	ResourceLookup	rc_report_delivered|SortOrder	0
+WRITE	ResourceLookup	rc_report_delivered|oceanFishNutrients	0
+WRITE	ResourceLookup	rc_report_delivered|starRatingOverride	0
 ADD_ROW	ActionResults	rc_favour_persiana_up3
 WRITE	ActionResults	rc_favour_persiana_up3|EffectType	ResourceReward
 WRITE	ActionResults	rc_favour_persiana_up3|asCount	0
@@ -747,8 +762,8 @@ WRITE	Quests_Lookup	quest.rc.recon2.report.v2|SoundCue	None
 WRITE	Quests_Lookup	quest.rc.recon2.report.v2|daysToComplete	0
 WRITE	Quests_Lookup	quest.rc.recon2.report.v2|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.recon2.report.v2|issuingFaction	claws
-WRITE	Quests_Lookup	quest.rc.recon2.report.v2|goal1_type	None
-WRITE	Quests_Lookup	quest.rc.recon2.report.v2|goal1_key	None
+WRITE	Quests_Lookup	quest.rc.recon2.report.v2|goal1_type	ResourceEarned
+WRITE	Quests_Lookup	quest.rc.recon2.report.v2|goal1_key	rc_report_delivered
 WRITE	Quests_Lookup	quest.rc.recon2.report.v2|goal1_count	0
 WRITE	Quests_Lookup	quest.rc.recon2.report.v2|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.recon2.report.v2|goal2_key	None

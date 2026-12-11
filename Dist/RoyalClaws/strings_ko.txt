@@ -112,6 +112,7 @@ rc.res.favour.t	메인 남작의 총애
 rc.res.disfavour.p	레이디 페르시아나의 불만
 rc.res.disfavour.t	메인 남작의 불만
 rc.res.recon	정찰 보고서
+rc.res.report	선장의 보고서 전달됨
 rc.regard.prefix	평판:
 rc.regard.band.0	냉담
 rc.regard.band.1	불만

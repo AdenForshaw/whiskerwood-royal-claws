@@ -39,6 +39,7 @@ FAVOUR_RES = [
     ("rc_disfavour_persiana", "rc.res.disfavour.p", "T_Face_Persiana"),
     ("rc_disfavour_maine", "rc.res.disfavour.t", "T_Face_Tama"),
     ("rc_recon_token", "rc.res.recon", "T_Face_Birman"),
+    ("rc_report_delivered", "rc.res.report", "T_Face_Birman"),
 ]
 GAINS = {  # ActionResults key: (resource, amount)
     "rc_favour_persiana_up3": ("rc_favour_persiana", 3),
@@ -70,7 +71,7 @@ QUESTS = {  # key: (template, letter, title, goal type, goal key, goal count, re
                         ["reward_bricks_small", "rc_favour_birman_up3", "None"]),
     # Notice (OK only, like the story's quest.32) the mod starts when a ship reaches the target: dismissing it gives the
     # Recon report, which completes quest.rc.recon2.v2 through the game's own goal check.
-    "quest.rc.recon2.report.v2": ("quest.32", "letter.rc.recon2.report", "rc.fav.recon2.report.title", "None", "None", 0,
+    "quest.rc.recon2.report.v2": ("quest.32", "letter.rc.recon2.report", "rc.fav.recon2.report.title", "ResourceEarned", "rc_report_delivered", 0,
                                ["rc_recon_token_up1", "None", "None"]),
 }
 STRINGS = {
@@ -91,6 +92,7 @@ STRINGS = {
     "rc.res.disfavour.p": "Lady Persiana's Displeasure",
     "rc.res.disfavour.t": "Baron Maine's Displeasure",
     "rc.res.recon": "Recon report",
+    "rc.res.report": "Captain's report delivered",
     "rc.fav.smuggle.title": "Baron Maine: A Quiet Run (probe)",
     "rc.fav.smuggle.body": "(Favour probe) A few crates must leave your docks without the Duke's clerks counting them. Smuggle 30 worth of goods, and 5 Silver will find its way to you.",
 }
@@ -129,13 +131,13 @@ STRINGS.update(REGARD_EN)
 
 LANG_NAMES = {
     "de": {"rc.res.favour.p": "Gunst von Lady Persiana", "rc.res.favour.b": "Gunst von Admiral Birman", "rc.res.favour.t": "Gunst von Baron Maine",
-           "rc.res.disfavour.p": "Unmut von Lady Persiana", "rc.res.disfavour.t": "Unmut von Baron Maine", "rc.res.recon": "Aufklärungsbericht"},
+           "rc.res.disfavour.p": "Unmut von Lady Persiana", "rc.res.disfavour.t": "Unmut von Baron Maine", "rc.res.recon": "Aufklärungsbericht", "rc.res.report": "Bericht des Kapitäns überbracht"},
     "ja": {"rc.res.favour.p": "レディ・ペルシアナの寵愛", "rc.res.favour.b": "バーマン提督の寵愛", "rc.res.favour.t": "メイン男爵の寵愛",
-           "rc.res.disfavour.p": "レディ・ペルシアナの不興", "rc.res.disfavour.t": "メイン男爵の不興", "rc.res.recon": "偵察報告"},
+           "rc.res.disfavour.p": "レディ・ペルシアナの不興", "rc.res.disfavour.t": "メイン男爵の不興", "rc.res.recon": "偵察報告", "rc.res.report": "船長の報告を届けた"},
     "ko": {"rc.res.favour.p": "레이디 페르시아나의 총애", "rc.res.favour.b": "버만 제독의 총애", "rc.res.favour.t": "메인 남작의 총애",
-           "rc.res.disfavour.p": "레이디 페르시아나의 불만", "rc.res.disfavour.t": "메인 남작의 불만", "rc.res.recon": "정찰 보고서"},
+           "rc.res.disfavour.p": "레이디 페르시아나의 불만", "rc.res.disfavour.t": "메인 남작의 불만", "rc.res.recon": "정찰 보고서", "rc.res.report": "선장의 보고서 전달됨"},
     "zh": {"rc.res.favour.p": "佩尔西安娜夫人的青睐", "rc.res.favour.b": "伯曼上将的青睐", "rc.res.favour.t": "缅因男爵的青睐",
-           "rc.res.disfavour.p": "佩尔西安娜夫人的不满", "rc.res.disfavour.t": "缅因男爵的不满", "rc.res.recon": "侦察报告"},
+           "rc.res.disfavour.p": "佩尔西安娜夫人的不满", "rc.res.disfavour.t": "缅因男爵的不满", "rc.res.recon": "侦察报告", "rc.res.report": "船长报告已送达"},
 }
 
 # Stand-in translations of the regard strings, for review by the translators.
