@@ -2106,10 +2106,27 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			ImportMuralTexture(TEXT("T_Poster_Persiana"), true, TC_Default),
 			ImportMuralTexture(TEXT("T_Poster_Birman"), true, TC_Default),
 			ImportMuralTexture(TEXT("T_Poster_Tama"), true, TC_Default),
-			ImportMuralTexture(TEXT("T_Face_Persiana"), true, TC_Default),
-			ImportMuralTexture(TEXT("T_Face_Birman"), true, TC_Default),
-			ImportMuralTexture(TEXT("T_Face_Tama"), true, TC_Default),
 		};
+		// Cropped Claw faces for small icons (favour and displeasure); not named T_Portrait_*, so the card painter leaves them.
+		for (const TCHAR* Face : { TEXT("T_Face_Persiana"), TEXT("T_Face_Birman"), TEXT("T_Face_Tama") }) ImportMuralTexture(Face, true, TC_Default);
+		// Diagnostic: the variables each candidate Messages-list widget holds, to map a row to its quest by key.
+		for (const TCHAR* WPath : {
+			TEXT("/Game/UI/Events_Revisit/EventNotif.EventNotif_C"),
+			TEXT("/Game/UI/EventRelated/EventCard_Notification.EventCard_Notification_C"),
+			TEXT("/Game/UI/Quest/MessageQuestMissionCard.MessageQuestMissionCard_C"),
+			TEXT("/Game/UI/DebugUI_Components/HudQuestEntry.HudQuestEntry_C"),
+			TEXT("/Game/UI/ArcoViews/announcementView/AnnouncementContent_Notif.AnnouncementContent_Notif_C"),
+			TEXT("/Game/UI/NewUnlockPreviewer/EmergencyQuestNotif.EmergencyQuestNotif_C") })
+		{
+			UClass* WC = StaticLoadClass(UObject::StaticClass(), nullptr, WPath);
+			if (!WC) { UE_LOG(LogRoyalClawsBuild, Display, TEXT("[RowProbe] %s: not found"), WPath); continue; }
+			FString Props;
+			for (TFieldIterator<FProperty> It(WC, EFieldIteratorFlags::ExcludeSuper); It; ++It)
+				Props += FString::Printf(TEXT(" %s:%s"), *It->GetName(), *It->GetCPPType());
+			for (TFieldIterator<UFunction> It(WC, EFieldIteratorFlags::ExcludeSuper); It; ++It)
+				Props += FString::Printf(TEXT(" fn:%s"), *It->GetName());
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[RowProbe] %s parent=%s:%s"), WPath, WC->GetSuperClass() ? *WC->GetSuperClass()->GetName() : TEXT("-"), *Props);
+		}
 		if (!PersianaMuralTex || !FlatNormalTex || !WhiteAOTex || !MatteMSTex || !PosterTex[0] || !PosterTex[1] || !PosterTex[2]) return 1;
 		const FMuralLit Lit = {
 			TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"),
