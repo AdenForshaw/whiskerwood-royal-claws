@@ -2566,6 +2566,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			// Named-island recon probe state (test build only), see the recon block in SilverProbe.
 			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("RcTgtName"), TEXT("RcTgtLabel"), TEXT("RcPirates"), TEXT("RcNearShip"), TEXT("RcSlot"), TEXT("RcSaved"), TEXT("RcSeenClasses") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType);
 			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("RcTgtX"), TEXT("RcTgtY"), TEXT("RcTgtBest"), TEXT("RcHomeX"), TEXT("RcHomeY"), TEXT("RcNear") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcTurnStage"), IntType, TEXT("0"));
 			for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("bRcTgtPicked"), TEXT("bRcTgtKnown"), TEXT("bRcReconHit"), TEXT("bRcReconDone"), TEXT("bRcReportDue"), TEXT("bRcTgtStored") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bSilverIslandDone"), BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SilverIslands"), ActorArrType);
@@ -7554,6 +7555,58 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					}
 					// Birman's report notice, once a ship has reached his target (set by the recon watch above).
 					StartOne(TEXT("quest.rc.recon2.report.v2"), MakeVarGet(TEXT("bRcReportDue")));
+					// Turn-in probe: after the report is offered, the mod sends the game's own turnInQuest HudAction for the
+					// report (one pass later) and then for the main quest (one pass after that), so the player may have
+					// nothing to click. Stages: 1 report just offered, 2 waited a pass, 3 report turned in, 4 main turned in.
+					{
+						auto SendHud = [&](UEdGraphPin*& Exec, const TCHAR* Action, const TCHAR* Key) {
+							UK2Node_CallFunction* GetPc = SvFn(UGameplayStatics::StaticClass(), TEXT("GetPlayerController"));
+							Schema->TryCreateConnection(SSelf, FindPinCI(GetPc, TEXT("WorldContextObject"), EGPD_Input));
+							Schema->TrySetDefaultValue(*FindPinCI(GetPc, TEXT("PlayerIndex"), EGPD_Input), TEXT("0"));
+							UEdGraphPin* PcPin = SvPureCast(SvOut(GetPc), PcPlayClass);
+							SvBranch(Exec, EmitIsValid(Graph, Schema, PcPin), [&](UEdGraphPin*& VExec) {
+								UK2Node_MakeStruct* MakeHud = NewObject<UK2Node_MakeStruct>(Graph);
+								MakeHud->StructType = HudActionStruct;
+								MakeHud->bMadeAfterOverridePinRemoval = true;
+								Graph->AddNode(MakeHud, false, false);
+								MakeHud->CreateNewGuid();
+								MakeHud->PostPlacedNewNode();
+								MakeHud->AllocateDefaultPins();
+								if (UEdGraphPin* A = FindPinCI(MakeHud, TEXT("action"), EGPD_Input)) Schema->TrySetDefaultValue(*A, Action);
+								if (UEdGraphPin* PN = FindPinCI(MakeHud, TEXT("paramName"), EGPD_Input)) Schema->TrySetDefaultValue(*PN, Key);
+								if (UEdGraphPin* PS = FindPinCI(MakeHud, TEXT("paramString"), EGPD_Input)) Schema->TrySetDefaultValue(*PS, Key);
+								UEdGraphPin* HudOut = nullptr;
+								for (UEdGraphPin* P : MakeHud->Pins) { if (P && P->Direction == EGPD_Output) { HudOut = P; break; } }
+								UK2Node_CallFunction* Call = MakeCall(Graph, HandleFn);
+								Schema->TryCreateConnection(PcPin, Call->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+								for (UEdGraphPin* P : Call->Pins)
+								{
+									if (P && P->Direction == EGPD_Input && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Struct && P->PinType.PinSubCategoryObject == HudActionStruct)
+									{
+										Schema->TryCreateConnection(HudOut, P);
+										break;
+									}
+								}
+								LinkExec(VExec, Call);
+								OqLogText(VExec, FString::Printf(TEXT("turnin: sent %s %s"), Action, Key));
+							});
+						};
+						auto SetStage = [&](UEdGraphPin*& Exec, int32 V) {
+							UK2Node_VariableSet* St = MakeVarSet(TEXT("RcTurnStage"));
+							Schema->TrySetDefaultValue(*FindPinCI(St, TEXT("RcTurnStage"), EGPD_Input), FString::FromInt(V));
+							LinkExec(Exec, St);
+						};
+						SvBranch(SExec, SvIntIs(MakeVarGet(TEXT("RcTurnStage")), TEXT("EqualEqual_IntInt"), 3), [&](UEdGraphPin*& E) {
+							SendHud(E, TEXT("turnInQuest"), TEXT("quest.rc.recon2.v2"));
+							SetStage(E, 4);
+						});
+						SvBranch(SExec, SvIntIs(MakeVarGet(TEXT("RcTurnStage")), TEXT("EqualEqual_IntInt"), 2), [&](UEdGraphPin*& E) {
+							SendHud(E, TEXT("turnInQuest"), TEXT("quest.rc.recon2.report.v2"));
+							SetStage(E, 3);
+						});
+						SvBranch(SExec, SvIntIs(MakeVarGet(TEXT("RcTurnStage")), TEXT("EqualEqual_IntInt"), 1), [&](UEdGraphPin*& E) { SetStage(E, 2); });
+						SvBranch(SExec, MakeVarGet(TEXT("bRcReportDue")), [&](UEdGraphPin*& E) { SetStage(E, 1); });
+					}
 					{
 						UK2Node_VariableSet* Clr = MakeVarSet(TEXT("bRcReportDue"));
 						Schema->TrySetDefaultValue(*FindPinCI(Clr, TEXT("bRcReportDue"), EGPD_Input), TEXT("false"));
