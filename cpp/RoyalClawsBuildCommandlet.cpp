@@ -82,6 +82,12 @@
 #include "WidgetBlueprint.h"
 #include "WidgetBlueprintFactory.h"
 
+// Main() is one very large function (every graph is built inline); MSVC stops optimising it and warns C4883, which
+// UBT treats as an error. The commandlet runs once per build, so the unoptimised function is fine.
+#ifdef _MSC_VER
+#pragma warning(disable : 4883)
+#endif
+
 DEFINE_LOG_CATEGORY_STATIC(LogRoyalClawsBuild, Log, All);
 
 namespace
