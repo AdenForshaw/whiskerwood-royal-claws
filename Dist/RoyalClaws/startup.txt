@@ -365,7 +365,7 @@ WRITE	ResourceLookup	rc_favour_persiana|stringKey	rc.res.favour.p
 WRITE	ResourceLookup	rc_favour_persiana|descriptionKey	rc.res.favour.p
 WRITE	ResourceLookup	rc_favour_persiana|Category	None
 WRITE	ResourceLookup	rc_favour_persiana|subCategory	None
-WRITE	ResourceLookup	rc_favour_persiana|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Poster_Persiana.T_Poster_Persiana'
+WRITE	ResourceLookup	rc_favour_persiana|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Face_Persiana.T_Face_Persiana'
 WRITE	ResourceLookup	rc_favour_persiana|haulMesh	None
 WRITE	ResourceLookup	rc_favour_persiana|stackingHeight	10
 WRITE	ResourceLookup	rc_favour_persiana|storageVisualWidth	1
@@ -380,7 +380,7 @@ WRITE	ResourceLookup	rc_favour_birman|stringKey	rc.res.favour.b
 WRITE	ResourceLookup	rc_favour_birman|descriptionKey	rc.res.favour.b
 WRITE	ResourceLookup	rc_favour_birman|Category	None
 WRITE	ResourceLookup	rc_favour_birman|subCategory	None
-WRITE	ResourceLookup	rc_favour_birman|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Poster_Birman.T_Poster_Birman'
+WRITE	ResourceLookup	rc_favour_birman|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Face_Birman.T_Face_Birman'
 WRITE	ResourceLookup	rc_favour_birman|haulMesh	None
 WRITE	ResourceLookup	rc_favour_birman|stackingHeight	10
 WRITE	ResourceLookup	rc_favour_birman|storageVisualWidth	1
@@ -395,7 +395,7 @@ WRITE	ResourceLookup	rc_favour_maine|stringKey	rc.res.favour.t
 WRITE	ResourceLookup	rc_favour_maine|descriptionKey	rc.res.favour.t
 WRITE	ResourceLookup	rc_favour_maine|Category	None
 WRITE	ResourceLookup	rc_favour_maine|subCategory	None
-WRITE	ResourceLookup	rc_favour_maine|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Poster_Tama.T_Poster_Tama'
+WRITE	ResourceLookup	rc_favour_maine|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Face_Tama.T_Face_Tama'
 WRITE	ResourceLookup	rc_favour_maine|haulMesh	None
 WRITE	ResourceLookup	rc_favour_maine|stackingHeight	10
 WRITE	ResourceLookup	rc_favour_maine|storageVisualWidth	1
@@ -410,7 +410,7 @@ WRITE	ResourceLookup	rc_disfavour_persiana|stringKey	rc.res.disfavour.p
 WRITE	ResourceLookup	rc_disfavour_persiana|descriptionKey	rc.res.disfavour.p
 WRITE	ResourceLookup	rc_disfavour_persiana|Category	None
 WRITE	ResourceLookup	rc_disfavour_persiana|subCategory	None
-WRITE	ResourceLookup	rc_disfavour_persiana|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Poster_Persiana.T_Poster_Persiana'
+WRITE	ResourceLookup	rc_disfavour_persiana|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Face_Persiana.T_Face_Persiana'
 WRITE	ResourceLookup	rc_disfavour_persiana|haulMesh	None
 WRITE	ResourceLookup	rc_disfavour_persiana|stackingHeight	10
 WRITE	ResourceLookup	rc_disfavour_persiana|storageVisualWidth	1
@@ -425,7 +425,7 @@ WRITE	ResourceLookup	rc_disfavour_maine|stringKey	rc.res.disfavour.t
 WRITE	ResourceLookup	rc_disfavour_maine|descriptionKey	rc.res.disfavour.t
 WRITE	ResourceLookup	rc_disfavour_maine|Category	None
 WRITE	ResourceLookup	rc_disfavour_maine|subCategory	None
-WRITE	ResourceLookup	rc_disfavour_maine|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Poster_Tama.T_Poster_Tama'
+WRITE	ResourceLookup	rc_disfavour_maine|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Face_Tama.T_Face_Tama'
 WRITE	ResourceLookup	rc_disfavour_maine|haulMesh	None
 WRITE	ResourceLookup	rc_disfavour_maine|stackingHeight	10
 WRITE	ResourceLookup	rc_disfavour_maine|storageVisualWidth	1
@@ -440,7 +440,7 @@ WRITE	ResourceLookup	rc_recon_token|stringKey	rc.res.recon
 WRITE	ResourceLookup	rc_recon_token|descriptionKey	rc.res.recon
 WRITE	ResourceLookup	rc_recon_token|Category	None
 WRITE	ResourceLookup	rc_recon_token|subCategory	None
-WRITE	ResourceLookup	rc_recon_token|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Poster_Birman.T_Poster_Birman'
+WRITE	ResourceLookup	rc_recon_token|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Face_Birman.T_Face_Birman'
 WRITE	ResourceLookup	rc_recon_token|haulMesh	None
 WRITE	ResourceLookup	rc_recon_token|stackingHeight	10
 WRITE	ResourceLookup	rc_recon_token|storageVisualWidth	1

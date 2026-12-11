@@ -2106,6 +2106,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			ImportMuralTexture(TEXT("T_Poster_Persiana"), true, TC_Default),
 			ImportMuralTexture(TEXT("T_Poster_Birman"), true, TC_Default),
 			ImportMuralTexture(TEXT("T_Poster_Tama"), true, TC_Default),
+			ImportMuralTexture(TEXT("T_Face_Persiana"), true, TC_Default),
+			ImportMuralTexture(TEXT("T_Face_Birman"), true, TC_Default),
+			ImportMuralTexture(TEXT("T_Face_Tama"), true, TC_Default),
 		};
 		if (!PersianaMuralTex || !FlatNormalTex || !WhiteAOTex || !MatteMSTex || !PosterTex[0] || !PosterTex[1] || !PosterTex[2]) return 1;
 		const FMuralLit Lit = {
@@ -6894,11 +6897,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								UEdGraphPin* Isl = SvPureCast(ElemPin, IslandCls);
 								UEdGraphPin *GX = nullptr, *GY = nullptr;
 								OqGridXY(EExec, ElemPin, GX, GY);
-								UEdGraphPin* Line = SvCat(SvLit(TEXT("recon: island ")), SvStr(IslState(Isl, TEXT("DisplayName")), 0));
-								Line = SvCat(Line, SvCat(SvLit(TEXT(" owner=")), SvStr(IslState(Isl, TEXT("faction")), 0)));
-								Line = SvCat(Line, SvCat(SvLit(TEXT(" known=")), SvStr(IslState(Isl, TEXT("isKnownIsland")), 0)));
-								Line = SvCat(Line, SvCat(SvCat(SvLit(TEXT(" square=")), SvStr(GX, 0)), SvCat(SvLit(TEXT(",")), SvStr(GY, 0))));
-								OqLog(EExec, Line);
 								SvBranch(EExec, OqStrEq(IslState(Isl, TEXT("faction")), TEXT("Player")), [&](UEdGraphPin*& HExec) {
 									OqSet(HExec, TEXT("RcHomeX"), GX, nullptr);
 									OqSet(HExec, TEXT("RcSlot"), SvCat(SvCat(SvLit(TEXT("RoyalClaws_")), SvStr(IslState(Isl, TEXT("DisplayName")), 0)),
@@ -6970,9 +6968,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 									SvBranch(VExec, OqStrEq(IslState(Home, TEXT("faction")), TEXT("Player")), [&](UEdGraphPin*& SExec3) {
 										UEdGraphPin *GX = nullptr, *GY = nullptr;
 										OqGridXY(SExec3, ElemPin, GX, GY);
-										UEdGraphPin* Line = SvCat(SvLit(TEXT("recon: your ship ")), SvStr(OqBreakPin(OqGetMember(Ship, ShipStateP, NauticalShipClass), ShipS, TEXT("shipName")), 0));
-										Line = SvCat(Line, SvCat(SvCat(SvLit(TEXT(" square=")), SvStr(GX, 0)), SvCat(SvLit(TEXT(",")), SvStr(GY, 0))));
-										OqLog(SExec3, Line);
 									});
 								});
 							});
@@ -7109,7 +7104,21 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				// One-off: name the widget classes that draw HUD message rows (pass 12, once quests are listed), so the
 				// quest-card painter can be pointed at the Messages list.
 				{
-					SvBranch(SExec, SvIntIs(MakeVarGet(TEXT("SilverProbePass")), TEXT("EqualEqual_IntInt"), 12), [&](UEdGraphPin*& WExec) {
+					auto WOr = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+						UK2Node_CallFunction* Or = SvFn(UKismetMathLibrary::StaticClass(), TEXT("BooleanOR"));
+						Schema->TryCreateConnection(A, FindPinCI(Or, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(B, FindPinCI(Or, TEXT("B"), EGPD_Input));
+						return SvOut(Or);
+					};
+					auto WHas = [&](UEdGraphPin* In, UEdGraphPin* Sub, const TCHAR* Lit) -> UEdGraphPin* {
+						UK2Node_CallFunction* C = SvFn(UKismetStringLibrary::StaticClass(), TEXT("Contains"));
+						Schema->TryCreateConnection(In, FindPinCI(C, TEXT("SearchIn"), EGPD_Input));
+						if (Sub) Schema->TryCreateConnection(Sub, FindPinCI(C, TEXT("Substring"), EGPD_Input));
+						else Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("Substring"), EGPD_Input), Lit);
+						return SvOut(C);
+					};
+					UEdGraphPin* WPass = WOr(SvIntIs(MakeVarGet(TEXT("SilverProbePass")), TEXT("EqualEqual_IntInt"), 4), SvIntIs(MakeVarGet(TEXT("SilverProbePass")), TEXT("EqualEqual_IntInt"), 8));
+					SvBranch(SExec, WPass, [&](UEdGraphPin*& WExec) {
 						UK2Node_CallFunction* All = SvFn(UWidgetBlueprintLibrary::StaticClass(), TEXT("GetAllWidgetsOfClass"));
 						Schema->TryCreateConnection(SSelf, FindPinCI(All, TEXT("WorldContextObject"), EGPD_Input));
 						FindPinCI(All, TEXT("WidgetClass"), EGPD_Input)->DefaultObject = UUserWidget::StaticClass();
@@ -7118,9 +7127,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						UK2Node_VariableSet* Keep = MakeVarSet(TEXT("RcWidgets"));
 						Schema->TryCreateConnection(FindPinCI(All, TEXT("FoundWidgets"), EGPD_Output), FindPinCI(Keep, TEXT("RcWidgets"), EGPD_Input));
 						LinkExec(WExec, Keep);
-						UK2Node_VariableSet* Clr = MakeVarSet(TEXT("RcSeenClasses"));
-						Schema->TrySetDefaultValue(*FindPinCI(Clr, TEXT("RcSeenClasses"), EGPD_Input), TEXT("|"));
-						LinkExec(WExec, Clr);
+						SvBranch(WExec, SvNot(WHas(MakeVarGet(TEXT("RcSeenClasses")), nullptr, TEXT("|"))), [&](UEdGraphPin*& CExec) {
+							UK2Node_VariableSet* Clr = MakeVarSet(TEXT("RcSeenClasses"));
+							Schema->TrySetDefaultValue(*FindPinCI(Clr, TEXT("RcSeenClasses"), EGPD_Input), TEXT("|"));
+							LinkExec(CExec, Clr);
+						});
 						EmitForEachVarArray(WExec, TEXT("RcWidgets"), TEXT("LoopIdxA"), [&](UEdGraphPin*& EExec, UEdGraphPin* ElemPin) {
 							UK2Node_CallFunction* Cls = SvFn(UGameplayStatics::StaticClass(), TEXT("GetObjectClass"));
 							Schema->TryCreateConnection(ElemPin, FindPinCI(Cls, TEXT("Object"), EGPD_Input));
@@ -7152,6 +7163,32 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								OqLog(NExec, SvCat(SvLit(TEXT("widgets: HUD row class ")), Name));
 							});
 						});
+						// Also kept in a small save slot of its own (RoyalClaws_widgets.sav), so a full mod log cannot lose it.
+						if (UClass* WSaveCls = SvFindClass(TEXT("GenericSaveGame")))
+						{
+							if (UFunction* WSet = WSaveCls->FindFunctionByName(TEXT("SetString")))
+							{
+								UK2Node_CallFunction* Create = SvFn(UGameplayStatics::StaticClass(), TEXT("CreateSaveGameObject"));
+								FindPinCI(Create, TEXT("SaveGameClass"), EGPD_Input)->DefaultObject = WSaveCls;
+								if (Create->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(WExec, Create);
+								UK2Node_CallFunction* SetN = MakeCall(Graph, WSet);
+								Schema->TryCreateConnection(SvPureCast(SvOut(Create), WSaveCls), SetN->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+								int32 StrIdx = 0;
+								for (UEdGraphPin* P : SetN->Pins)
+								{
+									if (!P || P->Direction != EGPD_Input || P->PinType.PinCategory != UEdGraphSchema_K2::PC_String) continue;
+									if (StrIdx == 0) Schema->TrySetDefaultValue(*P, TEXT("widgets.classes"));
+									else Schema->TryCreateConnection(MakeVarGet(TEXT("RcSeenClasses")), P);
+									++StrIdx;
+								}
+								LinkExec(WExec, SetN);
+								UK2Node_CallFunction* Save = SvFn(UGameplayStatics::StaticClass(), TEXT("SaveGameToSlot"));
+								Schema->TryCreateConnection(SvOut(Create), FindPinCI(Save, TEXT("SaveGameObject"), EGPD_Input));
+								Schema->TrySetDefaultValue(*FindPinCI(Save, TEXT("SlotName"), EGPD_Input), TEXT("RoyalClaws_widgets"));
+								Schema->TrySetDefaultValue(*FindPinCI(Save, TEXT("UserIndex"), EGPD_Input), TEXT("0"));
+								LinkExec(WExec, Save);
+							}
+						}
 					});
 				}
 
