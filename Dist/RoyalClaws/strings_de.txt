@@ -112,3 +112,33 @@ rc.res.favour.t	Gunst von Baron Maine
 rc.res.disfavour.p	Unmut von Lady Persiana
 rc.res.disfavour.t	Unmut von Baron Maine
 rc.res.recon	Aufklärungsbericht
+rc.regard.prefix	Ansehen:
+rc.regard.band.0	Kalt
+rc.regard.band.1	Kühl
+rc.regard.band.2	Neutral
+rc.regard.band.3	Warm
+rc.regard.band.4	Ergeben
+rc.mood.p.0.title	Lady Persiana ist Euch gegenüber kalt
+rc.mood.p.0.body	Lady Persiana hat mit Euch abgeschlossen.
+rc.mood.p.1.title	Lady Persiana ist verstimmt
+rc.mood.p.1.body	Lady Persiana ist mit Euren jüngsten Entscheidungen unzufrieden.
+rc.mood.p.3.title	Lady Persiana ist erfreut
+rc.mood.p.3.body	Lady Persiana spricht wohlwollend von Eurer Kolonie.
+rc.mood.p.4.title	Lady Persiana ist Euch ergeben
+rc.mood.p.4.body	Lady Persiana zählt Euch zu den engsten Freunden.
+rc.mood.b.0.title	Admiral Birman ist Euch gegenüber kalt
+rc.mood.b.0.body	Admiral Birman hat mit Euch abgeschlossen.
+rc.mood.b.1.title	Admiral Birman ist verstimmt
+rc.mood.b.1.body	Admiral Birman ist mit Euren jüngsten Entscheidungen unzufrieden.
+rc.mood.b.3.title	Admiral Birman ist erfreut
+rc.mood.b.3.body	Admiral Birman spricht wohlwollend von Eurer Kolonie.
+rc.mood.b.4.title	Admiral Birman ist Euch ergeben
+rc.mood.b.4.body	Admiral Birman zählt Euch zu den engsten Freunden.
+rc.mood.t.0.title	Baron Maine ist Euch gegenüber kalt
+rc.mood.t.0.body	Baron Maine hat mit Euch abgeschlossen.
+rc.mood.t.1.title	Baron Maine ist verstimmt
+rc.mood.t.1.body	Baron Maine ist mit Euren jüngsten Entscheidungen unzufrieden.
+rc.mood.t.3.title	Baron Maine ist erfreut
+rc.mood.t.3.body	Baron Maine spricht wohlwollend von Eurer Kolonie.
+rc.mood.t.4.title	Baron Maine ist Euch ergeben
+rc.mood.t.4.body	Baron Maine zählt Euch zu den engsten Freunden.

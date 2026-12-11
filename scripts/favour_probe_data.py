@@ -95,6 +95,38 @@ STRINGS = {
     "rc.fav.smuggle.body": "(Favour probe) A few crates must leave your docks without the Duke's clerks counting them. Smuggle 30 worth of goods, and 5 Silver will find its way to you.",
 }
 
+# Regard: net favour (favour minus displeasure) in five bands, shown on the Upcoming Taxes dossier and announced by a
+# notice when a Claw's band changes. Band 0..4 = Cold (-3 or less), Cool (-2..-1), Neutral (0..2), Warm (3..5), Devoted (6+).
+REGARD_EN = {
+    "rc.regard.prefix": "Regard:",
+    "rc.regard.band.0": "Cold", "rc.regard.band.1": "Cool", "rc.regard.band.2": "Neutral", "rc.regard.band.3": "Warm", "rc.regard.band.4": "Devoted",
+    "rc.mood.p.0.title": "Lady Persiana Is Cold to You",
+    "rc.mood.p.0.body": "The salon no longer speaks your colony's name. Lady Persiana has let it be known that her patience with you is spent.",
+    "rc.mood.p.1.title": "Lady Persiana Is Displeased",
+    "rc.mood.p.1.body": "A note in violet ink: Lady Persiana has heard of your recent choices and finds them rather common.",
+    "rc.mood.p.3.title": "Lady Persiana Is Pleased",
+    "rc.mood.p.3.body": "Lady Persiana mentions your colony at supper, warmly. Her workshops will remember the favour.",
+    "rc.mood.p.4.title": "Lady Persiana Is Devoted to You",
+    "rc.mood.p.4.body": "Your colony is the talk of the salon. Lady Persiana counts you among her dearest friends.",
+    "rc.mood.b.0.title": "Admiral Birman Is Cold to You",
+    "rc.mood.b.0.body": "The Admiralty has struck your colony from its list of reliable ports. Admiral Birman will not say so twice.",
+    "rc.mood.b.1.title": "Admiral Birman Is Displeased",
+    "rc.mood.b.1.body": "A curt signal from the flagship: Admiral Birman expected better of you.",
+    "rc.mood.b.3.title": "Admiral Birman Is Pleased",
+    "rc.mood.b.3.body": "Admiral Birman notes your colony as a dependable port. High praise, by naval standards.",
+    "rc.mood.b.4.title": "Admiral Birman Is Devoted to You",
+    "rc.mood.b.4.body": "The fleet drinks to your colony's health. Admiral Birman trusts you with his charts.",
+    "rc.mood.t.0.title": "Baron Maine Is Cold to You",
+    "rc.mood.t.0.body": "Baron Maine's friends have stopped calling. That is never a good sign.",
+    "rc.mood.t.1.title": "Baron Maine Is Displeased",
+    "rc.mood.t.1.body": "Baron Maine sends no letter, only a crate, empty. You understand his meaning.",
+    "rc.mood.t.3.title": "Baron Maine Is Pleased",
+    "rc.mood.t.3.body": "Baron Maine sends a bottle of something fine and unlabelled. He is pleased with you.",
+    "rc.mood.t.4.title": "Baron Maine Is Devoted to You",
+    "rc.mood.t.4.body": "Baron Maine calls you a friend of the family. Few hear those words and fewer forget them.",
+}
+STRINGS.update(REGARD_EN)
+
 LANG_NAMES = {
     "de": {"rc.res.favour.p": "Gunst von Lady Persiana", "rc.res.favour.b": "Gunst von Admiral Birman", "rc.res.favour.t": "Gunst von Baron Maine",
            "rc.res.disfavour.p": "Unmut von Lady Persiana", "rc.res.disfavour.t": "Unmut von Baron Maine", "rc.res.recon": "Aufklärungsbericht"},
@@ -105,6 +137,28 @@ LANG_NAMES = {
     "zh": {"rc.res.favour.p": "佩尔西安娜夫人的青睐", "rc.res.favour.b": "伯曼上将的青睐", "rc.res.favour.t": "缅因男爵的青睐",
            "rc.res.disfavour.p": "佩尔西安娜夫人的不满", "rc.res.disfavour.t": "缅因男爵的不满", "rc.res.recon": "侦察报告"},
 }
+
+# Stand-in translations of the regard strings, for review by the translators.
+REGARD_L = {
+    "de": ["Ansehen:", "Kalt", "Kühl", "Neutral", "Warm", "Ergeben",
+           {"0": ("ist Euch gegenüber kalt", "hat mit Euch abgeschlossen."), "1": ("ist verstimmt", "ist mit Euren jüngsten Entscheidungen unzufrieden."),
+            "3": ("ist erfreut", "spricht wohlwollend von Eurer Kolonie."), "4": ("ist Euch ergeben", "zählt Euch zu den engsten Freunden.")}],
+    "ja": ["評価：", "冷淡", "不満", "普通", "好意", "心酔",
+           {"0": ("あなたに冷淡です", "あなたに見切りをつけました。"), "1": ("不機嫌です", "最近のあなたの選択に不満です。"),
+            "3": ("喜んでいます", "あなたの植民地を好意的に語っています。"), "4": ("あなたに心酔しています", "あなたを最も親しい友の一人と見なしています。")}],
+    "ko": ["평판:", "냉담", "불만", "보통", "호의", "헌신",
+           {"0": ("님이 당신에게 냉담합니다", "님이 당신에게 등을 돌렸습니다."), "1": ("님이 불쾌해합니다", "님은 최근 당신의 선택이 못마땅합니다."),
+            "3": ("님이 기뻐합니다", "님이 당신의 식민지를 호의적으로 이야기합니다."), "4": ("님이 당신에게 헌신합니다", "님은 당신을 가장 가까운 친구로 여깁니다.")}],
+    "zh": ["好感：", "冷淡", "不悦", "中立", "友好", "倾心",
+           {"0": ("对你态度冷淡", "已不再理会你的殖民地。"), "1": ("感到不悦", "对你最近的选择很不满意。"),
+            "3": ("感到满意", "对你的殖民地赞赏有加。"), "4": ("对你倾心相待", "视你为最亲密的朋友之一。")}],
+}
+for _lang, (_pre, *_rest) in REGARD_L.items():
+    _bands, _moods = _rest[:5], _rest[5]
+    _names = LANG_NAMES[_lang]
+    _names["rc.regard.prefix"] = _pre
+    for _i, _w in enumerate(_bands):
+        _names[f"rc.regard.band.{_i}"] = _w
 
 
 def main() -> None:
@@ -148,6 +202,13 @@ def main() -> None:
     for lang, names in LANG_NAMES.items():
         lpath = DIST_DIR / f"strings_{lang}.txt"
         llines = lpath.read_text(encoding="utf-8").splitlines()
+        claw = {l.split("\t", 1)[0]: l.split("\t", 1)[1] for l in llines if l.startswith("rc.claw.") and "\t" in l}
+        sep = "" if lang in ("ja", "zh", "ko") else " "
+        for c in "pbt":
+            who = claw.get(f"rc.claw.{c}.name", "")
+            for band, (title, body) in REGARD_L[lang][6].items():
+                names[f"rc.mood.{c}.{band}.title"] = f"{who}{'は' if lang == 'ja' else sep}{title}"
+                names[f"rc.mood.{c}.{band}.body"] = f"{who}{'は' if lang == 'ja' else sep}{body}"
         lhave = {l.split("\t", 1)[0] for l in llines}
         llines += [f"{k}\t{v}" for k, v in names.items() if k not in lhave]
         lpath.write_text("\n".join(llines) + "\n", encoding="utf-8")

@@ -112,3 +112,33 @@ rc.res.favour.t	메인 남작의 총애
 rc.res.disfavour.p	레이디 페르시아나의 불만
 rc.res.disfavour.t	메인 남작의 불만
 rc.res.recon	정찰 보고서
+rc.regard.prefix	평판:
+rc.regard.band.0	냉담
+rc.regard.band.1	불만
+rc.regard.band.2	보통
+rc.regard.band.3	호의
+rc.regard.band.4	헌신
+rc.mood.p.0.title	레이디 페르시아나님이 당신에게 냉담합니다
+rc.mood.p.0.body	레이디 페르시아나님이 당신에게 등을 돌렸습니다.
+rc.mood.p.1.title	레이디 페르시아나님이 불쾌해합니다
+rc.mood.p.1.body	레이디 페르시아나님은 최근 당신의 선택이 못마땅합니다.
+rc.mood.p.3.title	레이디 페르시아나님이 기뻐합니다
+rc.mood.p.3.body	레이디 페르시아나님이 당신의 식민지를 호의적으로 이야기합니다.
+rc.mood.p.4.title	레이디 페르시아나님이 당신에게 헌신합니다
+rc.mood.p.4.body	레이디 페르시아나님은 당신을 가장 가까운 친구로 여깁니다.
+rc.mood.b.0.title	버만 제독님이 당신에게 냉담합니다
+rc.mood.b.0.body	버만 제독님이 당신에게 등을 돌렸습니다.
+rc.mood.b.1.title	버만 제독님이 불쾌해합니다
+rc.mood.b.1.body	버만 제독님은 최근 당신의 선택이 못마땅합니다.
+rc.mood.b.3.title	버만 제독님이 기뻐합니다
+rc.mood.b.3.body	버만 제독님이 당신의 식민지를 호의적으로 이야기합니다.
+rc.mood.b.4.title	버만 제독님이 당신에게 헌신합니다
+rc.mood.b.4.body	버만 제독님은 당신을 가장 가까운 친구로 여깁니다.
+rc.mood.t.0.title	메인 남작님이 당신에게 냉담합니다
+rc.mood.t.0.body	메인 남작님이 당신에게 등을 돌렸습니다.
+rc.mood.t.1.title	메인 남작님이 불쾌해합니다
+rc.mood.t.1.body	메인 남작님은 최근 당신의 선택이 못마땅합니다.
+rc.mood.t.3.title	메인 남작님이 기뻐합니다
+rc.mood.t.3.body	메인 남작님이 당신의 식민지를 호의적으로 이야기합니다.
+rc.mood.t.4.title	메인 남작님이 당신에게 헌신합니다
+rc.mood.t.4.body	메인 남작님은 당신을 가장 가까운 친구로 여깁니다.
