@@ -3876,6 +3876,19 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UEdGraphPin* HasP = AnyClawName(ClawMatchNames0, MakeHasSub, MakeOrW);
 					UEdGraphPin* HasB = AnyClawName(ClawMatchNames1, MakeHasSub, MakeOrW);
 					UEdGraphPin* HasT = AnyClawName(ClawMatchNames2, MakeHasSub, MakeOrW);
+					// The first Claw named on the card (its title) owns it: a later text block that names another Claw (a
+					// reward such as "Lady Persiana's Displeasure" on Maine's card) must not repaint the card with her face.
+					auto UnlessMatched = [&](UEdGraphPin* Has) -> UEdGraphPin* {
+						UK2Node_CallFunction* NotYet = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+						Schema->TryCreateConnection(MakeVarGet(TEXT("bMatchedQuestOwner")), FindPinCI(NotYet, TEXT("A"), EGPD_Input));
+						UK2Node_CallFunction* Both = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+						Schema->TryCreateConnection(Has, FindPinCI(Both, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(FindPinCI(NotYet, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Both, TEXT("B"), EGPD_Input));
+						return FindPinCI(Both, TEXT("ReturnValue"), EGPD_Output);
+					};
+					HasP = UnlessMatched(HasP);
+					HasB = UnlessMatched(HasB);
+					HasT = UnlessMatched(HasT);
 
 					UK2Node_IfThenElse* PBr = MakeBranch();
 					Schema->TryCreateConnection(HasP, PBr->GetConditionPin());
