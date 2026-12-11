@@ -9,7 +9,7 @@ quest.shipyard for the quest, both read from LOGS_DIR), with the ID column set t
 own values written over them. BP_MapLoad starts the quest itself (see OwnQuest in the commandlet).
 
   letter.rc.probe   sender claw.captaintama (Baron Maine), VO_Tama_Mission, p2 = rc.ownquest.body
-  quest.rc.probe    issuingFaction claws, "build Baron Maine's portrait" (rc_mural_maine x1), reward 5 silver
+  quest.rc.probe.v2    issuingFaction claws, "build Baron Maine's portrait" (rc_mural_maine x1), reward 5 silver
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ DIST_DIR = Path(__file__).resolve().parent.parent / "Dist" / "RoyalClaws"
 LOGS_DIR = Path("/Users/aden/Library/Application Support/Epic/Whiskerwood/Saved/logs")
 
 LETTER, LETTER_TEMPLATE = "letter.rc.probe", "letter.respect"
-QUEST, QUEST_TEMPLATE = "quest.rc.probe", "quest.shipyard"
+QUEST, QUEST_TEMPLATE = "quest.rc.probe.v2", "quest.shipyard"
 
 LETTER_VALUES = {
     "ID": LETTER,

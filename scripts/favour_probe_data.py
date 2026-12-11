@@ -6,10 +6,10 @@ in the game's own dumps first, then our values are written over them.
 
   Hidden favour:  rc_favour_persiana, rc_favour_birman, rc_favour_maine (ResourceLookup, copied from pirate_favor:
                   non-physical, no icon), given by ResourceReward rows and taken by ResourceLoss rows.
-  Rival pair:     quest.rc.probe (Maine, build his portrait): 5 silver, +3 Maine, -2 Persiana.
-                  quest.rc.persiana (Persiana, build her portrait): +3 Persiana, -2 Maine.
-  Sea missions:   quest.rc.recon (Birman, find a pirate island): 5 silver, +3 Birman.
-                  quest.rc.smuggle (Maine, smuggle 30, as the vanilla Claw quest): 5 silver, +2 Maine.
+  Rival pair:     quest.rc.probe.v2 (Maine, build his portrait): 5 silver, +3 Maine, -2 Persiana.
+                  quest.rc.persiana.v2 (Persiana, build her portrait): +3 Persiana, -2 Maine.
+  Sea missions:   quest.rc.recon.v2 (Birman, find a pirate island): 5 silver, +3 Birman.
+                  quest.rc.smuggle.v2 (Maine, smuggle 30, as the vanilla Claw quest): 5 silver, +2 Maine.
   Sign-offs:      each letter closes with its own Claw's sign-off instead of story.common.outro1 (Duke Micalico's).
 
 Penalties are displeasure gains (net favour = favour - displeasure), names and portraits make them readable on cards.
@@ -58,19 +58,19 @@ LETTERS = {  # key: (sender, VO, body key, sign-off key)
     "letter.rc.recon2.report": ("claw.birman", "VO_Birman_Mission", "rc.fav.recon2.report.body", "rc.signoff.birman"),
 }
 QUESTS = {  # key: (template, letter, title, goal type, goal key, goal count, rewards)
-    "quest.rc.persiana": ("quest.shipyard", "letter.rc.persiana", "rc.fav.persiana.title", "BuildingTypeCount", "rc_mural_persiana", 1,
+    "quest.rc.persiana.v2": ("quest.shipyard", "letter.rc.persiana", "rc.fav.persiana.title", "BuildingTypeCount", "rc_mural_persiana", 1,
                           ["rc_favour_persiana_up3", "rc_favour_maine_down2", "None"]),
-    "quest.rc.recon": ("quest.radient.pirate.1", "letter.rc.recon", "rc.fav.recon.title", "findIslands", "pirate", 1,
+    "quest.rc.recon.v2": ("quest.radient.pirate.1", "letter.rc.recon", "rc.fav.recon.title", "findIslands", "pirate", 1,
                        ["reward_bricks_small", "rc_favour_birman_up3", "None"]),
-    "quest.rc.smuggle": ("quest.radient.claw.5", "letter.rc.smuggle", "rc.fav.smuggle.title", "smuggle", "None", 30,
+    "quest.rc.smuggle.v2": ("quest.radient.claw.5", "letter.rc.smuggle", "rc.fav.smuggle.title", "smuggle", "None", 30,
                          ["reward_bricks_small", "rc_favour_maine_up2", "None"]),
     # Named-island recon: the goal is a hidden token nobody gives, so only the mod completes it (it writes the goal
     # count to 0 when a ship reaches the island it picked, or that island becomes discovered).
-    "quest.rc.recon2": ("quest.radient.pirate.1", "letter.rc.recon2", "rc.fav.recon2.title", "ResourceEarned", "rc_recon_token", 1,
+    "quest.rc.recon2.v2": ("quest.radient.pirate.1", "letter.rc.recon2", "rc.fav.recon2.title", "ResourceEarned", "rc_recon_token", 1,
                         ["reward_bricks_small", "rc_favour_birman_up3", "None"]),
     # Notice (OK only, like the story's quest.32) the mod starts when a ship reaches the target: dismissing it gives the
-    # Recon report, which completes quest.rc.recon2 through the game's own goal check.
-    "quest.rc.recon2.report": ("quest.32", "letter.rc.recon2.report", "rc.fav.recon2.report.title", "None", "None", 0,
+    # Recon report, which completes quest.rc.recon2.v2 through the game's own goal check.
+    "quest.rc.recon2.report.v2": ("quest.32", "letter.rc.recon2.report", "rc.fav.recon2.report.title", "None", "None", 0,
                                ["rc_recon_token_up1", "None", "None"]),
 }
 STRINGS = {
@@ -189,8 +189,8 @@ def main() -> None:
         # The own-quest probe's Maine quest joins the rival pair, and its letter gets Maine's sign-off.
         lines += [
             "WRITE\tMailManLetters\tletter.rc.probe|p3_key\trc.signoff.maine",
-            "WRITE\tQuests_Lookup\tquest.rc.probe|successAction2\trc_favour_maine_up3",
-            "WRITE\tQuests_Lookup\tquest.rc.probe|successAction3\trc_favour_persiana_down2",
+            "WRITE\tQuests_Lookup\tquest.rc.probe.v2|successAction2\trc_favour_maine_up3",
+            "WRITE\tQuests_Lookup\tquest.rc.probe.v2|successAction3\trc_favour_persiana_down2",
         ]
         path.write_text(text.rstrip("\n") + "\n" + "\n".join(lines) + "\n", encoding="utf-8")
 

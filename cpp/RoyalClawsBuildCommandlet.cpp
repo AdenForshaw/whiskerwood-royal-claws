@@ -2839,6 +2839,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		TArray<UEdGraphNode*> SilverNodes;
 		UK2Node_CustomEvent* SilverEvt = MakeCustomEvt(TEXT("SilverProbe"));
 		SilverNodes.Add(SilverEvt);
+		UK2Node_CustomEvent* RegardEvt = MakeCustomEvt(TEXT("RcComputeRegard"));
+		SilverNodes.Add(RegardEvt);
 		UK2Node_CustomEvent* DispatchEvt = MakeCustomEvt(TEXT("DispatchActiveHouse"));
 		UK2Node_CustomEvent* ReaddLangEvt = MakeCustomEvt(TEXT("ReaddActiveLanguage"));
 		UK2Node_CustomEvent* ApplyLangEvt = MakeCustomEvt(TEXT("ApplyLanguage"));
@@ -2967,6 +2969,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				// Regard line: RcRegard_<house> (set by the favour pass) into the dossier's RegardTxt.
 				if (FindFProperty<FObjectProperty>(DossierWbp->GeneratedClass, TEXT("RegardTxt")))
 				{
+					EmitCallSelfEvt(BranchExec, TEXT("RcComputeRegard"));
 					UK2Node_DynamicCast* CastD = NewObject<UK2Node_DynamicCast>(Graph);
 					CastD->TargetType = DossierWbp->GeneratedClass;
 					Graph->AddNode(CastD, false, false);
@@ -6784,7 +6787,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			{
 				struct FOqQuest { const TCHAR* Key; int32 Pass; };
 				const FOqQuest OqQuests[] = {
-					{ TEXT("quest.rc.probe"), 2 }, { TEXT("quest.rc.persiana"), 3 }, { TEXT("quest.rc.recon"), 4 }, { TEXT("quest.rc.smuggle"), 5 }, { TEXT("quest.rc.recon2"), 6 } };
+					{ TEXT("quest.rc.probe.v2"), 2 }, { TEXT("quest.rc.persiana.v2"), 3 }, { TEXT("quest.rc.recon.v2"), 4 }, { TEXT("quest.rc.smuggle.v2"), 5 }, { TEXT("quest.rc.recon2.v2"), 6 } };
 				const TCHAR* OqFavours[] = { TEXT("rc_favour_persiana"), TEXT("rc_favour_birman"), TEXT("rc_favour_maine"), TEXT("rc_disfavour_persiana"), TEXT("rc_disfavour_maine"), TEXT("rc_recon_token") };
 				auto OqLog = [&](UEdGraphPin*& Exec, UEdGraphPin* Line) {
 					EmitLogPin(Graph, Schema, ModApiClass, Exec, SApi, SSelf, TEXT("[RoyalClaws] Favour "), Line);
@@ -6928,6 +6931,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				//     shows RcRegard_<house>; a change of band (not into Neutral, not on the first pass) queues that Claw's
 				//     mood notice on the game's own notification modal. Bands: 0 Cold (<= -3), 1 Cool (-2..-1),
 				//     2 Neutral (0..2), 3 Warm (3..5), 4 Devoted (6+). ---
+				// Its own event, so the dossier can run it as it opens; the favour pass calls it every 30 s.
+				EmitCallSelfEvt(SExec, TEXT("RcComputeRegard"));
+				UEdGraphPin* RExec = FindPinCI(RegardEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 				if (MailStyleNotifStruct && ArcoSystemsClass && ArcoSystemsClass->FindPropertyByName(TEXT("m_pendingMailNotifs")) && GLocApi.CanReadWords())
 				{
 					FProperty* MoodMailProp = ArcoSystemsClass->FindPropertyByName(TEXT("m_pendingMailNotifs"));
@@ -6967,9 +6973,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					for (const FRg& R : Rgs)
 					{
 						SvKey = R.Fav;
-						UEdGraphPin* Fv = SvBankCount(SExec);
+						UEdGraphPin* Fv = SvBankCount(RExec);
 						UEdGraphPin* Dv = nullptr;
-						if (R.Dis) { SvKey = R.Dis; Dv = SvBankCount(SExec); }
+						if (R.Dis) { SvKey = R.Dis; Dv = SvBankCount(RExec); }
 						SvKey = SilverId;
 						if (!Fv) continue;
 						UEdGraphPin* Net = Fv;
@@ -6996,7 +7002,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						Schema->TryCreateConnection(Band, FindPinCI(Diff, TEXT("A"), EGPD_Input));
 						Schema->TryCreateConnection(MakeVarGet(*BandVar), FindPinCI(Diff, TEXT("B"), EGPD_Input));
 						UEdGraphPin* Changed = SvAnd(SvAnd(SvOut(Diff), SvIntIs(MakeVarGet(*BandVar), TEXT("NotEqual_IntInt"), -1)), SvIntIs(Band, TEXT("NotEqual_IntInt"), 2));
-						SvBranch(SExec, Changed, [&](UEdGraphPin*& CExec) {
+						SvBranch(RExec, Changed, [&](UEdGraphPin*& CExec) {
 							for (int32 B : { 0, 1, 3, 4 })
 							{
 								SvBranch(CExec, SvIntIs(Band, TEXT("EqualEqual_IntInt"), B), [&](UEdGraphPin*& QExec) {
@@ -7007,16 +7013,16 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						});
 						UK2Node_VariableSet* SetBand = MakeVarSet(*BandVar);
 						Schema->TryCreateConnection(Band, FindPinCI(SetBand, *BandVar, EGPD_Input));
-						LinkExec(SExec, SetBand);
+						LinkExec(RExec, SetBand);
 						UK2Node_CallFunction* BandStr = SvFn(UKismetStringLibrary::StaticClass(), TEXT("Conv_IntToString"));
 						Schema->TryCreateConnection(MakeVarGet(*BandVar), FindPinCI(BandStr, TEXT("InInt"), EGPD_Input));
-						UEdGraphPin* BandWord = Word(SExec, SvCat(SvLit(TEXT("rc.regard.band.")), SvOut(BandStr)));
-						UEdGraphPin* Prefix = Word(SExec, SvLit(TEXT("rc.regard.prefix")));
+						UEdGraphPin* BandWord = Word(RExec, SvCat(SvLit(TEXT("rc.regard.band.")), SvOut(BandStr)));
+						UEdGraphPin* Prefix = Word(RExec, SvLit(TEXT("rc.regard.prefix")));
 						const FString RegVar = FString::Printf(TEXT("RcRegard_%d"), R.Idx);
 						UK2Node_VariableSet* SetReg = MakeVarSet(*RegVar);
 						Schema->TryCreateConnection(SvCat(SvCat(SvCat(Prefix, SvLit(TEXT(" "))), BandWord), SvCat(SvCat(SvLit(TEXT(" (")), SvStr(Net, 0)), SvLit(TEXT(")")))),
 							FindPinCI(SetReg, *RegVar, EGPD_Input));
-						LinkExec(SExec, SetReg);
+						LinkExec(RExec, SetReg);
 					}
 				}
 
@@ -7278,7 +7284,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						// Every pass from 2: track pirate islands changing owner, and watch Birman's target while his quest runs.
 						// The quest completes when the target becomes discovered, stops being a pirate island, or a player ship is
 						// within one square of it. About once a minute (every 5th pass) the target and nearest ship are logged.
-						UEdGraphPin* Started = OqHas(SExec, StartedProp, StartedKind, TEXT("quest.rc.recon2"));
+						UEdGraphPin* Started = OqHas(SExec, StartedProp, StartedKind, TEXT("quest.rc.recon2.v2"));
 						auto Watching = [&]() -> UEdGraphPin* {
 							UEdGraphPin* W = SvNot(MakeVarGet(TEXT("bRcReconDone")));
 							if (Started) W = SvAnd(W, Started);
@@ -7374,7 +7380,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								SvBranch(QExec, MakeVarGet(TEXT("bRcReconHit")), [&](UEdGraphPin*& CExec) {
 									OqSet(CExec, TEXT("bRcReconDone"), nullptr, TEXT("true"));
 									OqSet(CExec, TEXT("bRcReportDue"), nullptr, TEXT("true"));
-									OqLogText(CExec, TEXT("recon: target reached - sending Birman's report notice (quest.rc.recon2.report)"));
+									OqLogText(CExec, TEXT("recon: target reached - sending Birman's report notice (quest.rc.recon2.report.v2)"));
 								});
 							});
 						});
@@ -7537,11 +7543,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					{
 						UEdGraphPin* Due = SvIntIs(MakeVarGet(TEXT("SilverProbePass")), TEXT("EqualEqual_IntInt"), Q.Pass);
 						// Birman's named recon is only offered when the mod found a pirate island to send the player to.
-						if (FCString::Strcmp(Q.Key, TEXT("quest.rc.recon2")) == 0) Due = SvAnd(Due, MakeVarGet(TEXT("bRcTgtPicked")));
+						if (FCString::Strcmp(Q.Key, TEXT("quest.rc.recon2.v2")) == 0) Due = SvAnd(Due, MakeVarGet(TEXT("bRcTgtPicked")));
 						StartOne(Q.Key, Due);
 					}
 					// Birman's report notice, once a ship has reached his target (set by the recon watch above).
-					StartOne(TEXT("quest.rc.recon2.report"), MakeVarGet(TEXT("bRcReportDue")));
+					StartOne(TEXT("quest.rc.recon2.report.v2"), MakeVarGet(TEXT("bRcReportDue")));
 					{
 						UK2Node_VariableSet* Clr = MakeVarSet(TEXT("bRcReportDue"));
 						Schema->TrySetDefaultValue(*FindPinCI(Clr, TEXT("bRcReportDue"), EGPD_Input), TEXT("false"));
