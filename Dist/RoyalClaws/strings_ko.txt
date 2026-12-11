@@ -143,3 +143,11 @@ rc.mood.t.3.title	메인 남작님이 기뻐합니다
 rc.mood.t.3.body	메인 남작님이 당신의 식민지를 호의적으로 이야기합니다.
 rc.mood.t.4.title	메인 남작님이 당신에게 헌신합니다
 rc.mood.t.4.body	메인 남작님은 당신을 가장 가까운 친구로 여깁니다.
+rc.api1.letter.p.title	레이디 페르시아나의 한마디
+rc.api1.letter.p.body	이제 왕실 우편이 제시간에 도착한다. 오늘부터 내 편지는 곧바로, 지체 없이 전해질 것이다.
+rc.api1.letter.b.title	버만 제독의 한마디
+rc.api1.letter.b.body	이제 왕실 우편이 제시간에 도착한다. 오늘부터 내 편지는 곧바로, 지체 없이 전해질 것이다.
+rc.api1.letter.t.title	메인 남작의 한마디
+rc.api1.letter.t.body	이제 왕실 우편이 제시간에 도착한다. 오늘부터 내 편지는 곧바로, 지체 없이 전해질 것이다.
+rc.api1.q6.title	(테스트) 메인 남작의 작은 심부름
+rc.api1.q6.body	(테스트) 메인 남작의 작은 심부름: 석탄 10개를 보내라. 이 여섯 번째 클로 퀘스트는 게임이 제안하는지만 확인합니다.

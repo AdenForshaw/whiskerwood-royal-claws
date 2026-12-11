@@ -143,3 +143,11 @@ rc.mood.t.3.title	Baron Maine ist erfreut
 rc.mood.t.3.body	Baron Maine spricht wohlwollend von Eurer Kolonie.
 rc.mood.t.4.title	Baron Maine ist Euch ergeben
 rc.mood.t.4.body	Baron Maine zählt Euch zu den engsten Freunden.
+rc.api1.letter.p.title	Ein Wort von Lady Persiana
+rc.api1.letter.p.body	Die königliche Post ist jetzt pünktlich. Ab heute erreichen dich meine Briefe direkt und ohne Verzug.
+rc.api1.letter.b.title	Ein Wort von Admiral Birman
+rc.api1.letter.b.body	Die königliche Post ist jetzt pünktlich. Ab heute erreichen dich meine Briefe direkt und ohne Verzug.
+rc.api1.letter.t.title	Ein Wort von Baron Maine
+rc.api1.letter.t.body	Die königliche Post ist jetzt pünktlich. Ab heute erreichen dich meine Briefe direkt und ohne Verzug.
+rc.api1.q6.title	(Test) Baron Maines kleiner Auftrag
+rc.api1.q6.body	(Test) Ein kleiner Auftrag von Baron Maine: Schicke 10 Kohle. Diese sechste Klauen-Quest prüft nur, ob das Spiel sie anbietet.

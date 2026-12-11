@@ -143,3 +143,11 @@ rc.mood.t.3.title	缅因男爵感到满意
 rc.mood.t.3.body	缅因男爵对你的殖民地赞赏有加。
 rc.mood.t.4.title	缅因男爵对你倾心相待
 rc.mood.t.4.body	缅因男爵视你为最亲密的朋友之一。
+rc.api1.letter.p.title	佩尔西安娜夫人的问候
+rc.api1.letter.p.body	王室邮政如今准时送达。从今天起，我的信会直接、及时地送到你手中。
+rc.api1.letter.b.title	伯曼上将的问候
+rc.api1.letter.b.body	王室邮政如今准时送达。从今天起，我的信会直接、及时地送到你手中。
+rc.api1.letter.t.title	缅因男爵的问候
+rc.api1.letter.t.body	王室邮政如今准时送达。从今天起，我的信会直接、及时地送到你手中。
+rc.api1.q6.title	（测试）缅因男爵的小差事
+rc.api1.q6.body	（测试）缅因男爵的小差事：送来10份煤炭。这第六个利爪任务只用于测试游戏是否会发布它。

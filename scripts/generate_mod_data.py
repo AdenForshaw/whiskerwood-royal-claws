@@ -947,3 +947,6 @@ runpy.run_path(str(Path(__file__).with_name("own_quest_probe_data.py")), run_nam
 
 # Favour probe (test build only): hidden Claw favour, a rival quest pair, Birman's recon and Maine's smuggling run.
 runpy.run_path(str(Path(__file__).with_name("favour_probe_data.py")), run_name="__main__")
+
+# API1 probe (test build only): Patch 34 ModAPI test letter strings and a sixth radiant Claw quest row.
+runpy.run_path(str(Path(__file__).with_name("api1_probe_data.py")), run_name="__main__")

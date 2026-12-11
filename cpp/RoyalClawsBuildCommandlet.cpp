@@ -2587,6 +2587,13 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			FBlueprintEditorUtils::AddMemberVariable(BP, FName(*FString::Printf(TEXT("RcBand_%d"), i)), IntType, TEXT("-1"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, FName(*FString::Printf(TEXT("RcRegard_%d"), i)), StrType, TEXT(""));
 		}
+		// API1 probe (Patch 34 ModAPI, test build only).
+		for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("Api1Pass"), TEXT("Api1TaxHouse"), TEXT("Api1TaxLast"), TEXT("Api1TaxWait"), TEXT("Api1GoodsIdx") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("Api1Day"), IntType, TEXT("-1"));
+		for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("bApi1TaxPending"), TEXT("bApi1Dumped"), TEXT("bApi1LetterOk") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, BoolType, TEXT("false"));
+		for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("Api1QuestState"), TEXT("Api1GoodsStr") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType, TEXT(""));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("Api1GoodsNames"), FEdGraphPinType(UEdGraphSchema_K2::PC_Name, NAME_None, nullptr, EPinContainerType::Array, false, FEdGraphTerminalType()));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("Api1GoodsCounts"), FEdGraphPinType(UEdGraphSchema_K2::PC_Int, NAME_None, nullptr, EPinContainerType::Array, false, FEdGraphTerminalType()));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LastModeOption"), StrType, TEXT(""));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("ActiveCardWidget"), WidgetObjType);
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("ActiveTaxDossierWidget"), WidgetObjType);
@@ -2847,6 +2854,35 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		SilverNodes.Add(SilverEvt);
 		UK2Node_CustomEvent* RegardEvt = MakeCustomEvt(TEXT("RcComputeRegard"));
 		SilverNodes.Add(RegardEvt);
+		// API1 probe (Patch 34 ModAPI, test build only): its own optional part. Api1DayStart and Api1TaxPaid take the
+		// parameters of the ModAPI delegates they are bound to (onDayStart, onTaxPaid).
+		TArray<UEdGraphNode*> Api1Nodes;
+		int32 Api1Start = -1, Api1End = -1;
+		auto MakeSigEvt = [&](const FName& EvtName, const TCHAR* DelegateName) -> UK2Node_CustomEvent* {
+			FMulticastDelegateProperty* DP = FindFProperty<FMulticastDelegateProperty>(ModApiClass, DelegateName);
+			if (!DP || !DP->SignatureFunction)
+			{
+				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[API1] ModAPI.%s not found on the builder's stand-in: %s not built"), DelegateName, *EvtName.ToString());
+				return nullptr;
+			}
+			UK2Node_CustomEvent* E = MakeCustomEvt(EvtName);
+			FString Sig;
+			for (TFieldIterator<FProperty> It(DP->SignatureFunction); It && It->HasAnyPropertyFlags(CPF_Parm); ++It)
+			{
+				FEdGraphPinType PT;
+				if (!Schema->ConvertPropertyToPinType(*It, PT)) { UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[API1] %s param %s has no pin type"), DelegateName, *It->GetName()); continue; }
+				E->CreateUserDefinedPin(It->GetFName(), PT, EGPD_Output, false);
+				Sig += FString::Printf(TEXT(" %s:%s%s"), *It->GetName(), *It->GetCPPType(), PT.bIsReference ? TEXT("&") : TEXT(""));
+			}
+			E->ReconstructNode();
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[API1] %s bound to ModAPI.%s (%s):%s"), *EvtName.ToString(), DelegateName, *DP->SignatureFunction->GetName(), *Sig);
+			return E;
+		};
+		UK2Node_CustomEvent* Api1LoadEvt = MakeCustomEvt(TEXT("Api1Loaded"));
+		UK2Node_CustomEvent* Api1WatchEvt = MakeCustomEvt(TEXT("Api1Watch"));
+		UK2Node_CustomEvent* Api1DayEvt = MakeSigEvt(TEXT("Api1DayStart"), TEXT("onDayStart"));
+		UK2Node_CustomEvent* Api1TaxEvt = MakeSigEvt(TEXT("Api1TaxPaid"), TEXT("onTaxPaid"));
+		for (UEdGraphNode* N : { (UEdGraphNode*)Api1LoadEvt, (UEdGraphNode*)Api1WatchEvt, (UEdGraphNode*)Api1DayEvt, (UEdGraphNode*)Api1TaxEvt }) if (N) Api1Nodes.Add(N);
 		UK2Node_CustomEvent* DispatchEvt = MakeCustomEvt(TEXT("DispatchActiveHouse"));
 		UK2Node_CustomEvent* ReaddLangEvt = MakeCustomEvt(TEXT("ReaddActiveLanguage"));
 		UK2Node_CustomEvent* ApplyLangEvt = MakeCustomEvt(TEXT("ApplyLanguage"));
@@ -5719,6 +5755,43 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				Schema->TrySetDefaultValue(*FindPinCI(LoopTimer, TEXT("bLooping"), EGPD_Input), TEXT("true"));
 				LinkExec(BeginThen, LoopTimer);
 			}
+
+			// API1 probe: bind onLoadingFinished, onDayStart and onTaxPaid to the probe's own events and start its 5 s
+			// watch. Last in BeginPlay, so dropping these nodes leaves the chain above whole.
+			const int32 BindStart = Graph->Nodes.Num();
+			auto BindApi = [&](const TCHAR* DelegateName, const TCHAR* EvtName) {
+				FMulticastDelegateProperty* DP = FindFProperty<FMulticastDelegateProperty>(ModApiClass, DelegateName);
+				if (!DP) return;
+				UK2Node_AddDelegate* Add = NewObject<UK2Node_AddDelegate>(Graph);
+				Add->SetFromProperty(DP, false, ModApiClass);
+				Graph->AddNode(Add, false, false);
+				Add->CreateNewGuid();
+				Add->PostPlacedNewNode();
+				Add->AllocateDefaultPins();
+				Schema->TryCreateConnection(ApiPin, FindPinCI(Add, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				LinkExec(BeginThen, Add);
+				UK2Node_CreateDelegate* Cd = NewObject<UK2Node_CreateDelegate>(Graph);
+				Graph->AddNode(Cd, false, false);
+				Cd->CreateNewGuid();
+				Cd->PostPlacedNewNode();
+				Cd->AllocateDefaultPins();
+				Schema->TryCreateConnection(SelfPin, Cd->GetObjectInPin());
+				Schema->TryCreateConnection(Cd->GetDelegateOutPin(), Add->GetDelegatePin());
+				Cd->SetFunction(EvtName);
+				Cd->HandleAnyChange(true);
+			};
+			BindApi(TEXT("onLoadingFinished"), TEXT("Api1Loaded"));
+			if (Api1DayEvt) BindApi(TEXT("onDayStart"), TEXT("Api1DayStart"));
+			if (Api1TaxEvt) BindApi(TEXT("onTaxPaid"), TEXT("Api1TaxPaid"));
+			{
+				UK2Node_CallFunction* WatchTimer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
+				Schema->TryCreateConnection(SelfPin, FindPinCI(WatchTimer, TEXT("Object"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(WatchTimer, TEXT("FunctionName"), EGPD_Input), TEXT("Api1Watch"));
+				Schema->TrySetDefaultValue(*FindPinCI(WatchTimer, TEXT("Time"), EGPD_Input), TEXT("5.0"));
+				Schema->TrySetDefaultValue(*FindPinCI(WatchTimer, TEXT("bLooping"), EGPD_Input), TEXT("true"));
+				LinkExec(BeginThen, WatchTimer);
+			}
+			for (int32 i = BindStart; i < Graph->Nodes.Num(); ++i) Api1Nodes.Add(Graph->Nodes[i]);
 		}
 
 		// --- Wire SaveLoadFallback: if OnSaveLoaded has not run yet, log it and run it now (bSaveLoaded guards both) ---
@@ -6943,7 +7016,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				if (MailStyleNotifStruct && ArcoSystemsClass && ArcoSystemsClass->FindPropertyByName(TEXT("m_pendingMailNotifs")) && GLocApi.CanReadWords())
 				{
 					FProperty* MoodMailProp = ArcoSystemsClass->FindPropertyByName(TEXT("m_pendingMailNotifs"));
-					auto QueueNotice = [&](UEdGraphPin*& Exec, const FString& VarName) {
+					auto QueueNoticeOld = [&](UEdGraphPin*& Exec, const FString& VarName) {
 						UK2Node_CallFunction* GetSys = SvFn(UGameplayStatics::StaticClass(), TEXT("GetActorOfClass"));
 						Schema->TryCreateConnection(SSelf, FindPinCI(GetSys, TEXT("WorldContextObject"), EGPD_Input));
 						FindPinCI(GetSys, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
@@ -6965,6 +7038,30 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						check(Schema->TryCreateConnection(FindPinCI(GetArr, TEXT("m_pendingMailNotifs"), EGPD_Output), FindPinCI(Add, TEXT("TargetArray"), EGPD_Input)));
 						check(Schema->TryCreateConnection(MakeVarGet(*VarName), FindPinCI(Add, TEXT("NewItem"), EGPD_Input)));
 						LinkExec(Exec, Add);
+					};
+					// API1 probe: the mood notice goes through ModAPI.QueueMailNotif (title and body loc keys, the Claw's
+					// CommonIcons face). The OK-only modal on m_pendingMailNotifs stays as the fallback if the call returns false.
+					UFunction* QueueMailFn = ModApiClass->FindFunctionByName(TEXT("QueueMailNotif"));
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[API1] mood notices via %s"), QueueMailFn ? *DescribeFunction(QueueMailFn) : TEXT("m_pendingMailNotifs only (QueueMailNotif missing)"));
+					auto QueueNotice = [&](UEdGraphPin*& Exec, const TCHAR* Code, int32 Band) {
+						const FString VarName = FString::Printf(TEXT("RcMood_%s_%d"), Code, Band);
+						if (!QueueMailFn) { QueueNoticeOld(Exec, VarName); return; }
+						const TCHAR* Icon = FCString::Strcmp(Code, TEXT("p")) == 0 ? TEXT("rc_face_persiana") : FCString::Strcmp(Code, TEXT("b")) == 0 ? TEXT("rc_face_birman") : TEXT("rc_face_maine");
+						const FString Base = FString::Printf(TEXT("rc.mood.%s.%d"), Code, Band);
+						UK2Node_CallFunction* Q = MakeModApiCall(Graph, ModApiClass, TEXT("QueueMailNotif"), SApi, SSelf);
+						Schema->TrySetDefaultValue(*FindPinCI(Q, TEXT("title"), EGPD_Input), Base + TEXT(".title"));
+						Schema->TrySetDefaultValue(*FindPinCI(Q, TEXT("text"), EGPD_Input), Base + TEXT(".body"));
+						Schema->TrySetDefaultValue(*FindPinCI(Q, TEXT("iconKey"), EGPD_Input), Icon);
+						LinkExec(Exec, Q);
+						UK2Node_VariableSet* Keep = MakeVarSet(TEXT("bApi1LetterOk"));
+						Schema->TryCreateConnection(SvOut(Q), FindPinCI(Keep, TEXT("bApi1LetterOk"), EGPD_Input));
+						LinkExec(Exec, Keep);
+						EmitLogPin(Graph, Schema, ModApiClass, Exec, SApi, SSelf, FString::Printf(TEXT("[RoyalClaws] API1 mood letter %s (%s) QueueMailNotif="), *Base, Icon),
+							SvStr(MakeVarGet(TEXT("bApi1LetterOk")), 0));
+						SvBranch(Exec, SvNot(MakeVarGet(TEXT("bApi1LetterOk"))), [&](UEdGraphPin*& FExec) {
+							QueueNoticeOld(FExec, VarName);
+							EmitLog(Graph, Schema, ModApiClass, FExec, SApi, SSelf, FString::Printf(TEXT("[RoyalClaws] API1 mood letter %s fell back to m_pendingMailNotifs"), *Base));
+						});
 					};
 					auto Word = [&](UEdGraphPin*& Exec, UEdGraphPin* KeyStr) -> UEdGraphPin* {
 						UEdGraphPin* Lm = EmitGetLocManager(Graph, Schema, Exec, SSelf);
@@ -7012,7 +7109,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							for (int32 B : { 0, 1, 3, 4 })
 							{
 								SvBranch(CExec, SvIntIs(Band, TEXT("EqualEqual_IntInt"), B), [&](UEdGraphPin*& QExec) {
-									QueueNotice(QExec, FString::Printf(TEXT("RcMood_%s_%d"), R.Code, B));
+									QueueNotice(QExec, R.Code, B);
 									OqLog(QExec, SvCat(SvLit(FString::Printf(TEXT("regard: %s moved to band %d, net="), R.Code, B)), SvStr(Net, 0)));
 								});
 							}
@@ -7564,14 +7661,291 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				{
 					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Favour] starts not wired (HandleHudAction or HudAction unusable)"));
 				}
+
+				// --- API1 probe (Patch 34 ModAPI, test build only): colony health, a one-off test letter, onTaxPaid, the sixth
+				//     radiant Claw quest and two table dumps. Every line starts "[RoyalClaws] API1". Its own optional part: Main
+				//     drops these nodes (Api1Nodes) and builds on if BP_MapLoad does not compile with them. ---
+				Api1Start = Graph->Nodes.Num();
+				{
+					UFunction* A1QueueFn = ModApiClass->FindFunctionByName(TEXT("QueueMailNotif"));
+					UFunction* DaysFn = ArcoSystemsClass ? ArcoSystemsClass->FindFunctionByName(TEXT("GetDaysUntilTaxDay")) : nullptr;
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[API1] QueueMailNotif=%s GetDaysUntilTaxDay=%s"), A1QueueFn ? *DescribeFunction(A1QueueFn) : TEXT("missing"), DaysFn ? *DescribeFunction(DaysFn) : TEXT("missing"));
+					const FString ModId = TEXT("RoyalClaws");
+					const FString LetterKey = TEXT("rc_api1_testletter");
+					auto A1Log = [&](UEdGraphPin*& Exec, UEdGraphPin* Line) {
+						EmitLogPin(Graph, Schema, ModApiClass, Exec, SApi, SSelf, TEXT("[RoyalClaws] API1 "), Line);
+					};
+					auto A1LogText = [&](UEdGraphPin*& Exec, const FString& Msg) {
+						EmitLog(Graph, Schema, ModApiClass, Exec, SApi, SSelf, FString(TEXT("[RoyalClaws] API1 ")) + Msg);
+					};
+					auto A1Var = [&](const TCHAR* V) -> UEdGraphPin* { return SvStr(MakeVarGet(V), 0); };
+					auto A1Set = [&](UEdGraphPin*& Exec, const TCHAR* Var, UEdGraphPin* Value, const TCHAR* Literal) {
+						UK2Node_VariableSet* S = MakeVarSet(Var);
+						UEdGraphPin* In = FindPinCI(S, Var, EGPD_Input);
+						if (Value) Schema->TryCreateConnection(Value, In); else Schema->TrySetDefaultValue(*In, Literal);
+						LinkExec(Exec, S);
+					};
+					auto A1Pin = [&](UK2Node_CallFunction* N, const TCHAR* Pin, const FString& V) {
+						if (UEdGraphPin* P = FindPinCI(N, Pin, EGPD_Input)) Schema->TrySetDefaultValue(*P, V);
+						else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[API1] %s has no pin %s"), *N->GetFunctionName().ToString(), Pin);
+					};
+					auto A1Api = [&](UEdGraphPin*& Exec, const TCHAR* Fn) -> UK2Node_CallFunction* {
+						UK2Node_CallFunction* N = MakeModApiCall(Graph, ModApiClass, Fn, SApi, SSelf);
+						if (FindPinCI(N, TEXT("modId"), EGPD_Input)) A1Pin(N, TEXT("modId"), ModId);
+						if (N->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, N);
+						return N;
+					};
+					auto A1Or = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+						UK2Node_CallFunction* N = SvFn(UKismetMathLibrary::StaticClass(), TEXT("BooleanOR"));
+						Schema->TryCreateConnection(A, FindPinCI(N, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(B, FindPinCI(N, TEXT("B"), EGPD_Input));
+						return SvOut(N);
+					};
+					auto A1IntOp = [&](const TCHAR* Op, UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+						UK2Node_CallFunction* N = SvFn(UKismetMathLibrary::StaticClass(), Op);
+						Schema->TryCreateConnection(A, FindPinCI(N, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(B, FindPinCI(N, TEXT("B"), EGPD_Input));
+						return SvOut(N);
+					};
+					auto A1DaysUntilTax = [&](UEdGraphPin*& Exec) -> UEdGraphPin* {
+						if (!OqCallable(DaysFn)) return SvLit(TEXT("?"));
+						UK2Node_CallFunction* GetSys = SvFn(UGameplayStatics::StaticClass(), TEXT("GetActorOfClass"));
+						Schema->TryCreateConnection(SSelf, FindPinCI(GetSys, TEXT("WorldContextObject"), EGPD_Input));
+						FindPinCI(GetSys, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
+						if (GetSys->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, GetSys);
+						UK2Node_CallFunction* D = MakeCall(Graph, DaysFn);
+						Schema->TryCreateConnection(SvPureCast(SvOut(GetSys), ArcoSystemsClass), D->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+						if (D->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, D);
+						return SvStr(SvOut(D), 0);
+					};
+					// The rotation and favour state the main map-load path keeps.
+					auto A1State = [&](UEdGraphPin*& Exec) -> UEdGraphPin* {
+						UEdGraphPin* L = SvCat(SvLit(TEXT("day=")), A1Var(TEXT("Api1Day")));
+						L = SvCat(L, SvCat(SvLit(TEXT(" daysUntilTax=")), A1DaysUntilTax(Exec)));
+						for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("ActiveHouse"), TEXT("LastPaidHouse"), TEXT("DisplayedHouse"), TEXT("bSaveLoaded"), TEXT("MuralCount"), TEXT("RcBand_0"), TEXT("RcBand_1"), TEXT("RcBand_2"), TEXT("SilverProbePass") })
+							L = SvCat(L, SvCat(SvLit(FString::Printf(TEXT(" %s="), V)), A1Var(V)));
+						L = SvCat(L, SvCat(SvLit(TEXT(" regard=")), SvCat(SvCat(A1Var(TEXT("RcRegard_0")), SvLit(TEXT(" / "))), SvCat(SvCat(A1Var(TEXT("RcRegard_1")), SvLit(TEXT(" / "))), A1Var(TEXT("RcRegard_2"))))));
+						return SvCat(L, SvCat(SvLit(TEXT(" discount=")), A1Var(TEXT("MuralDiscountLog"))));
+					};
+					auto A1EvtPin = [&](UK2Node_CustomEvent* Evt, const TCHAR* Name) -> UEdGraphPin* {
+						UEdGraphPin* P = FindPinCI(Evt, Name, EGPD_Output);
+						if (!P) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[API1] %s has no pin %s"), *Evt->CustomFunctionName.ToString(), Name);
+						return P;
+					};
+
+					// 1. onLoadingFinished: health line, the sixth quest's definition, save data, and the table dumps once.
+					{
+						UEdGraphPin* E = FindPinCI(Api1LoadEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+						A1Log(E, SvCat(SvLit(TEXT("mapload ok ")), A1State(E)));
+						UEdGraphPin* L = SvCat(SvLit(TEXT("q6 def=")), OqHasQuest(E, TEXT("quest.radient.claw.6")));
+						L = SvCat(L, SvCat(SvLit(TEXT(" q5 def=")), OqHasQuest(E, TEXT("quest.radient.claw.5"))));
+						UK2Node_CallFunction* Keys = A1Api(E, TEXT("ListModSaveDataKeys"));
+						L = SvCat(L, SvCat(SvLit(TEXT(" saveKeys=")), SvStr(SvOut(Keys), 0)));
+						UK2Node_CallFunction* HasLetter = A1Api(E, TEXT("HasModSaveData"));
+						A1Pin(HasLetter, TEXT("Key"), LetterKey);
+						L = SvCat(L, SvCat(SvLit(TEXT(" testLetterKey=")), SvStr(SvOut(HasLetter), 0)));
+						UK2Node_CallFunction* Tables = A1Api(E, TEXT("ListDataTables"));
+						L = SvCat(L, SvCat(SvLit(TEXT(" tables=")), SvStr(SvOut(Tables), 0)));
+						for (const TCHAR* T : std::initializer_list<const TCHAR*>{ TEXT("SupplyShipOffers"), TEXT("CommonIcons"), TEXT("Quests_Lookup") })
+						{
+							UK2Node_CallFunction* Has = A1Api(E, TEXT("HasDataTable"));
+							A1Pin(Has, TEXT("datatableName"), T);
+							L = SvCat(L, SvCat(SvLit(FString::Printf(TEXT(" %s="), T)), SvStr(SvOut(Has), 0)));
+						}
+						A1Log(E, L);
+						SvBranch(E, SvNot(MakeVarGet(TEXT("bApi1Dumped"))), [&](UEdGraphPin*& DExec) {
+							A1Set(DExec, TEXT("bApi1Dumped"), nullptr, TEXT("true"));
+							UK2Node_CallFunction* D1 = A1Api(DExec, TEXT("DumpDataTableToLogFolder"));
+							A1Pin(D1, TEXT("datatableName"), TEXT("CommonIcons"));
+							UK2Node_CallFunction* Has = A1Api(DExec, TEXT("HasDataTable"));
+							A1Pin(Has, TEXT("datatableName"), TEXT("SupplyShipOffers"));
+							SvBranch(DExec, SvOut(Has), [&](UEdGraphPin*& X) {
+								UK2Node_CallFunction* D2 = A1Api(X, TEXT("DumpDataTableToLogFolder"));
+								A1Pin(D2, TEXT("datatableName"), TEXT("SupplyShipOffers"));
+								A1LogText(X, TEXT("dumped CommonIcons.json and SupplyShipOffers.json (SupplyShipOffers was listed)"));
+							});
+							// Not listed: register the asset under that name (as the mod does for its own four tables), then
+							// dump it. Last in this event: a failed load stops the chain here.
+							SvBranch(DExec, SvNot(SvOut(Has)), [&](UEdGraphPin*& X) {
+								A1LogText(X, TEXT("dumped CommonIcons.json; SupplyShipOffers not listed, registering /Game/Data/SupplyShipOffers"));
+								EmitRegisterDataTable(Graph, Schema, ModApiClass, X, SApi, SSelf, TEXT("SupplyShipOffers"), TEXT("/Game/Data/SupplyShipOffers.SupplyShipOffers"));
+								UK2Node_CallFunction* D2 = A1Api(X, TEXT("DumpDataTableToLogFolder"));
+								A1Pin(D2, TEXT("datatableName"), TEXT("SupplyShipOffers"));
+								A1LogText(X, TEXT("registered and dumped SupplyShipOffers.json"));
+							});
+						});
+					}
+
+					// 2. onDayStart: the game day, for the other lines, and one short line a day.
+					if (Api1DayEvt)
+					{
+						UEdGraphPin* E = FindPinCI(Api1DayEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+						A1Set(E, TEXT("Api1Day"), A1EvtPin(Api1DayEvt, TEXT("day")), nullptr);
+						UEdGraphPin* L = SvCat(SvLit(TEXT("day ")), A1Var(TEXT("Api1Day")));
+						L = SvCat(L, SvCat(SvLit(TEXT(" daysUntilTax=")), A1DaysUntilTax(E)));
+						L = SvCat(L, SvCat(SvLit(TEXT(" ActiveHouse=")), A1Var(TEXT("ActiveHouse"))));
+						A1Log(E, SvCat(L, SvCat(SvLit(TEXT(" LastPaidHouse=")), A1Var(TEXT("LastPaidHouse")))));
+					}
+
+					// 3. onTaxPaid: every argument, the mod's own houses at that moment, then the watch reports when the rotation follows.
+					if (Api1TaxEvt)
+					{
+						UEdGraphPin* E = FindPinCI(Api1TaxEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+						A1Set(E, TEXT("Api1GoodsNames"), A1EvtPin(Api1TaxEvt, TEXT("goodsNames")), nullptr);
+						A1Set(E, TEXT("Api1GoodsCounts"), A1EvtPin(Api1TaxEvt, TEXT("goodsCounts")), nullptr);
+						A1Set(E, TEXT("Api1GoodsStr"), nullptr, TEXT(""));
+						EmitForEachVarArray(E, TEXT("Api1GoodsNames"), TEXT("Api1GoodsIdx"), [&](UEdGraphPin*& B, UEdGraphPin* NameElem) {
+							UK2Node_CallArrayFunction* Get = MakeArrayFn(TEXT("Array_Get"));
+							Schema->TryCreateConnection(MakeVarGet(TEXT("Api1GoodsCounts")), FindPinCI(Get, TEXT("TargetArray"), EGPD_Input));
+							Schema->TryCreateConnection(MakeVarGet(TEXT("Api1GoodsIdx")), FindPinCI(Get, TEXT("Index"), EGPD_Input));
+							UEdGraphPin* Piece = SvCat(SvCat(SvLit(TEXT(" ")), SvStr(NameElem, 0)), SvCat(SvLit(TEXT("x")), SvStr(FindPinCI(Get, TEXT("Item"), EGPD_Output), 0)));
+							A1Set(B, TEXT("Api1GoodsStr"), SvCat(MakeVarGet(TEXT("Api1GoodsStr")), Piece), nullptr);
+						});
+						UEdGraphPin* L = SvLit(TEXT("onTaxPaid"));
+						for (const TCHAR* P : std::initializer_list<const TCHAR*>{ TEXT("ship"), TEXT("dock"), TEXT("faction"), TEXT("thresholdRowName"), TEXT("amountPaid"), TEXT("amountOwed") })
+							L = SvCat(L, SvCat(SvLit(FString::Printf(TEXT(" %s="), P)), SvStr(A1EvtPin(Api1TaxEvt, P), 0)));
+						L = SvCat(L, SvCat(SvLit(TEXT(" goods=")), SvCat(SvStr(MakeVarGet(TEXT("Api1GoodsNames")), 0), A1Var(TEXT("Api1GoodsStr")))));
+						L = SvCat(L, SvLit(TEXT(" |")));
+						for (const TCHAR* V : std::initializer_list<const TCHAR*>{ TEXT("ActiveHouse"), TEXT("LastPaidHouse"), TEXT("DisplayedHouse"), TEXT("IsTaxShipPresent"), TEXT("WasShipDocked"), TEXT("Api1Day") })
+							L = SvCat(L, SvCat(SvLit(FString::Printf(TEXT(" %s="), V)), A1Var(V)));
+						A1Log(E, L);
+						A1Set(E, TEXT("Api1TaxHouse"), MakeVarGet(TEXT("ActiveHouse")), nullptr);
+						A1Set(E, TEXT("Api1TaxLast"), MakeVarGet(TEXT("LastPaidHouse")), nullptr);
+						A1Set(E, TEXT("Api1TaxWait"), nullptr, TEXT("0"));
+						A1Set(E, TEXT("bApi1TaxPending"), nullptr, TEXT("true"));
+					}
+
+					// 4. The 5 s watch: rotation after a tax payment, the test letter at 60 s, the radiant quests every 2 min.
+					{
+						UEdGraphPin* E = FindPinCI(Api1WatchEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+						{
+							UK2Node_CallFunction* Add = SvFn(UKismetMathLibrary::StaticClass(), TEXT("Add_IntInt"));
+							Schema->TryCreateConnection(MakeVarGet(TEXT("Api1Pass")), FindPinCI(Add, TEXT("A"), EGPD_Input));
+							Schema->TrySetDefaultValue(*FindPinCI(Add, TEXT("B"), EGPD_Input), TEXT("1"));
+							A1Set(E, TEXT("Api1Pass"), SvOut(Add), nullptr);
+						}
+						SvBranch(E, MakeVarGet(TEXT("bApi1TaxPending")), [&](UEdGraphPin*& X) {
+							UK2Node_CallFunction* Inc = SvFn(UKismetMathLibrary::StaticClass(), TEXT("Add_IntInt"));
+							Schema->TryCreateConnection(MakeVarGet(TEXT("Api1TaxWait")), FindPinCI(Inc, TEXT("A"), EGPD_Input));
+							Schema->TrySetDefaultValue(*FindPinCI(Inc, TEXT("B"), EGPD_Input), TEXT("1"));
+							A1Set(X, TEXT("Api1TaxWait"), SvOut(Inc), nullptr);
+							auto Moved = [&]() {
+								return A1Or(A1IntOp(TEXT("NotEqual_IntInt"), MakeVarGet(TEXT("ActiveHouse")), MakeVarGet(TEXT("Api1TaxHouse"))),
+									A1IntOp(TEXT("NotEqual_IntInt"), MakeVarGet(TEXT("LastPaidHouse")), MakeVarGet(TEXT("Api1TaxLast"))));
+							};
+							auto Secs = [&]() {
+								UK2Node_CallFunction* M = SvFn(UKismetMathLibrary::StaticClass(), TEXT("Multiply_IntInt"));
+								Schema->TryCreateConnection(MakeVarGet(TEXT("Api1TaxWait")), FindPinCI(M, TEXT("A"), EGPD_Input));
+								Schema->TrySetDefaultValue(*FindPinCI(M, TEXT("B"), EGPD_Input), TEXT("5"));
+								return SvStr(SvOut(M), 0);
+							};
+							SvBranch(X, Moved(), [&](UEdGraphPin*& Y) {
+								UEdGraphPin* L = SvCat(SvLit(TEXT("after tax: ActiveHouse ")), SvCat(SvCat(A1Var(TEXT("Api1TaxHouse")), SvLit(TEXT("->"))), A1Var(TEXT("ActiveHouse"))));
+								L = SvCat(L, SvCat(SvLit(TEXT(" LastPaidHouse ")), SvCat(SvCat(A1Var(TEXT("Api1TaxLast")), SvLit(TEXT("->"))), A1Var(TEXT("LastPaidHouse")))));
+								A1Log(Y, SvCat(L, SvCat(SvCat(SvLit(TEXT(", rotation ran about ")), Secs()), SvLit(TEXT(" s after onTaxPaid")))));
+								A1Set(Y, TEXT("bApi1TaxPending"), nullptr, TEXT("false"));
+							});
+							SvBranch(X, SvAnd(SvNot(Moved()), SvIntIs(MakeVarGet(TEXT("Api1TaxWait")), TEXT("GreaterEqual_IntInt"), 120)), [&](UEdGraphPin*& Y) {
+								A1Log(Y, SvCat(SvLit(TEXT("after tax: no rotation within 10 min, ActiveHouse=")), A1Var(TEXT("ActiveHouse"))));
+								A1Set(Y, TEXT("bApi1TaxPending"), nullptr, TEXT("false"));
+							});
+						});
+
+						// About 60 s after the map loaded: the test letter, once per save (save data key rc_api1_testletter).
+						SvBranch(E, SvIntIs(MakeVarGet(TEXT("Api1Pass")), TEXT("EqualEqual_IntInt"), 12), [&](UEdGraphPin*& X) {
+							A1Log(X, SvCat(SvLit(TEXT("state at 60 s ")), A1State(X)));
+							UK2Node_CallFunction* Had = A1Api(X, TEXT("HasModSaveData"));
+							A1Pin(Had, TEXT("Key"), LetterKey);
+							UK2Node_CallFunction* Before = A1Api(X, TEXT("ReadModSaveData"));
+							A1Pin(Before, TEXT("Key"), LetterKey);
+							A1Pin(Before, TEXT("fallbackValue"), TEXT("(none)"));
+							SvBranch(X, SvNot(SvOut(Had)), [&](UEdGraphPin*& Y) {
+								A1Set(Y, TEXT("bApi1LetterOk"), nullptr, TEXT("false"));
+								if (A1QueueFn)
+								{
+									const TCHAR* Codes[3] = { TEXT("p"), TEXT("b"), TEXT("t") };
+									const TCHAR* Icons[3] = { TEXT("rc_face_persiana"), TEXT("rc_face_birman"), TEXT("rc_face_maine") };
+									for (int32 h = 0; h < 3; ++h)
+									{
+										SvBranch(Y, SvIntIs(MakeVarGet(TEXT("ActiveHouse")), TEXT("EqualEqual_IntInt"), h), [&](UEdGraphPin*& Z) {
+											UK2Node_CallFunction* Q = A1Api(Z, TEXT("QueueMailNotif"));
+											A1Pin(Q, TEXT("title"), FString::Printf(TEXT("rc.api1.letter.%s.title"), Codes[h]));
+											A1Pin(Q, TEXT("text"), FString::Printf(TEXT("rc.api1.letter.%s.body"), Codes[h]));
+											A1Pin(Q, TEXT("iconKey"), Icons[h]);
+											A1Set(Z, TEXT("bApi1LetterOk"), SvOut(Q), nullptr);
+										});
+									}
+								}
+								else
+								{
+									A1LogText(Y, TEXT("test letter: QueueMailNotif was not on the builder's stand-in, so it is not in this build"));
+								}
+								UK2Node_CallFunction* W = A1Api(Y, TEXT("WriteModSaveData"));
+								A1Pin(W, TEXT("Key"), LetterKey);
+								A1Pin(W, TEXT("Value"), TEXT("sent"));
+								UK2Node_CallFunction* R = A1Api(Y, TEXT("ReadModSaveData"));
+								A1Pin(R, TEXT("Key"), LetterKey);
+								A1Pin(R, TEXT("fallbackValue"), TEXT("(none)"));
+								UK2Node_CallFunction* H2 = A1Api(Y, TEXT("HasModSaveData"));
+								A1Pin(H2, TEXT("Key"), LetterKey);
+								UK2Node_CallFunction* K = A1Api(Y, TEXT("ListModSaveDataKeys"));
+								UEdGraphPin* L = SvCat(SvLit(TEXT("test letter: QueueMailNotif=")), A1Var(TEXT("bApi1LetterOk")));
+								L = SvCat(L, SvCat(SvLit(TEXT(" from ActiveHouse=")), A1Var(TEXT("ActiveHouse"))));
+								L = SvCat(L, SvCat(SvLit(TEXT(" keyBefore=")), SvStr(SvOut(Had), 0)));
+								L = SvCat(L, SvCat(SvLit(TEXT(" write=")), SvStr(SvOut(W), 0)));
+								L = SvCat(L, SvCat(SvLit(TEXT(" readback=")), SvStr(SvOut(R), 0)));
+								L = SvCat(L, SvCat(SvLit(TEXT(" hasNow=")), SvStr(SvOut(H2), 0)));
+								A1Log(Y, SvCat(L, SvCat(SvLit(TEXT(" saveKeys=")), SvStr(SvOut(K), 0))));
+							});
+							SvBranch(X, SvOut(Had), [&](UEdGraphPin*& Y) {
+								A1Log(Y, SvCat(SvCat(SvLit(TEXT("test letter: already sent in this save (rc_api1_testletter=")), SvStr(SvOut(Before), 0)), SvLit(TEXT("), not sent again"))));
+							});
+						});
+
+						// Every 2 min (pass 2, 26, 50, ...): which radiant Claw quests the tracker has started and holds active,
+						// one digit per quest.radient.claw.1..6 (1 yes, 0 no, ? unreadable). Logged only when it changes.
+						UK2Node_CallFunction* Mod = SvFn(UKismetMathLibrary::StaticClass(), TEXT("Percent_IntInt"));
+						Schema->TryCreateConnection(MakeVarGet(TEXT("Api1Pass")), FindPinCI(Mod, TEXT("A"), EGPD_Input));
+						Schema->TrySetDefaultValue(*FindPinCI(Mod, TEXT("B"), EGPD_Input), TEXT("24"));
+						SvBranch(E, SvIntIs(SvOut(Mod), TEXT("EqualEqual_IntInt"), 2), [&](UEdGraphPin*& X) {
+							auto Bit = [&](UEdGraphPin* B) -> UEdGraphPin* {
+								if (!B) return SvLit(TEXT("?"));
+								UK2Node_CallFunction* B2I = SvFn(UKismetMathLibrary::StaticClass(), TEXT("Conv_BoolToInt"));
+								Schema->TryCreateConnection(B, FindPinCI(B2I, TEXT("InBool"), EGPD_Input));
+								return SvStr(SvOut(B2I), 0);
+							};
+							UEdGraphPin* St = SvLit(TEXT(""));
+							UEdGraphPin* Ac = SvLit(TEXT(""));
+							for (int32 n = 1; n <= 6; ++n)
+							{
+								const FString Key = FString::Printf(TEXT("quest.radient.claw.%d"), n);
+								St = SvCat(St, Bit(OqHas(X, StartedProp, StartedKind, *Key)));
+								Ac = SvCat(Ac, Bit(OqHas(X, ActiveProp, ActiveKind, *Key)));
+							}
+							UEdGraphPin* Line = SvCat(SvCat(SvLit(TEXT("radiant claw.1-6 started=")), St), SvCat(SvLit(TEXT(" active=")), Ac));
+							UK2Node_CallFunction* Ne = SvFn(UKismetStringLibrary::StaticClass(), TEXT("NotEqual_StrStr"));
+							Schema->TryCreateConnection(Line, FindPinCI(Ne, TEXT("A"), EGPD_Input));
+							Schema->TryCreateConnection(MakeVarGet(TEXT("Api1QuestState")), FindPinCI(Ne, TEXT("B"), EGPD_Input));
+							SvBranch(X, SvOut(Ne), [&](UEdGraphPin*& Y) {
+								A1Set(Y, TEXT("Api1QuestState"), Line, nullptr);
+								A1Log(Y, SvCat(SvCat(Line, SvLit(TEXT(" day="))), A1Var(TEXT("Api1Day"))));
+							});
+						});
+					}
+				}
+				Api1End = Graph->Nodes.Num();
 			}
 
-			for (int32 i = SvStart; i < Graph->Nodes.Num(); ++i) SilverNodes.Add(Graph->Nodes[i]);
-			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SilverProbe] wired %d nodes"), SilverNodes.Num());
+			for (int32 i = SvStart; i < Graph->Nodes.Num(); ++i)
+			{
+				if (Api1Start >= 0 && i >= Api1Start && i < Api1End) Api1Nodes.Add(Graph->Nodes[i]);
+				else SilverNodes.Add(Graph->Nodes[i]);
+			}
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[SilverProbe] wired %d nodes; [API1] %d nodes"), SilverNodes.Num(), Api1Nodes.Num());
 		}
 
 		// Safety net for the optional parts: trial compile; if BP_MapLoad has errors, log them and drop that part's nodes.
-		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("silver probe"), &SilverNodes), TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Blood Tithe cards"), &TitheNodes),
+		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("API1 probe"), &Api1Nodes), TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("silver probe"), &SilverNodes), TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Blood Tithe cards"), &TitheNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("mural discount"), &DiscountNodes) })
 		{
 			FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
@@ -7586,7 +7960,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				if (N && N->bHasCompilerMessage && N->ErrorType <= 1 /* EMessageSeverity::Error */)
 				{
 					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("BP_MapLoad compile error on %s (%s): %s"), *N->GetName(),
-						SilverNodes.Contains(N) ? TEXT("silver probe") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
+						Api1Nodes.Contains(N) ? TEXT("API1 probe") : SilverNodes.Contains(N) ? TEXT("silver probe") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
 				}
 			}
 			int32 Removed = 0;

@@ -158,3 +158,11 @@ rc.mood.t.3.title	Baron Maine Is Pleased
 rc.mood.t.3.body	Baron Maine sends a bottle of something fine and unlabelled. He is pleased with you.
 rc.mood.t.4.title	Baron Maine Is Devoted to You
 rc.mood.t.4.body	Baron Maine calls you a friend of the family. Few hear those words and fewer forget them.
+rc.api1.letter.p.title	A Word from Lady Persiana
+rc.api1.letter.p.body	The royal post now runs on time. From today my letters reach you directly, and promptly.
+rc.api1.letter.b.title	A Word from Admiral Birman
+rc.api1.letter.b.body	The royal post now runs on time. From today my letters reach you directly, and promptly.
+rc.api1.letter.t.title	A Word from Baron Maine
+rc.api1.letter.t.body	The royal post now runs on time. From today my letters reach you directly, and promptly.
+rc.api1.q6.title	(probe) Baron Maine's Small Errand
+rc.api1.q6.body	(probe) A small errand from Baron Maine: send 10 Coal. This sixth Claw quest only tests whether the game offers it.
