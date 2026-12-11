@@ -7697,7 +7697,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					};
 					auto A1Api = [&](UEdGraphPin*& Exec, const TCHAR* Fn) -> UK2Node_CallFunction* {
 						UK2Node_CallFunction* N = MakeModApiCall(Graph, ModApiClass, Fn, SApi, SSelf);
-						if (FindPinCI(N, TEXT("modId"), EGPD_Input)) A1Pin(N, TEXT("modId"), ModId);
+						if (N->FindPin(TEXT("modId"), EGPD_Input)) A1Pin(N, TEXT("modId"), ModId);  // FindPinCI logs an error when a pin is missing
 						if (N->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, N);
 						return N;
 					};
