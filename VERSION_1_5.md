@@ -10,7 +10,7 @@ Everything below is built from pieces already tested in probe builds. The probe 
 code can be found: `probe/recon2` (Regard, mission letters, quest completion, grid labels), `probe/islandtrade`
 (trade lists, island conversion, renaming, Claw flags) and `release/v1.4.0` (murals, posters, Blood Tithe cards).
 
-Questions still open are marked **Decision** and collected at the end.
+Aden's answers (13 Dec) are written in below. Questions still open are marked **Decision** and collected at the end.
 
 ## 1. Regard
 
@@ -21,10 +21,10 @@ Regard is each Claw's opinion of the colony, shown as a band on the Upcoming Tax
 | Source | Regard | Notes |
 |---|---|---|
 | Each standing portrait mural of the Claw | +1 | Counts while it stands, so demolishing one takes the point back. |
-| Each standing poster of the Claw | +2 | As above. |
+| Each standing poster of the Claw | +2 | As above. Murals and posters together give at most +5 per Claw. |
 | Completing the Claw's island mission | +3 | Permanent. |
-| Tribute paid in full | **Decision** | Suggested +1 per visit, capped. |
-| Tribute short (any Claw) | **Decision** | Suggested -2 per visit. Gives the player a reason not to under-pay. |
+
+Tribute does not move Regard, whether paid in full or short. Regard comes only from murals, posters and missions.
 
 Murals and posters no longer cause displeasure with any other Claw. The rival-pair rule from the favour probe
 (building Maine's portrait costing Persiana Regard, and the reverse) is removed. Murals of every Claw can stand side by
@@ -40,7 +40,7 @@ As tested on `probe/recon2`: net Regard into five bands, with an in-character no
 
 | Band | Regard | Tax effect at that Claw's visit |
 |---|---|---|
-| Cold | -3 or less | **Decision**: suggested +10% on the bill |
+| Cold | -3 or less | none (no surcharge) |
 | Cool | -2 to -1 | none |
 | Neutral | 0 to 2 | none |
 | Warm | 3 to 5 | 10% off |
@@ -63,9 +63,10 @@ Regard.
 
 ### When it is offered
 
-- Only once the colony can fight pirates. **Decision**: suggested gate is the first cannon unlock
-  (`unlock.bronzecannons`; `unlock.cannonframes` and `unlock.recipe.stone_cannonball` come earlier). A probe must
-  confirm the mod can read the colony's unlocks; if it cannot, the gate is "the colony owns an armed ship".
+- Only once the colony can fight pirates: the gate is the first cannon unlock, bronze cannons
+  (`unlock.bronzecannons`). A probe must confirm the mod can read the colony's unlocks.
+- **Decision**: saves already past bronze cannons get the offer at the Claw's next visit (proposed).
+- **Decision**: in single-Claw modes, only that Claw offers a mission, or all three.
 - The Claw offers it during their visit, in a voiced letter. The player can accept or decline. A declined mission is
   offered again at that Claw's next visit.
 - Only one island mission is active per Claw. Different Claws' missions can run at once and never pick the same
@@ -97,11 +98,13 @@ Islands cleared outside a mission stay as the game leaves them (neutral), as in 
 
 ### Port names
 
-The trade screen's island name shows the owner. **Decision** on wording; drafts:
+The trade screen's island name shows the owner, kept short: "<island> (<Claw>)".
 
-- Birman: "Tanbrush (Admiralty Dockyard)" (tested)
-- Maine: "Sharpcoast (Royal Foundry)" (tested)
-- Persiana: "Newfield (Persiana's Emporium)"
+- Birman: "Tanbrush (Birman)"
+- Maine: "Sharpcoast (Maine)"
+- Persiana: "<island> (Persiana)"
+
+The probe names "(Admiralty Dockyard)" and "(Royal Foundry)" are replaced.
 
 Names are translated in the four languages, like the rest of the mod.
 
@@ -113,9 +116,9 @@ IndustryRecipes (Patch 34).
 
 | Port | Offers | Desires |
 |---|---|---|
-| Birman, Admiralty Dockyard | `iron_cannonball`, `stone_cannonball`, `bronze_cannonball`, `chainshot_cannonball`, `sail`, `rope`, `cannonframes` | `goldbar`, `ironore`, `stone`, `flax`, `wood` |
-| Maine, Royal Foundry | `steel`, `bronze`, `ironbar`, `copperbar`, `steelplates`, `nails` | `goldbar`, `ironore`, `copperore`, `tinore`, `coal` |
-| Persiana, Emporium | `bedding`, `furniture`, `finetea`, `teaset`, `Fabric`, `trinkets` | `goldbar`, `cotton`, `tealeaves`, `spice`, `wood` |
+| Birman | `iron_cannonball`, `stone_cannonball`, `bronze_cannonball`, `chainshot_cannonball`, `sail`, `rope`, `cannonframes` | `goldbar`, `ironore`, `stone`, `flax`, `wood` |
+| Maine | `steel`, `bronze`, `ironbar`, `copperbar`, `steelplates`, `nails` | `goldbar`, `ironore`, `copperore`, `tinore`, `coal` |
+| Persiana | `bedding`, `furniture`, `finetea`, `teaset`, `Fabric`, `trinkets` | `goldbar`, `cotton`, `tealeaves`, `spice`, `wood` |
 
 Why these desires: cannonballs come from stone, iron bars and bronze; sails and rope from flax and fabric; cannon frames
 from planks and nails. The foundry's bars and steel come from iron, copper and tin ore with coal. Bedding, fabric and
@@ -129,9 +132,9 @@ Two styles per Claw, both with the Claw's portrait and colour (Birman light blue
 
 - **Quest flag** (target of an active mission): the tested probe 5 flag, a tall pole with two crossed portrait
   banners. It is large so the target is easy to find on the map.
-- **Port flag** (an island the Claw owns): a different shape so ownership reads at a glance. Proposal: a single wide
-  banner hanging from a crossbar (a standard), about two thirds the height of the quest flag, so a map with three ports
-  does not look cluttered. **Decision** on the shape.
+- **Port flag** (an island the Claw owns): a single wide banner hanging from a crossbar (a standard), about two
+  thirds the height of the quest flag, so ownership reads at a glance and a map with three ports does not look
+  cluttered.
 
 Flags are spawned at each load from the mod's save data, scaled to the map square, and lit with the murals' banner
 shader. If the shader does not load they show in plain colour (style B).
@@ -152,8 +155,8 @@ shader. If the shader does not load they show in plain colour (style B).
 
 ## 6. Also proposed for 1.5
 
-1. **Release 1.4.0 first, or fold it in.** 1.4.0 (Blood Tithe cards, posters, mural discount) is finished but not
-   uploaded. Suggested: release 1.4.0 now so players get the Blood Tithe fix, and build 1.5 on top. **Decision**.
+1. **1.4.0 is folded into 1.5.** 1.4.0 (Blood Tithe cards, posters, mural discount) is not released on its own; its
+   changes ship in 1.5.
 2. **Dossier as the goal screen.** Each Claw's band, discount, next band, and their port (owned, mission active, or
    not yet offered). One place to see progress.
 3. **Notices.** The band-change notice from `probe/recon2`, plus one when a port is founded ("Admiral Birman has
@@ -184,9 +187,12 @@ shader. If the shader does not load they show in plain colour (style B).
 
 ## Decisions needed
 
-1. Tribute effects on Regard (paid in full, paid short), and whether Cold adds a surcharge.
-2. The mission gate: first cannon unlock, or owning an armed ship.
-3. Port flag shape.
-4. Persiana's port name.
-5. What is not working with murals and posters now.
-6. Release 1.4.0 first, or fold it into 1.5.
+Decided (13 Dec): tribute does not move Regard; Cold has no surcharge; the gate is bronze cannons; the port flag is a
+single banner on a crossbar; port names are "<island> (<Claw>)"; 1.4.0 is folded into 1.5.
+
+Still open:
+
+1. Single-Claw modes: only that Claw offers a mission, or all three.
+2. Saves already past bronze cannons: offer at the Claw's next visit (proposed).
+3. What is not working with murals and posters now.
+4. Blood Tithe card design (section 7).
