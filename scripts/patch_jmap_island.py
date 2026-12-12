@@ -12,6 +12,12 @@ Patch 34 Mac executable's reflection data (12 Dec 2026):
 Only names and types matter: the cooked Blueprint calls the game's own function by name. Members already present are
 left alone.
 
+It also opens ANauticalIsland.State for Blueprint writing (island probe 3 renames an island by writing
+State.DisplayName): State becomes Blueprint visible and not EditConst, and each FNauticalIslandState member loses
+EditConst (a Make node hides EditConst members, and a member without a pin would be reset by the write). These are
+editor flags only; the layout is untouched and matches the Patch 34 executable (State at 0x2d0, faction at +40,
+personalityId at +216).
+
   python3 patch_jmap_island.py <in.jmap[.gz]> <out.jmap.gz>
 """
 from __future__ import annotations
@@ -22,6 +28,7 @@ import sys
 
 CLS = "/Script/NauticalKit.NauticalIsland"
 PERSONALITY = "/Script/NauticalKit.NauticalIslandTradePersonality"
+STATE = "/Script/NauticalKit.NauticalIslandState"
 NAME_PARM = "CPF_Parm | CPF_ZeroConstructor | CPF_IsPlainOldData | CPF_NoDestructor | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic"
 RET_BOOL = "CPF_Parm | CPF_OutParm | CPF_ZeroConstructor | CPF_ReturnParm | CPF_IsPlainOldData | CPF_NoDestructor | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic"
 CONST_REF = "CPF_ConstParm | CPF_Parm | CPF_OutParm | CPF_ReferenceParm | CPF_NativeAccessSpecifierPublic"
@@ -74,10 +81,24 @@ def main() -> None:
         objs[path] = f
         cls["children"].append(path)
         added.append(name)
+    def reflag(flags: str, add: list[str], drop: list[str]) -> str:
+        parts = [f.strip() for f in flags.split("|") if f.strip() and f.strip() not in drop]
+        parts += [f for f in add if f not in parts]
+        return " | ".join(parts)
+
+    opened = []
+    for p in cls["properties"]:
+        if p["name"] == "State":
+            p["flags"] = reflag(p["flags"], ["CPF_BlueprintVisible"], ["CPF_EditConst", "CPF_BlueprintReadOnly"])
+            opened.append("State")
+    for p in objs[STATE]["properties"]:
+        p["flags"] = reflag(p["flags"], ["CPF_BlueprintVisible"], ["CPF_EditConst", "CPF_BlueprintReadOnly"])
+        opened.append(p["name"])
     with gzip.open(dst, "wb") as out:
         out.write(json.dumps(root).encode("utf-8"))
     have = sorted(k.split(":", 1)[1] for k in objs if k.startswith(CLS + ":"))
     print(f"added: {', '.join(added) or 'nothing'}")
+    print(f"opened for writing: {' '.join(opened)}")
     print(f"NauticalIsland functions now ({len(have)}): {' '.join(have)}")
 
 
