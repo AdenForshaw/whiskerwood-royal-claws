@@ -6209,12 +6209,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 		// --- Wire IsleProbe / IsleRecheck (island trade probe, test build only) ---
 		// IsleProbe runs 5 s after OnSaveLoaded. It logs every island ("[RoyalClaws] Isle #i ..."), then once per save
-		// (mod save key rc_isle_probe) gives the nearest known neutral or whisker NPC island the custom personality
-		// rc.silver (SetTradePersonalityDefinition: offers silver and steel, wants coal and iron ore) and switches the
-		// next nearest to farm.large (miner.value if it already is farm.large) with SetTradePersonality. "Nearest" is
-		// measured from the map origin, where the player's colony sits. IsleRecheck logs those two islands again
-		// ("[RoyalClaws] Isle recheck ..."): 10 s after applying, and on every later load of a save that has them.
-		// Nothing is re-applied. Optional: if BP_MapLoad does not compile with these nodes, Main removes them (IsleNodes).
+		// (mod save key rc_isle_probe2) gives the nearest known neutral or whisker NPC island the custom personality
+		// rc.silver (offers silver and steel, wants coal and iron ore) and switches the next nearest to farm.large
+		// (miner.value if it already is farm.large). SetTradePersonalityDefinition only registers a personality in the
+		// island's class config; SetTradePersonality(id) switches to it (probe 1 called only the first, and nothing
+		// changed). "Nearest" is measured from the map origin, where the player's colony sits. IsleRecheck logs the two
+		// islands again ("[RoyalClaws] Isle recheck ..."): 10 s after applying, and on every later load of a save that
+		// has them. Later loads re-register rc.silver on island A (the save keeps its id and items, not the definition),
+		// which re-runs the game's InitTrade for it; no island is switched again. Optional: if BP_MapLoad does not compile with these nodes, Main removes them (IsleNodes).
 		{
 			const int32 IsleStart = Graph->Nodes.Num();
 			UClass* IslandClass = nullptr;
@@ -6490,8 +6492,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				EmitGetModApi(Graph, ModApiClass, RExec, SelfPin, ApiPin);
 				if (bIsleReady)
 				{
-					SetVarPin(RExec, TEXT("IsleSavedA"), ReadSave(RExec, ApiPin, SelfPin, TEXT("rc_isle_probe_a")));
-					SetVarPin(RExec, TEXT("IsleSavedB"), ReadSave(RExec, ApiPin, SelfPin, TEXT("rc_isle_probe_b")));
+					SetVarPin(RExec, TEXT("IsleSavedA"), ReadSave(RExec, ApiPin, SelfPin, TEXT("rc_isle_probe2_a")));
+					SetVarPin(RExec, TEXT("IsleSavedB"), ReadSave(RExec, ApiPin, SelfPin, TEXT("rc_isle_probe2_b")));
 					FindIslands(RExec, SelfPin);
 					EmitForEachVarArray(RExec, TEXT("IsleIslands"), TEXT("IsleIdx"), [&](UEdGraphPin*& IExec, UEdGraphPin* Isl) {
 						IfThen(IExec, StrEq(IntS(Field(StateOf(Isl), TEXT("ID"))), MakeVarGet(TEXT("IsleSavedA")), nullptr), [&](UEdGraphPin*& YExec) {
@@ -6580,51 +6582,72 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						}, NoOp);
 					});
 
-					// Once per save: apply. Later loads of that save only re-log the two islands.
-					UEdGraphPin* Applied = StrEq(ReadSave(PExec, ApiPin, SelfPin, TEXT("rc_isle_probe")), nullptr, TEXT("applied"));
+					// Adds (or refreshes) the rc.silver definition on an island: offers silver and steel, wants coal and iron ore.
+					// It only registers the personality; SetTradePersonality('rc.silver') switches the island to it.
+					auto RegisterSilver = [&](UEdGraphPin*& RExec2, UEdGraphPin* IslPin) {
+						ClearArr(RExec2, TEXT("IsleOffer"));
+						AddName(RExec2, TEXT("IsleOffer"), TEXT("silver"));
+						AddName(RExec2, TEXT("IsleOffer"), TEXT("steel"));
+						ClearArr(RExec2, TEXT("IsleWant"));
+						AddName(RExec2, TEXT("IsleWant"), TEXT("coal"));
+						AddName(RExec2, TEXT("IsleWant"), TEXT("ironore"));
+
+						// rc.silver: volume 99 and margin 0.1, as miner.basic (the start personality of most NPC islands).
+						UK2Node_MakeStruct* Mk = NewObject<UK2Node_MakeStruct>(Graph);
+						Mk->StructType = PersStruct;
+						Mk->bMadeAfterOverridePinRemoval = true;
+						Graph->AddNode(Mk, false, false);
+						Mk->CreateNewGuid();
+						Mk->PostPlacedNewNode();
+						Mk->AllocateDefaultPins();
+						int32 MkWired = 0;
+						auto MkPin = [&](const TCHAR* Name) { UEdGraphPin* P = FindPinCI(Mk, Name, EGPD_Input); if (P) ++MkWired; return P; };
+						if (UEdGraphPin* P = MkPin(TEXT("ID"))) Schema->TrySetDefaultValue(*P, TEXT("rc.silver"));
+						if (UEdGraphPin* P = MkPin(TEXT("Note"))) Schema->TrySetDefaultValue(*P, TEXT("Royal Claws island trade probe: silver trader"));
+						if (UEdGraphPin* P = MkPin(TEXT("offeredItems"))) Schema->TryCreateConnection(MakeVarGet(TEXT("IsleOffer")), P);
+						if (UEdGraphPin* P = MkPin(TEXT("desiredItems"))) Schema->TryCreateConnection(MakeVarGet(TEXT("IsleWant")), P);
+						if (UEdGraphPin* P = MkPin(TEXT("offerVolumeStart"))) Schema->TrySetDefaultValue(*P, TEXT("99"));
+						if (UEdGraphPin* P = MkPin(TEXT("protiftMargin"))) Schema->TrySetDefaultValue(*P, TEXT("0.1"));
+						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Isle] rc.silver personality: %d of 6 members wired"), MkWired);
+						UEdGraphPin* MkOut = nullptr;
+						for (UEdGraphPin* P : Mk->Pins) { if (P && P->Direction == EGPD_Output) { MkOut = P; break; } }
+
+						UK2Node_CallFunction* CallDef = MakeCall(Graph, FnSetDef);
+						Schema->TryCreateConnection(CastPure(IslPin, IslandClass), FindPinCI(CallDef, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+						if (!Schema->TryCreateConnection(MkOut, FindPinCI(CallDef, TEXT("personality"), EGPD_Input)))
+						{
+							UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Isle] could not wire the personality into SetTradePersonalityDefinition"));
+						}
+						LinkExec(RExec2, CallDef);
+					};
+
+					// Once per save (key rc_isle_probe2): apply. Later loads of that save re-register rc.silver on island A (the
+					// definition lives in the island's class config, which the save does not keep) and re-log both islands.
+					UEdGraphPin* Applied = StrEq(ReadSave(PExec, ApiPin, SelfPin, TEXT("rc_isle_probe2")), nullptr, TEXT("applied"));
 					IfThen(PExec, Applied, [&](UEdGraphPin*& YExec) {
-						EmitLog(Graph, Schema, ModApiClass, YExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Isle already applied in this save: not applying again, rechecking the two islands"));
+						EmitLog(Graph, Schema, ModApiClass, YExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Isle already applied in this save: re-registering rc.silver on island A, not switching again"));
+						SetVarPin(YExec, TEXT("IsleSavedA"), ReadSave(YExec, ApiPin, SelfPin, TEXT("rc_isle_probe2_a")));
+						EmitForEachVarArray(YExec, TEXT("IsleIslands"), TEXT("IsleIdx"), [&](UEdGraphPin*& IExec, UEdGraphPin* Isl) {
+							IfThen(IExec, StrEq(IntS(Field(StateOf(Isl), TEXT("ID"))), MakeVarGet(TEXT("IsleSavedA")), nullptr), [&](UEdGraphPin*& RExec) {
+								RegisterSilver(RExec, Isl);
+								EmitLogPin(Graph, Schema, ModApiClass, RExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Isle re-registered rc.silver on "), IslandLine(RExec, Isl));
+							}, NoOp);
+						});
 						EmitCallSelfEvt(YExec, TEXT("IsleRecheck"));
 					}, [&](UEdGraphPin*& NExec) {
 						IfThen(NExec, Valid(MakeVarGet(TEXT("IslePickA"))), [&](UEdGraphPin*& AExec) {
 							EmitLogPin(Graph, Schema, ModApiClass, AExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Isle before A "), IslandLine(AExec, MakeVarGet(TEXT("IslePickA"))));
-							ClearArr(AExec, TEXT("IsleOffer"));
-							AddName(AExec, TEXT("IsleOffer"), TEXT("silver"));
-							AddName(AExec, TEXT("IsleOffer"), TEXT("steel"));
-							ClearArr(AExec, TEXT("IsleWant"));
-							AddName(AExec, TEXT("IsleWant"), TEXT("coal"));
-							AddName(AExec, TEXT("IsleWant"), TEXT("ironore"));
 							SetVarPin(AExec, TEXT("IsleSavedA"), IntS(Field(StateOf(MakeVarGet(TEXT("IslePickA"))), TEXT("ID"))));
-
-							// rc.silver: volume and margin copied from the island's current personality.
-							UK2Node_BreakStruct* SA = StateOf(MakeVarGet(TEXT("IslePickA")));
-							UK2Node_MakeStruct* Mk = NewObject<UK2Node_MakeStruct>(Graph);
-							Mk->StructType = PersStruct;
-							Mk->bMadeAfterOverridePinRemoval = true;
-							Graph->AddNode(Mk, false, false);
-							Mk->CreateNewGuid();
-							Mk->PostPlacedNewNode();
-							Mk->AllocateDefaultPins();
-							int32 MkWired = 0;
-							auto MkPin = [&](const TCHAR* Name) { UEdGraphPin* P = FindPinCI(Mk, Name, EGPD_Input); if (P) ++MkWired; return P; };
-							if (UEdGraphPin* P = MkPin(TEXT("ID"))) Schema->TrySetDefaultValue(*P, TEXT("rc.silver"));
-							if (UEdGraphPin* P = MkPin(TEXT("Note"))) Schema->TrySetDefaultValue(*P, TEXT("Royal Claws island trade probe: silver trader"));
-							if (UEdGraphPin* P = MkPin(TEXT("offeredItems"))) Schema->TryCreateConnection(MakeVarGet(TEXT("IsleOffer")), P);
-							if (UEdGraphPin* P = MkPin(TEXT("desiredItems"))) Schema->TryCreateConnection(MakeVarGet(TEXT("IsleWant")), P);
-							if (UEdGraphPin* P = MkPin(TEXT("offerVolumeStart"))) Schema->TryCreateConnection(Field(SA, TEXT("offerVolume")), P);
-							if (UEdGraphPin* P = MkPin(TEXT("protiftMargin"))) Schema->TryCreateConnection(Field(SA, TEXT("profitMargin")), P);
-							UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Isle] rc.silver personality: %d of 6 members wired"), MkWired);
-							UEdGraphPin* MkOut = nullptr;
-							for (UEdGraphPin* P : Mk->Pins) { if (P && P->Direction == EGPD_Output) { MkOut = P; break; } }
-
-							UK2Node_CallFunction* CallDef = MakeCall(Graph, FnSetDef);
-							Schema->TryCreateConnection(CastPure(MakeVarGet(TEXT("IslePickA")), IslandClass), FindPinCI(CallDef, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
-							if (!Schema->TryCreateConnection(MkOut, FindPinCI(CallDef, TEXT("personality"), EGPD_Input)))
-							{
-								UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Isle] could not wire the personality into SetTradePersonalityDefinition"));
-							}
-							LinkExec(AExec, CallDef);
+							RegisterSilver(AExec, MakeVarGet(TEXT("IslePickA")));
 							EmitLogPin(Graph, Schema, ModApiClass, AExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Isle set A SetTradePersonalityDefinition(rc.silver) after: "), IslandLine(AExec, MakeVarGet(TEXT("IslePickA"))));
+							{
+								UK2Node_CallFunction* CallSw = MakeCall(Graph, FnSetPers);
+								Schema->TryCreateConnection(CastPure(MakeVarGet(TEXT("IslePickA")), IslandClass), FindPinCI(CallSw, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+								Schema->TrySetDefaultValue(*FindPinCI(CallSw, TEXT("personalityId"), EGPD_Input), TEXT("rc.silver"));
+								LinkExec(AExec, CallSw);
+								EmitLogPin(Graph, Schema, ModApiClass, AExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Isle set A SetTradePersonality(rc.silver) returned "),
+									Line({ { TEXT(""), BoolS(FindPinCI(CallSw, TEXT("ReturnValue"), EGPD_Output)) }, { TEXT(" after: "), IslandLine(AExec, MakeVarGet(TEXT("IslePickA"))) } }));
+							}
 
 							IfThen(AExec, Valid(MakeVarGet(TEXT("IslePickB"))), [&](UEdGraphPin*& BExec) {
 								EmitLogPin(Graph, Schema, ModApiClass, BExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Isle before B "), IslandLine(BExec, MakeVarGet(TEXT("IslePickB"))));
@@ -6651,10 +6674,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								EmitLog(Graph, Schema, ModApiClass, NoBExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Isle no second island to switch"));
 							});
 
-							WriteSave(AExec, ApiPin, SelfPin, TEXT("rc_isle_probe"), nullptr, TEXT("applied"));
-							WriteSave(AExec, ApiPin, SelfPin, TEXT("rc_isle_probe_a"), MakeVarGet(TEXT("IsleSavedA")), nullptr);
-							WriteSave(AExec, ApiPin, SelfPin, TEXT("rc_isle_probe_b"), MakeVarGet(TEXT("IsleSavedB")), nullptr);
-							EmitLog(Graph, Schema, ModApiClass, AExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Isle applied and noted in the mod save data (rc_isle_probe); rechecking in 10 s"));
+							WriteSave(AExec, ApiPin, SelfPin, TEXT("rc_isle_probe2"), nullptr, TEXT("applied"));
+							WriteSave(AExec, ApiPin, SelfPin, TEXT("rc_isle_probe2_a"), MakeVarGet(TEXT("IsleSavedA")), nullptr);
+							WriteSave(AExec, ApiPin, SelfPin, TEXT("rc_isle_probe2_b"), MakeVarGet(TEXT("IsleSavedB")), nullptr);
+							EmitLog(Graph, Schema, ModApiClass, AExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Isle applied and noted in the mod save data (rc_isle_probe2); rechecking in 10 s"));
 							SetTimerOn(AExec, SelfPin, TEXT("IsleRecheck"), TEXT("10.0"));
 						}, [&](UEdGraphPin*& NoAExec) {
 							EmitLog(Graph, Schema, ModApiClass, NoAExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Isle no discovered neutral or whisker NPC island to change"));
