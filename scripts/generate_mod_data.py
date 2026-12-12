@@ -381,9 +381,9 @@ STATIC_STRINGS = {
     "sacrifice.tama.laborers": "BLOOD TITHE: Surrender 2 Common Whiskers",
     # Blood Tithe gift cards: the heading and each card's cost line (the commandlet patches the cards in place)
     "rc.tithe.heading": "Blood Tithe",
-    "rc.tithe.craftsman.cost": "Lose 1 apprentice artisan",
-    "rc.tithe.miner.cost": "Lose 1 miner",
-    "rc.tithe.sailor.cost": "Lose 1 trained sailor",
+    "rc.tithe.craftsman.cost": "Lose 1 Apprentice Artisan",
+    "rc.tithe.miner.cost": "Lose 1 Miner",
+    "rc.tithe.sailor.cost": "Lose 1 Trained Sailor",
     "rc.tithe.laborers.cost": "Lose 2 Whiskers",
     "rc.p.sendfull": "Present Tribute",
     "rc.p.sendingfull": "Presenting Tribute to Lady Persiana",

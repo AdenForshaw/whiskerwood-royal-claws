@@ -2579,6 +2579,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheCurKey"), StrType, TEXT(""));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheStr"), StrType, TEXT(""));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bTitheSeen"), BoolType, TEXT("false"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bTitheAnyGift"), BoolType, TEXT("false"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bTitheBadDef"), BoolType, TEXT("false"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheWName"), StrType, TEXT(""));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheDone"), StrSetType);
 		// ApplyMuralDiscount
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("MuralCount"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("MuralDiscountLog"), StrType, TEXT(""));
@@ -3489,6 +3493,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 			UEdGraphPin* Want = OrPins(MakeVarGet(TEXT("bTaxFamilyWidget")), MakeVarGet(TEXT("bIsQuestCardWidget")));
 			Want = OrPins(Want, HasSub(TEXT("RewardSelectionScreen")));
+			// The gift cards are user widgets of their own (Gift_BadDef, GiftOption_Frame, GiftOptionContent_*), which
+			// PatchTitheCards searches directly.
+			Want = OrPins(Want, OrPins(HasSub(TEXT("Gift_BadDef")), HasSub(TEXT("GiftOption"))));
+			Want = OrPins(Want, HasSub(TEXT("GiftSelector")));
 			Want = OrPins(Want, HasSub(TEXT("Notif")));
 			// Details_FactionDock_New already scans its whole tree, NavalCalendar and every NavalCalendar_Entry
 			// (PortraitImg) included. Matching the calendar widgets as well scanned each entry up to four times
@@ -4120,6 +4128,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UEdGraphPin* FullScanExec = TickPatchBr->GetThenPin();
 			EmitCallSelfEvt(FullScanExec, TEXT("PatchClawPortraits"));
 			EmitCallSelfEvt(FullScanExec, TEXT("CheckPortraitWidgetChange"));
+			// The Blood Tithe card repair runs from this Tick, which keeps running while Gift Supplies pauses the game (a
+			// looping timer does not). Last in the chain and counted with the Blood Tithe part, so the safety net can drop
+			// it with that part.
+			{
+				const int32 TitheCallStart = Graph->Nodes.Num();
+				EmitCallSelfEvt(FullScanExec, TEXT("PatchTitheCards"));
+				for (int32 i = TitheCallStart; i < Graph->Nodes.Num(); ++i) TitheNodes.Add(Graph->Nodes[i]);
+			}
 			UEdGraphPin* ReassertExec = TickPatchBr->GetElsePin();
 			EmitCallSelfEvt(ReassertExec, TEXT("ReassertClawPortraits"));
 		}
@@ -4397,10 +4413,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 		// --- Wire PatchTitheCards: Baron Maine's Blood Tithe gift cards ---
 		// The gift screen cannot draw AgentLoss cards: each shows the raw title key, the placeholder texts "Title" and
-		// "AgentLoss", and a missing-image icon. Every 0.25 s while the reward screen is open, find its text blocks and
-		// rewrite them by their current text: a "sacrifice." key becomes its translated title, "Title" the Blood Tithe
-		// heading and "AgentLoss" that card's cost line (rc.tithe.<card>.cost). On a screen with tithe cards, an image whose
-		// texture name contains "error" or "warning" gets Baron Maine's portrait. Main removes these nodes if they fail.
+		// "AgentLoss", and a missing-image icon. Every 10 frames (ReceiveTick, also while the gift screen pauses the game),
+		// each visible gift widget's text blocks are rewritten by their current text: a "sacrifice." key becomes its
+		// translated title, "Title" the Blood Tithe heading (one line) and "AgentLoss" that card's cost line
+		// (rc.tithe.<card>.cost), in parchment instead of magenta. The card's warning icon becomes Baron Maine's portrait,
+		// untinted, at card-icon size. Main removes these nodes if they fail.
 		{
 			const int32 TitheStart = Graph->Nodes.Num();
 			UEdGraphPin* TExec = FindPinCI(TitheEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
@@ -4472,10 +4489,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					EmitLogPin(Graph, Schema, ModApiClass, Exec, TApi, TSelf, Prefix, Line);
 				};
 
-				UK2Node_IfThenElse* OpenBr = MakeBranch();
-				Schema->TryCreateConnection(MakeVarGet(TEXT("bRewardScreenOpen")), OpenBr->GetConditionPin());
-				TExec->MakeLinkTo(OpenBr->GetExecPin());
-				UEdGraphPin* OExec = OpenBr->GetThenPin();
+				// Runs from ReceiveTick, which keeps going while Gift Supplies pauses the game. Each gift card is a user
+				// widget of its own (Gift_BadDef, GiftOption_Frame, GiftOptionContent_*) that DiscoverPortraitWidgets adds to
+				// TargetWidgets, so each card is searched from its own widget tree, and every pass re-applies the repaint.
+				UEdGraphPin* OExec = TExec;
 
 				UEdGraphPin* LmPin = EmitGetLocManager(Graph, Schema, OExec, TSelf);
 				auto Word = [&](UEdGraphPin*& Exec, UEdGraphPin* KeyStr) -> UEdGraphPin* {
@@ -4486,27 +4503,148 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					}
 					return ConvertStringLike(Graph, Schema, FindFirstOutputDataPin(N), UEdGraphSchema_K2::PC_String);
 				};
-				// Sets the text block to Word(key) when that is a real word (not empty, not the key itself), and logs it.
-				auto SetFromKey = [&](UEdGraphPin*& Exec, UEdGraphPin* TB, UEdGraphPin* KeyStr, const TCHAR* What) {
-					UEdGraphPin* W = Word(Exec, KeyStr);
-					If(Exec, And(Ne(W, nullptr, TEXT("")), Ne(W, KeyStr, nullptr)), [&](UEdGraphPin*& E) {
+				auto IfElse = [&](UEdGraphPin*& Exec, UEdGraphPin* Cond, TFunctionRef<void(UEdGraphPin*&)> Yes, TFunctionRef<void(UEdGraphPin*&)> No) {
+					UK2Node_IfThenElse* Br = MakeBranch();
+					Schema->TryCreateConnection(Cond, Br->GetConditionPin());
+					Exec->MakeLinkTo(Br->GetExecPin());
+					UEdGraphPin* Y = Br->GetThenPin();
+					UEdGraphPin* N = Br->GetElsePin();
+					Yes(Y);
+					No(N);
+					UK2Node_VariableSet* M = MakeMergeSink();
+					UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+					Y->MakeLinkTo(MIn);
+					N->MakeLinkTo(MIn);
+					Exec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				};
+				auto Not = [&](UEdGraphPin* A) -> UEdGraphPin* {
+					UK2Node_CallFunction* N = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+					Schema->TryCreateConnection(A, FindPinCI(N, TEXT("A"), EGPD_Input));
+					return FindPinCI(N, TEXT("ReturnValue"), EGPD_Output);
+				};
+				auto IntStr = [&](UEdGraphPin* A) -> UEdGraphPin* {
+					UK2Node_CallFunction* N = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_IntToString")));
+					Schema->TryCreateConnection(A, FindPinCI(N, TEXT("InInt"), EGPD_Input));
+					return FindPinCI(N, TEXT("ReturnValue"), EGPD_Output);
+				};
+				auto CastPure = [&](UEdGraphPin* Obj, UClass* Cls) -> UEdGraphPin* {
+					UK2Node_DynamicCast* C = NewObject<UK2Node_DynamicCast>(Graph);
+					C->TargetType = Cls;
+					Graph->AddNode(C, false, false);
+					C->CreateNewGuid();
+					C->PostPlacedNewNode();
+					C->SetPurity(true);
+					C->AllocateDefaultPins();
+					Schema->TryCreateConnection(Obj, FindPinCI(C, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+					UEdGraphPin* Out = nullptr;
+					for (UEdGraphPin* P : C->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { Out = P; break; } }
+					check(Out);
+					return Out;
+				};
+				auto Valid = [&](UEdGraphPin* Obj) -> UEdGraphPin* {
+					UK2Node_CallFunction* V = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
+					Schema->TryCreateConnection(Obj, FindPinCI(V, TEXT("Object"), EGPD_Input));
+					return FindPinCI(V, TEXT("ReturnValue"), EGPD_Output);
+				};
+				auto TextOf = [&](UEdGraphPin*& Exec, UEdGraphPin* TB) -> UEdGraphPin* {
+					UK2Node_CallFunction* GetT = MakeCall(Graph, UTextBlock::StaticClass()->FindFunctionByName(TEXT("GetText")));
+					Schema->TryCreateConnection(TB, FindPinCI(GetT, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					if (GetT->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, GetT);
+					UK2Node_CallFunction* ToStr = MakeCall(Graph, UKismetTextLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_TextToString")));
+					Schema->TryCreateConnection(FindPinCI(GetT, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ToStr, TEXT("InText"), EGPD_Input));
+					return FindPinCI(ToStr, TEXT("ReturnValue"), EGPD_Output);
+				};
+				FProperty* BrushProp = UImage::StaticClass()->FindPropertyByName(TEXT("Brush"));
+				check(BrushProp);
+				auto BrushName = [&](UEdGraphPin* Img) -> UEdGraphPin* {
+					UK2Node_VariableGet* GetBrush = NewObject<UK2Node_VariableGet>(Graph);
+					GetBrush->VariableReference.SetFromField<FProperty>(BrushProp, false);
+					Graph->AddNode(GetBrush, false, false);
+					GetBrush->CreateNewGuid();
+					GetBrush->PostPlacedNewNode();
+					GetBrush->AllocateDefaultPins();
+					Schema->TryCreateConnection(Img, FindPinCI(GetBrush, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					UK2Node_CallFunction* GetRes = MakeCall(Graph, UWidgetBlueprintLibrary::StaticClass()->FindFunctionByName(TEXT("GetBrushResource")));
+					Schema->TryCreateConnection(FindPinCI(GetBrush, TEXT("Brush"), EGPD_Output), FindPinCI(GetRes, TEXT("Brush"), EGPD_Input));
+					return ObjName(FindPinCI(GetRes, TEXT("ReturnValue"), EGPD_Output));
+				};
+				auto SetStrVar = [&](UEdGraphPin*& Exec, const TCHAR* Var, UEdGraphPin* Val) { SetVar(Exec, Var, Val, nullptr); };
+				// A warm parchment colour, close to the vanilla card text; the bad-definition card draws its text in magenta.
+				auto Recolour = [&](UEdGraphPin*& Exec, UEdGraphPin* TB) {
+					UK2Node_CallFunction* SetC = MakeCall(Graph, UTextBlock::StaticClass()->FindFunctionByName(TEXT("SetColorAndOpacity")));
+					if (!SetC) return;
+					Schema->TryCreateConnection(TB, FindPinCI(SetC, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					if (UEdGraphPin* CP = FindPinCI(SetC, TEXT("InColorAndOpacity"), EGPD_Input))
+					{
+						Schema->TrySetDefaultValue(*CP, TEXT("(SpecifiedColor=(R=0.930000,G=0.800000,B=0.560000,A=1.000000),ColorUseRule=UseColor_Specified)"));
+					}
+					LinkExec(Exec, SetC);
+				};
+
+				// Per card: title key, English title, cost key, English cost (strings.txt). The English is a fallback for
+				// when the loc lookup returns nothing or the key itself.
+				struct FTitheCard { const TCHAR* Id; const TCHAR* TitleEn; const TCHAR* CostEn; };
+				const FTitheCard Cards[4] = {
+					{ TEXT("craftsman"), TEXT("BLOOD TITHE: Surrender 1 Apprentice Artisan"), TEXT("Lose 1 Apprentice Artisan") },
+					{ TEXT("miner"), TEXT("BLOOD TITHE: Chain 1 Miner to Maine's Oars"), TEXT("Lose 1 Miner") },
+					{ TEXT("sailor"), TEXT("BLOOD TITHE: Press-Gang 1 Trained Sailor"), TEXT("Lose 1 Trained Sailor") },
+					{ TEXT("laborers"), TEXT("BLOOD TITHE: Surrender 2 Common Whiskers"), TEXT("Lose 2 Whiskers") },
+				};
+
+				// After a text is set: parchment colour, the heading kept on one line, and the card counted for the log line.
+				auto Finish = [&](UEdGraphPin*& Exec, UEdGraphPin* TB, bool bOneLine) {
+					Recolour(Exec, TB);
+					if (bOneLine)
+					{
+						if (UFunction* WrapFn = UTextBlock::StaticClass()->FindFunctionByName(TEXT("SetAutoWrapText")))
+						{
+							UK2Node_CallFunction* Wrap = MakeCall(Graph, WrapFn);
+							Schema->TryCreateConnection(TB, FindPinCI(Wrap, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+							Schema->TrySetDefaultValue(*FindPinCI(Wrap, TEXT("InAutoTextWrap"), EGPD_Input), TEXT("false"));
+							LinkExec(Exec, Wrap);
+						}
+					}
+					UK2Node_CallFunction* AddDone = MakeCall(Graph, UBlueprintSetLibrary::StaticClass()->FindFunctionByName(TEXT("Set_Add")));
+					check(Schema->TryCreateConnection(MakeVarGet(TEXT("TitheDone")), FindPinCI(AddDone, TEXT("TargetSet"), EGPD_Input)));
+					check(Schema->TryCreateConnection(MakeVarGet(TEXT("TitheCurKey")), FindPinCI(AddDone, TEXT("NewItem"), EGPD_Input)));
+					LinkExec(Exec, AddDone);
+				};
+				// Sets the text block to Word(key), or to the English fallback when the lookup fails.
+				auto SetFromKey = [&](UEdGraphPin*& Exec, UEdGraphPin* TB, const FString& Key, const TCHAR* Fallback, bool bOneLine) {
+					UEdGraphPin* W = Word(Exec, Lit(Key));
+					UEdGraphPin* Good = And(Ne(W, nullptr, TEXT("")), Ne(W, Lit(Key), nullptr));
+					IfElse(Exec, Good, [&](UEdGraphPin*& E) {
 						UK2Node_CallFunction* SetT = MakeCall(Graph, UTextBlock::StaticClass()->FindFunctionByName(TEXT("SetText")));
 						Schema->TryCreateConnection(TB, FindPinCI(SetT, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
 						Schema->TryCreateConnection(ConvertStringLike(Graph, Schema, W, UEdGraphSchema_K2::PC_Text), FindPinCI(SetT, TEXT("InText"), EGPD_Input));
 						LinkExec(E, SetT);
-						Log(E, TEXT("[RoyalClaws] Blood Tithe card: patched "), Cat(MakeVarGet(TEXT("TitheCurKey")), Cat(Lit(FString(TEXT(" ")) + What + TEXT(" -> ")), W)));
+						Finish(E, TB, bOneLine);
+					}, [&](UEdGraphPin*& E) {
+						UK2Node_CallFunction* SetT = MakeCall(Graph, UTextBlock::StaticClass()->FindFunctionByName(TEXT("SetText")));
+						Schema->TryCreateConnection(TB, FindPinCI(SetT, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+						Schema->TryCreateConnection(ConvertStringLike(Graph, Schema, Lit(Fallback), UEdGraphSchema_K2::PC_Text), FindPinCI(SetT, TEXT("InText"), EGPD_Input));
+						LinkExec(E, SetT);
+						Finish(E, TB, bOneLine);
 					});
 				};
-				const TCHAR* Cards[4] = { TEXT("craftsman"), TEXT("miner"), TEXT("sailor"), TEXT("laborers") };
 
 				SetVar(OExec, TEXT("bTitheSeen"), nullptr, TEXT("false"));
+				SetVar(OExec, TEXT("bTitheAnyGift"), nullptr, TEXT("false"));
 				EmitForEachVarArray(OExec, TEXT("TargetWidgets"), TEXT("TitheWIdx"), [&](UEdGraphPin*& WExec, UEdGraphPin* WSoft) {
 					UEdGraphPin* WFail = nullptr;
 					UEdGraphPin* WPin = EmitResolveSoft(WExec, WSoft, UUserWidget::StaticClass(), WFail);
+					SetStrVar(WExec, TEXT("TitheWName"), ObjName(WPin));
+					UEdGraphPin* NameP = MakeVarGet(TEXT("TitheWName"));
+					UEdGraphPin* IsGift = Or(Or(Has(NameP, TEXT("RewardSelectionScreen")), Has(MakeVarGet(TEXT("TitheWName")), TEXT("Gift_BadDef"))),
+						Or(Has(MakeVarGet(TEXT("TitheWName")), TEXT("GiftOption")), Has(MakeVarGet(TEXT("TitheWName")), TEXT("GiftSelector"))));
 					UK2Node_CallFunction* Vis = MakeCall(Graph, UWidget::StaticClass()->FindFunctionByName(TEXT("IsVisible")));
 					Schema->TryCreateConnection(WPin, FindPinCI(Vis, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
-					If(WExec, And(Has(ObjName(WPin), TEXT("RewardSelectionScreen")), FindPinCI(Vis, TEXT("ReturnValue"), EGPD_Output)), [&](UEdGraphPin*& RExec) {
-						// Text blocks
+					If(WExec, And(IsGift, FindPinCI(Vis, TEXT("ReturnValue"), EGPD_Output)), [&](UEdGraphPin*& RExec) {
+						SetVar(RExec, TEXT("bTitheAnyGift"), nullptr, TEXT("true"));
+						UEdGraphPin* IsBadDef = Has(MakeVarGet(TEXT("TitheWName")), TEXT("Gift_BadDef"));
+						SetVar(RExec, TEXT("bTitheBadDef"), IsBadDef, nullptr);
+
+						// --- Repaint: text blocks ---
 						UK2Node_CallFunction* FindTxts = MakeCall(Graph, FindDescFn);
 						Schema->TryCreateConnection(WPin, FindPinCI(FindTxts, TEXT("searchRoot"), EGPD_Input));
 						Schema->TryCreateConnection(MakeVarGet(TEXT("TextBlockClassArr")), FindPinCI(FindTxts, TEXT("candidateClasses"), EGPD_Input));
@@ -4515,65 +4653,44 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						SetVar(RExec, TEXT("TitheTexts"), FindPinCI(FindTxts, TEXT("ReturnValue"), EGPD_Output), nullptr);
 						SetVar(RExec, TEXT("TitheCurKey"), nullptr, TEXT(""));
 						EmitForEachVarArray(RExec, TEXT("TitheTexts"), TEXT("TitheTIdx"), [&](UEdGraphPin*& LExec, UEdGraphPin* Child) {
-							UK2Node_DynamicCast* CastTB = NewObject<UK2Node_DynamicCast>(Graph);
-							CastTB->TargetType = UTextBlock::StaticClass();
-							Graph->AddNode(CastTB, false, false);
-							CastTB->CreateNewGuid();
-							CastTB->PostPlacedNewNode();
-							CastTB->SetPurity(true);
-							CastTB->AllocateDefaultPins();
-							Schema->TryCreateConnection(Child, FindPinCI(CastTB, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
-							UEdGraphPin* TB = nullptr;
-							for (UEdGraphPin* P : CastTB->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { TB = P; break; } }
-							check(TB);
-							UK2Node_CallFunction* TBValid = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
-							Schema->TryCreateConnection(TB, FindPinCI(TBValid, TEXT("Object"), EGPD_Input));
-							If(LExec, FindPinCI(TBValid, TEXT("ReturnValue"), EGPD_Output), [&](UEdGraphPin*& E) {
-								UK2Node_CallFunction* GetT = MakeCall(Graph, UTextBlock::StaticClass()->FindFunctionByName(TEXT("GetText")));
-								Schema->TryCreateConnection(TB, FindPinCI(GetT, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
-								if (GetT->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(E, GetT);
-								UK2Node_CallFunction* ToStr = MakeCall(Graph, UKismetTextLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_TextToString")));
-								Schema->TryCreateConnection(FindPinCI(GetT, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ToStr, TEXT("InText"), EGPD_Input));
-								SetVar(E, TEXT("TitheStr"), FindPinCI(ToStr, TEXT("ReturnValue"), EGPD_Output), nullptr);
-								UEdGraphPin* S = MakeVarGet(TEXT("TitheStr"));
-
-
-								// A raw "sacrifice." key: this card's title
-								UK2Node_CallFunction* Starts = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("StartsWith")));
-								Schema->TryCreateConnection(S, FindPinCI(Starts, TEXT("SourceString"), EGPD_Input));
-								Schema->TrySetDefaultValue(*FindPinCI(Starts, TEXT("InPrefix"), EGPD_Input), TEXT("sacrifice."));
-								If(E, FindPinCI(Starts, TEXT("ReturnValue"), EGPD_Output), [&](UEdGraphPin*& E2) {
-									SetVar(E2, TEXT("TitheCurKey"), MakeVarGet(TEXT("TitheStr")), nullptr);
-									SetVar(E2, TEXT("bTitheSeen"), nullptr, TEXT("true"));
-									SetFromKey(E2, TB, MakeVarGet(TEXT("TitheStr")), TEXT("title"));
-								});
-								// An already-patched title (after a reroll or an earlier pass) still marks its card
-								for (const TCHAR* C : Cards)
+							UEdGraphPin* TB = CastPure(Child, UTextBlock::StaticClass());
+							If(LExec, Valid(TB), [&](UEdGraphPin*& E) {
+								SetVar(E, TEXT("TitheStr"), TextOf(E, TB), nullptr);
+								for (const FTitheCard& C : Cards)
 								{
-									const FString Key = FString(TEXT("sacrifice.tama.")) + C;
+									const FString Key = FString(TEXT("sacrifice.tama.")) + C.Id;
+									// A raw key: this card's title
+									If(E, Eq(MakeVarGet(TEXT("TitheStr")), nullptr, *Key), [&](UEdGraphPin*& E2) {
+										SetVar(E2, TEXT("TitheCurKey"), nullptr, *Key);
+										SetVar(E2, TEXT("bTitheSeen"), nullptr, TEXT("true"));
+										SetFromKey(E2, TB, Key, C.TitleEn, false);
+									});
+									// An already-patched title (after a reroll or an earlier pass) still marks its card
 									UEdGraphPin* W = Word(E, Lit(Key));
-									If(E, And(Eq(MakeVarGet(TEXT("TitheStr")), W, nullptr), Ne(W, nullptr, TEXT(""))), [&](UEdGraphPin*& E2) {
+									UEdGraphPin* IsDone = Or(And(Eq(MakeVarGet(TEXT("TitheStr")), W, nullptr), Ne(W, nullptr, TEXT(""))), Eq(MakeVarGet(TEXT("TitheStr")), nullptr, C.TitleEn));
+									If(E, IsDone, [&](UEdGraphPin*& E2) {
 										SetVar(E2, TEXT("TitheCurKey"), nullptr, *Key);
 										SetVar(E2, TEXT("bTitheSeen"), nullptr, TEXT("true"));
 									});
 								}
 								UEdGraphPin* HaveCard = Ne(MakeVarGet(TEXT("TitheCurKey")), nullptr, TEXT(""));
 								If(E, And(HaveCard, Eq(MakeVarGet(TEXT("TitheStr")), nullptr, TEXT("Title"))), [&](UEdGraphPin*& E2) {
-									SetFromKey(E2, TB, Lit(TEXT("rc.tithe.heading")), TEXT("heading"));
+									SetFromKey(E2, TB, TEXT("rc.tithe.heading"), TEXT("Blood Tithe"), true);
 								});
-								UEdGraphPin* HaveCard2 = Ne(MakeVarGet(TEXT("TitheCurKey")), nullptr, TEXT(""));
-								If(E, And(HaveCard2, Eq(MakeVarGet(TEXT("TitheStr")), nullptr, TEXT("AgentLoss"))), [&](UEdGraphPin*& E2) {
-									UK2Node_CallFunction* Rep = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Replace")));
-									Schema->TryCreateConnection(MakeVarGet(TEXT("TitheCurKey")), FindPinCI(Rep, TEXT("SourceString"), EGPD_Input));
-									Schema->TrySetDefaultValue(*FindPinCI(Rep, TEXT("From"), EGPD_Input), TEXT("sacrifice.tama."));
-									Schema->TrySetDefaultValue(*FindPinCI(Rep, TEXT("To"), EGPD_Input), TEXT("rc.tithe."));
-									UEdGraphPin* CostKey = Cat(FindPinCI(Rep, TEXT("ReturnValue"), EGPD_Output), Lit(TEXT(".cost")));
-									SetFromKey(E2, TB, CostKey, TEXT("cost"));
-								});
+								for (const FTitheCard& C : Cards)
+								{
+									const FString Key = FString(TEXT("sacrifice.tama.")) + C.Id;
+									UEdGraphPin* Mine = Eq(MakeVarGet(TEXT("TitheCurKey")), nullptr, *Key);
+									If(E, And(Mine, Eq(MakeVarGet(TEXT("TitheStr")), nullptr, TEXT("AgentLoss"))), [&](UEdGraphPin*& E2) {
+										SetFromKey(E2, TB, FString(TEXT("rc.tithe.")) + C.Id + TEXT(".cost"), C.CostEn, false);
+									});
+								}
 							});
 						});
 
-						// Images: on a tithe screen, an error/warning icon becomes Baron Maine's portrait
+						// --- Repaint: the warning icon becomes Baron Maine's portrait ---
+						// Matches a brush named like an error/warning/alert icon, or, inside a Gift_BadDef card that showed a
+						// tithe key, an image widget whose own name contains "icon".
 						If(RExec, MakeVarGet(TEXT("bTitheSeen")), [&](UEdGraphPin*& IExec) {
 							UK2Node_CallFunction* FindImgs = MakeCall(Graph, FindDescFn);
 							Schema->TryCreateConnection(WPin, FindPinCI(FindImgs, TEXT("searchRoot"), EGPD_Input));
@@ -4581,35 +4698,16 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							Schema->TrySetDefaultValue(*FindPinCI(FindImgs, TEXT("ignoreHidden"), EGPD_Input), TEXT("false"));
 							if (FindImgs->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(IExec, FindImgs);
 							SetVar(IExec, TEXT("TitheImgs"), FindPinCI(FindImgs, TEXT("ReturnValue"), EGPD_Output), nullptr);
-							FProperty* BrushProp = UImage::StaticClass()->FindPropertyByName(TEXT("Brush"));
-							check(BrushProp);
 							EmitForEachVarArray(IExec, TEXT("TitheImgs"), TEXT("TitheIIdx"), [&](UEdGraphPin*& LExec, UEdGraphPin* Child) {
-								UK2Node_DynamicCast* CastI = NewObject<UK2Node_DynamicCast>(Graph);
-								CastI->TargetType = UImage::StaticClass();
-								Graph->AddNode(CastI, false, false);
-								CastI->CreateNewGuid();
-								CastI->PostPlacedNewNode();
-								CastI->SetPurity(true);
-								CastI->AllocateDefaultPins();
-								Schema->TryCreateConnection(Child, FindPinCI(CastI, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
-								UEdGraphPin* Img = nullptr;
-								for (UEdGraphPin* P : CastI->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { Img = P; break; } }
-								check(Img);
-								UK2Node_CallFunction* IValid = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
-								Schema->TryCreateConnection(Img, FindPinCI(IValid, TEXT("Object"), EGPD_Input));
-								If(LExec, FindPinCI(IValid, TEXT("ReturnValue"), EGPD_Output), [&](UEdGraphPin*& E) {
-									UK2Node_VariableGet* GetBrush = NewObject<UK2Node_VariableGet>(Graph);
-									GetBrush->VariableReference.SetFromField<FProperty>(BrushProp, false);
-									Graph->AddNode(GetBrush, false, false);
-									GetBrush->CreateNewGuid();
-									GetBrush->PostPlacedNewNode();
-									GetBrush->AllocateDefaultPins();
-									Schema->TryCreateConnection(Img, FindPinCI(GetBrush, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
-									UK2Node_CallFunction* GetRes = MakeCall(Graph, UWidgetBlueprintLibrary::StaticClass()->FindFunctionByName(TEXT("GetBrushResource")));
-									Schema->TryCreateConnection(FindPinCI(GetBrush, TEXT("Brush"), EGPD_Output), FindPinCI(GetRes, TEXT("Brush"), EGPD_Input));
-									SetVar(E, TEXT("TitheStr"), ObjName(FindPinCI(GetRes, TEXT("ReturnValue"), EGPD_Output)), nullptr);
-									UEdGraphPin* Broken = Or(Has(MakeVarGet(TEXT("TitheStr")), TEXT("error")), Has(MakeVarGet(TEXT("TitheStr")), TEXT("warning")));
-									If(E, And(MakeVarGet(TEXT("bTitheSeen")), Broken), [&](UEdGraphPin*& E2) {
+								UEdGraphPin* Img = CastPure(Child, UImage::StaticClass());
+								If(LExec, Valid(Img), [&](UEdGraphPin*& E) {
+									SetVar(E, TEXT("TitheStr"), BrushName(Img), nullptr);
+									UEdGraphPin* S = MakeVarGet(TEXT("TitheStr"));
+									UEdGraphPin* Broken = Or(Or(Has(S, TEXT("error")), Has(MakeVarGet(TEXT("TitheStr")), TEXT("warning"))),
+										Or(Has(MakeVarGet(TEXT("TitheStr")), TEXT("alert")), Has(MakeVarGet(TEXT("TitheStr")), TEXT("missing"))));
+									UEdGraphPin* CardIcon = And(And(MakeVarGet(TEXT("bTitheBadDef")), Ne(MakeVarGet(TEXT("TitheCurKey")), nullptr, TEXT(""))), Has(ObjName(Img), TEXT("icon")));
+									UEdGraphPin* NotYet = Not(Has(MakeVarGet(TEXT("TitheStr")), TEXT("Whiskerwood_Cats")));
+									If(E, And(And(MakeVarGet(TEXT("bTitheSeen")), NotYet), Or(Broken, CardIcon)), [&](UEdGraphPin*& E2) {
 										UK2Node_CallFunction* SetTex = MakeCall(Graph, UImage::StaticClass()->FindFunctionByName(TEXT("SetBrushFromTexture")));
 										Schema->TryCreateConnection(Img, FindPinCI(SetTex, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
 										Schema->TryCreateConnection(MakeVarGet(TEXT("PinnedPortrait_2")), FindPinCI(SetTex, TEXT("Texture"), EGPD_Input));
@@ -4619,7 +4717,21 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 										Schema->TryCreateConnection(Img, FindPinCI(White, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
 										Schema->TrySetDefaultValue(*FindPinCI(White, TEXT("InColorAndOpacity"), EGPD_Input), TEXT("(R=1.000000,G=1.000000,B=1.000000,A=1.000000)"));
 										LinkExec(E2, White);
-										Log(E2, TEXT("[RoyalClaws] Blood Tithe card: patched icon "), Cat(ObjName(Img), Cat(Lit(TEXT(" was ")), MakeVarGet(TEXT("TitheStr")))));
+										// The bad-definition icon is small and tinted: clear the brush tint and draw the portrait at card-icon size.
+										if (UFunction* TintFn = UImage::StaticClass()->FindFunctionByName(TEXT("SetBrushTintColor")))
+										{
+											UK2Node_CallFunction* Tint = MakeCall(Graph, TintFn);
+											Schema->TryCreateConnection(Img, FindPinCI(Tint, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+											Schema->TrySetDefaultValue(*FindPinCI(Tint, TEXT("TintColor"), EGPD_Input), TEXT("(SpecifiedColor=(R=1.000000,G=1.000000,B=1.000000,A=1.000000),ColorUseRule=UseColor_Specified)"));
+											LinkExec(E2, Tint);
+										}
+										if (UFunction* SizeFn = UImage::StaticClass()->FindFunctionByName(TEXT("SetDesiredSizeOverride")))
+										{
+											UK2Node_CallFunction* Size = MakeCall(Graph, SizeFn);
+											Schema->TryCreateConnection(Img, FindPinCI(Size, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+											Schema->TrySetDefaultValue(*FindPinCI(Size, TEXT("DesiredSize"), EGPD_Input), TEXT("(X=128.000000,Y=128.000000)"));
+											LinkExec(E2, Size);
+										}
 									});
 								});
 							});
@@ -4636,6 +4748,21 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					WExec->MakeLinkTo(MIn);
 					WFail->MakeLinkTo(MIn);
 					WExec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				});
+
+				// When the gift screen has closed: one line for the cards repainted while it was open, then reset.
+				If(OExec, Not(MakeVarGet(TEXT("bTitheAnyGift"))), [&](UEdGraphPin*& E) {
+					UK2Node_CallFunction* Len = MakeCall(Graph, UBlueprintSetLibrary::StaticClass()->FindFunctionByName(TEXT("Set_Length")));
+					check(Schema->TryCreateConnection(MakeVarGet(TEXT("TitheDone")), FindPinCI(Len, TEXT("TargetSet"), EGPD_Input)));
+					UK2Node_CallFunction* Any = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Greater_IntInt")));
+					Schema->TryCreateConnection(FindPinCI(Len, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Any, TEXT("A"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(Any, TEXT("B"), EGPD_Input), TEXT("0"));
+					If(E, FindPinCI(Any, TEXT("ReturnValue"), EGPD_Output), [&](UEdGraphPin*& E2) {
+						Log(E2, TEXT("[RoyalClaws] Tithe cards repainted n="), IntStr(FindPinCI(Len, TEXT("ReturnValue"), EGPD_Output)));
+						UK2Node_CallFunction* Clr = MakeCall(Graph, UBlueprintSetLibrary::StaticClass()->FindFunctionByName(TEXT("Set_Clear")));
+						check(Schema->TryCreateConnection(MakeVarGet(TEXT("TitheDone")), FindPinCI(Clr, TEXT("TargetSet"), EGPD_Input)));
+						LinkExec(E2, Clr);
+					});
 				});
 			}
 			else
@@ -5466,8 +5593,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TrySetDefaultValue(*FindPinCI(FallbackTimer, TEXT("bLooping"), EGPD_Input), TEXT("false"));
 			LinkExec(BeginThen, FallbackTimer);
 
-			// PatchTitheCards every 0.25 s (it does nothing unless the reward screen is open) and ApplyMuralDiscount every 5 s.
-			for (const TPair<const TCHAR*, const TCHAR*>& T : { TPair<const TCHAR*, const TCHAR*>(TEXT("PatchTitheCards"), TEXT("0.25")), TPair<const TCHAR*, const TCHAR*>(TEXT("ApplyMuralDiscount"), TEXT("5.0")) })
+			// ApplyMuralDiscount every 5 s. PatchTitheCards runs from ReceiveTick, which keeps running while the game is paused.
+			for (const TPair<const TCHAR*, const TCHAR*>& T : { TPair<const TCHAR*, const TCHAR*>(TEXT("ApplyMuralDiscount"), TEXT("5.0")) })
 			{
 				UK2Node_CallFunction* LoopTimer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
 				Schema->TryCreateConnection(SelfPin, FindPinCI(LoopTimer, TEXT("Object"), EGPD_Input));

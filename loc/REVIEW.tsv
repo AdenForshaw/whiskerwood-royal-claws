@@ -21,9 +21,9 @@ sacrifice.tama.miner	BLOOD TITHE: Chain 1 Miner to Maine's Oars	BLUTZEHNT: 1 Ber
 sacrifice.tama.sailor	BLOOD TITHE: Press-Gang 1 Trained Sailor	BLUTZEHNT: 1 ausgebildeten Seemann zwangsrekrutieren	血の徴収：熟練の船員1人を強制徴用	피의 십일조: 숙련 선원 1명 강제 징용	血税：强征 1 名熟练水手	
 sacrifice.tama.laborers	BLOOD TITHE: Surrender 2 Common Whiskers	BLUTZEHNT: 2 einfache Fiepser ausliefern	血の徴収：髭の民2人を差し出す	피의 십일조: 평범한 위스커 2명을 넘겨라	血税：交出 2 名普通鼠鼠	Whiskers use the game's own word: de Fiepser, ja 髭の民, ko 위스커, zh 鼠鼠.
 rc.tithe.heading	Blood Tithe	Blutzehnt	血の徴収	피의 십일조	血税	Heading on each Blood Tithe gift card. Same term as the sacrifice.tama.* titles.
-rc.tithe.craftsman.cost	Lose 1 apprentice artisan	Verlust: 1 Kunsthandwerkslehrling	見習い職人を1人失う	견습 장인 1명을 잃음	失去 1 名学徒工匠	Cost line on the Blood Tithe card: one short line, what the player loses.
-rc.tithe.miner.cost	Lose 1 miner	Verlust: 1 Bergmann	坑夫を1人失う	광부 1명을 잃음	失去 1 名矿工	Cost line on the Blood Tithe card: one short line, what the player loses.
-rc.tithe.sailor.cost	Lose 1 trained sailor	Verlust: 1 ausgebildeter Seemann	熟練の船員を1人失う	숙련 선원 1명을 잃음	失去 1 名熟练水手	Cost line on the Blood Tithe card: one short line, what the player loses.
+rc.tithe.craftsman.cost	Lose 1 Apprentice Artisan	Verlust: 1 Kunsthandwerkslehrling	見習い職人を1人失う	견습 장인 1명을 잃음	失去 1 名学徒工匠	Cost line on the Blood Tithe card: one short line, what the player loses.
+rc.tithe.miner.cost	Lose 1 Miner	Verlust: 1 Bergmann	坑夫を1人失う	광부 1명을 잃음	失去 1 名矿工	Cost line on the Blood Tithe card: one short line, what the player loses.
+rc.tithe.sailor.cost	Lose 1 Trained Sailor	Verlust: 1 ausgebildeter Seemann	熟練の船員を1人失う	숙련 선원 1명을 잃음	失去 1 名熟练水手	Cost line on the Blood Tithe card: one short line, what the player loses.
 rc.tithe.laborers.cost	Lose 2 Whiskers	Verlust: 2 Fiepser	髭の民を2人失う	위스커 2명을 잃음	失去 2 名鼠鼠	Cost line on the Blood Tithe card. Uses the game's word for Whiskers.
 rc.p.sendfull	Present Tribute	Tribut überreichen	献上品を贈る	공물 바치기	献上贡品	
 rc.p.sendingfull	Presenting Tribute to Lady Persiana	Tribut für Lady Persiana wird überreicht	レディ・ペルシアナへ献上中	레이디 페르시아나께 공물을 바치는 중	正在向佩尔西安娜夫人献上贡品	
