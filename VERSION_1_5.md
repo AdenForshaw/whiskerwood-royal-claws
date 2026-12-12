@@ -176,6 +176,10 @@ shader. If the shader does not load they show in plain colour (style B).
 - The empty-island fallback, once probed.
 - Ports, names, flags and trade lists survive save and reload; a fresh colony and a 1.4 save both work.
 - No silver anywhere; no rival displeasure.
+- **Blood Tithe still takes the whiskers.** Aden saw a tithe that no longer removed the whisker after the cards were
+  restyled (13 Dec). The repaint only rewrites the cards' text (title, heading, loss lines) on the open Gift Supplies
+  screen, so the first check is whether picking a repainted card still runs the card's own loss, against a 1.3.3
+  build and with Portrait Patching Off.
 - All new text in the four languages; voiced letters play in each language.
 
 ## Decisions needed
