@@ -17,15 +17,13 @@ reward.tama.foundry	Gießereibarren & Kohle
 reward.tama.hardware	Schwere Werkstattkisten
 reward.tama.masonry	Steinbruch- & Kesselballast
 reward.tama.foreman	Leibeigener Grubenvorarbeiter
-sacrifice.tama.craftsman	BLUTZEHNT: 1 Kunsthandwerkslehrling ausliefern
-sacrifice.tama.miner	BLUTZEHNT: 1 Bergmann an Maines Ruder ketten
-sacrifice.tama.sailor	BLUTZEHNT: 1 ausgebildeten Seemann zwangsrekrutieren
-sacrifice.tama.laborers	BLUTZEHNT: 2 einfache Fiepser ausliefern
+sacrifice.tama.one	BLUTZEHNT: Maine nimmt 1 zufälligen Fiepser
+sacrifice.tama.two	BLUTZEHNT: Maine nimmt 2 zufällige Fiepser
+sacrifice.tama.three	BLUTZEHNT: Maine nimmt 3 zufällige Fiepser
 rc.tithe.heading	Blutzehnt
-rc.tithe.craftsman.cost	Verlust: 1 Kunsthandwerkslehrling
-rc.tithe.miner.cost	Verlust: 1 Bergmann
-rc.tithe.sailor.cost	Verlust: 1 ausgebildeter Seemann
-rc.tithe.laborers.cost	Verlust: 2 Fiepser
+rc.tithe.one.cost	Verlust: 1 Fiepser
+rc.tithe.two.cost	Verlust: 2 Fiepser
+rc.tithe.three.cost	Verlust: 3 Fiepser
 rc.p.sendfull	Tribut überreichen
 rc.p.sendingfull	Tribut für Lady Persiana wird überreicht
 rc.p.sendbonus	Großzügige Gabe

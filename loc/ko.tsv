@@ -17,15 +17,13 @@ reward.tama.foundry	주조소 주괴와 석탄
 reward.tama.hardware	중공방 상자
 reward.tama.masonry	채석장 및 보일러 밸러스트
 reward.tama.foreman	계약 노역 갱도 감독
-sacrifice.tama.craftsman	피의 십일조: 견습 장인 1명을 넘겨라
-sacrifice.tama.miner	피의 십일조: 광부 1명을 메인 남작의 노에 묶어라
-sacrifice.tama.sailor	피의 십일조: 숙련 선원 1명 강제 징용
-sacrifice.tama.laborers	피의 십일조: 평범한 위스커 2명을 넘겨라
+sacrifice.tama.one	피의 십일조: 메인 남작이 위스커 1명을 무작위로 데려간다
+sacrifice.tama.two	피의 십일조: 메인 남작이 위스커 2명을 무작위로 데려간다
+sacrifice.tama.three	피의 십일조: 메인 남작이 위스커 3명을 무작위로 데려간다
 rc.tithe.heading	피의 십일조
-rc.tithe.craftsman.cost	견습 장인 1명을 잃음
-rc.tithe.miner.cost	광부 1명을 잃음
-rc.tithe.sailor.cost	숙련 선원 1명을 잃음
-rc.tithe.laborers.cost	위스커 2명을 잃음
+rc.tithe.one.cost	위스커 1명을 잃음
+rc.tithe.two.cost	위스커 2명을 잃음
+rc.tithe.three.cost	위스커 3명을 잃음
 rc.p.sendfull	공물 바치기
 rc.p.sendingfull	레이디 페르시아나께 공물을 바치는 중
 rc.p.sendbonus	너그러운 헌물

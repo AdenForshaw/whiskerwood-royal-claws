@@ -17,15 +17,13 @@ reward.tama.foundry	铸造厂锭材与煤炭
 reward.tama.hardware	重型工坊货箱
 reward.tama.masonry	采石场与锅炉压舱物
 reward.tama.foreman	契约矿坑工头
-sacrifice.tama.craftsman	血税：交出 1 名学徒工匠
-sacrifice.tama.miner	血税：将 1 名矿工锁上缅因男爵的船桨
-sacrifice.tama.sailor	血税：强征 1 名熟练水手
-sacrifice.tama.laborers	血税：交出 2 名普通鼠鼠
+sacrifice.tama.one	血税：缅因男爵随机带走 1 名鼠鼠
+sacrifice.tama.two	血税：缅因男爵随机带走 2 名鼠鼠
+sacrifice.tama.three	血税：缅因男爵随机带走 3 名鼠鼠
 rc.tithe.heading	血税
-rc.tithe.craftsman.cost	失去 1 名学徒工匠
-rc.tithe.miner.cost	失去 1 名矿工
-rc.tithe.sailor.cost	失去 1 名熟练水手
-rc.tithe.laborers.cost	失去 2 名鼠鼠
+rc.tithe.one.cost	失去 1 名鼠鼠
+rc.tithe.two.cost	失去 2 名鼠鼠
+rc.tithe.three.cost	失去 3 名鼠鼠
 rc.p.sendfull	献上贡品
 rc.p.sendingfull	正在向佩尔西安娜夫人献上贡品
 rc.p.sendbonus	慷慨献礼

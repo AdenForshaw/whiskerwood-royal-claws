@@ -2583,6 +2583,37 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bTitheBadDef"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheWName"), StrType, TEXT(""));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheDone"), StrSetType);
+		// Blood Tithe test log (1.5 test build only: remove before release). Reads the game's open gift prompt.
+		UScriptStruct* GiftChoiceStruct = nullptr;
+		UScriptStruct* GiftScreenStruct = nullptr;
+		for (TObjectIterator<UScriptStruct> It; It; ++It)
+		{
+			if (It->GetName() == TEXT("ClawsGiftChoice")) GiftChoiceStruct = *It;
+			else if (It->GetName() == TEXT("ActiveClawsSelectionScreen")) GiftScreenStruct = *It;
+		}
+		FProperty* GiftCalcProp = ArcoSystemsClass->FindPropertyByName(TEXT("m_giftPoolCalculator"));
+		UClass* GiftPoolsClass = nullptr;
+		if (FObjectPropertyBase* OP = CastField<FObjectPropertyBase>(GiftCalcProp)) GiftPoolsClass = OP->PropertyClass;
+		if (!GiftPoolsClass || !GiftPoolsClass->FindPropertyByName(TEXT("m_activeChoicePrompt")))
+		{
+			for (TObjectIterator<UClass> It; It; ++It) { if (It->GetName() == TEXT("GiftPools")) { GiftPoolsClass = *It; break; } }
+		}
+		FProperty* GiftPromptProp = GiftPoolsClass ? GiftPoolsClass->FindPropertyByName(TEXT("m_activeChoicePrompt")) : nullptr;
+		UFunction* PopTotalFn = ArcoSystemsClass->FindFunctionByName(TEXT("GetPopulationTotal"));
+		const bool bTitheLog = GiftChoiceStruct && GiftScreenStruct && GiftCalcProp && GiftPromptProp && PopTotalFn;
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("Tithe test log: choice=%d screen=%d calc=%d prompt=%d pop=%d"),
+			GiftChoiceStruct != nullptr, GiftScreenStruct != nullptr, GiftCalcProp != nullptr, GiftPromptProp != nullptr, PopTotalFn != nullptr);
+		if (bTitheLog)
+		{
+			FEdGraphPinType ChoiceArrType(UEdGraphSchema_K2::PC_Struct, NAME_None, GiftChoiceStruct, EPinContainerType::Array, false, FEdGraphTerminalType());
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheChoices"), ChoiceArrType);
+		}
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheLIdx"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bTitheInPrompt"), BoolType, TEXT("false"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bTitheLogOpen"), BoolType, TEXT("false"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bTitheChosenLogged"), BoolType, TEXT("false"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheOffered"), StrType, TEXT(""));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheLogKey"), StrType, TEXT(""));
 		// ApplyMuralDiscount
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("MuralCount"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("MuralDiscountLog"), StrType, TEXT(""));
@@ -2749,6 +2780,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UK2Node_CustomEvent* DiscEvt = MakeCustomEvt(TEXT("ApplyMuralDiscount"));
 		TitheNodes.Add(TitheEvt);
 		DiscountNodes.Add(DiscEvt);
+		TArray<UEdGraphNode*> TitheLogNodes;
+		UK2Node_CustomEvent* TitheLogEvt = bTitheLog ? MakeCustomEvt(TEXT("TitheTestLog")) : nullptr;
+		UK2Node_CustomEvent* TithePop30Evt = bTitheLog ? MakeCustomEvt(TEXT("TitheTestPop30")) : nullptr;
+		UK2Node_CustomEvent* TithePop60Evt = bTitheLog ? MakeCustomEvt(TEXT("TitheTestPop60")) : nullptr;
+		if (bTitheLog) { TitheLogNodes.Add(TitheLogEvt); TitheLogNodes.Add(TithePop30Evt); TitheLogNodes.Add(TithePop60Evt); }
 		UK2Node_CustomEvent* DispatchEvt = MakeCustomEvt(TEXT("DispatchActiveHouse"));
 		UK2Node_CustomEvent* ReaddLangEvt = MakeCustomEvt(TEXT("ReaddActiveLanguage"));
 		UK2Node_CustomEvent* ApplyLangEvt = MakeCustomEvt(TEXT("ApplyLanguage"));
@@ -4136,6 +4172,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				EmitCallSelfEvt(FullScanExec, TEXT("PatchTitheCards"));
 				for (int32 i = TitheCallStart; i < Graph->Nodes.Num(); ++i) TitheNodes.Add(Graph->Nodes[i]);
 			}
+			if (bTitheLog)
+			{
+				const int32 LogCallStart = Graph->Nodes.Num();
+				EmitCallSelfEvt(FullScanExec, TEXT("TitheTestLog"));
+				for (int32 i = LogCallStart; i < Graph->Nodes.Num(); ++i) TitheLogNodes.Add(Graph->Nodes[i]);
+			}
 			UEdGraphPin* ReassertExec = TickPatchBr->GetElsePin();
 			EmitCallSelfEvt(ReassertExec, TEXT("ReassertClawPortraits"));
 		}
@@ -4584,11 +4626,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				// Per card: title key, English title, cost key, English cost (strings.txt). The English is a fallback for
 				// when the loc lookup returns nothing or the key itself.
 				struct FTitheCard { const TCHAR* Id; const TCHAR* TitleEn; const TCHAR* CostEn; };
-				const FTitheCard Cards[4] = {
-					{ TEXT("craftsman"), TEXT("BLOOD TITHE: Surrender 1 Apprentice Artisan"), TEXT("Lose 1 Apprentice Artisan") },
-					{ TEXT("miner"), TEXT("BLOOD TITHE: Chain 1 Miner to Maine's Oars"), TEXT("Lose 1 Miner") },
-					{ TEXT("sailor"), TEXT("BLOOD TITHE: Press-Gang 1 Trained Sailor"), TEXT("Lose 1 Trained Sailor") },
-					{ TEXT("laborers"), TEXT("BLOOD TITHE: Surrender 2 Common Whiskers"), TEXT("Lose 2 Whiskers") },
+				// 1.5: the game takes asCount random whiskers for an AgentLoss card (it ignores any profession), so the
+				// three cards take 1, 2 or 3 whiskers and say so.
+				const FTitheCard Cards[3] = {
+					{ TEXT("one"), TEXT("BLOOD TITHE: Maine Takes 1 Whisker at Random"), TEXT("Lose 1 Whisker") },
+					{ TEXT("two"), TEXT("BLOOD TITHE: Maine Takes 2 Whiskers at Random"), TEXT("Lose 2 Whiskers") },
+					{ TEXT("three"), TEXT("BLOOD TITHE: Maine Takes 3 Whiskers at Random"), TEXT("Lose 3 Whiskers") },
 				};
 
 				// After a text is set: parchment colour, the heading kept on one line, and the card counted for the log line.
@@ -4682,7 +4725,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 									const FString Key = FString(TEXT("sacrifice.tama.")) + C.Id;
 									UEdGraphPin* Mine = Eq(MakeVarGet(TEXT("TitheCurKey")), nullptr, *Key);
 									If(E, And(Mine, Eq(MakeVarGet(TEXT("TitheStr")), nullptr, TEXT("AgentLoss"))), [&](UEdGraphPin*& E2) {
-										SetFromKey(E2, TB, FString(TEXT("rc.tithe.")) + C.Id + TEXT(".cost"), C.CostEn, false);
+										SetFromKey(E2, TB, FString(TEXT("rc.tithe.")) + C.Id + TEXT(".cost"), C.CostEn, true);
 									});
 								}
 							});
@@ -4771,6 +4814,187 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			}
 			for (int32 i = TitheStart; i < Graph->Nodes.Num(); ++i) TitheNodes.Add(Graph->Nodes[i]);
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("Blood Tithe cards wired %d nodes"), TitheNodes.Num());
+		}
+
+
+		// --- Wire TitheTestLog (1.5 test build only: remove before release) ---
+		// Every 10 frames from ReceiveTick (which runs while Gift Supplies pauses the game): reads the game's open gift
+		// prompt (ArcoSystems.m_giftPoolCalculator.m_activeChoicePrompt). When it holds Blood Tithe cards, logs the cards
+		// offered and the population once; when a tithe card is marked Chosen, logs that card, its count and the
+		// population; when the tithe cards are gone, logs the close. The population is logged again 30 s and 60 s after
+		// the choice (or the close, if no choice was seen). Main removes these nodes if they fail.
+		if (bTitheLog)
+		{
+			const int32 LogStart = Graph->Nodes.Num();
+			auto Str = [&](const FString& V) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+				Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("A"), EGPD_Input), V);
+				return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
+			};
+			auto Cat = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
+			};
+			auto Conv = [&](const TCHAR* Fn, const TCHAR* InPin, UEdGraphPin* V) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(Fn));
+				Schema->TryCreateConnection(V, FindPinCI(C, InPin, EGPD_Input));
+				return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
+			};
+			auto BoolFn = [&](const TCHAR* Fn, UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(Fn));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				if (B) Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
+			};
+			auto If = [&](UEdGraphPin*& Exec, UEdGraphPin* Cond, TFunctionRef<void(UEdGraphPin*&)> Body) {
+				UK2Node_IfThenElse* Br = MakeBranch();
+				Schema->TryCreateConnection(Cond, Br->GetConditionPin());
+				Exec->MakeLinkTo(Br->GetExecPin());
+				UEdGraphPin* Yes = Br->GetThenPin();
+				Body(Yes);
+				UK2Node_VariableSet* M = MakeMergeSink();
+				UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				Yes->MakeLinkTo(MIn);
+				Br->GetElsePin()->MakeLinkTo(MIn);
+				Exec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			};
+			auto SetV = [&](UEdGraphPin*& Exec, const TCHAR* Var, UEdGraphPin* Val, const TCHAR* Lit) {
+				UK2Node_VariableSet* S = MakeVarSet(Var);
+				if (Val) Schema->TryCreateConnection(Val, FindPinCI(S, Var, EGPD_Input));
+				else Schema->TrySetDefaultValue(*FindPinCI(S, Var, EGPD_Input), Lit);
+				LinkExec(Exec, S);
+			};
+			auto Break = [&](UEdGraphPin* StructPin, UScriptStruct* St) -> UK2Node_BreakStruct* {
+				UK2Node_BreakStruct* Brk = NewObject<UK2Node_BreakStruct>(Graph);
+				Brk->StructType = St;
+				Brk->bMadeAfterOverridePinRemoval = true;
+				Graph->AddNode(Brk, false, false);
+				Brk->CreateNewGuid();
+				Brk->PostPlacedNewNode();
+				Brk->AllocateDefaultPins();
+				for (UEdGraphPin* P : Brk->Pins) { if (P && P->Direction == EGPD_Input) { Schema->TryCreateConnection(StructPin, P); break; } }
+				return Brk;
+			};
+			auto Field = [&](UK2Node* N, const TCHAR* Name) -> UEdGraphPin* {
+				for (UEdGraphPin* P : N->Pins) { if (P && P->Direction == EGPD_Output && P->PinName.ToString().Equals(Name, ESearchCase::IgnoreCase)) return P; }
+				for (UEdGraphPin* P : N->Pins) { if (P && P->Direction == EGPD_Output && P->PinName.ToString().StartsWith(Name, ESearchCase::IgnoreCase)) return P; }
+				return nullptr;
+			};
+			auto GetProp = [&](UEdGraphPin* Obj, FProperty* Prop) -> UEdGraphPin* {
+				UK2Node_VariableGet* G = NewObject<UK2Node_VariableGet>(Graph);
+				G->VariableReference.SetFromField<FProperty>(Prop, false);
+				Graph->AddNode(G, false, false);
+				G->CreateNewGuid();
+				G->PostPlacedNewNode();
+				G->AllocateDefaultPins();
+				Schema->TryCreateConnection(Obj, FindPinCI(G, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				return FindPinCI(G, Prop->GetName(), EGPD_Output);
+			};
+			// ArcoSystems actor (impure cast, so later nodes run only when it exists) and the population as a string.
+			auto GetSysPin = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfP) -> UEdGraphPin* {
+				UK2Node_CallFunction* GetSys = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetActorOfClass")));
+				Schema->TryCreateConnection(SelfP, FindPinCI(GetSys, TEXT("WorldContextObject"), EGPD_Input));
+				FindPinCI(GetSys, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
+				if (GetSys->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, GetSys);
+				UK2Node_DynamicCast* CastSys = NewObject<UK2Node_DynamicCast>(Graph);
+				CastSys->TargetType = ArcoSystemsClass;
+				Graph->AddNode(CastSys, false, false);
+				CastSys->CreateNewGuid();
+				CastSys->PostPlacedNewNode();
+				CastSys->SetPurity(false);
+				CastSys->AllocateDefaultPins();
+				Schema->TryCreateConnection(FindPinCI(GetSys, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CastSys, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+				Exec->MakeLinkTo(FindPinCI(CastSys, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+				Exec = FindPinCI(CastSys, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
+				for (UEdGraphPin* P : CastSys->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) return P; }
+				return nullptr;
+			};
+			auto PopStr = [&](UEdGraphPin*& Exec, UEdGraphPin* Sys) -> UEdGraphPin* {
+				UK2Node_CallFunction* Pop = MakeCall(Graph, PopTotalFn);
+				Schema->TryCreateConnection(Sys, FindPinCI(Pop, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				if (Pop->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, Pop);
+				return Conv(TEXT("Conv_IntToString"), TEXT("InInt"), FindPinCI(Pop, TEXT("ReturnValue"), EGPD_Output));
+			};
+			auto Timer = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfP, const TCHAR* Fn, const TCHAR* Secs) {
+				UK2Node_CallFunction* T = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
+				Schema->TryCreateConnection(SelfP, FindPinCI(T, TEXT("Object"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(T, TEXT("FunctionName"), EGPD_Input), Fn);
+				Schema->TrySetDefaultValue(*FindPinCI(T, TEXT("Time"), EGPD_Input), Secs);
+				Schema->TrySetDefaultValue(*FindPinCI(T, TEXT("bLooping"), EGPD_Input), TEXT("false"));
+				LinkExec(Exec, T);
+			};
+
+			// The 30 s and 60 s population lines
+			for (int32 k = 0; k < 2; ++k)
+			{
+				UEdGraphPin* PExec = FindPinCI(k == 0 ? TithePop30Evt : TithePop60Evt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				UEdGraphPin* PSelf = nullptr;
+				UEdGraphPin* PApi = nullptr;
+				EmitGetModApi(Graph, ModApiClass, PExec, PSelf, PApi);
+				UEdGraphPin* Sys = GetSysPin(PExec, PSelf);
+				UEdGraphPin* P = PopStr(PExec, Sys);
+				EmitLogPin(Graph, Schema, ModApiClass, PExec, PApi, PSelf,
+					k == 0 ? TEXT("[RoyalClaws] Tithe test: 30 s later population=") : TEXT("[RoyalClaws] Tithe test: 60 s later population="), P);
+			}
+
+			UEdGraphPin* LExec = FindPinCI(TitheLogEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UEdGraphPin* LSelf = nullptr;
+			UEdGraphPin* LApi = nullptr;
+			EmitGetModApi(Graph, ModApiClass, LExec, LSelf, LApi);
+			UEdGraphPin* Sys = GetSysPin(LExec, LSelf);
+			UEdGraphPin* Calc = GetProp(Sys, GiftCalcProp);
+			UK2Node_CallFunction* CalcOk = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
+			Schema->TryCreateConnection(Calc, FindPinCI(CalcOk, TEXT("Object"), EGPD_Input));
+			If(LExec, FindPinCI(CalcOk, TEXT("ReturnValue"), EGPD_Output), [&](UEdGraphPin*& E) {
+				UK2Node_BreakStruct* Screen = Break(GetProp(Calc, GiftPromptProp), GiftScreenStruct);
+				SetV(E, TEXT("TitheChoices"), Field(Screen, TEXT("choices")), nullptr);
+				SetV(E, TEXT("bTitheInPrompt"), nullptr, TEXT("false"));
+				SetV(E, TEXT("TitheOffered"), nullptr, TEXT(""));
+				EmitForEachVarArray(E, TEXT("TitheChoices"), TEXT("TitheLIdx"), [&](UEdGraphPin*& CExec, UEdGraphPin* Elem) {
+					UK2Node_BreakStruct* Ch = Break(Elem, GiftChoiceStruct);
+					SetV(CExec, TEXT("TitheLogKey"), Conv(TEXT("Conv_NameToString"), TEXT("InName"), Field(Ch, TEXT("titleKey"))), nullptr);
+					UK2Node_CallFunction* Starts = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("StartsWith")));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("TitheLogKey")), FindPinCI(Starts, TEXT("SourceString"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(Starts, TEXT("InPrefix"), EGPD_Input), TEXT("sacrifice."));
+					If(CExec, FindPinCI(Starts, TEXT("ReturnValue"), EGPD_Output), [&](UEdGraphPin*& T) {
+						SetV(T, TEXT("bTitheInPrompt"), nullptr, TEXT("true"));
+						SetV(T, TEXT("TitheOffered"), Cat(Cat(MakeVarGet(TEXT("TitheOffered")), MakeVarGet(TEXT("TitheLogKey"))), Str(TEXT(" "))), nullptr);
+						UEdGraphPin* NewPick = BoolFn(TEXT("BooleanAND"), Field(Ch, TEXT("Chosen")), BoolFn(TEXT("Not_PreBool"), MakeVarGet(TEXT("bTitheChosenLogged")), nullptr));
+						If(T, NewPick, [&](UEdGraphPin*& P) {
+							SetV(P, TEXT("bTitheChosenLogged"), nullptr, TEXT("true"));
+							UK2Node_BreakStruct* Res = Break(Field(Ch, TEXT("ActionResult")), CastChecked<UScriptStruct>(CastField<FStructProperty>(GiftChoiceStruct->FindPropertyByName(TEXT("ActionResult")))->Struct));
+							UEdGraphPin* Line = Cat(Cat(Cat(MakeVarGet(TEXT("TitheLogKey")), Str(TEXT(" count="))),
+								Conv(TEXT("Conv_IntToString"), TEXT("InInt"), Field(Res, TEXT("asCount")))), Cat(Str(TEXT(" population=")), PopStr(P, Sys)));
+							EmitLogPin(Graph, Schema, ModApiClass, P, LApi, LSelf, TEXT("[RoyalClaws] Tithe test: chosen card="), Line);
+							Timer(P, LSelf, TEXT("TitheTestPop30"), TEXT("30.0"));
+							Timer(P, LSelf, TEXT("TitheTestPop60"), TEXT("60.0"));
+						});
+					});
+				});
+				// Opened: the offered cards and the population before the choice
+				UEdGraphPin* Opened = BoolFn(TEXT("BooleanAND"), MakeVarGet(TEXT("bTitheInPrompt")), BoolFn(TEXT("Not_PreBool"), MakeVarGet(TEXT("bTitheLogOpen")), nullptr));
+				If(E, Opened, [&](UEdGraphPin*& O) {
+					SetV(O, TEXT("bTitheLogOpen"), nullptr, TEXT("true"));
+					EmitLogPin(Graph, Schema, ModApiClass, O, LApi, LSelf, TEXT("[RoyalClaws] Tithe test: offered "),
+						Cat(MakeVarGet(TEXT("TitheOffered")), Cat(Str(TEXT("population=")), PopStr(O, Sys))));
+				});
+				// Closed: the tithe cards have left the prompt
+				UEdGraphPin* Closed = BoolFn(TEXT("BooleanAND"), MakeVarGet(TEXT("bTitheLogOpen")), BoolFn(TEXT("Not_PreBool"), MakeVarGet(TEXT("bTitheInPrompt")), nullptr));
+				If(E, Closed, [&](UEdGraphPin*& C) {
+					SetV(C, TEXT("bTitheLogOpen"), nullptr, TEXT("false"));
+					EmitLogPin(Graph, Schema, ModApiClass, C, LApi, LSelf, TEXT("[RoyalClaws] Tithe test: gift screen closed, choice seen="),
+						Cat(Conv(TEXT("Conv_BoolToString"), TEXT("InBool"), MakeVarGet(TEXT("bTitheChosenLogged"))), Cat(Str(TEXT(" population=")), PopStr(C, Sys))));
+					If(C, BoolFn(TEXT("Not_PreBool"), MakeVarGet(TEXT("bTitheChosenLogged")), nullptr), [&](UEdGraphPin*& N) {
+						Timer(N, LSelf, TEXT("TitheTestPop30"), TEXT("30.0"));
+						Timer(N, LSelf, TEXT("TitheTestPop60"), TEXT("60.0"));
+					});
+					SetV(C, TEXT("bTitheChosenLogged"), nullptr, TEXT("false"));
+				});
+			});
+			for (int32 i = LogStart; i < Graph->Nodes.Num(); ++i) TitheLogNodes.Add(Graph->Nodes[i]);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("Blood Tithe test log wired %d nodes"), TitheLogNodes.Num());
 		}
 
 		// --- Wire ApplyMuralDiscount: each standing mural of the collecting Claw lowers that Claw's payment targets ---
@@ -6150,7 +6374,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		}
 
 		// Safety net for the optional parts: trial compile; if BP_MapLoad has errors, log them and drop that part's nodes.
-		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Blood Tithe cards"), &TitheNodes),
+		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Blood Tithe test log"), &TitheLogNodes),
+			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Blood Tithe cards"), &TitheNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("mural discount"), &DiscountNodes) })
 		{
 			FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
@@ -6165,7 +6390,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				if (N && N->bHasCompilerMessage && N->ErrorType <= 1 /* EMessageSeverity::Error */)
 				{
 					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("BP_MapLoad compile error on %s (%s): %s"), *N->GetName(),
-						TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
+						TitheLogNodes.Contains(N) ? TEXT("Blood Tithe test log") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
 				}
 			}
 			int32 Removed = 0;

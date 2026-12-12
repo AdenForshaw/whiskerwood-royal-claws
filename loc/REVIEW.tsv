@@ -16,15 +16,13 @@ reward.tama.foundry	Foundry Ingots & Coal	Gießereibarren & Kohle	鋳造所の�
 reward.tama.hardware	Heavy Workshop Crates	Schwere Werkstattkisten	重工房の木箱	중공방 상자	重型工坊货箱	
 reward.tama.masonry	Quarry & Boiler Ballast	Steinbruch- & Kesselballast	採石場とボイラーのバラスト	채석장 및 보일러 밸러스트	采石场与锅炉压舱物	
 reward.tama.foreman	Indentured Pit Foreman	Leibeigener Grubenvorarbeiter	年季奉公の坑夫頭	계약 노역 갱도 감독	契约矿坑工头	Indentured: de Leibeigener (serf), ja 年季奉公 (bonded service), ko 계약 노역 (contract labour), zh 契约 (contract). Check tone.
-sacrifice.tama.craftsman	BLOOD TITHE: Surrender 1 Apprentice Artisan	BLUTZEHNT: 1 Kunsthandwerkslehrling ausliefern	血の徴収：見習い職人を1人差し出す	피의 십일조: 견습 장인 1명을 넘겨라	血税：交出 1 名学徒工匠	Blood Tithe: de Blutzehnt, ja 血の徴収 (blood levy), ko 피의 십일조 (blood tithe), zh 血税 (blood tax; in everyday Chinese also means hard-earned taxpayers' money).
-sacrifice.tama.miner	BLOOD TITHE: Chain 1 Miner to Maine's Oars	BLUTZEHNT: 1 Bergmann an Maines Ruder ketten	血の徴収：坑夫1人をメイン男爵の櫂に繋ぐ	피의 십일조: 광부 1명을 메인 남작의 노에 묶어라	血税：将 1 名矿工锁上缅因男爵的船桨	'Chain to Maine's oars'. ja/ko/zh use the full name with title so it stays consistent.
-sacrifice.tama.sailor	BLOOD TITHE: Press-Gang 1 Trained Sailor	BLUTZEHNT: 1 ausgebildeten Seemann zwangsrekrutieren	血の徴収：熟練の船員1人を強制徴用	피의 십일조: 숙련 선원 1명 강제 징용	血税：强征 1 名熟练水手	
-sacrifice.tama.laborers	BLOOD TITHE: Surrender 2 Common Whiskers	BLUTZEHNT: 2 einfache Fiepser ausliefern	血の徴収：髭の民2人を差し出す	피의 십일조: 평범한 위스커 2명을 넘겨라	血税：交出 2 名普通鼠鼠	Whiskers use the game's own word: de Fiepser, ja 髭の民, ko 위스커, zh 鼠鼠.
+sacrifice.tama.one	BLOOD TITHE: Maine Takes 1 Whisker at Random	BLUTZEHNT: Maine nimmt 1 zufälligen Fiepser	血の徴収：メイン男爵が髭の民を無作為に1人連れ去る	피의 십일조: 메인 남작이 위스커 1명을 무작위로 데려간다	血税：缅因男爵随机带走 1 名鼠鼠	Blood Tithe card title (1.5): the game takes random whiskers, so the card says so. Whiskers use the game's own word: de Fiepser, ja 髭の民, ko 위스커, zh 鼠鼠.
+sacrifice.tama.two	BLOOD TITHE: Maine Takes 2 Whiskers at Random	BLUTZEHNT: Maine nimmt 2 zufällige Fiepser	血の徴収：メイン男爵が髭の民を無作為に2人連れ去る	피의 십일조: 메인 남작이 위스커 2명을 무작위로 데려간다	血税：缅因男爵随机带走 2 名鼠鼠	
+sacrifice.tama.three	BLOOD TITHE: Maine Takes 3 Whiskers at Random	BLUTZEHNT: Maine nimmt 3 zufällige Fiepser	血の徴収：メイン男爵が髭の民を無作為に3人連れ去る	피의 십일조: 메인 남작이 위스커 3명을 무작위로 데려간다	血税：缅因男爵随机带走 3 名鼠鼠	
 rc.tithe.heading	Blood Tithe	Blutzehnt	血の徴収	피의 십일조	血税	Heading on each Blood Tithe gift card. Same term as the sacrifice.tama.* titles.
-rc.tithe.craftsman.cost	Lose 1 Apprentice Artisan	Verlust: 1 Kunsthandwerkslehrling	見習い職人を1人失う	견습 장인 1명을 잃음	失去 1 名学徒工匠	Cost line on the Blood Tithe card: one short line, what the player loses.
-rc.tithe.miner.cost	Lose 1 Miner	Verlust: 1 Bergmann	坑夫を1人失う	광부 1명을 잃음	失去 1 名矿工	Cost line on the Blood Tithe card: one short line, what the player loses.
-rc.tithe.sailor.cost	Lose 1 Trained Sailor	Verlust: 1 ausgebildeter Seemann	熟練の船員を1人失う	숙련 선원 1명을 잃음	失去 1 名熟练水手	Cost line on the Blood Tithe card: one short line, what the player loses.
-rc.tithe.laborers.cost	Lose 2 Whiskers	Verlust: 2 Fiepser	髭の民を2人失う	위스커 2명을 잃음	失去 2 名鼠鼠	Cost line on the Blood Tithe card. Uses the game's word for Whiskers.
+rc.tithe.one.cost	Lose 1 Whisker	Verlust: 1 Fiepser	髭の民を1人失う	위스커 1명을 잃음	失去 1 名鼠鼠	Cost line on the Blood Tithe card: one short line, kept on one line.
+rc.tithe.two.cost	Lose 2 Whiskers	Verlust: 2 Fiepser	髭の民を2人失う	위스커 2명을 잃음	失去 2 名鼠鼠	Cost line on the Blood Tithe card: one short line, kept on one line.
+rc.tithe.three.cost	Lose 3 Whiskers	Verlust: 3 Fiepser	髭の民を3人失う	위스커 3명을 잃음	失去 3 名鼠鼠	Cost line on the Blood Tithe card: one short line, kept on one line.
 rc.p.sendfull	Present Tribute	Tribut überreichen	献上品を贈る	공물 바치기	献上贡品	
 rc.p.sendingfull	Presenting Tribute to Lady Persiana	Tribut für Lady Persiana wird überreicht	レディ・ペルシアナへ献上中	레이디 페르시아나께 공물을 바치는 중	正在向佩尔西安娜夫人献上贡品	
 rc.p.sendbonus	Generous Offering	Großzügige Gabe	気前のよい贈り物	너그러운 헌물	慷慨献礼	
