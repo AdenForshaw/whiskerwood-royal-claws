@@ -104,3 +104,5 @@ rc.dossier.t.motto	Grausamer Industrietyrann: presst schweren Tribut aus seinen 
 rc.dossier.t.thresholds	• 110 % Standardtribut: Pflicht, um Strafe zu vermeiden!\n• 140 %+ Gießereibonus: Mittlerer Pool (2 zur Wahl!)\n• 185 %+ Volllast: Großer Schwergießerei-Pool\n• <100 % Fehlbetrag / Verspätung: LÖST BLUTZEHNT AUS!
 rc.dossier.t.rewards	• Kohle, Eisenerz, Stahlbarren, Dampfteile & Metallwerkzeug\n• Baupläne der Schweren Gießerei & Industriearbeiter\n• Ergiebige Industrielieferungen bei übererfüllter Quote
 rc.dossier.t.special	• BLUTZEHNT: Unter 100 % erzwingt ein Fiepser-Opfer!\n• Rußschwarze Obsidiansegel & versengte blutrote Rümpfe.
+rc.res.silver	Silber
+rc.res.silver.desc	Feines Silber von fernen Küsten. Keine Mine und keine Werkstatt der Kolonie kann es herstellen: Nur Handel, Geschenke und Beute bringen es ein.

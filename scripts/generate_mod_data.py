@@ -937,3 +937,7 @@ _tmpl += [f"{k}\t{escape_loc(v)}" for k, v in LOC_TEMPLATE.items()]
 (LOC_DIR / "en.tsv").write_text("\n".join(_tmpl) + "\n", encoding="utf-8")
 
 print("Generated and validated RoyalClaws v1.3.3 data files (direct pool_basic/medium/advanced mutation)!")
+
+# Island trade probe (test build only): the trade-only "silver" resource row on top of the generated files.
+import runpy
+runpy.run_path(str(Path(__file__).with_name("silver_probe_data.py")), run_name="__main__")
