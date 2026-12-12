@@ -52,7 +52,6 @@
 #include "K2Node_MakeMap.h"
 #include "K2Node_MakeStruct.h"
 #include "K2Node_Self.h"
-#include "K2Node_SpawnActorFromClass.h"
 #include "K2Node_VariableGet.h"
 #include "K2Node_VariableSet.h"
 #include "Kismet/BlueprintSetLibrary.h"
@@ -7194,29 +7193,31 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					Schema->TrySetDefaultValue(*FindPinCI(N, TEXT("B"), EGPD_Input), BLit);
 					return MOut(N);
 				};
+				UEdGraphPin* SExec = FindPinCI(MarkerStartEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				UEdGraphPin* SelfPin = nullptr;
+				UEdGraphPin* ApiPin = nullptr;
+				EmitGetModApi(Graph, ModApiClass, SExec, SelfPin, ApiPin);
+				UEdGraphPin* FlagSelf = SelfPin;
 				auto SpawnFlag = [&](UEdGraphPin*& Exec, UClass* FlagCls, UEdGraphPin* Isl) {
 					UK2Node_CallFunction* Vec = MFn(UKismetMathLibrary::StaticClass(), TEXT("MakeVector"));
 					for (const TCHAR* Ax : { TEXT("X"), TEXT("Y"), TEXT("Z") }) Schema->TryCreateConnection(MakeVarGet(TEXT("MarkerScale")), FindPinCI(Vec, Ax, EGPD_Input));
 					UK2Node_CallFunction* Xf = MFn(UKismetMathLibrary::StaticClass(), TEXT("MakeTransform"));
 					Schema->TryCreateConnection(ActorLoc(Isl), FindPinCI(Xf, TEXT("Location"), EGPD_Input));
 					Schema->TryCreateConnection(MOut(Vec), FindPinCI(Xf, TEXT("Scale"), EGPD_Input));
-					UK2Node_SpawnActorFromClass* Sp = NewObject<UK2Node_SpawnActorFromClass>(Graph);
-					Graph->AddNode(Sp, false, false);
-					Sp->CreateNewGuid();
-					Sp->PostPlacedNewNode();
-					Sp->AllocateDefaultPins();
-					UEdGraphPin* ClassPin = FindPinCI(Sp, TEXT("Class"), EGPD_Input);
-					if (ClassPin) { ClassPin->DefaultObject = FlagCls; Sp->ReconstructNode(); }
-					const bool bXf = Schema->TryCreateConnection(MOut(Xf), FindPinCI(Sp, TEXT("SpawnTransform"), EGPD_Input));
-					if (UEdGraphPin* Coll = FindPinCI(Sp, TEXT("CollisionHandlingOverride"), EGPD_Input)) Schema->TrySetDefaultValue(*Coll, TEXT("AlwaysSpawn"));
-					if (!ClassPin || !bXf) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Marker] spawn node: class pin=%d transform=%d"), ClassPin != nullptr, bXf);
-					LinkExec(Exec, Sp);
+					// Deferred spawn by call (the SpawnActor node does not allocate in this commandlet).
+					UK2Node_CallFunction* Begin = MFn(UGameplayStatics::StaticClass(), TEXT("BeginDeferredActorSpawnFromClass"));
+					Schema->TryCreateConnection(FlagSelf, FindPinCI(Begin, TEXT("WorldContextObject"), EGPD_Input));
+					FindPinCI(Begin, TEXT("ActorClass"), EGPD_Input)->DefaultObject = FlagCls;
+					const bool bXf = Schema->TryCreateConnection(MOut(Xf), FindPinCI(Begin, TEXT("SpawnTransform"), EGPD_Input));
+					if (UEdGraphPin* Coll = FindPinCI(Begin, TEXT("CollisionHandlingOverride"), EGPD_Input)) Schema->TrySetDefaultValue(*Coll, TEXT("AlwaysSpawn"));
+					LinkExec(Exec, Begin);
+					UK2Node_CallFunction* Finish = MFn(UGameplayStatics::StaticClass(), TEXT("FinishSpawningActor"));
+					const bool bActor = Schema->TryCreateConnection(MOut(Begin), FindPinCI(Finish, TEXT("Actor"), EGPD_Input));
+					const bool bXf2 = Schema->TryCreateConnection(MOut(Xf), FindPinCI(Finish, TEXT("SpawnTransform"), EGPD_Input));
+					LinkExec(Exec, Finish);
+					if (!bXf || !bActor || !bXf2) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Marker] spawn calls: transform=%d actor=%d finish transform=%d"), bXf, bActor, bXf2);
 				};
 
-				UEdGraphPin* SExec = FindPinCI(MarkerStartEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
-				UEdGraphPin* SelfPin = nullptr;
-				UEdGraphPin* ApiPin = nullptr;
-				EmitGetModApi(Graph, ModApiClass, SExec, SelfPin, ApiPin);
 				FindIslands(SExec, SelfPin);
 				SetVarPin(SExec, TEXT("Isle3Maine"), ReadSave(SExec, ApiPin, SelfPin, TEXT("rc_isle3_maine")));
 				SetVarPin(SExec, TEXT("Isle3Birman"), ReadSave(SExec, ApiPin, SelfPin, TEXT("rc_ports_birman")));
