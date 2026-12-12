@@ -36,6 +36,8 @@ See `CHANGELOG.md` for the full list.
 
 - [ ] **Late-Game Diplomacy Path (`DiplomacyUpgrades` / `TechUnlocksV2` / `SystemTunes`)**
   - House-aligned charters and late-game diplomatic perks unlocked at high Claw Standing / Trust.
+- [ ] **Claw Trade Islands (pending tests)**
+  - Each Claw offers a quest to clear a random pirate island; once cleared it becomes that Claw's trade port (Birman: naval stores; Maine: refined metal; Persiana: finer goods). Design and the test list in `CLAW_TRADE_ISLANDS.md`. Goes in only if the island probes pass.
 - [ ] **Named-Mouse Blood Tithe Roster (Method B)**
   - Upgrade Baron Maine's underpayment penalty from pool cards to an interactive `UAgentSelector` roster so the player must choose a specific named colony Whisker to surrender.
 - [ ] **Localisation: Chinese, Japanese, Korean and German (text and voice)**
