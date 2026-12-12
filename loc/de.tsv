@@ -17,13 +17,13 @@ reward.tama.foundry	Gießereibarren & Kohle
 reward.tama.hardware	Schwere Werkstattkisten
 reward.tama.masonry	Steinbruch- & Kesselballast
 reward.tama.foreman	Leibeigener Grubenvorarbeiter
-sacrifice.tama.one	BLUTZEHNT: Maine nimmt 1 zufälligen Fiepser
-sacrifice.tama.two	BLUTZEHNT: Maine nimmt 2 zufällige Fiepser
-sacrifice.tama.three	BLUTZEHNT: Maine nimmt 3 zufällige Fiepser
+sacrifice.tama.one	BLUTZEHNT: Maine nimmt 1 Fiepser
+sacrifice.tama.two	BLUTZEHNT: Maine nimmt 2 Fiepser
+sacrifice.tama.three	BLUTZEHNT: Maine nimmt 3 Fiepser
 rc.tithe.heading	Blutzehnt
-rc.tithe.one.cost	Verlust: 1 Fiepser
-rc.tithe.two.cost	Verlust: 2 Fiepser
-rc.tithe.three.cost	Verlust: 3 Fiepser
+rc.tithe.one.cost	Verlust: 1 zufälliger Fiepser
+rc.tithe.two.cost	Verlust: 2 zufällige Fiepser
+rc.tithe.three.cost	Verlust: 3 zufällige Fiepser
 rc.p.sendfull	Tribut überreichen
 rc.p.sendingfull	Tribut für Lady Persiana wird überreicht
 rc.p.sendbonus	Großzügige Gabe
@@ -142,3 +142,23 @@ rc.poster.b.name	Plakat: Deine Klauen brauchen dich
 rc.poster.b.desc	Ein riesiges Werbeplakat von Admiral Birman, der auf jeden Vorbeigehenden zeigt. Jedes stehende Plakat senkt die Steuerrechnung des Admirals um 20 Gold, zusammen mit den Porträts höchstens um 100.
 rc.poster.t.name	Plakat: Arbeiter des Whiskerwood, produziert!
 rc.poster.t.desc	Ein riesiges Propagandaplakat, auf dem Baron Maine über seinen schuftenden Arbeitern thront. Jedes stehende Plakat senkt die Steuerrechnung des Barons um 20 Gold, zusammen mit den Porträts höchstens um 100.
+rc.regard.prefix	Ansehen:
+rc.regard.band.0	Kalt
+rc.regard.band.1	Kühl
+rc.regard.band.2	Neutral
+rc.regard.band.3	Warm
+rc.regard.band.4	Ergeben
+rc.regard.off	{n} % Nachlass bei diesem Besuch.
+rc.regard.next	Noch {n} bis {band}.
+rc.mood.p.3.title	Lady Persiana ist erfreut
+rc.mood.p.3.body	Lady Persiana spricht wohlwollend von Eurer Kolonie: 10 % Nachlass auf die Steuer.
+rc.mood.p.4.title	Lady Persiana ist Euch ergeben
+rc.mood.p.4.body	Lady Persiana zählt Euch zu den engsten Freunden: 20 % Nachlass auf die Steuer.
+rc.mood.b.3.title	Admiral Birman ist erfreut
+rc.mood.b.3.body	Admiral Birman spricht wohlwollend von Eurer Kolonie: 10 % Nachlass auf die Steuer.
+rc.mood.b.4.title	Admiral Birman ist Euch ergeben
+rc.mood.b.4.body	Admiral Birman zählt Euch zu den engsten Freunden: 20 % Nachlass auf die Steuer.
+rc.mood.t.3.title	Baron Maine ist erfreut
+rc.mood.t.3.body	Baron Maine spricht wohlwollend von Eurer Kolonie: 10 % Nachlass auf die Steuer.
+rc.mood.t.4.title	Baron Maine ist Euch ergeben
+rc.mood.t.4.body	Baron Maine zählt Euch zu den engsten Freunden: 20 % Nachlass auf die Steuer.

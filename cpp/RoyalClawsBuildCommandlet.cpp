@@ -999,6 +999,20 @@ namespace
 		AddTxt(TitleCol, TEXT("HeaderTxt"), HeaderKey, 11, AccentColor, 4.f);
 		AddTxt(TitleCol, TEXT("NameTxt"), FString::Printf(TEXT("rc.claw.%s.name"), *ClawCode), 20, FLinearColor(0.98f, 0.96f, 0.90f, 1.0f), 8.f);
 		AddTxt(TitleCol, TEXT("MottoTxt"), HouseKey + TEXT("motto"), 12, FLinearColor(0.84f, 0.82f, 0.76f, 1.0f), 0.f);
+		// Regard line (1.5), filled at runtime from BP_MapLoad's RcRegard_<house> when the dossier is created.
+		{
+			UTextBlock* RT = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("RegardTxt"));
+			RT->bIsVariable = true;
+			RT->SetText(FText::GetEmpty());
+			FSlateFontInfo RF = RT->GetFont();
+			RF.Size = 13;
+			RT->SetFont(RF);
+			RT->SetColorAndOpacity(FSlateColor(FLinearColor(0.88f, 0.74f, 0.42f, 1.0f)));
+			RT->SetAutoWrapText(true);
+			RT->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+			UVerticalBoxSlot* RSlot = TitleCol->AddChildToVerticalBox(RT);
+			RSlot->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
+		}
 
 		// Body Sections
 		const FLinearColor GoldCol(0.88f, 0.74f, 0.42f, 1.0f);
@@ -1361,11 +1375,24 @@ namespace
 				// Notices shown in the game's own modal (title, Claw icon, body, Close). customTitle and customText are
 				// string keys from strings.txt; Key only has to be unique, it is not a MailManLetters row.
 				struct FNoticeDef { const TCHAR* Var; const TCHAR* Key; const TCHAR* Title; const TCHAR* Body; };
-				const FNoticeDef Notices[] = {
+				TArray<FNoticeDef> Notices = {
 					{ TEXT("EnvoyNotif_0"), TEXT("letter.royalclaws.envoy.persiana"), TEXT("rc.envoy.persiana.title"), TEXT("rc.envoy.persiana.body") },
 					{ TEXT("EnvoyNotif_1"), TEXT("letter.royalclaws.envoy.birman"), TEXT("rc.envoy.birman.title"), TEXT("rc.envoy.birman.body") },
 					{ TEXT("EnvoyNotif_2"), TEXT("letter.royalclaws.envoy.tama"), TEXT("rc.envoy.tama.title"), TEXT("rc.envoy.tama.body") },
 				};
+				// Regard band-change notices: RcMood_<claw>_<band>, title and body keys rc.mood.<claw>.<band>.*
+				static TArray<FString> MoodStore;
+				if (MoodStore.Num() == 0)
+					for (const TCHAR* C : { TEXT("p"), TEXT("b"), TEXT("t") })
+						for (int32 B : { 3, 4 })
+						{
+							MoodStore.Add(FString::Printf(TEXT("RcMood_%s_%d"), C, B));
+							MoodStore.Add(FString::Printf(TEXT("letter.royalclaws.mood.%s.%d"), C, B));
+							MoodStore.Add(FString::Printf(TEXT("rc.mood.%s.%d.title"), C, B));
+							MoodStore.Add(FString::Printf(TEXT("rc.mood.%s.%d.body"), C, B));
+						}
+				for (int32 m = 0; m + 3 < MoodStore.Num(); m += 4)
+					Notices.Add({ *MoodStore[m], *MoodStore[m + 1], *MoodStore[m + 2], *MoodStore[m + 3] });
 				for (const FNoticeDef& N : Notices)
 				{
 					const FName NotifVar(N.Var);
@@ -1390,7 +1417,13 @@ namespace
 						if (FProperty* PText = SP->Struct->FindPropertyByName(TEXT("customText")))
 							PText->ImportText_Direct(N.Body, PText->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
 						if (FProperty* PIcon = SP->Struct->FindPropertyByName(TEXT("customIconKey")))
-							PIcon->ImportText_Direct(TEXT("portrait_claws"), PIcon->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
+						{
+							// Regard notices carry their own Claw's poster (CommonIcons rc_face_*); the envoy keeps the resident Claw.
+							const FString V = N.Var;
+							const TCHAR* Icon = V.StartsWith(TEXT("RcMood_p")) ? TEXT("rc_face_persiana") : V.StartsWith(TEXT("RcMood_b")) ? TEXT("rc_face_birman")
+								: V.StartsWith(TEXT("RcMood_t")) ? TEXT("rc_face_maine") : TEXT("portrait_claws");
+							PIcon->ImportText_Direct(Icon, PIcon->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
+						}
 					}
 				}
 				// BP_MapLoad drives the per-frame portrait pass; BP_Startup has no Tick work and must not tick.
@@ -2489,6 +2522,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EnvoyNotif_0"), MailNotifType);
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EnvoyNotif_1"), MailNotifType);
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EnvoyNotif_2"), MailNotifType);
+			// Regard band-change notices (1.5): RcMood_<p|b|t>_<3|4> for Warm and Devoted
+			for (const TCHAR* C : { TEXT("p"), TEXT("b"), TEXT("t") })
+				for (int32 B : { 3, 4 })
+					FBlueprintEditorUtils::AddMemberVariable(BP, FName(*FString::Printf(TEXT("RcMood_%s_%d"), C, B)), MailNotifType);
 		}
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LastModeOption"), StrType, TEXT(""));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("ActiveCardWidget"), WidgetObjType);
@@ -2614,6 +2651,16 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bTitheChosenLogged"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheOffered"), StrType, TEXT(""));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheLogKey"), StrType, TEXT(""));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheChosenKey"), StrType, TEXT(""));
+		// Regard (1.5): per Claw points, band (-1 until the first pass), the dossier line, and the last log line.
+		for (int32 i = 0; i < 3; ++i)
+		{
+			FBlueprintEditorUtils::AddMemberVariable(BP, FName(*FString::Printf(TEXT("RcBand_%d"), i)), IntType, TEXT("-1"));
+			FBlueprintEditorUtils::AddMemberVariable(BP, FName(*FString::Printf(TEXT("RcPts_%d"), i)), IntType, TEXT("0"));
+			FBlueprintEditorUtils::AddMemberVariable(BP, FName(*FString::Printf(TEXT("RcRegard_%d"), i)), StrType, TEXT(""));
+		}
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcNewPts"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcNewBand"), IntType, TEXT("0"));
 		// ApplyMuralDiscount
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("MuralCount"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("MuralDiscountLog"), StrType, TEXT(""));
@@ -2889,7 +2936,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TryCreateConnection(SelfPin, FindPinCI(GetPC, TEXT("WorldContextObject"), EGPD_Input));
 			Schema->TrySetDefaultValue(*FindPinCI(GetPC, TEXT("PlayerIndex"), EGPD_Input), TEXT("0"));
 
-			auto EmitSpawnDossier = [&](UEdGraphPin*& BranchExec, UWidgetBlueprint* DossierWbp) {
+			auto EmitSpawnDossier = [&](UEdGraphPin*& BranchExec, UWidgetBlueprint* DossierWbp, int32 HouseIdx) {
 				UK2Node_CallFunction* CreateW = MakeCall(Graph, UWidgetBlueprintLibrary::StaticClass()->FindFunctionByName(TEXT("Create")));
 				Schema->TryCreateConnection(SelfPin, FindPinCI(CreateW, TEXT("WorldContextObject"), EGPD_Input));
 				Schema->TryCreateConnection(FindPinCI(GetPC, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CreateW, TEXT("OwningPlayer"), EGPD_Input));
@@ -2909,6 +2956,35 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				Schema->TryCreateConnection(NewWPin, FindPinCI(AddVP, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
 				Schema->TrySetDefaultValue(*FindPinCI(AddVP, TEXT("ZOrder"), EGPD_Input), TEXT("5"));
 				LinkExec(BranchExec, AddVP);
+
+				// Regard line: RcRegard_<house> (set by UpdateRegard) into the dossier's RegardTxt.
+				if (FindFProperty<FObjectProperty>(DossierWbp->GeneratedClass, TEXT("RegardTxt")))
+				{
+					UK2Node_DynamicCast* CastD = NewObject<UK2Node_DynamicCast>(Graph);
+					CastD->TargetType = DossierWbp->GeneratedClass;
+					Graph->AddNode(CastD, false, false);
+					CastD->CreateNewGuid();
+					CastD->PostPlacedNewNode();
+					CastD->SetPurity(true);
+					CastD->AllocateDefaultPins();
+					Schema->TryCreateConnection(NewWPin, FindPinCI(CastD, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+					UEdGraphPin* DObj = nullptr;
+					for (UEdGraphPin* P : CastD->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { DObj = P; break; } }
+					UK2Node_VariableGet* GetRT = NewObject<UK2Node_VariableGet>(Graph);
+					GetRT->VariableReference.SetExternalMember(TEXT("RegardTxt"), DossierWbp->GeneratedClass);
+					Graph->AddNode(GetRT, false, false);
+					GetRT->CreateNewGuid();
+					GetRT->PostPlacedNewNode();
+					GetRT->AllocateDefaultPins();
+					Schema->TryCreateConnection(DObj, GetRT->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+					UK2Node_CallFunction* S2T = MakeCall(Graph, UKismetTextLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_StringToText")));
+					Schema->TryCreateConnection(MakeVarGet(*FString::Printf(TEXT("RcRegard_%d"), HouseIdx)), FindPinCI(S2T, TEXT("InString"), EGPD_Input));
+					UK2Node_CallFunction* SetT = MakeCall(Graph, UTextBlock::StaticClass()->FindFunctionByName(TEXT("SetText")));
+					Schema->TryCreateConnection(GetRT->FindPin(TEXT("RegardTxt"), EGPD_Output), FindPinCI(SetT, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					Schema->TryCreateConnection(FindPinCI(S2T, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetT, TEXT("InText"), EGPD_Input));
+					LinkExec(BranchExec, SetT);
+				}
+				else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("Dossier %d: no RegardTxt, regard line skipped"), HouseIdx);
 			};
 
 			UK2Node_CallFunction* Eq0 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
@@ -2918,7 +2994,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TryCreateConnection(FindPinCI(Eq0, TEXT("ReturnValue"), EGPD_Output), Br0->GetConditionPin());
 			DoReb->MakeLinkTo(Br0->GetExecPin());
 			UEdGraphPin* T0 = Br0->GetThenPin();
-			EmitSpawnDossier(T0, TaxDossiers[0]);
+			EmitSpawnDossier(T0, TaxDossiers[0], 0);
 
 			UK2Node_CallFunction* Eq1 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
 			Schema->TryCreateConnection(MakeVarGet(TEXT("DisplayedHouse")), FindPinCI(Eq1, TEXT("A"), EGPD_Input));
@@ -2927,10 +3003,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TryCreateConnection(FindPinCI(Eq1, TEXT("ReturnValue"), EGPD_Output), Br1->GetConditionPin());
 			Br0->GetElsePin()->MakeLinkTo(Br1->GetExecPin());
 			UEdGraphPin* T1 = Br1->GetThenPin();
-			EmitSpawnDossier(T1, TaxDossiers[1]);
+			EmitSpawnDossier(T1, TaxDossiers[1], 1);
 
 			UEdGraphPin* T2 = Br1->GetElsePin();
-			EmitSpawnDossier(T2, TaxDossiers[2]);
+			EmitSpawnDossier(T2, TaxDossiers[2], 2);
 		}
 
 		// --- Wire ShowEnvoyCard: queue EnvoyNotif_[DisplayedHouse] on AArcoSystems::m_pendingMailNotifs, so the game
@@ -4629,9 +4705,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				// 1.5: the game takes asCount random whiskers for an AgentLoss card (it ignores any profession), so the
 				// three cards take 1, 2 or 3 whiskers and say so.
 				const FTitheCard Cards[3] = {
-					{ TEXT("one"), TEXT("BLOOD TITHE: Maine Takes 1 Whisker at Random"), TEXT("Lose 1 Whisker") },
-					{ TEXT("two"), TEXT("BLOOD TITHE: Maine Takes 2 Whiskers at Random"), TEXT("Lose 2 Whiskers") },
-					{ TEXT("three"), TEXT("BLOOD TITHE: Maine Takes 3 Whiskers at Random"), TEXT("Lose 3 Whiskers") },
+					{ TEXT("one"), TEXT("BLOOD TITHE: Maine Takes 1 Whisker"), TEXT("Lose 1 Random Whisker") },
+					{ TEXT("two"), TEXT("BLOOD TITHE: Maine Takes 2 Whiskers"), TEXT("Lose 2 Random Whiskers") },
+					{ TEXT("three"), TEXT("BLOOD TITHE: Maine Takes 3 Whiskers"), TEXT("Lose 3 Random Whiskers") },
 				};
 
 				// After a text is set: parchment colour, the heading kept on one line, and the card counted for the log line.
@@ -4818,11 +4894,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 
 		// --- Wire TitheTestLog (1.5 test build only: remove before release) ---
-		// Every 10 frames from ReceiveTick (which runs while Gift Supplies pauses the game): reads the game's open gift
-		// prompt (ArcoSystems.m_giftPoolCalculator.m_activeChoicePrompt). When it holds Blood Tithe cards, logs the cards
-		// offered and the population once; when a tithe card is marked Chosen, logs that card, its count and the
-		// population; when the tithe cards are gone, logs the close. The population is logged again 30 s and 60 s after
-		// the choice (or the close, if no choice was seen). Main removes these nodes if they fail.
+		// Every 10 frames from ReceiveTick (which runs while Gift Supplies pauses the game), after PatchTitheCards: reads
+		// the game's gift prompt (ArcoSystems.m_giftPoolCalculator.m_activeChoicePrompt). The prompt stays in the save
+		// after a choice, so the log follows the gift screen itself (bTitheAnyGift, set by PatchTitheCards): when the
+		// screen opens with tithe cards, it logs the cards offered and the population; when the screen closes, it logs
+		// the tithe card marked Chosen (if any), its count and the population, and the population again 30 s and 60 s
+		// later. Main removes these nodes if they fail.
 		if (bTitheLog)
 		{
 			const int32 LogStart = Graph->Nodes.Num();
@@ -4952,6 +5029,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				SetV(E, TEXT("TitheChoices"), Field(Screen, TEXT("choices")), nullptr);
 				SetV(E, TEXT("bTitheInPrompt"), nullptr, TEXT("false"));
 				SetV(E, TEXT("TitheOffered"), nullptr, TEXT(""));
+				SetV(E, TEXT("TitheChosenKey"), nullptr, TEXT(""));
 				EmitForEachVarArray(E, TEXT("TitheChoices"), TEXT("TitheLIdx"), [&](UEdGraphPin*& CExec, UEdGraphPin* Elem) {
 					UK2Node_BreakStruct* Ch = Break(Elem, GiftChoiceStruct);
 					SetV(CExec, TEXT("TitheLogKey"), Conv(TEXT("Conv_NameToString"), TEXT("InName"), Field(Ch, TEXT("titleKey"))), nullptr);
@@ -4961,50 +5039,42 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					If(CExec, FindPinCI(Starts, TEXT("ReturnValue"), EGPD_Output), [&](UEdGraphPin*& T) {
 						SetV(T, TEXT("bTitheInPrompt"), nullptr, TEXT("true"));
 						SetV(T, TEXT("TitheOffered"), Cat(Cat(MakeVarGet(TEXT("TitheOffered")), MakeVarGet(TEXT("TitheLogKey"))), Str(TEXT(" "))), nullptr);
-						UEdGraphPin* NewPick = BoolFn(TEXT("BooleanAND"), Field(Ch, TEXT("Chosen")), BoolFn(TEXT("Not_PreBool"), MakeVarGet(TEXT("bTitheChosenLogged")), nullptr));
-						If(T, NewPick, [&](UEdGraphPin*& P) {
-							SetV(P, TEXT("bTitheChosenLogged"), nullptr, TEXT("true"));
+						If(T, Field(Ch, TEXT("Chosen")), [&](UEdGraphPin*& P) {
 							UK2Node_BreakStruct* Res = Break(Field(Ch, TEXT("ActionResult")), CastChecked<UScriptStruct>(CastField<FStructProperty>(GiftChoiceStruct->FindPropertyByName(TEXT("ActionResult")))->Struct));
-							UEdGraphPin* Line = Cat(Cat(Cat(MakeVarGet(TEXT("TitheLogKey")), Str(TEXT(" count="))),
-								Conv(TEXT("Conv_IntToString"), TEXT("InInt"), Field(Res, TEXT("asCount")))), Cat(Str(TEXT(" population=")), PopStr(P, Sys)));
-							EmitLogPin(Graph, Schema, ModApiClass, P, LApi, LSelf, TEXT("[RoyalClaws] Tithe test: chosen card="), Line);
-							Timer(P, LSelf, TEXT("TitheTestPop30"), TEXT("30.0"));
-							Timer(P, LSelf, TEXT("TitheTestPop60"), TEXT("60.0"));
+							SetV(P, TEXT("TitheChosenKey"), Cat(Cat(MakeVarGet(TEXT("TitheLogKey")), Str(TEXT(" count="))),
+								Conv(TEXT("Conv_IntToString"), TEXT("InInt"), Field(Res, TEXT("asCount")))), nullptr);
 						});
 					});
 				});
-				// Opened: the offered cards and the population before the choice
-				UEdGraphPin* Opened = BoolFn(TEXT("BooleanAND"), MakeVarGet(TEXT("bTitheInPrompt")), BoolFn(TEXT("Not_PreBool"), MakeVarGet(TEXT("bTitheLogOpen")), nullptr));
+				// Opened: the gift screen is up with tithe cards
+				UEdGraphPin* Opened = BoolFn(TEXT("BooleanAND"), BoolFn(TEXT("BooleanAND"), MakeVarGet(TEXT("bTitheAnyGift")), MakeVarGet(TEXT("bTitheInPrompt"))),
+					BoolFn(TEXT("Not_PreBool"), MakeVarGet(TEXT("bTitheLogOpen")), nullptr));
 				If(E, Opened, [&](UEdGraphPin*& O) {
 					SetV(O, TEXT("bTitheLogOpen"), nullptr, TEXT("true"));
-					EmitLogPin(Graph, Schema, ModApiClass, O, LApi, LSelf, TEXT("[RoyalClaws] Tithe test: offered "),
+					EmitLogPin(Graph, Schema, ModApiClass, O, LApi, LSelf, TEXT("[RoyalClaws] Tithe test: screen opened, offered "),
 						Cat(MakeVarGet(TEXT("TitheOffered")), Cat(Str(TEXT("population=")), PopStr(O, Sys))));
 				});
-				// Closed: the tithe cards have left the prompt
-				UEdGraphPin* Closed = BoolFn(TEXT("BooleanAND"), MakeVarGet(TEXT("bTitheLogOpen")), BoolFn(TEXT("Not_PreBool"), MakeVarGet(TEXT("bTitheInPrompt")), nullptr));
+				// Closed: the gift screen has gone; the prompt still holds the choice
+				UEdGraphPin* Closed = BoolFn(TEXT("BooleanAND"), MakeVarGet(TEXT("bTitheLogOpen")), BoolFn(TEXT("Not_PreBool"), MakeVarGet(TEXT("bTitheAnyGift")), nullptr));
 				If(E, Closed, [&](UEdGraphPin*& C) {
 					SetV(C, TEXT("bTitheLogOpen"), nullptr, TEXT("false"));
-					EmitLogPin(Graph, Schema, ModApiClass, C, LApi, LSelf, TEXT("[RoyalClaws] Tithe test: gift screen closed, choice seen="),
-						Cat(Conv(TEXT("Conv_BoolToString"), TEXT("InBool"), MakeVarGet(TEXT("bTitheChosenLogged"))), Cat(Str(TEXT(" population=")), PopStr(C, Sys))));
-					If(C, BoolFn(TEXT("Not_PreBool"), MakeVarGet(TEXT("bTitheChosenLogged")), nullptr), [&](UEdGraphPin*& N) {
-						Timer(N, LSelf, TEXT("TitheTestPop30"), TEXT("30.0"));
-						Timer(N, LSelf, TEXT("TitheTestPop60"), TEXT("60.0"));
-					});
-					SetV(C, TEXT("bTitheChosenLogged"), nullptr, TEXT("false"));
+					EmitLogPin(Graph, Schema, ModApiClass, C, LApi, LSelf, TEXT("[RoyalClaws] Tithe test: screen closed, chosen card="),
+						Cat(MakeVarGet(TEXT("TitheChosenKey")), Cat(Str(TEXT(" population=")), PopStr(C, Sys))));
+					Timer(C, LSelf, TEXT("TitheTestPop30"), TEXT("30.0"));
+					Timer(C, LSelf, TEXT("TitheTestPop60"), TEXT("60.0"));
 				});
 			});
 			for (int32 i = LogStart; i < Graph->Nodes.Num(); ++i) TitheLogNodes.Add(Graph->Nodes[i]);
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("Blood Tithe test log wired %d nodes"), TitheLogNodes.Num());
 		}
 
-		// --- Wire ApplyMuralDiscount: each standing mural of the collecting Claw lowers that Claw's payment targets ---
-		// There is no call that lowers the tax bill itself, but TaxPaymentThresholds holds each tier's target as a share
-		// of the bill. With N murals of the Claw in DisplayedHouse standing, the discount is D = min(20 N, 100) and each
-		// of Full, bonus1 and bonus3 becomes (its base share - D / bill), the base being what ApplyHouseN writes. Runs
-		// 0.2 s after ApplyHouseN and every 5 s, so building or deleting a mural shows within seconds; with no murals
-		// it writes the base shares back. Full never drops below 0.80, so it stays above the "late" tier (0.75).
-		// Test build: logs the bill estimate fields and the shares written whenever they change. Main removes these
-		// nodes if they fail to compile.
+		// --- Wire ApplyMuralDiscount (1.5: Regard): each Claw's Regard comes from its standing murals (+1) and posters
+		// (+2), capped at +5, plus mission points from the save. Warm (3..5) takes 10% and Devoted (6+) 20% off the
+		// collecting Claw's payment targets: TaxPaymentThresholds holds each tier's target as a share of the bill, and
+		// Full, bonus1 and bonus3 become (base share x 0.90 or 0.80), the base being what ApplyHouseN writes. Runs 0.2 s
+		// after ApplyHouseN and every 5 s, so building or demolishing a mural shows within seconds. Full never drops
+		// below 0.80, so it stays above the "late" tier (0.75). Test build: logs points, bands and shares whenever they
+		// change. Main removes these nodes if they fail to compile.
 		{
 			const int32 DiscStart = Graph->Nodes.Num();
 			UFunction* BillFn = ArcoSystemsClass->FindFunctionByName(TEXT("GetTaxBillEstimate"));
@@ -5073,108 +5143,210 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					return Out(C);
 				};
 
-				// MuralCount = number of standing murals (portraits and posters) of the Claw in DisplayedHouse
-				UK2Node_VariableSet* Zero = MakeVarSet(TEXT("MuralCount"));
-				Schema->TrySetDefaultValue(*FindPinCI(Zero, TEXT("MuralCount"), EGPD_Input), TEXT("0"));
-				LinkExec(QExec, Zero);
-				for (int32 h = 0; h < 3; ++h)
-				{
+				// --- Regard (1.5): per Claw points = min(murals + 2 x posters, 5) + mission points (RegardMission_<c> in the
+				//     save, written by a completed mission; nothing writes it yet). Counted from standing buildings every
+				//     pass, so a 1.4.0 save's murals count at once and demolishing one takes its points away. Bands:
+				//     0 Cold (<= -3), 1 Cool (-2..-1), 2 Neutral (0..2), 3 Warm (3..5), 4 Devoted (6+). Warm takes 10% and
+				//     Devoted 20% off the collecting Claw's payment targets. The points go into the save as Regard_<c>, the
+				//     dossier shows RcRegard_<c>, and a rise into Warm or Devoted queues that Claw's notice. ---
+				auto IfB = [&](UEdGraphPin*& Exec, UEdGraphPin* Cond, TFunctionRef<void(UEdGraphPin*&)> Body) {
 					UK2Node_IfThenElse* Br = MakeBranch();
-					Schema->TryCreateConnection(HouseIs(h), Br->GetConditionPin());
-					QExec->MakeLinkTo(Br->GetExecPin());
+					Schema->TryCreateConnection(Cond, Br->GetConditionPin());
+					Exec->MakeLinkTo(Br->GetExecPin());
 					UEdGraphPin* Yes = Br->GetThenPin();
-					UK2Node_CallFunction* All = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetAllActorsOfClass")));
-					Schema->TryCreateConnection(QSelf, FindPinCI(All, TEXT("WorldContextObject"), EGPD_Input));
-					FindPinCI(All, TEXT("ActorClass"), EGPD_Input)->DefaultObject = MuralClasses[h];
-					LinkExec(Yes, All);
-					UK2Node_CallArrayFunction* Len = MakeArrayFn(TEXT("Array_Length"));
-					Schema->TryCreateConnection(FindPinCI(All, TEXT("OutActors"), EGPD_Output), FindPinCI(Len, TEXT("TargetArray"), EGPD_Input));
-					Len->PinConnectionListChanged(FindPinCI(Len, TEXT("TargetArray"), EGPD_Input));
-					UK2Node_CallFunction* AllP = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetAllActorsOfClass")));
-					Schema->TryCreateConnection(QSelf, FindPinCI(AllP, TEXT("WorldContextObject"), EGPD_Input));
-					FindPinCI(AllP, TEXT("ActorClass"), EGPD_Input)->DefaultObject = PosterClasses[h];
-					LinkExec(Yes, AllP);
-					UK2Node_CallArrayFunction* LenP = MakeArrayFn(TEXT("Array_Length"));
-					Schema->TryCreateConnection(FindPinCI(AllP, TEXT("OutActors"), EGPD_Output), FindPinCI(LenP, TEXT("TargetArray"), EGPD_Input));
-					LenP->PinConnectionListChanged(FindPinCI(LenP, TEXT("TargetArray"), EGPD_Input));
-					UK2Node_CallFunction* Sum = Math(TEXT("Add_IntInt"));
-					Schema->TryCreateConnection(FindPinCI(Len, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Sum, TEXT("A"), EGPD_Input));
-					Schema->TryCreateConnection(FindPinCI(LenP, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Sum, TEXT("B"), EGPD_Input));
-					UK2Node_VariableSet* SetN = MakeVarSet(TEXT("MuralCount"));
-					Schema->TryCreateConnection(Out(Sum), FindPinCI(SetN, TEXT("MuralCount"), EGPD_Input));
-					LinkExec(Yes, SetN);
+					Body(Yes);
 					UK2Node_VariableSet* M = MakeMergeSink();
 					UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
 					Yes->MakeLinkTo(MIn);
 					Br->GetElsePin()->MakeLinkTo(MIn);
-					QExec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
-				}
-				// Discount D = min(20 * MuralCount, 100)
-				UK2Node_CallFunction* Mul = Math(TEXT("Multiply_IntInt"));
-				Schema->TryCreateConnection(MakeVarGet(TEXT("MuralCount")), FindPinCI(Mul, TEXT("A"), EGPD_Input));
-				Schema->TrySetDefaultValue(*FindPinCI(Mul, TEXT("B"), EGPD_Input), TEXT("20"));
-				UK2Node_CallFunction* Cap = Math(TEXT("Min"));
-				Schema->TryCreateConnection(Out(Mul), FindPinCI(Cap, TEXT("A"), EGPD_Input));
-				Schema->TrySetDefaultValue(*FindPinCI(Cap, TEXT("B"), EGPD_Input), TEXT("100"));
-				UEdGraphPin* DiscInt = Out(Cap);
-				UEdGraphPin* DiscDbl = ToDbl(DiscInt);
-
-				// The bill estimate from AArcoSystems
-				UK2Node_CallFunction* GetSys = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetActorOfClass")));
-				Schema->TryCreateConnection(QSelf, FindPinCI(GetSys, TEXT("WorldContextObject"), EGPD_Input));
-				FindPinCI(GetSys, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
-				if (GetSys->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(QExec, GetSys);
-				UK2Node_DynamicCast* CastSys = NewObject<UK2Node_DynamicCast>(Graph);
-				CastSys->TargetType = ArcoSystemsClass;
-				Graph->AddNode(CastSys, false, false);
-				CastSys->CreateNewGuid();
-				CastSys->PostPlacedNewNode();
-				CastSys->SetPurity(false);
-				CastSys->AllocateDefaultPins();
-				Schema->TryCreateConnection(FindPinCI(GetSys, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CastSys, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
-				QExec->MakeLinkTo(FindPinCI(CastSys, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
-				QExec = FindPinCI(CastSys, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
-				UEdGraphPin* SysPin = nullptr;
-				for (UEdGraphPin* P : CastSys->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { SysPin = P; break; } }
-				UK2Node_CallFunction* Bill = MakeCall(Graph, BillFn);
-				Schema->TryCreateConnection(SysPin, FindPinCI(Bill, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
-				if (Bill->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(QExec, Bill);
-				UEdGraphPin* BillOut = FindFirstOutputDataPin(Bill);
-				UScriptStruct* BillStruct = BillOut ? Cast<UScriptStruct>(BillOut->PinType.PinSubCategoryObject.Get()) : nullptr;
-				UK2Node_BreakStruct* Brk = NewObject<UK2Node_BreakStruct>(Graph);
-				Brk->StructType = BillStruct;
-				Brk->bMadeAfterOverridePinRemoval = true;
-				Graph->AddNode(Brk, false, false);
-				Brk->CreateNewGuid();
-				Brk->PostPlacedNewNode();
-				Brk->AllocateDefaultPins();
-				for (UEdGraphPin* P : Brk->Pins) { if (P && P->Direction == EGPD_Input) { Schema->TryCreateConnection(BillOut, P); break; } }
-				auto Field = [&](const TCHAR* Name) -> UEdGraphPin* {
-					for (UEdGraphPin* P : Brk->Pins) { if (P && P->Direction == EGPD_Output && P->PinName.ToString().StartsWith(Name, ESearchCase::IgnoreCase)) return P; }
-					return nullptr;
+					Exec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 				};
-				UEdGraphPin* Estimate = ToDbl(Field(TEXT("estimate")));
-				UE_LOG(LogRoyalClawsBuild, Display, TEXT("Mural discount: bill struct=%s estimate pin=%d"), BillStruct ? *BillStruct->GetName() : TEXT("none"), Estimate != nullptr);
+				auto IntOp = [&](const TCHAR* Fn, UEdGraphPin* A, UEdGraphPin* B, int32 BLit = 0) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = Math(Fn);
+					Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+					if (B) Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+					else Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), FString::FromInt(BLit));
+					return Out(C);
+				};
+				auto SelInt = [&](UEdGraphPin* Pick, UEdGraphPin* A, int32 ALit, UEdGraphPin* B, int32 BLit) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = Math(TEXT("SelectInt"));
+					if (A) Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input)); else Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("A"), EGPD_Input), FString::FromInt(ALit));
+					if (B) Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input)); else Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), FString::FromInt(BLit));
+					Schema->TryCreateConnection(Pick, FindPinCI(C, TEXT("bPickA"), EGPD_Input));
+					return Out(C);
+				};
+				auto SelStr = [&](UEdGraphPin* Pick, UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = Math(TEXT("SelectString"));
+					Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+					Schema->TryCreateConnection(Pick, FindPinCI(C, TEXT("bPickA"), EGPD_Input));
+					return Out(C);
+				};
+				auto SetI = [&](UEdGraphPin*& Exec, const FString& Var, UEdGraphPin* Val) {
+					UK2Node_VariableSet* S = MakeVarSet(*Var);
+					Schema->TryCreateConnection(Val, FindPinCI(S, Var, EGPD_Input));
+					LinkExec(Exec, S);
+				};
+				auto CountOf = [&](UEdGraphPin*& Exec, UClass* Cls) -> UEdGraphPin* {
+					UK2Node_CallFunction* All = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetAllActorsOfClass")));
+					Schema->TryCreateConnection(QSelf, FindPinCI(All, TEXT("WorldContextObject"), EGPD_Input));
+					FindPinCI(All, TEXT("ActorClass"), EGPD_Input)->DefaultObject = Cls;
+					LinkExec(Exec, All);
+					UK2Node_CallArrayFunction* Len = MakeArrayFn(TEXT("Array_Length"));
+					Schema->TryCreateConnection(FindPinCI(All, TEXT("OutActors"), EGPD_Output), FindPinCI(Len, TEXT("TargetArray"), EGPD_Input));
+					Len->PinConnectionListChanged(FindPinCI(Len, TEXT("TargetArray"), EGPD_Input));
+					return FindPinCI(Len, TEXT("ReturnValue"), EGPD_Output);
+				};
+				auto Word = [&](UEdGraphPin*& Exec, UEdGraphPin* KeyStr) -> UEdGraphPin* {
+					UEdGraphPin* Lm = EmitGetLocManager(Graph, Schema, Exec, QSelf);
+					UK2Node_CallFunction* W = EmitLocManagerCall(Graph, Schema, GLocApi.GetWordFromKey, Lm, QSelf, Exec);
+					if (UEdGraphPin* KeyPin = FindParamPin(W, { UEdGraphSchema_K2::PC_Name, UEdGraphSchema_K2::PC_String }))
+						Schema->TryCreateConnection(ConvertStringLike(Graph, Schema, KeyStr, KeyPin->PinType.PinCategory), KeyPin);
+					return ConvertStringLike(Graph, Schema, FindFirstOutputDataPin(W), UEdGraphSchema_K2::PC_String);
+				};
+				auto Repl = [&](UEdGraphPin* Src, const TCHAR* From, UEdGraphPin* To) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Replace")));
+					Schema->TryCreateConnection(Src, FindPinCI(C, TEXT("SourceString"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("From"), EGPD_Input), From);
+					Schema->TryCreateConnection(To, FindPinCI(C, TEXT("To"), EGPD_Input));
+					return Out(C);
+				};
+				FProperty* MoodMailProp = ArcoSystemsClass->FindPropertyByName(TEXT("m_pendingMailNotifs"));
+				const bool bMood = MailStyleNotifStruct && MoodMailProp && MoodMailProp->HasAnyPropertyFlags(CPF_BlueprintVisible) && !MoodMailProp->HasAnyPropertyFlags(CPF_BlueprintReadOnly);
+				const bool bWords = GLocApi.CanReadWords();
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("Regard: notices=%d dossier words=%d"), bMood ? 1 : 0, bWords ? 1 : 0);
+				auto QueueNotice = [&](UEdGraphPin*& Exec, const FString& VarName) {
+					UK2Node_CallFunction* GetSysN = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetActorOfClass")));
+					Schema->TryCreateConnection(QSelf, FindPinCI(GetSysN, TEXT("WorldContextObject"), EGPD_Input));
+					FindPinCI(GetSysN, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
+					if (GetSysN->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, GetSysN);
+					UK2Node_DynamicCast* CastN = NewObject<UK2Node_DynamicCast>(Graph);
+					CastN->TargetType = ArcoSystemsClass;
+					Graph->AddNode(CastN, false, false);
+					CastN->CreateNewGuid();
+					CastN->PostPlacedNewNode();
+					CastN->SetPurity(false);
+					CastN->AllocateDefaultPins();
+					Schema->TryCreateConnection(FindPinCI(GetSysN, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CastN, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+					Exec->MakeLinkTo(FindPinCI(CastN, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+					Exec = FindPinCI(CastN, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
+					UEdGraphPin* NSys = nullptr;
+					for (UEdGraphPin* P : CastN->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { NSys = P; break; } }
+					UK2Node_VariableGet* GetArr = NewObject<UK2Node_VariableGet>(Graph);
+					GetArr->VariableReference.SetFromField<FProperty>(MoodMailProp, false);
+					Graph->AddNode(GetArr, false, false);
+					GetArr->CreateNewGuid();
+					GetArr->PostPlacedNewNode();
+					GetArr->AllocateDefaultPins();
+					Schema->TryCreateConnection(NSys, FindPinCI(GetArr, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					UK2Node_CallArrayFunction* Add = MakeArrayFn(TEXT("Array_Add"));
+					Schema->TryCreateConnection(FindPinCI(GetArr, TEXT("m_pendingMailNotifs"), EGPD_Output), FindPinCI(Add, TEXT("TargetArray"), EGPD_Input));
+					Add->PinConnectionListChanged(FindPinCI(Add, TEXT("TargetArray"), EGPD_Input));
+					Schema->TryCreateConnection(MakeVarGet(*VarName), FindPinCI(Add, TEXT("NewItem"), EGPD_Input));
+					LinkExec(Exec, Add);
+				};
 
-				// Only with a positive bill
-				UK2Node_CallFunction* Pos = Math(TEXT("Greater_DoubleDouble"));
-				Schema->TryCreateConnection(Estimate, FindPinCI(Pos, TEXT("A"), EGPD_Input));
-				Schema->TrySetDefaultValue(*FindPinCI(Pos, TEXT("B"), EGPD_Input), TEXT("0.0"));
-				UK2Node_IfThenElse* PosBr = MakeBranch();
-				Schema->TryCreateConnection(Out(Pos), PosBr->GetConditionPin());
-				QExec->MakeLinkTo(PosBr->GetExecPin());
-				QExec = PosBr->GetThenPin();
-				UK2Node_CallFunction* Share = Math(TEXT("Divide_DoubleDouble"));
-				Schema->TryCreateConnection(DiscDbl, FindPinCI(Share, TEXT("A"), EGPD_Input));
-				Schema->TryCreateConnection(Estimate, FindPinCI(Share, TEXT("B"), EGPD_Input));
-
-				UEdGraphPin* Line = Cat(Str(TEXT("house=")), IntStr(MakeVarGet(TEXT("DisplayedHouse"))));
-				Line = Cat(Line, Cat(Str(TEXT(" murals=")), IntStr(MakeVarGet(TEXT("MuralCount")))));
-				Line = Cat(Line, Cat(Str(TEXT(" discount=")), IntStr(DiscInt)));
-				for (const TCHAR* F : { TEXT("estimate"), TEXT("plannedPayment"), TEXT("currentDebt"), TEXT("lastTaxBill"), TEXT("projectedIncrease"), TEXT("daysUntilTaxShip") })
+				const TCHAR* ClawCodes[3] = { TEXT("p"), TEXT("b"), TEXT("t") };
+				for (int32 c = 0; c < 3; ++c)
 				{
-					if (UEdGraphPin* P = ToDbl(Field(F))) Line = Cat(Line, Cat(Str(FString::Printf(TEXT(" %s="), F)), DblStr(P)));
+					const FString PtsVar = FString::Printf(TEXT("RcPts_%d"), c);
+					const FString BandVar = FString::Printf(TEXT("RcBand_%d"), c);
+					const FString RegVar = FString::Printf(TEXT("RcRegard_%d"), c);
+					UEdGraphPin* Murals = CountOf(QExec, MuralClasses[c]);
+					UEdGraphPin* Posters = CountOf(QExec, PosterClasses[c]);
+					UEdGraphPin* Deco = IntOp(TEXT("Min"), IntOp(TEXT("Add_IntInt"), Murals, IntOp(TEXT("Multiply_IntInt"), Posters, nullptr, 2)), nullptr, 5);
+					UK2Node_CallFunction* ReadMission = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModSaveData"), QApi, QSelf);
+					Schema->TrySetDefaultValue(*FindPinCI(ReadMission, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
+					Schema->TrySetDefaultValue(*FindPinCI(ReadMission, TEXT("Key"), EGPD_Input), FString::Printf(TEXT("RegardMission_%d"), c));
+					Schema->TrySetDefaultValue(*FindPinCI(ReadMission, TEXT("fallbackValue"), EGPD_Input), TEXT("0"));
+					LinkExec(QExec, ReadMission);
+					UK2Node_CallFunction* MissionInt = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_StringToInt")));
+					Schema->TryCreateConnection(Out(ReadMission), FindPinCI(MissionInt, TEXT("InString"), EGPD_Input));
+					SetI(QExec, TEXT("RcNewPts"), IntOp(TEXT("Add_IntInt"), Deco, Out(MissionInt)));
+
+					// Band = how many of -2, 0, 3, 6 the points reach
+					UEdGraphPin* Band = nullptr;
+					for (int32 Th : { -2, 0, 3, 6 })
+					{
+						UK2Node_CallFunction* B2I = Math(TEXT("Conv_BoolToInt"));
+						Schema->TryCreateConnection(IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(TEXT("RcNewPts")), nullptr, Th), FindPinCI(B2I, TEXT("InBool"), EGPD_Input));
+						Band = Band ? IntOp(TEXT("Add_IntInt"), Band, Out(B2I)) : Out(B2I);
+					}
+					SetI(QExec, TEXT("RcNewBand"), Band);
+
+					// Into the save when the points change
+					IfB(QExec, IntOp(TEXT("NotEqual_IntInt"), MakeVarGet(TEXT("RcNewPts")), MakeVarGet(*PtsVar)), [&](UEdGraphPin*& WExec) {
+						UK2Node_CallFunction* Save = MakeModApiCall(Graph, ModApiClass, TEXT("WriteModSaveData"), QApi, QSelf);
+						Schema->TrySetDefaultValue(*FindPinCI(Save, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
+						Schema->TrySetDefaultValue(*FindPinCI(Save, TEXT("Key"), EGPD_Input), FString::Printf(TEXT("Regard_%d"), c));
+						Schema->TryCreateConnection(IntStr(MakeVarGet(TEXT("RcNewPts"))), FindPinCI(Save, TEXT("Value"), EGPD_Input));
+						LinkExec(WExec, Save);
+						SetI(WExec, PtsVar, MakeVarGet(TEXT("RcNewPts")));
+					});
+
+					// A rise into Warm or Devoted (not on the first pass after loading) queues the Claw's notice
+					if (bMood)
+					{
+						UEdGraphPin* Rose = IntOp(TEXT("Greater_IntInt"), MakeVarGet(TEXT("RcNewBand")), MakeVarGet(*BandVar));
+						UK2Node_CallFunction* NotFirst = Math(TEXT("BooleanAND"));
+						Schema->TryCreateConnection(Rose, FindPinCI(NotFirst, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(IntOp(TEXT("NotEqual_IntInt"), MakeVarGet(*BandVar), nullptr, -1), FindPinCI(NotFirst, TEXT("B"), EGPD_Input));
+						IfB(QExec, Out(NotFirst), [&](UEdGraphPin*& NExec) {
+							for (int32 B : { 3, 4 })
+							{
+								IfB(NExec, IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(TEXT("RcNewBand")), nullptr, B), [&](UEdGraphPin*& BExec) {
+									QueueNotice(BExec, FString::Printf(TEXT("RcMood_%s_%d"), ClawCodes[c], B));
+									EmitLogPin(Graph, Schema, ModApiClass, BExec, QApi, QSelf, *FString::Printf(TEXT("[RoyalClaws] Regard (test): notice queued for %s, band %d, points="), ClawCodes[c], B),
+										IntStr(MakeVarGet(TEXT("RcNewPts"))));
+								});
+							}
+						});
+					}
+					SetI(QExec, BandVar, MakeVarGet(TEXT("RcNewBand")));
+
+					// Dossier line: "Regard: Warm (4). 10% off this visit. 2 more for Devoted."
+					if (bWords)
+					{
+						UEdGraphPin* BandNow = MakeVarGet(*BandVar);
+						UEdGraphPin* Prefix = Word(QExec, Str(TEXT("rc.regard.prefix")));
+						UEdGraphPin* BandWord = Word(QExec, Cat(Str(TEXT("rc.regard.band.")), IntStr(MakeVarGet(*BandVar))));
+						UEdGraphPin* NextWord = Word(QExec, Cat(Str(TEXT("rc.regard.band.")), IntStr(IntOp(TEXT("Add_IntInt"), MakeVarGet(*BandVar), nullptr, 1))));
+						UEdGraphPin* OffTpl = Word(QExec, Str(TEXT("rc.regard.off")));
+						UEdGraphPin* NextTpl = Word(QExec, Str(TEXT("rc.regard.next")));
+						UEdGraphPin* Pct = SelInt(IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*BandVar), nullptr, 4), nullptr, 20, nullptr, 10);
+						UEdGraphPin* OffPart = SelStr(IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*BandVar), nullptr, 3), Cat(Str(TEXT(" ")), Repl(OffTpl, TEXT("{n}"), IntStr(Pct))), Str(TEXT("")));
+						// Points needed for the next band: its threshold (-2, 0, 3, 6 for bands 0..3) minus the points
+						UEdGraphPin* NextTh = SelInt(IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(*BandVar), nullptr, 0), nullptr, -2,
+							SelInt(IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(*BandVar), nullptr, 1), nullptr, 0,
+								SelInt(IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(*BandVar), nullptr, 2), nullptr, 3, nullptr, 6), 0), 0);
+						UEdGraphPin* Need = IntOp(TEXT("Subtract_IntInt"), NextTh, MakeVarGet(*PtsVar));
+						UEdGraphPin* NextPart = SelStr(IntOp(TEXT("Less_IntInt"), BandNow, nullptr, 4),
+							Cat(Str(TEXT(" ")), Repl(Repl(NextTpl, TEXT("{n}"), IntStr(Need)), TEXT("{band}"), NextWord)), Str(TEXT("")));
+						UEdGraphPin* Head = Cat(Cat(Cat(Prefix, Str(TEXT(" "))), BandWord), Cat(Cat(Str(TEXT(" (")), IntStr(MakeVarGet(*PtsVar))), Str(TEXT(")."))));
+						SetI(QExec, RegVar, Cat(Cat(Head, OffPart), NextPart));
+					}
 				}
+
+				// The collecting Claw's band sets the share of its payment targets: Warm 0.90, Devoted 0.80
+				UEdGraphPin* HouseBand = SelInt(HouseIs(0), MakeVarGet(TEXT("RcBand_0")), 0, SelInt(HouseIs(1), MakeVarGet(TEXT("RcBand_1")), 0, MakeVarGet(TEXT("RcBand_2")), 0), 0);
+				UK2Node_CallFunction* KeepD = Math(TEXT("SelectFloat"));
+				Schema->TrySetDefaultValue(*FindPinCI(KeepD, TEXT("A"), EGPD_Input), TEXT("0.8"));
+				UK2Node_CallFunction* KeepW = Math(TEXT("SelectFloat"));
+				Schema->TrySetDefaultValue(*FindPinCI(KeepW, TEXT("A"), EGPD_Input), TEXT("0.9"));
+				Schema->TrySetDefaultValue(*FindPinCI(KeepW, TEXT("B"), EGPD_Input), TEXT("1.0"));
+				Schema->TryCreateConnection(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 3), FindPinCI(KeepW, TEXT("bPickA"), EGPD_Input));
+				Schema->TryCreateConnection(Out(KeepW), FindPinCI(KeepD, TEXT("B"), EGPD_Input));
+				Schema->TryCreateConnection(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 4), FindPinCI(KeepD, TEXT("bPickA"), EGPD_Input));
+				UEdGraphPin* Keep = Out(KeepD);
+
+				UEdGraphPin* Line = Cat(Str(TEXT("p=")), IntStr(MakeVarGet(TEXT("RcPts_0"))));
+				Line = Cat(Line, Cat(Str(TEXT("/")), IntStr(MakeVarGet(TEXT("RcBand_0")))));
+				Line = Cat(Line, Cat(Str(TEXT(" b=")), IntStr(MakeVarGet(TEXT("RcPts_1")))));
+				Line = Cat(Line, Cat(Str(TEXT("/")), IntStr(MakeVarGet(TEXT("RcBand_1")))));
+				Line = Cat(Line, Cat(Str(TEXT(" t=")), IntStr(MakeVarGet(TEXT("RcPts_2")))));
+				Line = Cat(Line, Cat(Str(TEXT("/")), IntStr(MakeVarGet(TEXT("RcBand_2")))));
+				Line = Cat(Line, Cat(Str(TEXT(" house=")), IntStr(MakeVarGet(TEXT("DisplayedHouse")))));
+				Line = Cat(Line, Cat(Str(TEXT(" share=")), DblStr(Keep)));
 				for (int32 r = 0; r < 3; ++r)
 				{
 					UK2Node_CallFunction* Sel1 = Math(TEXT("SelectFloat"));
@@ -5185,11 +5357,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					Schema->TrySetDefaultValue(*FindPinCI(Sel0, TEXT("A"), EGPD_Input), FString::SanitizeFloat(BaseShare[0][r]));
 					Schema->TryCreateConnection(Out(Sel1), FindPinCI(Sel0, TEXT("B"), EGPD_Input));
 					Schema->TryCreateConnection(HouseIs(0), FindPinCI(Sel0, TEXT("bPickA"), EGPD_Input));
-					UK2Node_CallFunction* Sub = Math(TEXT("Subtract_DoubleDouble"));
-					Schema->TryCreateConnection(Out(Sel0), FindPinCI(Sub, TEXT("A"), EGPD_Input));
-					Schema->TryCreateConnection(Out(Share), FindPinCI(Sub, TEXT("B"), EGPD_Input));
+					UK2Node_CallFunction* Mul = Math(TEXT("Multiply_DoubleDouble"));
+					Schema->TryCreateConnection(Out(Sel0), FindPinCI(Mul, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(Keep, FindPinCI(Mul, TEXT("B"), EGPD_Input));
 					UK2Node_CallFunction* Floor = Math(TEXT("FMax"));
-					Schema->TryCreateConnection(Out(Sub), FindPinCI(Floor, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(Out(Mul), FindPinCI(Floor, TEXT("A"), EGPD_Input));
 					Schema->TrySetDefaultValue(*FindPinCI(Floor, TEXT("B"), EGPD_Input), FString::SanitizeFloat(TierFloor[r]));
 					UEdGraphPin* NewShare = DblStr(Out(Floor));
 					UK2Node_CallFunction* W = MakeModApiCall(Graph, ModApiClass, TEXT("WriteDataTableValue"), QApi, QSelf);
@@ -5211,7 +5383,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				UK2Node_VariableSet* Remember = MakeVarSet(TEXT("MuralDiscountLog"));
 				Schema->TryCreateConnection(Line, FindPinCI(Remember, TEXT("MuralDiscountLog"), EGPD_Input));
 				LinkExec(LExec, Remember);
-				EmitLogPin(Graph, Schema, ModApiClass, LExec, QApi, QSelf, TEXT("[RoyalClaws] Mural discount (test): "), MakeVarGet(TEXT("MuralDiscountLog")));
+				EmitLogPin(Graph, Schema, ModApiClass, LExec, QApi, QSelf, TEXT("[RoyalClaws] Regard (test): "), MakeVarGet(TEXT("MuralDiscountLog")));
 			}
 			else
 			{

@@ -28,6 +28,15 @@ WRITE	MailManLetters	letter.cotton|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama
 WRITE	MailManLetters	letter.extratax|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission.VO_Tama_Mission
 WRITE	MailManLetters	letter.pop2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission.VO_Tama_Mission
 WRITE	MailManLetters	letter.needwork|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission.VO_Tama_Mission
+ADD_ROW	CommonIcons	rc_face_persiana
+WRITE	CommonIcons	rc_face_persiana|iconTexture	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Poster_Persiana.T_Poster_Persiana'
+WRITE	CommonIcons	rc_face_persiana|defaultColor	(B=0,G=0,R=0,A=0)
+ADD_ROW	CommonIcons	rc_face_birman
+WRITE	CommonIcons	rc_face_birman|iconTexture	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Poster_Birman.T_Poster_Birman'
+WRITE	CommonIcons	rc_face_birman|defaultColor	(B=0,G=0,R=0,A=0)
+ADD_ROW	CommonIcons	rc_face_maine
+WRITE	CommonIcons	rc_face_maine|iconTexture	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Poster_Tama.T_Poster_Tama'
+WRITE	CommonIcons	rc_face_maine|defaultColor	(B=0,G=0,R=0,A=0)
 ADD_ROW	ToolbarDefinitions	toolbar_rc_murals
 WRITE	ToolbarDefinitions	toolbar_rc_murals|toolbarItems	((ItemType=GRIDACTOR_GROUP,itemKey="",LocKey="",Icon=None,HudAction=(action="",paramString="",paramName="",paramInt=0,paramFloat=0.000000,paramGrid=(X=0,Y=0,Z=0),paramBool=False,paramVector=(X=0.000000,Y=0.000000,Z=0.000000)),categoryToOpen="",gridActorGroup="royal_claws_murals",gridActorName="",RequiredUnlock="",hideIfLocked=False,shouldTintIcon=True,hotkeyStr="",showInWheel=True,customTooltip="",associatedShortcutVerb=INVALID))
 APPEND_ITEM	ToolbarDefinitions	toolbar_decor|toolbarItems	(ItemType=FOLDER,itemKey="",LocKey="rc.toolbar.murals",Icon="/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Persiana.T_Portrait_Persiana'",HudAction=(action="",paramString="",paramName="",paramInt=0,paramFloat=0.000000,paramGrid=(X=0,Y=0,Z=0),paramBool=False,paramVector=(X=0.000000,Y=0.000000,Z=0.000000)),categoryToOpen="toolbar_rc_murals",gridActorGroup="",gridActorName="",RequiredUnlock="",hideIfLocked=False,shouldTintIcon=False,hotkeyStr="",showInWheel=True,customTooltip="",associatedShortcutVerb=INVALID)

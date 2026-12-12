@@ -254,6 +254,11 @@ def toolbar_item(item_type: str, loc_key: str = "", icon: str = "None", category
             'hotkeyStr="",showInWheel=True,customTooltip="",associatedShortcutVerb=INVALID)')
 
 
+# Regard notices (1.5): one icon key per Claw, the Claw's poster (the portrait painter leaves posters alone).
+for _code, _tex in (("persiana", "T_Poster_Persiana"), ("birman", "T_Poster_Birman"), ("maine", "T_Poster_Tama")):
+    startup_lines.append(f"ADD_ROW\tCommonIcons\trc_face_{_code}")
+    startup_lines.append(f"WRITE\tCommonIcons\trc_face_{_code}|iconTexture\t/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/{_tex}.{_tex}'")
+    startup_lines.append(f"WRITE\tCommonIcons\trc_face_{_code}|defaultColor\t(B=0,G=0,R=0,A=0)")
 startup_lines.append(f"ADD_ROW\tToolbarDefinitions\t{MURAL_TOOLBAR_ROW}")
 startup_lines.append(f"WRITE\tToolbarDefinitions\t{MURAL_TOOLBAR_ROW}|toolbarItems\t({toolbar_item('GRIDACTOR_GROUP', group=MURAL_TOOLBAR_GROUP)})")
 startup_lines.append("APPEND_ITEM\tToolbarDefinitions\ttoolbar_decor|toolbarItems\t" + toolbar_item(
@@ -375,14 +380,14 @@ STATIC_STRINGS = {
     "reward.tama.hardware": "Heavy Workshop Crates",
     "reward.tama.masonry": "Quarry & Boiler Ballast",
     "reward.tama.foreman": "Indentured Pit Foreman",
-    "sacrifice.tama.one": "BLOOD TITHE: Maine Takes 1 Whisker at Random",
-    "sacrifice.tama.two": "BLOOD TITHE: Maine Takes 2 Whiskers at Random",
-    "sacrifice.tama.three": "BLOOD TITHE: Maine Takes 3 Whiskers at Random",
+    "sacrifice.tama.one": "BLOOD TITHE: Maine Takes 1 Whisker",
+    "sacrifice.tama.two": "BLOOD TITHE: Maine Takes 2 Whiskers",
+    "sacrifice.tama.three": "BLOOD TITHE: Maine Takes 3 Whiskers",
     # Blood Tithe gift cards: the heading and each card's cost line (the commandlet patches the cards in place)
     "rc.tithe.heading": "Blood Tithe",
-    "rc.tithe.one.cost": "Lose 1 Whisker",
-    "rc.tithe.two.cost": "Lose 2 Whiskers",
-    "rc.tithe.three.cost": "Lose 3 Whiskers",
+    "rc.tithe.one.cost": "Lose 1 Random Whisker",
+    "rc.tithe.two.cost": "Lose 2 Random Whiskers",
+    "rc.tithe.three.cost": "Lose 3 Random Whiskers",
     "rc.p.sendfull": "Present Tribute",
     "rc.p.sendingfull": "Presenting Tribute to Lady Persiana",
     "rc.p.sendbonus": "Generous Offering",
@@ -434,6 +439,27 @@ STATIC_STRINGS = {
     "rc.claw.p.name": "Lady Persiana",
     "rc.claw.b.name": "Admiral Birman",
     "rc.claw.t.name": "Baron Maine",
+    # Regard (1.5): band names, the dossier line and the band-change notices (Warm and Devoted)
+    "rc.regard.prefix": "Regard:",
+    "rc.regard.band.0": "Cold",
+    "rc.regard.band.1": "Cool",
+    "rc.regard.band.2": "Neutral",
+    "rc.regard.band.3": "Warm",
+    "rc.regard.band.4": "Devoted",
+    "rc.regard.off": "{n}% off this visit.",
+    "rc.regard.next": "{n} more for {band}.",
+    "rc.mood.p.3.title": "Lady Persiana Is Pleased",
+    "rc.mood.p.3.body": "Lady Persiana mentions your colony at supper, warmly. Her tax clerks will be generous: 10% off her bill.",
+    "rc.mood.p.4.title": "Lady Persiana Is Devoted to You",
+    "rc.mood.p.4.body": "Your colony is the talk of the salon. Lady Persiana counts you among her dearest friends: 20% off her bill.",
+    "rc.mood.b.3.title": "Admiral Birman Is Pleased",
+    "rc.mood.b.3.body": "Admiral Birman notes your colony as a dependable port. High praise, by naval standards: 10% off his bill.",
+    "rc.mood.b.4.title": "Admiral Birman Is Devoted to You",
+    "rc.mood.b.4.body": "The fleet drinks to your colony's health. Admiral Birman trusts you with his charts: 20% off his bill.",
+    "rc.mood.t.3.title": "Baron Maine Is Pleased",
+    "rc.mood.t.3.body": "Baron Maine sends a bottle of something fine and unlabelled. He is pleased with you: 10% off his bill.",
+    "rc.mood.t.4.title": "Baron Maine Is Devoted to You",
+    "rc.mood.t.4.body": "Baron Maine calls you a friend of the family. Few hear those words and fewer forget them: 20% off his bill.",
     # Upcoming Taxes dossier (WBP_TaxDossier_*). A line break is a real \n here.
     "rc.dossier.header.envoy": "ROYAL HOUSE OF THE CLAW • UPCOMING ENVOY",
     "rc.dossier.header.tithe": "ROYAL HOUSE OF THE CLAW • BLOOD TITHE WARNING",

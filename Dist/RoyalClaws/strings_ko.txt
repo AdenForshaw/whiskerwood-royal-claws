@@ -29,13 +29,13 @@ reward.tama.foundry	주조소 주괴와 석탄
 reward.tama.hardware	중공방 상자
 reward.tama.masonry	채석장 및 보일러 밸러스트
 reward.tama.foreman	계약 노역 갱도 감독
-sacrifice.tama.one	피의 십일조: 메인 남작이 위스커 1명을 무작위로 데려간다
-sacrifice.tama.two	피의 십일조: 메인 남작이 위스커 2명을 무작위로 데려간다
-sacrifice.tama.three	피의 십일조: 메인 남작이 위스커 3명을 무작위로 데려간다
+sacrifice.tama.one	피의 십일조: 메인 남작이 위스커 1명을 데려간다
+sacrifice.tama.two	피의 십일조: 메인 남작이 위스커 2명을 데려간다
+sacrifice.tama.three	피의 십일조: 메인 남작이 위스커 3명을 데려간다
 rc.tithe.heading	피의 십일조
-rc.tithe.one.cost	위스커 1명을 잃음
-rc.tithe.two.cost	위스커 2명을 잃음
-rc.tithe.three.cost	위스커 3명을 잃음
+rc.tithe.one.cost	무작위 위스커 1명을 잃음
+rc.tithe.two.cost	무작위 위스커 2명을 잃음
+rc.tithe.three.cost	무작위 위스커 3명을 잃음
 rc.p.sendfull	공물 바치기
 rc.p.sendingfull	레이디 페르시아나께 공물을 바치는 중
 rc.p.sendbonus	너그러운 헌물
@@ -85,6 +85,26 @@ rc.quest.t.5.body	메인 남작의 탐욕을 달래도록 금괴 21개를 바쳐
 rc.claw.p.name	레이디 페르시아나
 rc.claw.b.name	버만 제독
 rc.claw.t.name	메인 남작
+rc.regard.prefix	평판:
+rc.regard.band.0	냉담
+rc.regard.band.1	불만
+rc.regard.band.2	보통
+rc.regard.band.3	호의
+rc.regard.band.4	헌신
+rc.regard.off	이번 방문 {n}% 할인.
+rc.regard.next	{band}까지 {n} 남음.
+rc.mood.p.3.title	레이디 페르시아나님이 기뻐합니다
+rc.mood.p.3.body	레이디 페르시아나님이 당신의 식민지를 호의적으로 이야기합니다. 세금 10% 할인.
+rc.mood.p.4.title	레이디 페르시아나님이 당신에게 헌신합니다
+rc.mood.p.4.body	레이디 페르시아나님은 당신을 가장 가까운 친구로 여깁니다. 세금 20% 할인.
+rc.mood.b.3.title	버만 제독님이 기뻐합니다
+rc.mood.b.3.body	버만 제독님이 당신의 식민지를 호의적으로 이야기합니다. 세금 10% 할인.
+rc.mood.b.4.title	버만 제독님이 당신에게 헌신합니다
+rc.mood.b.4.body	버만 제독님은 당신을 가장 가까운 친구로 여깁니다. 세금 20% 할인.
+rc.mood.t.3.title	메인 남작님이 기뻐합니다
+rc.mood.t.3.body	메인 남작님이 당신의 식민지를 호의적으로 이야기합니다. 세금 10% 할인.
+rc.mood.t.4.title	메인 남작님이 당신에게 헌신합니다
+rc.mood.t.4.body	메인 남작님은 당신을 가장 가까운 친구로 여깁니다. 세금 20% 할인.
 rc.dossier.header.envoy	발톱 일족 왕가 • 다가오는 사절
 rc.dossier.header.tithe	발톱 일족 왕가 • 피의 십일조 경고
 rc.dossier.heading.thresholds	세금 및 평판 기준
