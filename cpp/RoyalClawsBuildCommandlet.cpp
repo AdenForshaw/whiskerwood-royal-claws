@@ -2694,6 +2694,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bApi2BadDef"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bApi2LocDumped"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("Api2DumpedNames"), StrSetType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("Api2RepaintLogged"), StrSetType);
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("Api2Kids"), ChildWidgetArrType);
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("Api2KIdx"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("Api2Name"), StrType, TEXT(""));
@@ -4419,6 +4420,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UEdGraphPin* FullScanExec = TickPatchBr->GetThenPin();
 			EmitCallSelfEvt(FullScanExec, TEXT("PatchClawPortraits"));
 			EmitCallSelfEvt(FullScanExec, TEXT("CheckPortraitWidgetChange"));
+			// API3 probe: the Blood Tithe card repair runs from this Tick, which keeps running while Gift Supplies pauses
+			// the game (a looping timer does not). Last in the chain and counted with the Blood Tithe part, so the safety
+			// net can drop it with that part.
+			{
+				const int32 TitheCallStart = Graph->Nodes.Num();
+				EmitCallSelfEvt(FullScanExec, TEXT("PatchTitheCards"));
+				for (int32 i = TitheCallStart; i < Graph->Nodes.Num(); ++i) TitheNodes.Add(Graph->Nodes[i]);
+			}
 			UEdGraphPin* ReassertExec = TickPatchBr->GetElsePin();
 			EmitCallSelfEvt(ReassertExec, TEXT("ReassertClawPortraits"));
 		}
@@ -4891,6 +4900,19 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					{ TEXT("laborers"), TEXT("BLOOD TITHE: Surrender 2 Common Whiskers"), TEXT("Lose 2 Whiskers") },
 				};
 
+				// Logs once per opening for each tag: the repair re-applies every pass, so a game overwrite would repeat the line.
+				auto LogOnce = [&](UEdGraphPin*& Exec, UEdGraphPin* Tag, const TCHAR* Prefix, UEdGraphPin* Line) {
+					UK2Node_CallFunction* Has1 = MakeCall(Graph, UBlueprintSetLibrary::StaticClass()->FindFunctionByName(TEXT("Set_Contains")));
+					check(Schema->TryCreateConnection(MakeVarGet(TEXT("Api2RepaintLogged")), FindPinCI(Has1, TEXT("TargetSet"), EGPD_Input)));
+					check(Schema->TryCreateConnection(Tag, FindPinCI(Has1, TEXT("ItemToFind"), EGPD_Input)));
+					If(Exec, Not(FindPinCI(Has1, TEXT("ReturnValue"), EGPD_Output)), [&](UEdGraphPin*& E) {
+						UK2Node_CallFunction* Add1 = MakeCall(Graph, UBlueprintSetLibrary::StaticClass()->FindFunctionByName(TEXT("Set_Add")));
+						check(Schema->TryCreateConnection(MakeVarGet(TEXT("Api2RepaintLogged")), FindPinCI(Add1, TEXT("TargetSet"), EGPD_Input)));
+						check(Schema->TryCreateConnection(Tag, FindPinCI(Add1, TEXT("NewItem"), EGPD_Input)));
+						LinkExec(E, Add1);
+						Log(E, Prefix, Line);
+					});
+				};
 				// Sets the text block to Word(key), or to the English fallback when the lookup fails, and logs
 				// "[RoyalClaws] API2 repaint card=<key> part=<what> ok=<true|fallback> -> <text>". The text changes, so
 				// the line is written once per card part, not every pass.
@@ -4903,14 +4925,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						Schema->TryCreateConnection(ConvertStringLike(Graph, Schema, W, UEdGraphSchema_K2::PC_Text), FindPinCI(SetT, TEXT("InText"), EGPD_Input));
 						LinkExec(E, SetT);
 						Recolour(E, TB);
-						Log(E, TEXT("[RoyalClaws] API2 repaint card="), Cat(MakeVarGet(TEXT("TitheCurKey")), Cat(Lit(FString(TEXT(" part=")) + What + TEXT(" ok=true -> ")), W)));
+						LogOnce(E, Cat(MakeVarGet(TEXT("TitheCurKey")), Lit(What)), TEXT("[RoyalClaws] API2 repaint card="), Cat(MakeVarGet(TEXT("TitheCurKey")), Cat(Lit(FString(TEXT(" part=")) + What + TEXT(" ok=true -> ")), W)));
 					}, [&](UEdGraphPin*& E) {
 						UK2Node_CallFunction* SetT = MakeCall(Graph, UTextBlock::StaticClass()->FindFunctionByName(TEXT("SetText")));
 						Schema->TryCreateConnection(TB, FindPinCI(SetT, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
 						Schema->TryCreateConnection(ConvertStringLike(Graph, Schema, Lit(Fallback), UEdGraphSchema_K2::PC_Text), FindPinCI(SetT, TEXT("InText"), EGPD_Input));
 						LinkExec(E, SetT);
 						Recolour(E, TB);
-						Log(E, TEXT("[RoyalClaws] API2 repaint card="), Cat(MakeVarGet(TEXT("TitheCurKey")), Cat(Lit(FString(TEXT(" part=")) + What + TEXT(" ok=fallback lookup=")), W)));
+						LogOnce(E, Cat(MakeVarGet(TEXT("TitheCurKey")), Lit(What)), TEXT("[RoyalClaws] API2 repaint card="), Cat(MakeVarGet(TEXT("TitheCurKey")), Cat(Lit(FString(TEXT(" part=")) + What + TEXT(" ok=fallback lookup=")), W)));
 					});
 				};
 
@@ -5055,7 +5077,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 										Schema->TryCreateConnection(Img, FindPinCI(White, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
 										Schema->TrySetDefaultValue(*FindPinCI(White, TEXT("InColorAndOpacity"), EGPD_Input), TEXT("(R=1.000000,G=1.000000,B=1.000000,A=1.000000)"));
 										LinkExec(E2, White);
-										Log(E2, TEXT("[RoyalClaws] API2 repaint card="), Cat(MakeVarGet(TEXT("TitheCurKey")), Cat(Lit(TEXT(" part=icon ok=true img=")), Cat(ObjName(Img), Cat(Lit(TEXT(" was ")), MakeVarGet(TEXT("TitheStr")))))));
+										LogOnce(E2, Cat(MakeVarGet(TEXT("Api2Name")), ObjName(Img)), TEXT("[RoyalClaws] API2 repaint card="), Cat(MakeVarGet(TEXT("TitheCurKey")), Cat(Lit(TEXT(" part=icon ok=true img=")), Cat(ObjName(Img), Cat(Lit(TEXT(" was ")), MakeVarGet(TEXT("TitheStr")))))));
 									});
 								});
 							});
@@ -5082,6 +5104,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						UEdGraphPin* L = Cat(Lit(TEXT("lang=")), MakeVarGet(TEXT("ActiveLangStr")));
 						L = Cat(L, Cat(Lit(TEXT(" rewardScreenOpen=")), BoolStr(MakeVarGet(TEXT("bRewardScreenOpen")))));
 						L = Cat(L, Cat(Lit(TEXT(" targets=")), IntStr(ArrLen(TEXT("TargetWidgets")))));
+						{
+							UK2Node_CallFunction* Paused = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("IsGamePaused")));
+							Schema->TryCreateConnection(TSelf, FindPinCI(Paused, TEXT("WorldContextObject"), EGPD_Input));
+							L = Cat(L, Cat(Lit(TEXT(" paused=")), BoolStr(FindPinCI(Paused, TEXT("ReturnValue"), EGPD_Output))));
+						}
 						for (const TCHAR* K : { TEXT("sacrifice.tama.laborers"), TEXT("sacrifice.tama.miner"), TEXT("sacrifice.tama.craftsman"), TEXT("sacrifice.tama.sailor"), TEXT("rc.tithe.heading"), TEXT("rc.tithe.laborers.cost"), TEXT("reward.tama.foundry") })
 						{
 							L = Cat(L, Cat(Lit(FString(TEXT(" | ")) + K + TEXT("=")), Word(E2, Lit(K))));
@@ -5093,6 +5120,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UK2Node_CallFunction* ClrSet = MakeCall(Graph, UBlueprintSetLibrary::StaticClass()->FindFunctionByName(TEXT("Set_Clear")));
 					check(Schema->TryCreateConnection(MakeVarGet(TEXT("Api2DumpedNames")), FindPinCI(ClrSet, TEXT("TargetSet"), EGPD_Input)));
 					LinkExec(E, ClrSet);
+					UK2Node_CallFunction* ClrLogged = MakeCall(Graph, UBlueprintSetLibrary::StaticClass()->FindFunctionByName(TEXT("Set_Clear")));
+					check(Schema->TryCreateConnection(MakeVarGet(TEXT("Api2RepaintLogged")), FindPinCI(ClrLogged, TEXT("TargetSet"), EGPD_Input)));
+					LinkExec(E, ClrLogged);
 				});
 			}
 			else
@@ -5923,8 +5953,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TrySetDefaultValue(*FindPinCI(FallbackTimer, TEXT("bLooping"), EGPD_Input), TEXT("false"));
 			LinkExec(BeginThen, FallbackTimer);
 
-			// PatchTitheCards every 0.25 s (it does nothing unless the reward screen is open) and ApplyMuralDiscount every 5 s.
-			for (const TPair<const TCHAR*, const TCHAR*>& T : { TPair<const TCHAR*, const TCHAR*>(TEXT("PatchTitheCards"), TEXT("0.25")), TPair<const TCHAR*, const TCHAR*>(TEXT("ApplyMuralDiscount"), TEXT("5.0")), TPair<const TCHAR*, const TCHAR*>(TEXT("SilverProbe"), TEXT("30.0")) })
+			// ApplyMuralDiscount every 5 s and SilverProbe every 30 s. PatchTitheCards runs from ReceiveTick (API3 probe).
+			for (const TPair<const TCHAR*, const TCHAR*>& T : { TPair<const TCHAR*, const TCHAR*>(TEXT("ApplyMuralDiscount"), TEXT("5.0")), TPair<const TCHAR*, const TCHAR*>(TEXT("SilverProbe"), TEXT("30.0")) })
 			{
 				UK2Node_CallFunction* LoopTimer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
 				Schema->TryCreateConnection(SelfPin, FindPinCI(LoopTimer, TEXT("Object"), EGPD_Input));
