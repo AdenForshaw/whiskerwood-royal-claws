@@ -215,9 +215,8 @@ for row in TAMA_LETTERS:
 # --- Wall murals -------------------------------------------------------------------------------------------------------
 # One wall mural per Claw in the Decor menu. The commandlet builds /Game/Mods/RoyalClaws/Murals/BP_RCMural_<Name>; the
 # rows use the game's own GridActors / BuildingIcons aliases, as Fancy Decoratives does. Every column except the arrays
-# is written, copied from the vanilla smallstatue. Every mural is buildable from the start, and each standing mural takes MURAL_DISCOUNT off that Claw's tax bill, to at most MURAL_DISCOUNT_CAP (see the commandlet).
-MURAL_DISCOUNT = 20
-MURAL_DISCOUNT_CAP = 100
+# is written, copied from the vanilla smallstatue. Every mural is buildable from the start, and each standing mural gives
+# that Claw +1 Regard (posters +2), to at most +5 from decorations (see ApplyMuralDiscount in the commandlet).
 MURALS = [
     # (row, asset name, claw code, house index, icon portrait, decorType, toolbar sort, costs)
     ("rc_mural_persiana", "BP_RCMural_Persiana", "p", 0, "T_Portrait_Persiana", "beauty", 26,
@@ -228,7 +227,7 @@ MURALS = [
      [("steel", 4), ("nails", 8), ("coal", 6), ("ironbar", 4)]),
 ]
 # Poster murals: 2 wide x 3 high parodies of famous posters (Portraits/T_Poster_<Name>.png). They cost about 1.5 times
-# the Claw's small mural and count towards the same discount.
+# the Claw's small mural and count towards the same Regard.
 POSTERS = [
     # (row, asset name, claw code, house index, decorType, toolbar sort, costs)
     ("rc_poster_persiana", "BP_RCPoster_Persiana", "p", 0, "beauty", 29,
@@ -446,28 +445,22 @@ STATIC_STRINGS = {
     "rc.regard.band.2": "Neutral",
     "rc.regard.band.3": "Warm",
     "rc.regard.band.4": "Devoted",
-    "rc.regard.off": "{n}% off this visit.",
-    "rc.regard.gold": "Regard discount ({band}): -{save} gold. Full payment {new} gold instead of {old}.",
-    "rc.regard.hdr": "{claw} demands {pct}% tribute ({base}%, less {off}% for {band} Regard). Full payment {new} gold instead of {old}.",
-    "rc.regard.hdr0": "{claw} demands {pct}% tribute ({base}%, less {off}% for {band} Regard).",
-    "rc.regard.pctline": "Regard discount ({band}): Full payment needs {pct}% of the bill instead of {base}%.",
-    "rc.regard.taxhdr": "{claw} taxes you {off}% less ({band} Regard).",
-    "rc.regard.taxline": "Regard discount ({band}): production, population and admin tax {off}% lower while this Claw collects.",
+    "rc.regard.off": "Goods worth {n}% more to this Claw.",
     "rc.regard.valhdr": "{claw} values your goods {pct}% more ({band} Regard).",
-    "rc.regard.valline": "Regard bonus ({band}): your goods are worth {pct}% more as tax while this Claw collects (at most +50% over base, prized goods included).",
+    "rc.regard.valline": "Regard bonus ({band}): your goods are worth {pct}% more while this Claw's tax ship is docked (at most +50% over base, prized goods included).",
     "rc.regard.next": "{n} more for {band}.",
     "rc.mood.p.3.title": "Lady Persiana Is Pleased",
-    "rc.mood.p.3.body": "Lady Persiana mentions your colony at supper, warmly. Her tax clerks will be generous: 10% off her bill.",
+    "rc.mood.p.3.body": "Lady Persiana mentions your colony at supper, warmly. Her tax clerks will be generous: your goods are worth 11% more to her.",
     "rc.mood.p.4.title": "Lady Persiana Is Devoted to You",
-    "rc.mood.p.4.body": "Your colony is the talk of the salon. Lady Persiana counts you among her dearest friends: 20% off her bill.",
+    "rc.mood.p.4.body": "Your colony is the talk of the salon. Lady Persiana counts you among her dearest friends: your goods are worth 25% more to her.",
     "rc.mood.b.3.title": "Admiral Birman Is Pleased",
-    "rc.mood.b.3.body": "Admiral Birman notes your colony as a dependable port. High praise, by naval standards: 10% off his bill.",
+    "rc.mood.b.3.body": "Admiral Birman notes your colony as a dependable port. High praise, by naval standards: your goods are worth 11% more to him.",
     "rc.mood.b.4.title": "Admiral Birman Is Devoted to You",
-    "rc.mood.b.4.body": "The fleet drinks to your colony's health. Admiral Birman trusts you with his charts: 20% off his bill.",
+    "rc.mood.b.4.body": "The fleet drinks to your colony's health. Admiral Birman trusts you with his charts: your goods are worth 25% more to him.",
     "rc.mood.t.3.title": "Baron Maine Is Pleased",
-    "rc.mood.t.3.body": "Baron Maine sends a bottle of something fine and unlabelled. He is pleased with you: 10% off his bill.",
+    "rc.mood.t.3.body": "Baron Maine sends a bottle of something fine and unlabelled. He is pleased with you: your goods are worth 11% more to him.",
     "rc.mood.t.4.title": "Baron Maine Is Devoted to You",
-    "rc.mood.t.4.body": "Baron Maine calls you a friend of the family. Few hear those words and fewer forget them: 20% off his bill.",
+    "rc.mood.t.4.body": "Baron Maine calls you a friend of the family. Few hear those words and fewer forget them: your goods are worth 25% more to him.",
     # Upcoming Taxes dossier (WBP_TaxDossier_*). A line break is a real \n here.
     "rc.dossier.header.envoy": "ROYAL HOUSE OF THE CLAW • UPCOMING ENVOY",
     "rc.dossier.header.tithe": "ROYAL HOUSE OF THE CLAW • BLOOD TITHE WARNING",

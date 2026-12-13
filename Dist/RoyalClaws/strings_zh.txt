@@ -91,28 +91,22 @@ rc.regard.band.1	不悦
 rc.regard.band.2	中立
 rc.regard.band.3	友好
 rc.regard.band.4	倾心
-rc.regard.off	本次来访优惠 {n}%。
-rc.regard.gold	好感折扣（{band}）：-{save} 金币。全额缴纳 {new} 金币，原为 {old}。
-rc.regard.hdr	{claw}要求缴纳 {pct}% 贡税（{base}%，好感「{band}」减免 {off}%）。全额缴纳 {new} 金币，原为 {old}。
-rc.regard.hdr0	{claw}要求缴纳 {pct}% 贡税（{base}%，好感「{band}」减免 {off}%）。
-rc.regard.pctline	好感折扣（{band}）：全额缴纳只需账单的 {pct}%，原为 {base}%。
-rc.regard.taxhdr	{claw}对你少征 {off}% 的税（好感「{band}」）。
-rc.regard.taxline	好感折扣（{band}）：此爪收税期间，生产税、人口税和行政税降低 {off}%。
+rc.regard.off	对此爪而言，货物价值提高 {n}%。
 rc.regard.valhdr	{claw}对你的货物估价高 {pct}%（好感「{band}」）。
-rc.regard.valline	好感加成（{band}）：此爪收税期间，你的货物抵税价值提高 {pct}%（含偏好货物，最多比基础值高 50%）。
+rc.regard.valline	好感加成（{band}）：此爪的收税船停靠期间，你的货物价值提高 {pct}%（含偏好货物，最多比基础值高 50%）。
 rc.regard.next	距{band}还差 {n}。
 rc.mood.p.3.title	佩尔西安娜夫人感到满意
-rc.mood.p.3.body	佩尔西安娜夫人对你的殖民地赞赏有加，税款优惠 10%。
+rc.mood.p.3.body	佩尔西安娜夫人对你的殖民地赞赏有加，你的货物价值提高 11%。
 rc.mood.p.4.title	佩尔西安娜夫人对你倾心相待
-rc.mood.p.4.body	佩尔西安娜夫人视你为最亲密的朋友之一，税款优惠 20%。
+rc.mood.p.4.body	佩尔西安娜夫人视你为最亲密的朋友之一，你的货物价值提高 25%。
 rc.mood.b.3.title	伯曼上将感到满意
-rc.mood.b.3.body	伯曼上将对你的殖民地赞赏有加，税款优惠 10%。
+rc.mood.b.3.body	伯曼上将对你的殖民地赞赏有加，你的货物价值提高 11%。
 rc.mood.b.4.title	伯曼上将对你倾心相待
-rc.mood.b.4.body	伯曼上将视你为最亲密的朋友之一，税款优惠 20%。
+rc.mood.b.4.body	伯曼上将视你为最亲密的朋友之一，你的货物价值提高 25%。
 rc.mood.t.3.title	缅因男爵感到满意
-rc.mood.t.3.body	缅因男爵对你的殖民地赞赏有加，税款优惠 10%。
+rc.mood.t.3.body	缅因男爵对你的殖民地赞赏有加，你的货物价值提高 11%。
 rc.mood.t.4.title	缅因男爵对你倾心相待
-rc.mood.t.4.body	缅因男爵视你为最亲密的朋友之一，税款优惠 20%。
+rc.mood.t.4.body	缅因男爵视你为最亲密的朋友之一，你的货物价值提高 25%。
 rc.dossier.header.envoy	猫大人王室 • 即将到来的使节
 rc.dossier.header.tithe	猫大人王室 • 血税警告
 rc.dossier.heading.thresholds	税额与声望门槛

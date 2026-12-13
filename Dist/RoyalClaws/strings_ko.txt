@@ -91,28 +91,22 @@ rc.regard.band.1	불만
 rc.regard.band.2	보통
 rc.regard.band.3	호의
 rc.regard.band.4	헌신
-rc.regard.off	이번 방문 {n}% 할인.
-rc.regard.gold	평판 할인({band}): -{save}골드. 전액 납부 {old}골드 대신 {new}골드.
-rc.regard.hdr	{claw}이(가) {pct}% 공물을 요구합니다({base}%에서 평판 '{band}'로 {off}% 할인). 전액 납부 {old}골드 대신 {new}골드.
-rc.regard.hdr0	{claw}이(가) {pct}% 공물을 요구합니다({base}%에서 평판 '{band}'로 {off}% 할인).
-rc.regard.pctline	평판 할인({band}): 전액 납부에 청구액의 {base}% 대신 {pct}% 필요.
-rc.regard.taxhdr	{claw}이(가) 세금을 {off}% 덜 걷습니다(평판 '{band}').
-rc.regard.taxline	평판 할인({band}): 이 클로가 징수하는 동안 생산세, 인구세, 행정세 {off}% 감소.
+rc.regard.off	이 클로에게 물품 가치 {n}% 상승.
 rc.regard.valhdr	{claw}이(가) 당신의 물품을 {pct}% 더 높이 평가합니다(평판 '{band}').
-rc.regard.valline	평판 보너스({band}): 이 클로가 징수하는 동안 물품의 세금 가치가 {pct}% 높아집니다(선호 물품 포함 기본값의 최대 +50%).
+rc.regard.valline	평판 보너스({band}): 이 클로의 세금선이 정박해 있는 동안 물품 가치가 {pct}% 높아집니다(선호 물품 포함 기본값의 최대 +50%).
 rc.regard.next	{band}까지 {n} 남음.
 rc.mood.p.3.title	레이디 페르시아나님이 기뻐합니다
-rc.mood.p.3.body	레이디 페르시아나님이 당신의 식민지를 호의적으로 이야기합니다. 세금 10% 할인.
+rc.mood.p.3.body	레이디 페르시아나님이 당신의 식민지를 호의적으로 이야기합니다. 물품 가치 11% 상승.
 rc.mood.p.4.title	레이디 페르시아나님이 당신에게 헌신합니다
-rc.mood.p.4.body	레이디 페르시아나님은 당신을 가장 가까운 친구로 여깁니다. 세금 20% 할인.
+rc.mood.p.4.body	레이디 페르시아나님은 당신을 가장 가까운 친구로 여깁니다. 물품 가치 25% 상승.
 rc.mood.b.3.title	버만 제독님이 기뻐합니다
-rc.mood.b.3.body	버만 제독님이 당신의 식민지를 호의적으로 이야기합니다. 세금 10% 할인.
+rc.mood.b.3.body	버만 제독님이 당신의 식민지를 호의적으로 이야기합니다. 물품 가치 11% 상승.
 rc.mood.b.4.title	버만 제독님이 당신에게 헌신합니다
-rc.mood.b.4.body	버만 제독님은 당신을 가장 가까운 친구로 여깁니다. 세금 20% 할인.
+rc.mood.b.4.body	버만 제독님은 당신을 가장 가까운 친구로 여깁니다. 물품 가치 25% 상승.
 rc.mood.t.3.title	메인 남작님이 기뻐합니다
-rc.mood.t.3.body	메인 남작님이 당신의 식민지를 호의적으로 이야기합니다. 세금 10% 할인.
+rc.mood.t.3.body	메인 남작님이 당신의 식민지를 호의적으로 이야기합니다. 물품 가치 11% 상승.
 rc.mood.t.4.title	메인 남작님이 당신에게 헌신합니다
-rc.mood.t.4.body	메인 남작님은 당신을 가장 가까운 친구로 여깁니다. 세금 20% 할인.
+rc.mood.t.4.body	메인 남작님은 당신을 가장 가까운 친구로 여깁니다. 물품 가치 25% 상승.
 rc.dossier.header.envoy	발톱 일족 왕가 • 다가오는 사절
 rc.dossier.header.tithe	발톱 일족 왕가 • 피의 십일조 경고
 rc.dossier.heading.thresholds	세금 및 평판 기준

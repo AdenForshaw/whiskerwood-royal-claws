@@ -148,25 +148,19 @@ rc.regard.band.1	Kühl
 rc.regard.band.2	Neutral
 rc.regard.band.3	Warm
 rc.regard.band.4	Ergeben
-rc.regard.off	{n} % Nachlass bei diesem Besuch.
+rc.regard.off	Waren sind dieser Kralle {n} % mehr wert.
 rc.regard.next	Noch {n} bis {band}.
 rc.mood.p.3.title	Lady Persiana ist erfreut
-rc.mood.p.3.body	Lady Persiana spricht wohlwollend von Eurer Kolonie: 10 % Nachlass auf die Steuer.
+rc.mood.p.3.body	Lady Persiana spricht wohlwollend von Eurer Kolonie: Eure Waren sind ihr 11 % mehr wert.
 rc.mood.p.4.title	Lady Persiana ist Euch ergeben
-rc.mood.p.4.body	Lady Persiana zählt Euch zu den engsten Freunden: 20 % Nachlass auf die Steuer.
+rc.mood.p.4.body	Lady Persiana zählt Euch zu den engsten Freunden: Eure Waren sind ihr 25 % mehr wert.
 rc.mood.b.3.title	Admiral Birman ist erfreut
-rc.mood.b.3.body	Admiral Birman spricht wohlwollend von Eurer Kolonie: 10 % Nachlass auf die Steuer.
+rc.mood.b.3.body	Admiral Birman spricht wohlwollend von Eurer Kolonie: Eure Waren sind ihm 11 % mehr wert.
 rc.mood.b.4.title	Admiral Birman ist Euch ergeben
-rc.mood.b.4.body	Admiral Birman zählt Euch zu den engsten Freunden: 20 % Nachlass auf die Steuer.
+rc.mood.b.4.body	Admiral Birman zählt Euch zu den engsten Freunden: Eure Waren sind ihm 25 % mehr wert.
 rc.mood.t.3.title	Baron Maine ist erfreut
-rc.mood.t.3.body	Baron Maine spricht wohlwollend von Eurer Kolonie: 10 % Nachlass auf die Steuer.
+rc.mood.t.3.body	Baron Maine spricht wohlwollend von Eurer Kolonie: Eure Waren sind ihm 11 % mehr wert.
 rc.mood.t.4.title	Baron Maine ist Euch ergeben
-rc.mood.t.4.body	Baron Maine zählt Euch zu den engsten Freunden: 20 % Nachlass auf die Steuer.
-rc.regard.gold	Ansehens-Nachlass ({band}): -{save} Gold. Volle Zahlung {new} statt {old} Gold.
-rc.regard.hdr	{claw} verlangt {pct} % Tribut ({base} %, minus {off} % für Ansehen „{band}“). Volle Zahlung {new} statt {old} Gold.
-rc.regard.hdr0	{claw} verlangt {pct} % Tribut ({base} %, minus {off} % für Ansehen „{band}“).
-rc.regard.pctline	Ansehens-Nachlass ({band}): Volle Zahlung braucht {pct} % der Rechnung statt {base} %.
-rc.regard.taxhdr	{claw} besteuert dich {off} % weniger (Ansehen „{band}“).
-rc.regard.taxline	Ansehens-Nachlass ({band}): Produktions-, Bevölkerungs- und Verwaltungssteuer {off} % niedriger, solange diese Kralle eintreibt.
+rc.mood.t.4.body	Baron Maine zählt Euch zu den engsten Freunden: Eure Waren sind ihm 25 % mehr wert.
 rc.regard.valhdr	{claw} schätzt deine Waren {pct} % höher (Ansehen „{band}“).
-rc.regard.valline	Ansehens-Bonus ({band}): Deine Waren zählen als Steuer {pct} % mehr, solange diese Kralle eintreibt (höchstens +50 % über dem Grundwert, begehrte Waren eingeschlossen).
+rc.regard.valline	Ansehens-Bonus ({band}): Deine Waren sind {pct} % mehr wert, solange das Steuerschiff dieser Kralle angelegt hat (höchstens +50 % über dem Grundwert, begehrte Waren eingeschlossen).
