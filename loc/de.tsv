@@ -164,3 +164,5 @@ rc.mood.t.4.title	Baron Maine ist Euch ergeben
 rc.mood.t.4.body	Baron Maine zählt Euch zu den engsten Freunden: 20 % Nachlass auf die Steuer.
 rc.regard.gold	Ansehens-Nachlass ({band}): -{save} Gold. Volle Zahlung {new} statt {old} Gold.
 rc.regard.hdr	{claw} verlangt {pct} % Tribut ({base} %, minus {off} % für Ansehen „{band}“). Volle Zahlung {new} statt {old} Gold.
+rc.regard.hdr0	{claw} verlangt {pct} % Tribut ({base} %, minus {off} % für Ansehen „{band}“).
+rc.regard.pctline	Ansehens-Nachlass ({band}): Volle Zahlung braucht {pct} % der Rechnung statt {base} %.

@@ -94,6 +94,8 @@ rc.regard.band.4	Ergeben
 rc.regard.off	{n} % Nachlass bei diesem Besuch.
 rc.regard.gold	Ansehens-Nachlass ({band}): -{save} Gold. Volle Zahlung {new} statt {old} Gold.
 rc.regard.hdr	{claw} verlangt {pct} % Tribut ({base} %, minus {off} % für Ansehen „{band}“). Volle Zahlung {new} statt {old} Gold.
+rc.regard.hdr0	{claw} verlangt {pct} % Tribut ({base} %, minus {off} % für Ansehen „{band}“).
+rc.regard.pctline	Ansehens-Nachlass ({band}): Volle Zahlung braucht {pct} % der Rechnung statt {base} %.
 rc.regard.next	Noch {n} bis {band}.
 rc.mood.p.3.title	Lady Persiana ist erfreut
 rc.mood.p.3.body	Lady Persiana spricht wohlwollend von Eurer Kolonie: 10 % Nachlass auf die Steuer.

@@ -94,6 +94,8 @@ rc.regard.band.4	倾心
 rc.regard.off	本次来访优惠 {n}%。
 rc.regard.gold	好感折扣（{band}）：-{save} 金币。全额缴纳 {new} 金币，原为 {old}。
 rc.regard.hdr	{claw}要求缴纳 {pct}% 贡税（{base}%，好感「{band}」减免 {off}%）。全额缴纳 {new} 金币，原为 {old}。
+rc.regard.hdr0	{claw}要求缴纳 {pct}% 贡税（{base}%，好感「{band}」减免 {off}%）。
+rc.regard.pctline	好感折扣（{band}）：全额缴纳只需账单的 {pct}%，原为 {base}%。
 rc.regard.next	距{band}还差 {n}。
 rc.mood.p.3.title	佩尔西安娜夫人感到满意
 rc.mood.p.3.body	佩尔西安娜夫人对你的殖民地赞赏有加，税款优惠 10%。

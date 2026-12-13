@@ -94,6 +94,8 @@ rc.regard.band.4	心酔
 rc.regard.off	今回の訪問は{n}%割引。
 rc.regard.gold	評価割引（{band}）：-{save}ゴールド。満額の支払いは{old}ではなく{new}ゴールド。
 rc.regard.hdr	{claw}は{pct}%の貢納を要求（{base}%から評価「{band}」で{off}%割引）。満額は{old}ではなく{new}ゴールド。
+rc.regard.hdr0	{claw}は{pct}%の貢納を要求（{base}%から評価「{band}」で{off}%割引）。
+rc.regard.pctline	評価割引（{band}）：満額の支払いは請求額の{base}%ではなく{pct}%。
 rc.regard.next	{band}まであと{n}。
 rc.mood.p.3.title	レディ・ペルシアナは喜んでいます
 rc.mood.p.3.body	レディ・ペルシアナはあなたの植民地を好意的に語っています。税は10%割引です。

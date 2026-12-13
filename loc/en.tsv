@@ -95,6 +95,8 @@ rc.regard.band.4	Devoted
 rc.regard.off	{n}% off this visit.
 rc.regard.gold	Regard discount ({band}): -{save} gold. Full payment {new} gold instead of {old}.
 rc.regard.hdr	{claw} demands {pct}% tribute ({base}%, less {off}% for {band} Regard). Full payment {new} gold instead of {old}.
+rc.regard.hdr0	{claw} demands {pct}% tribute ({base}%, less {off}% for {band} Regard).
+rc.regard.pctline	Regard discount ({band}): Full payment needs {pct}% of the bill instead of {base}%.
 rc.regard.next	{n} more for {band}.
 rc.mood.p.3.title	Lady Persiana Is Pleased
 rc.mood.p.3.body	Lady Persiana mentions your colony at supper, warmly. Her tax clerks will be generous: 10% off her bill.

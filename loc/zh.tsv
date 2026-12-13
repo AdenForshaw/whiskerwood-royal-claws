@@ -164,3 +164,5 @@ rc.mood.t.4.title	缅因男爵对你倾心相待
 rc.mood.t.4.body	缅因男爵视你为最亲密的朋友之一，税款优惠 20%。
 rc.regard.gold	好感折扣（{band}）：-{save} 金币。全额缴纳 {new} 金币，原为 {old}。
 rc.regard.hdr	{claw}要求缴纳 {pct}% 贡税（{base}%，好感「{band}」减免 {off}%）。全额缴纳 {new} 金币，原为 {old}。
+rc.regard.hdr0	{claw}要求缴纳 {pct}% 贡税（{base}%，好感「{band}」减免 {off}%）。
+rc.regard.pctline	好感折扣（{band}）：全额缴纳只需账单的 {pct}%，原为 {base}%。
