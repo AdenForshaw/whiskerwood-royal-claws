@@ -307,6 +307,68 @@ for _row, _asset, _key, _house, _icon, _decor, _sort, _costs in _MURAL_ITEMS:
     startup_lines.append(
         f"WRITE\tBuildingIcons\t{_row}|Icon\t/Script/Engine.Texture2D'{_icon}'")
 
+# --- Birman's island mission (1.5) -----------------------------------------------------------------------------------
+# New rows copy every column from a vanilla row in the game's own dumps first (an ADD_ROW with columns left unwritten
+# leaves no usable row), then our values are written over them. BP_MapLoad (RcMissionStart / RcMissionPoll) starts the
+# quests with the game's dev_startQuest HUD action and writes the letter text into rc.m1.letter at runtime.
+#   quest.rc.m1.pirate.1..5  clear a pirate island: 100 gold off the bill (DebtCredit -100)
+#   quest.rc.m1.empty.1..5   claim an empty island: no gold
+#   Keys rotate so a refused offer can be made again. Both are completed by the hidden token rc_m1_token, which the
+#   OK-only notice quest.rc.m1.report gives when the mod sees the island taken. The +5 Regard is written by the mod.
+def _dump_rows(table_json: str) -> dict:
+    with open(LOGS_DIR / table_json, encoding="utf-8") as f:
+        data = json.load(f)
+    return {r["Name"]: r for r in data} if isinstance(data, list) else data
+
+
+def _cell(v) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, list):
+        return "(" + ",".join(f'"{x}"' if isinstance(x, str) else str(x) for x in v) + ")"
+    return "None" if v is None else str(v)
+
+
+def _copied_row(table: str, key: str, template: dict, values: dict[str, str]) -> list[str]:
+    merged = {col: _cell(v) for col, v in template.items() if col != "Name"}
+    for col in values:
+        assert col in merged, f"{table} has no column {col}"
+    merged.update(values)
+    return [f"ADD_ROW\t{table}\t{key}"] + [f"WRITE\t{table}\t{key}|{col}\t{val}" for col, val in merged.items()]
+
+
+_RES = _dump_rows("ResourceLookup.json")
+_ACT = _dump_rows("ActionResults.json")
+_LET = _dump_rows("MailManLetters.json")
+_QST = _dump_rows("Quests_Lookup.json")
+_BIRMAN_ICON = "/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Poster_Birman.T_Poster_Birman'"
+for _key, _name in (("rc_m1_token", "rc.res.m1token"), ("rc_m1_report", "rc.res.m1report")):
+    startup_lines += _copied_row("ResourceLookup", _key, _RES["pirate_favor"], {"stringKey": _name, "descriptionKey": _name, "Icon": _BIRMAN_ICON})
+startup_lines += _copied_row("ActionResults", "reward_rc_m1_credit", _ACT["reward_debtReduction_small"], {"asCount": "-100"})
+startup_lines += _copied_row("ActionResults", "reward_rc_m1_token", _ACT["reward_protection_8"], {
+    "EffectType": "ResourceReward", "resource1": "rc_m1_token", "resourceCt1": "1",
+    "resource2": "None", "resourceCt2": "0", "resource3": "None", "resourceCt3": "0"})
+for _key, _body in (("letter.rc.m1", "rc.m1.letter"), ("letter.rc.m1.report", "rc.m1.report.body")):
+    startup_lines += _copied_row("MailManLetters", _key, _LET["radient.claw.3"], {
+        "ID": _key, "sender": "claw.birman", "voiceover": VOICE_ASSETS[1], "voiceover_extra": "None",
+        "p1_key": "story.common.intro1", "p2_key": _body, "p3_key": "None", "p4_key": "None"})
+_M1_QUEST = {"demoLocked": "false", "issuingFaction": "claws", "daysToComplete": "0", "useLocalTracking": "false",
+             "goal2_type": "None", "goal2_key": "None", "goal2_count": "0",
+             "failureAction1": "None", "failureAction2": "None", "failureAction3": "None"}
+for _kind, _gold in (("pirate", "reward_rc_m1_credit"), ("empty", "None")):
+    for _n in range(1, 6):
+        startup_lines += _copied_row("Quests_Lookup", f"quest.rc.m1.{_kind}.{_n}", _QST["quest.radient.claw.3"], {
+            **_M1_QUEST, "questTitle": f"rc.m1.title.{_kind}", "questDesc": "letter.rc.m1",
+            "goal1_type": "ResourceEarned", "goal1_key": "rc_m1_token", "goal1_count": "1",
+            "successAction1": _gold, "successAction2": "None", "successAction3": "None"})
+startup_lines += _copied_row("Quests_Lookup", "quest.rc.m1.report", _QST["quest.32"], {
+    **_M1_QUEST, "questTitle": "rc.m1.report.title", "questDesc": "letter.rc.m1.report",
+    "goal1_type": "ResourceEarned", "goal1_key": "rc_m1_report", "goal1_count": "0",
+    "successAction1": "reward_rc_m1_token", "successAction2": "None", "successAction3": "None"})
+for _r in ("iron_cannonball", "stone_cannonball", "bronze_cannonball", "chainshot_cannonball", "sail", "rope", "cannonframes",
+           "goldbar", "ironore", "stone", "flax", "wood"):
+    assert _r in _RES, f"Birman's port trades {_r}, which is not in ResourceLookup"
+
 (DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
 
 # --- Voice-over per language -----------------------------------------------------------------------------------------
@@ -454,6 +516,16 @@ STATIC_STRINGS = {
     "rc.mood.p.2.title": "Lady Persiana Is Pleased",
     "rc.mood.p.2.body": "Lady Persiana mentions your colony at supper, warmly. Her tax clerks will be generous: your goods are worth 11% more to her.",
     "rc.regard.needmission": "{band} also needs {claw}'s island mission.",
+    "rc.m1.title.pirate": "Admiral Birman: Take the Pirate Nest",
+    "rc.m1.title.empty": "Admiral Birman: Claim an Island",
+    "rc.m1.report.title": "Admiral Birman: A Dockyard for the Fleet",
+    "rc.m1.letter": "Admiral Birman's orders will name an island here once your sea charts have been read.",
+    "rc.m1.body.pirate": "Your bronze cannons have caught the Admiralty's eye. Pirates hold {island}, square {square} on your sea map. Clear them out and the island becomes my dockyard, trading cannonballs, sail and rope with your colony. The Admiralty will take 100 gold off your bill when it is done. Admiral Birman",
+    "rc.m1.body.empty": "Your bronze cannons have caught the Admiralty's eye. {island}, square {square} on your sea map, has no master. Bring a ship within one square of it to claim it, and the island becomes my dockyard, trading cannonballs, sail and rope with your colony. Admiral Birman",
+    "rc.m1.report.body": "The island flies the Admiralty's colours and my dockyard is open for trade. Close the mission to have your service entered in the Admiralty's books. Admiral Birman",
+    "rc.m1.portname": "{island} (Birman)",
+    "rc.res.m1token": "Island taken for Admiral Birman",
+    "rc.res.m1report": "Admiralty report delivered",
     "rc.mood.p.3.title": "Lady Persiana Is Devoted to You",
     "rc.mood.p.3.body": "Your colony is the talk of the salon. Lady Persiana counts you among her dearest friends: your goods are worth 18% more to her.",
     "rc.mood.p.4.title": "Lady Persiana Holds You in the Highest Esteem",

@@ -54,6 +54,7 @@
 #include "K2Node_Self.h"
 #include "K2Node_VariableGet.h"
 #include "K2Node_VariableSet.h"
+#include "Kismet/BlueprintMapLibrary.h"
 #include "Kismet/BlueprintSetLibrary.h"
 #include "Components/PanelWidget.h"
 #include "Kismet/GameplayStatics.h"
@@ -1721,6 +1722,131 @@ namespace
 		return BP;
 	}
 
+	// A Claw's flag (1.5 island missions), spawned by BP_MapLoad over a mission island or a Claw's port. A pole in the
+	// Claw's colour with two crossed banners carrying the Claw's portrait, modelled for a 10,000-unit map square (the
+	// spawn transform scales it to the real square). At BeginPlay the banners take the murals' lit banner shader (style A);
+	// if it does not load they keep the pole colour (style B). Both outcomes are logged.
+	UBlueprint* CreateFlagBP(const FString& AssetName, UMaterialInterface* PoleMat, UTexture2D* Portrait, const FMuralLit& Lit, UClass* ModApiClass)
+	{
+		const FString PkgPath = TEXT("/Game/Mods/RoyalClaws/Flags/") + AssetName;
+		UPackage* Pkg = CreatePackage(*PkgPath);
+		UBlueprint* BP = FKismetEditorUtilities::CreateBlueprint(AActor::StaticClass(), Pkg, FName(*AssetName), BPTYPE_Normal,
+			UBlueprint::StaticClass(), UBlueprintGeneratedClass::StaticClass(), FName("RoyalClawsCommandlet"));
+		UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		if (!BP || !BP->SimpleConstructionScript || !Cyl || !Cube || !PoleMat || !Portrait)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("Flag %s: blueprint=%d cylinder=%d cube=%d colour=%d portrait=%d"), *AssetName, BP != nullptr, Cyl != nullptr, Cube != nullptr, PoleMat != nullptr, Portrait != nullptr);
+			return nullptr;
+		}
+		USimpleConstructionScript* SCS = BP->SimpleConstructionScript;
+		USCS_Node* RootNode = SCS->CreateNode(USceneComponent::StaticClass(), TEXT("FlagRoot"));
+		CastChecked<USceneComponent>(RootNode->ComponentTemplate)->SetMobility(EComponentMobility::Movable);
+		SCS->AddNode(RootNode);
+		auto Part = [&](const TCHAR* Name, UStaticMesh* Mesh, const FVector& Loc, const FRotator& Rot, const FVector& Scale)
+		{
+			USCS_Node* N = SCS->CreateNode(UStaticMeshComponent::StaticClass(), Name);
+			UStaticMeshComponent* T = CastChecked<UStaticMeshComponent>(N->ComponentTemplate);
+			T->SetStaticMesh(Mesh);
+			T->SetMobility(EComponentMobility::Movable);
+			T->SetRelativeLocation(Loc);
+			T->SetRelativeRotation(Rot);
+			T->SetRelativeScale3D(Scale);
+			T->SetMaterial(0, PoleMat);
+			T->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			T->SetCastShadow(false);
+			RootNode->AddChildNode(N);
+		};
+		// Pole 300 wide, 12,000 tall; two banners 5,000 x 3,500 off its top, at right angles.
+		Part(TEXT("FlagPole"), Cyl, FVector(0.0, 0.0, 6000.0), FRotator::ZeroRotator, FVector(3.0, 3.0, 120.0));
+		Part(TEXT("FlagBannerA"), Cube, FVector(2650.0, 0.0, 10050.0), FRotator::ZeroRotator, FVector(50.0, 1.5, 35.0));
+		Part(TEXT("FlagBannerB"), Cube, FVector(0.0, 2650.0, 10050.0), FRotator(0.0, 90.0, 0.0), FVector(50.0, 1.5, 35.0));
+
+		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+		FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::RegenerateSkeletonOnly | EBlueprintCompileOptions::SkipGarbageCollection);
+		UEdGraph* G = FBlueprintEditorUtils::FindEventGraph(BP);
+		const UEdGraphSchema_K2* K2 = GetDefault<UEdGraphSchema_K2>();
+		G->Nodes.Empty();
+		UK2Node_Event* BeginPlay = NewObject<UK2Node_Event>(G);
+		BeginPlay->EventReference.SetExternalMember(FName("ReceiveBeginPlay"), AActor::StaticClass());
+		BeginPlay->bOverrideFunction = true;
+		G->AddNode(BeginPlay, false, false);
+		BeginPlay->CreateNewGuid();
+		BeginPlay->PostPlacedNewNode();
+		BeginPlay->AllocateDefaultPins();
+		UEdGraphPin* E = FindPinCI(BeginPlay, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+		UEdGraphPin* SelfPin = nullptr;
+		UEdGraphPin* ApiPin = nullptr;
+		if (ModApiClass) EmitGetModApi(G, ModApiClass, E, SelfPin, ApiPin);
+
+		UK2Node_CallFunction* MakePath = MakeCall(G, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("MakeSoftObjectPath")));
+		K2->TrySetDefaultValue(*FindPinCI(MakePath, TEXT("PathString"), EGPD_Input), Lit.Path);
+		UK2Node_CallFunction* ToSoft = MakeCall(G, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_SoftObjPathToSoftObjRef")));
+		K2->TryCreateConnection(FindPinCI(MakePath, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ToSoft, TEXT("SoftObjectPath"), EGPD_Input));
+		UK2Node_CallFunction* LoadBlk = MakeCall(G, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("LoadAsset_Blocking")));
+		K2->TryCreateConnection(FindPinCI(ToSoft, TEXT("ReturnValue"), EGPD_Output), FindPinCI(LoadBlk, TEXT("Asset"), EGPD_Input));
+		LinkExec(E, LoadBlk);
+		UK2Node_DynamicCast* CastM = NewObject<UK2Node_DynamicCast>(G);
+		CastM->TargetType = UMaterialInterface::StaticClass();
+		G->AddNode(CastM, false, false);
+		CastM->CreateNewGuid();
+		CastM->PostPlacedNewNode();
+		CastM->SetPurity(false);
+		CastM->AllocateDefaultPins();
+		E->MakeLinkTo(FindPinCI(CastM, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+		K2->TryCreateConnection(FindPinCI(LoadBlk, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CastM, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+		UEdGraphPin* CastOut = nullptr;
+		for (UEdGraphPin* P : CastM->Pins)
+		{
+			if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { CastOut = P; break; }
+		}
+		UEdGraphPin* FailE = FindPinCI(CastM, UEdGraphSchema_K2::PN_CastFailed.ToString(), EGPD_Output);
+		E = FindPinCI(CastM, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
+		int32 Wired = 0;
+		for (const TCHAR* Panel : { TEXT("FlagBannerA"), TEXT("FlagBannerB") })
+		{
+			UK2Node_VariableGet* PanelVar = NewObject<UK2Node_VariableGet>(G);
+			PanelVar->VariableReference.SetSelfMember(FName(Panel));
+			G->AddNode(PanelVar, false, false);
+			PanelVar->CreateNewGuid();
+			PanelVar->PostPlacedNewNode();
+			PanelVar->AllocateDefaultPins();
+			UK2Node_CallFunction* MakeDmi = MakeCall(G, UPrimitiveComponent::StaticClass()->FindFunctionByName(TEXT("CreateDynamicMaterialInstance")));
+			if (K2->TryCreateConnection(FindPinCI(PanelVar, Panel, EGPD_Output), FindPinCI(MakeDmi, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input))
+				&& CastOut && K2->TryCreateConnection(CastOut, FindPinCI(MakeDmi, TEXT("SourceMaterial"), EGPD_Input))) ++Wired;
+			K2->TrySetDefaultValue(*FindPinCI(MakeDmi, TEXT("ElementIndex"), EGPD_Input), TEXT("0"));
+			LinkExec(E, MakeDmi);
+			TArray<TPair<FString, UTexture2D*>> Textures;
+			for (const FString& Param : Lit.Params) Textures.Add({ Param, Portrait });
+			Textures.Append(Lit.Extra);
+			for (const TPair<FString, UTexture2D*>& X : Textures)
+			{
+				if (!X.Value) continue;
+				UK2Node_CallFunction* SetX = MakeCall(G, UMaterialInstanceDynamic::StaticClass()->FindFunctionByName(TEXT("SetTextureParameterValue")));
+				K2->TryCreateConnection(FindPinCI(MakeDmi, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetX, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				K2->TrySetDefaultValue(*FindPinCI(SetX, TEXT("ParameterName"), EGPD_Input), X.Key);
+				K2->TrySetDefaultObject(*FindPinCI(SetX, TEXT("Value"), EGPD_Input), X.Value);
+				LinkExec(E, SetX);
+			}
+		}
+		if (ApiPin)
+		{
+			EmitLog(G, K2, ModApiClass, E, ApiPin, SelfPin, FString::Printf(TEXT("[RoyalClaws] Mission flag %s raised, style A (portrait banners)"), *AssetName));
+			EmitLog(G, K2, ModApiClass, FailE, ApiPin, SelfPin, FString::Printf(TEXT("[RoyalClaws] Mission flag %s raised, style B (banner shader did not load)"), *AssetName));
+		}
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mission] flag %s: %d of 2 banners wired"), *AssetName, Wired);
+
+		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+		FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::SkipGarbageCollection);
+		if (BP->Status == BS_Error || !BP->GeneratedClass)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("Flag %s compiled with errors"), *AssetName);
+			return nullptr;
+		}
+		if (!SaveAssetPackage(Pkg, BP)) return nullptr;
+		return BP;
+	}
+
 }
 
 URoyalClawsBuildCommandlet::URoyalClawsBuildCommandlet()
@@ -2075,6 +2201,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	TArray<UObject*> MuralAssets;
 	UClass* MuralClasses[3] = { nullptr, nullptr, nullptr };
 	UClass* PosterClasses[3] = { nullptr, nullptr, nullptr };
+	// Claw flags (1.5 island missions): one class per Claw (Persiana, Birman, Maine), indexed like the murals.
+	UClass* FlagClasses[3] = { nullptr, nullptr, nullptr };
 	{
 		UClass* GridActorCls = FindObject<UClass>(nullptr, TEXT("/Script/ProjectArco.GridActor"));
 		if (!GridActorCls)
@@ -2158,6 +2286,21 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			if (!PBP) return 1;
 			MuralAssets.Add(PBP);
 			PosterClasses[&D - Defs] = PBP->GeneratedClass;
+		}
+		// Claw flags: the pole in each Claw's bright dossier accent (the dark mural frames vanish against the sea).
+		const FLinearColor FlagColours[3] = { FLinearColor(0.76f, 0.65f, 0.92f, 1.0f), FLinearColor(0.35f, 0.72f, 0.88f, 1.0f), FLinearColor(0.92f, 0.22f, 0.18f, 1.0f) };
+		const TCHAR* FlagNames[3] = { TEXT("Persiana"), TEXT("Birman"), TEXT("Maine") };
+		for (int32 i = 0; i < 3; ++i)
+		{
+			UMaterialInterface* PoleMic = CreateMuralFrameMIC(FString::Printf(TEXT("MI_RCFlag_%s"), FlagNames[i]), FlagColours[i]);
+			UBlueprint* FBP = PoleMic ? CreateFlagBP(FString::Printf(TEXT("BP_RCFlag_%s"), FlagNames[i]), PoleMic, Defs[i].Portrait, Lit, ModApiClass) : nullptr;
+			if (FBP)
+			{
+				MuralAssets.Add(PoleMic);
+				MuralAssets.Add(FBP);
+				FlagClasses[i] = FBP->GeneratedClass;
+			}
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mission] flag class %s %s"), FlagNames[i], FBP ? TEXT("built") : TEXT("FAILED"));
 		}
 	}
 
@@ -2471,6 +2614,33 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			LinkExec(TailExec, RegNotice);
 		}
 
+		// Test switch for Birman's island mission (BP_MapLoad, RcMissionPoll): "On" offers it at the first check after a
+		// load without waiting for Birman's ship or bronze cannons, and counts the island as taken 90 s after the quest is
+		// accepted. Off by default.
+		{
+			UK2Node_CallFunction* RegTest = MakeModApiCall(Graph, ModApiClass, TEXT("RegisterModOptions"), ApiPin, SelfPin);
+			Schema->TrySetDefaultValue(*FindPinCI(RegTest, TEXT("optionId"), EGPD_Input), TEXT("RoyalClaws-MissionTest"));
+			Schema->TrySetDefaultValue(*FindPinCI(RegTest, TEXT("optionDisplayName"), EGPD_Input), TEXT("Royal Claws: Mission Test Mode"));
+			Schema->TrySetDefaultValue(*FindPinCI(RegTest, TEXT("DefaultValue"), EGPD_Input), TEXT("Off"));
+			Schema->TrySetDefaultValue(*FindPinCI(RegTest, TEXT("optionDescription"), EGPD_Input),
+				TEXT("For testing only. On: Admiral Birman offers his island mission soon after a save loads, without waiting for his ship or bronze cannons, and the island counts as taken 90 seconds after you accept. Leave Off to play normally."));
+			UK2Node_MakeArray* TestArr = NewObject<UK2Node_MakeArray>(Graph);
+			TestArr->NumInputs = 1;
+			Graph->AddNode(TestArr, false, false);
+			TestArr->CreateNewGuid();
+			TestArr->PostPlacedNewNode();
+			TestArr->AllocateDefaultPins();
+			check(Schema->TryCreateConnection(TestArr->GetOutputPin(), FindPinCI(RegTest, TEXT("Values"), EGPD_Input)));
+			TestArr->AddInputPin();
+			const TCHAR* TestVals[2] = { TEXT("Off"), TEXT("On") };
+			int32 TIdx = 0;
+			for (UEdGraphPin* P : TestArr->Pins)
+			{
+				if (P && P->Direction == EGPD_Input && TIdx < 2) Schema->TrySetDefaultValue(*P, TestVals[TIdx++]);
+			}
+			LinkExec(TailExec, RegTest);
+		}
+
 		if (!CompileAndSaveBP(BP)) return 1;
 	}
 
@@ -2676,6 +2846,30 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheChosenCount"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bTitheStaleAtOpen"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcNewBand"), IntType, TEXT("0"));
+		// Birman's island mission (1.5), see RcMissionStart / RcMissionPoll / RcMissionRename.
+		{
+			FEdGraphPinType NameArrType(UEdGraphSchema_K2::PC_Name, NAME_None, nullptr, EPinContainerType::Array, false, FEdGraphTerminalType());
+			FEdGraphPinType RealType(UEdGraphSchema_K2::PC_Real, UEdGraphSchema_K2::PC_Double, nullptr, EPinContainerType::None, false, FEdGraphTerminalType());
+			for (const TCHAR* V : { TEXT("RcMIslands"), TEXT("RcMCands"), TEXT("RcMShips") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, ActorArrType);
+			for (const TCHAR* V : { TEXT("RcMTarget"), TEXT("RcMOcean") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, ActorObjType);
+			for (const TCHAR* V : { TEXT("RcMIdx"), TEXT("RcMJ"), TEXT("RcMCount"), TEXT("RcMIX"), TEXT("RcMIY"), TEXT("RcMTestTicks") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
+			for (const TCHAR* V : { TEXT("RcMState"), TEXT("RcMTgtId"), TEXT("RcMKind"), TEXT("RcMKey"), TEXT("RcMName"), TEXT("RcMLabel"), TEXT("RcMNewName"), TEXT("RcMBody") })
+				FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType, TEXT(""));
+			for (const TCHAR* V : { TEXT("bRcMDockSeen"), TEXT("bRcMActive"), TEXT("bRcMHit"), TEXT("bRcMTest") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, BoolType, TEXT("false"));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bRcMFirstPoll"), BoolType, TEXT("true"));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcMScale"), RealType, TEXT("1.0"));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcMCell"), RealType, TEXT("0.0"));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcMOffer"), NameArrType);
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcMWant"), NameArrType);
+			// The quest tracker's active quests, copied out of its map (keyed by quest id) to find ours by questDefKey.
+			UScriptStruct* QuestStateStruct = nullptr;
+			for (TObjectIterator<UScriptStruct> It; It; ++It) { if (It->GetName() == TEXT("QuestBatchState")) { QuestStateStruct = *It; break; } }
+			if (QuestStateStruct)
+			{
+				FEdGraphPinType QArrType(UEdGraphSchema_K2::PC_Struct, NAME_None, QuestStateStruct, EPinContainerType::Array, false, FEdGraphTerminalType());
+				FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcMQStates"), QArrType);
+			}
+		}
 		// ApplyMuralDiscount
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("MuralCount"), IntType, TEXT("0"));
 		// ListLanguageIds' result type is read from the stand-in: a string array is used as is, any other array is
@@ -2847,6 +3041,15 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		TArray<UEdGraphNode*> TitheLogNodes;
 		UK2Node_CustomEvent* TitheLogEvt = bTitheLog ? MakeCustomEvt(TEXT("TitheRegard")) : nullptr;
 		if (bTitheLog) TitheLogNodes.Add(TitheLogEvt);
+		// Birman's island mission (1.5): two optional parts, so a failing State write drops only the rename.
+		TArray<UEdGraphNode*> MissionNodes;
+		TArray<UEdGraphNode*> MissionNameNodes;
+		UK2Node_CustomEvent* MissionStartEvt = MakeCustomEvt(TEXT("RcMissionStart"));
+		UK2Node_CustomEvent* MissionPollEvt = MakeCustomEvt(TEXT("RcMissionPoll"));
+		UK2Node_CustomEvent* MissionRenameEvt = MakeCustomEvt(TEXT("RcMissionRename"));
+		MissionNodes.Add(MissionStartEvt);
+		MissionNodes.Add(MissionPollEvt);
+		MissionNameNodes.Add(MissionRenameEvt);
 		UK2Node_CustomEvent* DispatchEvt = MakeCustomEvt(TEXT("DispatchActiveHouse"));
 		UK2Node_CustomEvent* ReaddLangEvt = MakeCustomEvt(TEXT("ReaddActiveLanguage"));
 		UK2Node_CustomEvent* ApplyLangEvt = MakeCustomEvt(TEXT("ApplyLanguage"));
@@ -6292,6 +6495,16 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TrySetDefaultValue(*FindPinCI(SetTimer, TEXT("Time"), EGPD_Input), TEXT("1.0"));
 			Schema->TrySetDefaultValue(*FindPinCI(SetTimer, TEXT("bLooping"), EGPD_Input), TEXT("true"));
 			LinkExec(LExec, SetTimer);
+
+			// Birman's island mission: RcMissionStart 8 s after the save has loaded. Last in this chain, so if the
+			// safety net drops the mission part, nothing after it is cut off.
+			UK2Node_CallFunction* MissionTimer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
+			Schema->TryCreateConnection(SelfPin, FindPinCI(MissionTimer, TEXT("Object"), EGPD_Input));
+			Schema->TrySetDefaultValue(*FindPinCI(MissionTimer, TEXT("FunctionName"), EGPD_Input), TEXT("RcMissionStart"));
+			Schema->TrySetDefaultValue(*FindPinCI(MissionTimer, TEXT("Time"), EGPD_Input), TEXT("8.0"));
+			Schema->TrySetDefaultValue(*FindPinCI(MissionTimer, TEXT("bLooping"), EGPD_Input), TEXT("false"));
+			LinkExec(LExec, MissionTimer);
+			MissionNodes.Add(MissionTimer);
 		}
 
 		// --- Wire OnTimerTick (runs every 1.0s) ---
@@ -6667,8 +6880,905 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			EmitCallSelfEvt(DoHideExec, TEXT("HideEnvoyCard"));
 		}
 
+		// --- Birman's island mission (1.5) ---
+		// When Admiral Birman's tax ship docks (IsTaxShipPresent with DisplayedHouse 1, so single-Claw modes without him
+		// never see it) and the colony has bronze cannons (ArcoSystems.HasUnlock("unlock.bronzecannons")), he offers a
+		// mission: clear a random discovered pirate island, or, with none, claim a discovered empty ("neutral") island
+		// by bringing a ship within one square of it. The letter names the island and its square (written into
+		// rc.m1.letter at runtime with AddNewStrings) and the quest is started with the game's dev_startQuest HUD action.
+		// Quest keys rotate (quest.rc.m1.<kind>.1..5) so a refused offer can be made again: refused means the tracker has
+		// started the key but it is not among its active quests, checked at Birman's next visit. When the island is
+		// taken while the quest is active, it becomes Birman's port: SetFaction("whisker"), the trade personality
+		// rc.birman, and the name "<island> (Birman)" (RcMissionRename writes State.DisplayName). RegardMission_1 = 5,
+		// and the OK-only report quest quest.rc.m1.report gives the hidden token rc_m1_token, which completes the main
+		// quest through the game's own goal check (pirate rows pay 100 gold as DebtCredit, empty rows pay none).
+		// Every load re-registers rc.birman on the port (the save keeps the id, not the definition) and raises Birman's
+		// flag over the mission island or, smaller, over his port. Mod save keys: rc_m1_state (""/offered/done),
+		// rc_m1_target (island ID), rc_m1_kind (pirate/empty), rc_m1_key, rc_m1_offers. Log prefix "[RoyalClaws] Mission".
+		// Mod option RoyalClaws-MissionTest "On": offer at the first check after a load without the ship or the cannons,
+		// and count the island as taken 90 s after the quest is accepted.
+		{
+			const int32 MissionBegin = Graph->Nodes.Num();
+			UClass* IslandClass = nullptr;
+			UClass* OceanClass = nullptr;
+			UClass* PcPlayClass = nullptr;
+			UClass* TrackerClass = nullptr;
+			for (TObjectIterator<UClass> It; It; ++It)
+			{
+				const FString CN = It->GetName();
+				if (CN == TEXT("NauticalIsland")) IslandClass = *It;
+				else if (CN == TEXT("NauticalOcean")) OceanClass = *It;
+				else if (CN == TEXT("PlayerController_Play")) PcPlayClass = *It;
+				else if (CN == TEXT("QuestTracker")) TrackerClass = *It;
+			}
+			UScriptStruct* IslStateStruct = nullptr;
+			UScriptStruct* PersStruct = nullptr;
+			UScriptStruct* QuestStateStruct = nullptr;
+			for (TObjectIterator<UScriptStruct> It; It; ++It)
+			{
+				if (It->GetName() == TEXT("NauticalIslandState")) IslStateStruct = *It;
+				else if (It->GetName() == TEXT("NauticalIslandTradePersonality")) PersStruct = *It;
+				else if (It->GetName() == TEXT("QuestBatchState")) QuestStateStruct = *It;
+			}
+			FProperty* StateProp = IslandClass ? FindFProperty<FProperty>(IslandClass, TEXT("State")) : nullptr;
+			UFunction* FnSetDef = IslandClass ? IslandClass->FindFunctionByName(TEXT("SetTradePersonalityDefinition")) : nullptr;
+			UFunction* FnSetPers = IslandClass ? IslandClass->FindFunctionByName(TEXT("SetTradePersonality")) : nullptr;
+			UFunction* FnSetFaction = IslandClass ? IslandClass->FindFunctionByName(TEXT("SetFaction")) : nullptr;
+			UFunction* FnGrid = OceanClass ? OceanClass->FindFunctionByName(TEXT("CalcMapGridFromWorld")) : nullptr;
+			UFunction* FnLabel = OceanClass ? OceanClass->FindFunctionByName(TEXT("AssembleMapGridLabel")) : nullptr;
+			UFunction* FnCell = OceanClass ? OceanClass->FindFunctionByName(TEXT("CalcWorldCellCenterFromMapGrid")) : nullptr;
+			UFunction* FnHandle = PcPlayClass ? PcPlayClass->FindFunctionByName(TEXT("HandleHudAction")) : nullptr;
+			UFunction* FnHasUnlock = ArcoSystemsClass->FindFunctionByName(TEXT("HasUnlock"));
+			if (FnHasUnlock && !FnHasUnlock->HasAnyFunctionFlags(FUNC_BlueprintCallable | FUNC_BlueprintPure)) FnHasUnlock = nullptr;
+			FObjectProperty* OwningP = NauticalShipClass ? CastField<FObjectProperty>(FindFProperty<FProperty>(NauticalShipClass, TEXT("owningIsland"))) : nullptr;
+			// Read-only Blueprint access to a ship's home island; the patched class dump carries the same flags into the cook.
+			if (OwningP) OwningP->SetPropertyFlags(CPF_BlueprintVisible | CPF_BlueprintReadOnly);
+			FObjectProperty* TrackerProp = nullptr;
+			if (TrackerClass)
+			{
+				for (TFieldIterator<FObjectProperty> P(ArcoSystemsClass); P; ++P)
+				{
+					if (P->PropertyClass && P->PropertyClass->IsChildOf(TrackerClass)) { TrackerProp = *P; break; }
+				}
+			}
+			if (TrackerProp && !TrackerProp->HasAnyPropertyFlags(CPF_BlueprintVisible)) TrackerProp = nullptr;
+			FProperty* StartedProp = TrackerClass ? FindFProperty<FProperty>(TrackerClass, TEXT("m_startedQuests")) : nullptr;
+			FProperty* ActiveProp = TrackerClass ? FindFProperty<FProperty>(TrackerClass, TEXT("m_activeQuests")) : nullptr;
+			const bool bStartedSet = TrackerProp && CastField<FSetProperty>(StartedProp) && StartedProp->HasAnyPropertyFlags(CPF_BlueprintVisible);
+			const bool bActiveMap = TrackerProp && CastField<FMapProperty>(ActiveProp) && ActiveProp->HasAnyPropertyFlags(CPF_BlueprintVisible) && QuestStateStruct;
+			const bool bReady = IslandClass && OceanClass && IslStateStruct && PersStruct && StateProp && FnSetDef && FnSetPers && FnSetFaction
+				&& FnGrid && FnLabel && FnCell && FnHandle && HudActionStruct && FlagClasses[1] && GLocApi.CanReadWords();
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mission] island=%d ocean=%d state=%d personality=%d setters=%d/%d/%d grid=%d/%d/%d hud=%d flag=%d words=%d hasUnlock=%d owningIsland=%d started=%d active=%d -> %s"),
+				IslandClass != nullptr, OceanClass != nullptr, StateProp != nullptr, PersStruct != nullptr, FnSetDef != nullptr, FnSetPers != nullptr, FnSetFaction != nullptr,
+				FnGrid != nullptr, FnLabel != nullptr, FnCell != nullptr, FnHandle != nullptr, FlagClasses[1] != nullptr, GLocApi.CanReadWords() ? 1 : 0,
+				FnHasUnlock != nullptr, OwningP != nullptr, bStartedSet ? 1 : 0, bActiveMap ? 1 : 0, bReady ? TEXT("built") : TEXT("SKIPPED"));
+
+			if (bReady)
+			{
+				// The State is written back by RcMissionRename, so it and its members are writable here; the patched class
+				// dump (scripts/patch_jmap_island.py) carries the same flags into the cook.
+				StateProp->SetPropertyFlags(CPF_BlueprintVisible);
+				StateProp->ClearPropertyFlags(CPF_BlueprintReadOnly | CPF_EditConst);
+				IslStateStruct->SetMetaData(TEXT("BlueprintType"), TEXT("true"));
+				for (TFieldIterator<FProperty> It(IslStateStruct); It; ++It)
+				{
+					It->SetPropertyFlags(CPF_BlueprintVisible);
+					It->ClearPropertyFlags(CPF_BlueprintReadOnly | CPF_EditConst);
+				}
+				PersStruct->SetMetaData(TEXT("BlueprintType"), TEXT("true"));
+				for (TFieldIterator<FProperty> It(PersStruct); It; ++It)
+				{
+					It->SetPropertyFlags(CPF_BlueprintVisible);
+					It->ClearPropertyFlags(CPF_BlueprintReadOnly);
+				}
+
+				auto Out = [&](UK2Node* N) -> UEdGraphPin* { return FindPinCI(N, TEXT("ReturnValue"), EGPD_Output); };
+				auto Lit = [&](const FString& S) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+					Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("A"), EGPD_Input), S);
+					return Out(C);
+				};
+				auto Cat = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+					Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+					return Out(C);
+				};
+				auto Conv = [&](UClass* Lib, const TCHAR* FnName, const TCHAR* Arg, UEdGraphPin* In) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, Lib->FindFunctionByName(FnName));
+					if (!Schema->TryCreateConnection(In, FindPinCI(C, Arg, EGPD_Input))) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mission] could not wire %s.%s"), FnName, Arg);
+					return Out(C);
+				};
+				auto NameS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_NameToString"), TEXT("InName"), P); };
+				auto StrName = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_StringToName"), TEXT("InString"), P); };
+				auto IntS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_IntToString"), TEXT("InInt"), P); };
+				auto DblS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_DoubleToString"), TEXT("InDouble"), P); };
+				auto BoolS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"), P); };
+				auto StrInt = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_StringToInt"), TEXT("InString"), P); };
+				auto NotB = [&](UEdGraphPin* B) { return Conv(UKismetMathLibrary::StaticClass(), TEXT("Not_PreBool"), TEXT("A"), B); };
+				auto Line = [&](std::initializer_list<TPair<const TCHAR*, UEdGraphPin*>> Parts) -> UEdGraphPin* {
+					UEdGraphPin* Res = nullptr;
+					for (const TPair<const TCHAR*, UEdGraphPin*>& Part : Parts)
+					{
+						UEdGraphPin* Piece = Cat(Lit(Part.Key), Part.Value);
+						Res = Res ? Cat(Res, Piece) : Piece;
+					}
+					return Res;
+				};
+				auto StrEq = [&](UEdGraphPin* A, UEdGraphPin* B, const TCHAR* BLit) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StriStri")));
+					Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+					if (B) Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+					else Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), BLit);
+					return Out(C);
+				};
+				auto BoolOp = [&](const TCHAR* FnName, UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(FnName));
+					Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+					return Out(C);
+				};
+				auto IntOp = [&](const TCHAR* FnName, UEdGraphPin* A, const TCHAR* BLit) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(FnName));
+					Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), BLit);
+					return Out(C);
+				};
+				auto Repl = [&](UEdGraphPin* Src, const TCHAR* From, UEdGraphPin* To) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Replace")));
+					Schema->TryCreateConnection(Src, FindPinCI(C, TEXT("SourceString"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("From"), EGPD_Input), From);
+					Schema->TryCreateConnection(To, FindPinCI(C, TEXT("To"), EGPD_Input));
+					return Out(C);
+				};
+				auto CastPure = [&](UEdGraphPin* Obj, UClass* Cls) -> UEdGraphPin* {
+					UK2Node_DynamicCast* C = NewObject<UK2Node_DynamicCast>(Graph);
+					C->TargetType = Cls;
+					Graph->AddNode(C, false, false);
+					C->CreateNewGuid();
+					C->PostPlacedNewNode();
+					C->SetPurity(true);
+					C->AllocateDefaultPins();
+					Schema->TryCreateConnection(Obj, FindPinCI(C, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+					for (UEdGraphPin* P : C->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) return P; }
+					check(false);
+					return nullptr;
+				};
+				auto Valid = [&](UEdGraphPin* Obj) { return Conv(UKismetSystemLibrary::StaticClass(), TEXT("IsValid"), TEXT("Object"), Obj); };
+				auto ActorLoc = [&](UEdGraphPin* ActorPin) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, AActor::StaticClass()->FindFunctionByName(TEXT("K2_GetActorLocation")));
+					Schema->TryCreateConnection(ActorPin, FindPinCI(C, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					return Out(C);
+				};
+				auto SetVarPin = [&](UEdGraphPin*& Exec, const TCHAR* Var, UEdGraphPin* Val) {
+					UK2Node_VariableSet* S = MakeVarSet(Var);
+					if (Val) Schema->TryCreateConnection(Val, FindPinCI(S, Var, EGPD_Input));
+					LinkExec(Exec, S);
+				};
+				auto SetVarLit = [&](UEdGraphPin*& Exec, const TCHAR* Var, const TCHAR* Val) {
+					UK2Node_VariableSet* S = MakeVarSet(Var);
+					Schema->TrySetDefaultValue(*FindPinCI(S, Var, EGPD_Input), Val);
+					LinkExec(Exec, S);
+				};
+				auto IfThen = [&](UEdGraphPin*& Exec, UEdGraphPin* Cond, TFunctionRef<void(UEdGraphPin*&)> Yes, TFunctionRef<void(UEdGraphPin*&)> No) {
+					UK2Node_IfThenElse* Br = MakeBranch();
+					Schema->TryCreateConnection(Cond, Br->GetConditionPin());
+					Exec->MakeLinkTo(Br->GetExecPin());
+					UEdGraphPin* T = Br->GetThenPin();
+					UEdGraphPin* E = Br->GetElsePin();
+					Yes(T);
+					No(E);
+					UK2Node_VariableSet* M = MakeMergeSink();
+					UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+					T->MakeLinkTo(MIn);
+					E->MakeLinkTo(MIn);
+					Exec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				};
+				auto NoOp = [](UEdGraphPin*&) {};
+				auto ArrLen = [&](UEdGraphPin* Arr) -> UEdGraphPin* {
+					UK2Node_CallArrayFunction* L = MakeArrayFn(TEXT("Array_Length"));
+					Schema->TryCreateConnection(Arr, FindPinCI(L, TEXT("TargetArray"), EGPD_Input));
+					return Out(L);
+				};
+				auto SetTimerOn = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfPin, const TCHAR* FnName, const TCHAR* Secs, bool bLoop) {
+					UK2Node_CallFunction* T = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
+					Schema->TryCreateConnection(SelfPin, FindPinCI(T, TEXT("Object"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(T, TEXT("FunctionName"), EGPD_Input), FnName);
+					Schema->TrySetDefaultValue(*FindPinCI(T, TEXT("Time"), EGPD_Input), Secs);
+					Schema->TrySetDefaultValue(*FindPinCI(T, TEXT("bLooping"), EGPD_Input), bLoop ? TEXT("true") : TEXT("false"));
+					LinkExec(Exec, T);
+				};
+				// The island's State, broken into its members (a fresh read each call).
+				auto StateOf = [&](UEdGraphPin* ActorPin) -> UK2Node_BreakStruct* {
+					UK2Node_VariableGet* G = NewObject<UK2Node_VariableGet>(Graph);
+					G->VariableReference.SetExternalMember(StateProp->GetFName(), IslandClass);
+					Graph->AddNode(G, false, false);
+					G->CreateNewGuid();
+					G->PostPlacedNewNode();
+					G->AllocateDefaultPins();
+					Schema->TryCreateConnection(CastPure(ActorPin, IslandClass), G->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+					UK2Node_BreakStruct* B = NewObject<UK2Node_BreakStruct>(Graph);
+					B->StructType = IslStateStruct;
+					B->bMadeAfterOverridePinRemoval = true;
+					Graph->AddNode(B, false, false);
+					B->CreateNewGuid();
+					B->PostPlacedNewNode();
+					B->AllocateDefaultPins();
+					UEdGraphPin* In = nullptr;
+					for (UEdGraphPin* P : B->Pins) { if (P && P->Direction == EGPD_Input && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Struct) { In = P; break; } }
+					UEdGraphPin* SOut = G->FindPin(StateProp->GetFName(), EGPD_Output);
+					if (!In || !SOut || !Schema->TryCreateConnection(SOut, In)) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mission] could not break the island State"));
+					return B;
+				};
+				auto Field = [&](UEdGraphPin* Isl, const TCHAR* Name) -> UEdGraphPin* {
+					UEdGraphPin* P = FindPinCI(StateOf(Isl), Name, EGPD_Output);
+					if (!P) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mission] island state member %s has no pin"), Name);
+					return P;
+				};
+				auto IdOf = [&](UEdGraphPin* Isl) { return IntS(Field(Isl, TEXT("ID"))); };
+				auto FactionOf = [&](UEdGraphPin* Isl) { return NameS(Field(Isl, TEXT("faction"))); };
+				// The map square label of an actor ("I17"), from the ocean in RcMOcean.
+				auto GridLabel = [&](UEdGraphPin*& Exec, UEdGraphPin* ActorPin) -> UEdGraphPin* {
+					UK2Node_CallFunction* G = MakeCall(Graph, FnGrid);
+					Schema->TryCreateConnection(CastPure(MakeVarGet(TEXT("RcMOcean")), OceanClass), FindPinCI(G, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					Schema->TryCreateConnection(ActorLoc(ActorPin), FindPinCI(G, TEXT("worldLoc"), EGPD_Input));
+					if (G->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, G);
+					UK2Node_CallFunction* L = MakeCall(Graph, FnLabel);
+					Schema->TryCreateConnection(CastPure(MakeVarGet(TEXT("RcMOcean")), OceanClass), FindPinCI(L, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					Schema->TryCreateConnection(Out(G), FindPinCI(L, TEXT("gridLoc"), EGPD_Input));
+					if (L->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, L);
+					return Out(L);
+				};
+				// One island as text for the log: display name, id, owner, square, discovered, personality.
+				auto IslandLine = [&](UEdGraphPin*& Exec, UEdGraphPin* Isl) -> UEdGraphPin* {
+					UEdGraphPin* Sq = GridLabel(Exec, Isl);
+					return Line({ { TEXT("'"), Field(Isl, TEXT("DisplayName")) }, { TEXT("' id="), IdOf(Isl) }, { TEXT(" owner="), FactionOf(Isl) },
+						{ TEXT(" square="), Sq }, { TEXT(" discovered="), BoolS(Field(Isl, TEXT("isKnownIsland"))) },
+						{ TEXT(" personality="), NameS(Field(Isl, TEXT("personalityId"))) } });
+				};
+				auto FindIslands = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfPin) {
+					UK2Node_CallFunction* GetAll = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetAllActorsOfClass")));
+					Schema->TryCreateConnection(SelfPin, FindPinCI(GetAll, TEXT("WorldContextObject"), EGPD_Input));
+					FindPinCI(GetAll, TEXT("ActorClass"), EGPD_Input)->DefaultObject = IslandClass;
+					LinkExec(Exec, GetAll);
+					SetVarPin(Exec, TEXT("RcMIslands"), FindPinCI(GetAll, TEXT("OutActors"), EGPD_Output));
+					UK2Node_CallFunction* GetOcean = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetActorOfClass")));
+					Schema->TryCreateConnection(SelfPin, FindPinCI(GetOcean, TEXT("WorldContextObject"), EGPD_Input));
+					FindPinCI(GetOcean, TEXT("ActorClass"), EGPD_Input)->DefaultObject = OceanClass;
+					if (GetOcean->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, GetOcean);
+					SetVarPin(Exec, TEXT("RcMOcean"), Out(GetOcean));
+				};
+				auto ReadSave = [&](UEdGraphPin*& Exec, UEdGraphPin* ApiPin, UEdGraphPin* SelfPin, const TCHAR* Key) -> UEdGraphPin* {
+					UK2Node_CallFunction* R = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModSaveData"), ApiPin, SelfPin);
+					Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
+					Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("Key"), EGPD_Input), Key);
+					Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("fallbackValue"), EGPD_Input), TEXT(""));
+					LinkExec(Exec, R);
+					return Out(R);
+				};
+				auto WriteSave = [&](UEdGraphPin*& Exec, UEdGraphPin* ApiPin, UEdGraphPin* SelfPin, const TCHAR* Key, UEdGraphPin* Val, const TCHAR* ValLit) {
+					UK2Node_CallFunction* W = MakeModApiCall(Graph, ModApiClass, TEXT("WriteModSaveData"), ApiPin, SelfPin);
+					Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
+					Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("Key"), EGPD_Input), Key);
+					if (Val) Schema->TryCreateConnection(Val, FindPinCI(W, TEXT("Value"), EGPD_Input));
+					else Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("Value"), EGPD_Input), ValLit);
+					LinkExec(Exec, W);
+				};
+				auto MLog = [&](UEdGraphPin*& Exec, UEdGraphPin* ApiPin, UEdGraphPin* SelfPin, const TCHAR* Prefix, UEdGraphPin* Val) {
+					EmitLogPin(Graph, Schema, ModApiClass, Exec, ApiPin, SelfPin, FString(TEXT("[RoyalClaws] Mission ")) + Prefix, Val);
+				};
+				auto MLogText = [&](UEdGraphPin*& Exec, UEdGraphPin* ApiPin, UEdGraphPin* SelfPin, const TCHAR* Msg) {
+					EmitLog(Graph, Schema, ModApiClass, Exec, ApiPin, SelfPin, FString(TEXT("[RoyalClaws] Mission ")) + Msg);
+				};
+				auto Word = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfPin, UEdGraphPin* KeyStr) -> UEdGraphPin* {
+					UEdGraphPin* Lm = EmitGetLocManager(Graph, Schema, Exec, SelfPin);
+					UK2Node_CallFunction* N = EmitLocManagerCall(Graph, Schema, GLocApi.GetWordFromKey, Lm, SelfPin, Exec);
+					if (UEdGraphPin* KP = FindParamPin(N, { UEdGraphSchema_K2::PC_Name, UEdGraphSchema_K2::PC_String }))
+						Schema->TryCreateConnection(ConvertStringLike(Graph, Schema, KeyStr, KP->PinType.PinCategory), KP);
+					return ConvertStringLike(Graph, Schema, FindFirstOutputDataPin(N), UEdGraphSchema_K2::PC_String);
+				};
+				auto GetSys = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfPin) -> UEdGraphPin* {
+					UK2Node_CallFunction* G = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetActorOfClass")));
+					Schema->TryCreateConnection(SelfPin, FindPinCI(G, TEXT("WorldContextObject"), EGPD_Input));
+					FindPinCI(G, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
+					if (G->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, G);
+					return CastPure(Out(G), ArcoSystemsClass);
+				};
+				auto GetMember = [&](UEdGraphPin* Obj, FProperty* Prop, UClass* Owner) -> UEdGraphPin* {
+					UK2Node_VariableGet* N = NewObject<UK2Node_VariableGet>(Graph);
+					N->VariableReference.SetExternalMember(Prop->GetFName(), Owner);
+					Graph->AddNode(N, false, false);
+					N->CreateNewGuid();
+					N->PostPlacedNewNode();
+					N->AllocateDefaultPins();
+					if (UEdGraphPin* Self = N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input)) Schema->TryCreateConnection(Obj, Self);
+					return N->FindPin(Prop->GetFName(), EGPD_Output);
+				};
+				// HasUnlock("unlock.bronzecannons") on ArcoSystems, or nullptr if the call is missing.
+				auto HasCannons = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfPin) -> UEdGraphPin* {
+					if (!FnHasUnlock) return nullptr;
+					UEdGraphPin* Sys = GetSys(Exec, SelfPin);
+					UK2Node_CallFunction* N = MakeCall(Graph, FnHasUnlock);
+					if (UEdGraphPin* Self = N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input)) Schema->TryCreateConnection(Sys, Self);
+					// The name is passed by reference, so it is wired from a node, not set as a default.
+					for (UEdGraphPin* P : N->Pins)
+					{
+						if (P && P->Direction == EGPD_Input && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Name)
+							Schema->TryCreateConnection(StrName(Lit(TEXT("unlock.bronzecannons"))), P);
+						else if (P && P->Direction == EGPD_Input && P->PinType.PinCategory == UEdGraphSchema_K2::PC_String)
+							Schema->TryCreateConnection(Lit(TEXT("unlock.bronzecannons")), P);
+					}
+					if (N->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, N);
+					for (UEdGraphPin* P : N->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Boolean) return P; }
+					return nullptr;
+				};
+				// Whether the quest tracker has started the quest in RcMKey (refused, unanswered, active or done), or nullptr.
+				auto KeyStarted = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfPin) -> UEdGraphPin* {
+					if (!bStartedSet) return nullptr;
+					UEdGraphPin* Tracker = GetMember(GetSys(Exec, SelfPin), TrackerProp, ArcoSystemsClass);
+					UK2Node_CallFunction* Has = MakeCall(Graph, UBlueprintSetLibrary::StaticClass()->FindFunctionByName(TEXT("Set_Contains")));
+					UEdGraphPin* SetIn = FindPinCI(Has, TEXT("TargetSet"), EGPD_Input);
+					Schema->TryCreateConnection(GetMember(Tracker, StartedProp, TrackerClass), SetIn);
+					Has->PinConnectionListChanged(SetIn);
+					UEdGraphPin* Item = FindPinCI(Has, TEXT("ItemToFind"), EGPD_Input);
+					if (!Item || Item->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard)
+					{
+						UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mission] Set_Contains kept a wildcard pin: started check skipped"));
+						return nullptr;
+					}
+					Schema->TryCreateConnection(StrName(MakeVarGet(TEXT("RcMKey"))), Item);
+					return Out(Has);
+				};
+				// bRcMActive = the quest in RcMKey is among the tracker's active quests (accepted, not finished).
+				auto CheckActive = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfPin) -> bool {
+					SetVarLit(Exec, TEXT("bRcMActive"), TEXT("false"));
+					if (!bActiveMap) return false;
+					UEdGraphPin* Tracker = GetMember(GetSys(Exec, SelfPin), TrackerProp, ArcoSystemsClass);
+					UK2Node_CallFunction* Vals = MakeCall(Graph, UBlueprintMapLibrary::StaticClass()->FindFunctionByName(TEXT("Map_Values")));
+					UEdGraphPin* MapIn = FindPinCI(Vals, TEXT("TargetMap"), EGPD_Input);
+					Schema->TryCreateConnection(GetMember(Tracker, ActiveProp, TrackerClass), MapIn);
+					Vals->PinConnectionListChanged(MapIn);
+					UEdGraphPin* ValsOut = FindPinCI(Vals, TEXT("Values"), EGPD_Output);
+					if (!ValsOut || ValsOut->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard)
+					{
+						UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mission] Map_Values kept a wildcard pin: active check skipped"));
+						return false;
+					}
+					if (Vals->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, Vals);
+					SetVarPin(Exec, TEXT("RcMQStates"), ValsOut);
+					EmitForEachVarArray(Exec, TEXT("RcMQStates"), TEXT("RcMJ"), [&](UEdGraphPin*& QExec, UEdGraphPin* QState) {
+						UK2Node_BreakStruct* B = NewObject<UK2Node_BreakStruct>(Graph);
+						B->StructType = QuestStateStruct;
+						B->bMadeAfterOverridePinRemoval = true;
+						Graph->AddNode(B, false, false);
+						B->CreateNewGuid();
+						B->PostPlacedNewNode();
+						B->AllocateDefaultPins();
+						for (UEdGraphPin* P : B->Pins) { if (P && P->Direction == EGPD_Input) { Schema->TryCreateConnection(QState, P); break; } }
+						UEdGraphPin* DefKey = FindPinCI(B, TEXT("questDefKey"), EGPD_Output);
+						if (!DefKey) { UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mission] QuestBatchState has no questDefKey pin")); return; }
+						IfThen(QExec, StrEq(NameS(DefKey), MakeVarGet(TEXT("RcMKey")), nullptr), [&](UEdGraphPin*& YExec) {
+							SetVarLit(YExec, TEXT("bRcMActive"), TEXT("true"));
+						}, NoOp);
+					});
+					return true;
+				};
+				// The game's dev_startQuest HUD action on player controller 0, for a quest key in a string pin.
+				auto StartQuest = [&](UEdGraphPin*& Exec, UEdGraphPin* ApiPin, UEdGraphPin* SelfPin, TFunctionRef<UEdGraphPin*()> KeyStr) {
+					UK2Node_CallFunction* GetPc = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetPlayerController")));
+					Schema->TryCreateConnection(SelfPin, FindPinCI(GetPc, TEXT("WorldContextObject"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(GetPc, TEXT("PlayerIndex"), EGPD_Input), TEXT("0"));
+					UEdGraphPin* PcPin = CastPure(Out(GetPc), PcPlayClass);
+					IfThen(Exec, Valid(PcPin), [&](UEdGraphPin*& VExec) {
+						UK2Node_MakeStruct* MakeHud = NewObject<UK2Node_MakeStruct>(Graph);
+						MakeHud->StructType = HudActionStruct;
+						MakeHud->bMadeAfterOverridePinRemoval = true;
+						Graph->AddNode(MakeHud, false, false);
+						MakeHud->CreateNewGuid();
+						MakeHud->PostPlacedNewNode();
+						MakeHud->AllocateDefaultPins();
+						if (UEdGraphPin* A = FindPinCI(MakeHud, TEXT("action"), EGPD_Input)) Schema->TrySetDefaultValue(*A, TEXT("dev_startQuest"));
+						if (UEdGraphPin* PN = FindPinCI(MakeHud, TEXT("paramName"), EGPD_Input)) Schema->TryCreateConnection(StrName(KeyStr()), PN);
+						if (UEdGraphPin* PS = FindPinCI(MakeHud, TEXT("paramString"), EGPD_Input)) Schema->TryCreateConnection(KeyStr(), PS);
+						UEdGraphPin* HudOut = nullptr;
+						for (UEdGraphPin* P : MakeHud->Pins) { if (P && P->Direction == EGPD_Output) { HudOut = P; break; } }
+						UK2Node_CallFunction* Call = MakeCall(Graph, FnHandle);
+						Schema->TryCreateConnection(PcPin, Call->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+						for (UEdGraphPin* P : Call->Pins)
+						{
+							if (P && P->Direction == EGPD_Input && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Struct && P->PinType.PinSubCategoryObject == HudActionStruct)
+							{
+								Schema->TryCreateConnection(HudOut, P);
+								break;
+							}
+						}
+						LinkExec(VExec, Call);
+						MLog(VExec, ApiPin, SelfPin, TEXT("dev_startQuest sent: "), KeyStr());
+					}, [&](UEdGraphPin*& NExec) {
+						MLog(NExec, ApiPin, SelfPin, TEXT("dev_startQuest NOT sent (no PlayerController_Play): "), KeyStr());
+					});
+				};
+				// Birman's port: trade personality rc.birman (volume 99 and margin 0.1, as miner.basic).
+				const TCHAR* PortOffers[] = { TEXT("iron_cannonball"), TEXT("stone_cannonball"), TEXT("bronze_cannonball"), TEXT("chainshot_cannonball"), TEXT("sail"), TEXT("rope"), TEXT("cannonframes") };
+				const TCHAR* PortWants[] = { TEXT("goldbar"), TEXT("ironore"), TEXT("stone"), TEXT("flax"), TEXT("wood") };
+				auto AddName = [&](UEdGraphPin*& Exec, const TCHAR* ArrVar, const TCHAR* Item) {
+					UK2Node_CallArrayFunction* A = MakeArrayFn(TEXT("Array_Add"));
+					check(Schema->TryCreateConnection(MakeVarGet(ArrVar), FindPinCI(A, TEXT("TargetArray"), EGPD_Input)));
+					Schema->TrySetDefaultValue(*FindPinCI(A, TEXT("NewItem"), EGPD_Input), Item);
+					LinkExec(Exec, A);
+				};
+				auto ClearArr = [&](UEdGraphPin*& Exec, const TCHAR* ArrVar) {
+					UK2Node_CallArrayFunction* C = MakeArrayFn(TEXT("Array_Clear"));
+					check(Schema->TryCreateConnection(MakeVarGet(ArrVar), FindPinCI(C, TEXT("TargetArray"), EGPD_Input)));
+					LinkExec(Exec, C);
+				};
+				// Registers rc.birman on the island in RcMTarget and switches it to that personality.
+				auto RegisterPort = [&](UEdGraphPin*& Exec, UEdGraphPin* ApiPin, UEdGraphPin* SelfPin, const TCHAR* Why) {
+					ClearArr(Exec, TEXT("RcMOffer"));
+					for (const TCHAR* R : PortOffers) AddName(Exec, TEXT("RcMOffer"), R);
+					ClearArr(Exec, TEXT("RcMWant"));
+					for (const TCHAR* R : PortWants) AddName(Exec, TEXT("RcMWant"), R);
+					UK2Node_MakeStruct* Mk = NewObject<UK2Node_MakeStruct>(Graph);
+					Mk->StructType = PersStruct;
+					Mk->bMadeAfterOverridePinRemoval = true;
+					Graph->AddNode(Mk, false, false);
+					Mk->CreateNewGuid();
+					Mk->PostPlacedNewNode();
+					Mk->AllocateDefaultPins();
+					int32 MkWired = 0;
+					auto MkPin = [&](const TCHAR* Name) { UEdGraphPin* P = FindPinCI(Mk, Name, EGPD_Input); if (P) ++MkWired; return P; };
+					if (UEdGraphPin* P = MkPin(TEXT("ID"))) Schema->TrySetDefaultValue(*P, TEXT("rc.birman"));
+					if (UEdGraphPin* P = MkPin(TEXT("Note"))) Schema->TrySetDefaultValue(*P, TEXT("Royal Claws: Admiral Birman's dockyard"));
+					if (UEdGraphPin* P = MkPin(TEXT("offeredItems"))) Schema->TryCreateConnection(MakeVarGet(TEXT("RcMOffer")), P);
+					if (UEdGraphPin* P = MkPin(TEXT("desiredItems"))) Schema->TryCreateConnection(MakeVarGet(TEXT("RcMWant")), P);
+					if (UEdGraphPin* P = MkPin(TEXT("offerVolumeStart"))) Schema->TrySetDefaultValue(*P, TEXT("99"));
+					if (UEdGraphPin* P = MkPin(TEXT("protiftMargin"))) Schema->TrySetDefaultValue(*P, TEXT("0.1"));
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mission] rc.birman personality: %d of 6 members wired"), MkWired);
+					UEdGraphPin* MkOut = nullptr;
+					for (UEdGraphPin* P : Mk->Pins) { if (P && P->Direction == EGPD_Output) { MkOut = P; break; } }
+					UK2Node_CallFunction* CallDef = MakeCall(Graph, FnSetDef);
+					Schema->TryCreateConnection(CastPure(MakeVarGet(TEXT("RcMTarget")), IslandClass), FindPinCI(CallDef, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					if (!Schema->TryCreateConnection(MkOut, FindPinCI(CallDef, TEXT("personality"), EGPD_Input))) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mission] could not wire rc.birman into SetTradePersonalityDefinition"));
+					LinkExec(Exec, CallDef);
+					UK2Node_CallFunction* CallSw = MakeCall(Graph, FnSetPers);
+					Schema->TryCreateConnection(CastPure(MakeVarGet(TEXT("RcMTarget")), IslandClass), FindPinCI(CallSw, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(CallSw, TEXT("personalityId"), EGPD_Input), TEXT("rc.birman"));
+					LinkExec(Exec, CallSw);
+					UEdGraphPin* After = IslandLine(Exec, MakeVarGet(TEXT("RcMTarget")));
+					MLog(Exec, ApiPin, SelfPin, *FString::Printf(TEXT("port (%s): SetTradePersonality(rc.birman) returned "), Why),
+						Line({ { TEXT(""), BoolS(FindPinCI(CallSw, TEXT("ReturnValue"), EGPD_Output)) }, { TEXT(", now "), After } }));
+				};
+				// Map square size and flag scale (BP_RCFlag is modelled for a 10,000-unit square): the distance between the
+				// centres of the first island's cell and its neighbour.
+				auto MeasureSquare = [&](UEdGraphPin*& Exec) {
+					UK2Node_CallArrayFunction* G0 = MakeArrayFn(TEXT("Array_Get"));
+					check(Schema->TryCreateConnection(MakeVarGet(TEXT("RcMIslands")), FindPinCI(G0, TEXT("TargetArray"), EGPD_Input)));
+					Schema->TrySetDefaultValue(*FindPinCI(G0, TEXT("Index"), EGPD_Input), TEXT("0"));
+					UK2Node_CallFunction* GridN = MakeCall(Graph, FnGrid);
+					Schema->TryCreateConnection(CastPure(MakeVarGet(TEXT("RcMOcean")), OceanClass), FindPinCI(GridN, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					Schema->TryCreateConnection(ActorLoc(FindPinCI(G0, TEXT("Item"), EGPD_Output)), FindPinCI(GridN, TEXT("worldLoc"), EGPD_Input));
+					if (GridN->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, GridN);
+					UEdGraphPin* GridPin = Out(GridN);
+					UScriptStruct* GS = GridPin ? Cast<UScriptStruct>(GridPin->PinType.PinSubCategoryObject.Get()) : nullptr;
+					UK2Node_BreakStruct* Br = NewObject<UK2Node_BreakStruct>(Graph);
+					Br->StructType = GS;
+					Br->bMadeAfterOverridePinRemoval = true;
+					Graph->AddNode(Br, false, false);
+					Br->CreateNewGuid();
+					Br->PostPlacedNewNode();
+					Br->AllocateDefaultPins();
+					for (UEdGraphPin* P : Br->Pins) { if (P && P->Direction == EGPD_Input) { Schema->TryCreateConnection(GridPin, P); break; } }
+					SetVarPin(Exec, TEXT("RcMIX"), FindPinCI(Br, TEXT("X"), EGPD_Output));
+					SetVarPin(Exec, TEXT("RcMIY"), FindPinCI(Br, TEXT("Y"), EGPD_Output));
+					auto Centre = [&](int32 DX) -> UEdGraphPin* {
+						UK2Node_MakeStruct* Mk = NewObject<UK2Node_MakeStruct>(Graph);
+						Mk->StructType = GS;
+						Mk->bMadeAfterOverridePinRemoval = true;
+						Graph->AddNode(Mk, false, false);
+						Mk->CreateNewGuid();
+						Mk->PostPlacedNewNode();
+						Mk->AllocateDefaultPins();
+						Schema->TryCreateConnection(DX ? IntOp(TEXT("Add_IntInt"), MakeVarGet(TEXT("RcMIX")), TEXT("1")) : MakeVarGet(TEXT("RcMIX")), FindPinCI(Mk, TEXT("X"), EGPD_Input));
+						Schema->TryCreateConnection(MakeVarGet(TEXT("RcMIY")), FindPinCI(Mk, TEXT("Y"), EGPD_Input));
+						UEdGraphPin* MkOut = nullptr;
+						for (UEdGraphPin* P : Mk->Pins) { if (P && P->Direction == EGPD_Output) { MkOut = P; break; } }
+						UK2Node_CallFunction* C = MakeCall(Graph, FnCell);
+						Schema->TryCreateConnection(CastPure(MakeVarGet(TEXT("RcMOcean")), OceanClass), FindPinCI(C, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+						Schema->TryCreateConnection(MkOut, FindPinCI(C, TEXT("gridLoc"), EGPD_Input));
+						if (C->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, C);
+						return Out(C);
+					};
+					UK2Node_CallFunction* D = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Vector_Distance")));
+					Schema->TryCreateConnection(Centre(0), FindPinCI(D, TEXT("v1"), EGPD_Input));
+					Schema->TryCreateConnection(Centre(1), FindPinCI(D, TEXT("v2"), EGPD_Input));
+					SetVarPin(Exec, TEXT("RcMCell"), Out(D));
+					UK2Node_CallFunction* Div = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Divide_DoubleDouble")));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("RcMCell")), FindPinCI(Div, TEXT("A"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(Div, TEXT("B"), EGPD_Input), TEXT("10000.0"));
+					UK2Node_CallFunction* Clamp = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("FClamp")));
+					Schema->TryCreateConnection(Out(Div), FindPinCI(Clamp, TEXT("Value"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(Clamp, TEXT("Min"), EGPD_Input), TEXT("0.2"));
+					Schema->TrySetDefaultValue(*FindPinCI(Clamp, TEXT("Max"), EGPD_Input), TEXT("50.0"));
+					SetVarPin(Exec, TEXT("RcMScale"), Out(Clamp));
+				};
+				// Birman's flag over the island in RcMTarget, at Factor x the square's scale. The single-banner port flag is
+				// not modelled yet, so his port flies the mission flag at two thirds of its size.
+				auto SpawnFlag = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfPin, const TCHAR* Factor) {
+					UK2Node_CallFunction* Mul = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Multiply_DoubleDouble")));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("RcMScale")), FindPinCI(Mul, TEXT("A"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(Mul, TEXT("B"), EGPD_Input), Factor);
+					UK2Node_CallFunction* Vec = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeVector")));
+					for (const TCHAR* Ax : { TEXT("X"), TEXT("Y"), TEXT("Z") }) Schema->TryCreateConnection(Out(Mul), FindPinCI(Vec, Ax, EGPD_Input));
+					UK2Node_CallFunction* Xf = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeTransform")));
+					Schema->TryCreateConnection(ActorLoc(MakeVarGet(TEXT("RcMTarget"))), FindPinCI(Xf, TEXT("Location"), EGPD_Input));
+					Schema->TryCreateConnection(Out(Vec), FindPinCI(Xf, TEXT("Scale"), EGPD_Input));
+					// Deferred spawn by call (the SpawnActor node does not allocate in this commandlet).
+					UK2Node_CallFunction* Begin = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("BeginDeferredActorSpawnFromClass")));
+					Schema->TryCreateConnection(SelfPin, FindPinCI(Begin, TEXT("WorldContextObject"), EGPD_Input));
+					FindPinCI(Begin, TEXT("ActorClass"), EGPD_Input)->DefaultObject = FlagClasses[1];
+					const bool bXf = Schema->TryCreateConnection(Out(Xf), FindPinCI(Begin, TEXT("SpawnTransform"), EGPD_Input));
+					if (UEdGraphPin* Coll = FindPinCI(Begin, TEXT("CollisionHandlingOverride"), EGPD_Input)) Schema->TrySetDefaultValue(*Coll, TEXT("AlwaysSpawn"));
+					LinkExec(Exec, Begin);
+					UK2Node_CallFunction* Finish = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("FinishSpawningActor")));
+					const bool bActor = Schema->TryCreateConnection(Out(Begin), FindPinCI(Finish, TEXT("Actor"), EGPD_Input));
+					const bool bXf2 = Schema->TryCreateConnection(Out(Xf), FindPinCI(Finish, TEXT("SpawnTransform"), EGPD_Input));
+					LinkExec(Exec, Finish);
+					if (!bXf || !bActor || !bXf2) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mission] flag spawn calls: transform=%d actor=%d finish transform=%d"), bXf, bActor, bXf2);
+				};
+				auto TestMode = [&](UEdGraphPin*& Exec, UEdGraphPin* ApiPin, UEdGraphPin* SelfPin) {
+					UK2Node_CallFunction* R = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModOptionValue"), ApiPin, SelfPin);
+					Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("optionId"), EGPD_Input), TEXT("RoyalClaws-MissionTest"));
+					Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("fallbackValue"), EGPD_Input), TEXT("Off"));
+					LinkExec(Exec, R);
+					SetVarPin(Exec, TEXT("bRcMTest"), StrEq(Out(R), nullptr, TEXT("On")));
+				};
+				auto ReadState = [&](UEdGraphPin*& Exec, UEdGraphPin* ApiPin, UEdGraphPin* SelfPin) {
+					SetVarPin(Exec, TEXT("RcMState"), ReadSave(Exec, ApiPin, SelfPin, TEXT("rc_m1_state")));
+					SetVarPin(Exec, TEXT("RcMTgtId"), ReadSave(Exec, ApiPin, SelfPin, TEXT("rc_m1_target")));
+					SetVarPin(Exec, TEXT("RcMKind"), ReadSave(Exec, ApiPin, SelfPin, TEXT("rc_m1_kind")));
+					SetVarPin(Exec, TEXT("RcMKey"), ReadSave(Exec, ApiPin, SelfPin, TEXT("rc_m1_key")));
+					SetVarPin(Exec, TEXT("RcMCount"), StrInt(ReadSave(Exec, ApiPin, SelfPin, TEXT("rc_m1_offers"))));
+				};
+				auto SaveState = [&](UEdGraphPin*& Exec, UEdGraphPin* ApiPin, UEdGraphPin* SelfPin) {
+					WriteSave(Exec, ApiPin, SelfPin, TEXT("rc_m1_state"), MakeVarGet(TEXT("RcMState")), nullptr);
+					WriteSave(Exec, ApiPin, SelfPin, TEXT("rc_m1_target"), MakeVarGet(TEXT("RcMTgtId")), nullptr);
+					WriteSave(Exec, ApiPin, SelfPin, TEXT("rc_m1_kind"), MakeVarGet(TEXT("RcMKind")), nullptr);
+					WriteSave(Exec, ApiPin, SelfPin, TEXT("rc_m1_key"), MakeVarGet(TEXT("RcMKey")), nullptr);
+					WriteSave(Exec, ApiPin, SelfPin, TEXT("rc_m1_offers"), IntS(MakeVarGet(TEXT("RcMCount"))), nullptr);
+				};
+				// RcMTarget = the island whose ID is RcMTgtId (left unset if none).
+				auto FindTarget = [&](UEdGraphPin*& Exec) {
+					SetVarPin(Exec, TEXT("RcMTarget"), nullptr);
+					EmitForEachVarArray(Exec, TEXT("RcMIslands"), TEXT("RcMIdx"), [&](UEdGraphPin*& IExec, UEdGraphPin* Isl) {
+						IfThen(IExec, StrEq(IdOf(Isl), MakeVarGet(TEXT("RcMTgtId")), nullptr), [&](UEdGraphPin*& YExec) {
+							SetVarPin(YExec, TEXT("RcMTarget"), Isl);
+						}, NoOp);
+					});
+				};
+				auto IsPirate = [&](UEdGraphPin* Isl) { return StrEq(FactionOf(Isl), nullptr, TEXT("pirate")); };
+
+				// RcMissionStart: 8 s after a load. Re-registers the port, raises the flag, starts the 10 s check.
+				{
+					UEdGraphPin* SExec = FindPinCI(MissionStartEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+					UEdGraphPin* SelfPin = nullptr;
+					UEdGraphPin* ApiPin = nullptr;
+					EmitGetModApi(Graph, ModApiClass, SExec, SelfPin, ApiPin);
+					TestMode(SExec, ApiPin, SelfPin);
+					ReadState(SExec, ApiPin, SelfPin);
+					FindIslands(SExec, SelfPin);
+					UEdGraphPin* Cannons = HasCannons(SExec, SelfPin);
+					MLog(SExec, ApiPin, SelfPin, TEXT("start: state="), Line({ { TEXT("'"), MakeVarGet(TEXT("RcMState")) }, { TEXT("' target="), MakeVarGet(TEXT("RcMTgtId")) },
+						{ TEXT(" kind="), MakeVarGet(TEXT("RcMKind")) }, { TEXT(" key="), MakeVarGet(TEXT("RcMKey")) }, { TEXT(" offers="), IntS(MakeVarGet(TEXT("RcMCount"))) },
+						{ TEXT(" test mode="), BoolS(MakeVarGet(TEXT("bRcMTest"))) }, { TEXT(" islands="), IntS(ArrLen(MakeVarGet(TEXT("RcMIslands")))) },
+						{ TEXT(" ArcoSystems.HasUnlock(unlock.bronzecannons)="), Cannons ? BoolS(Cannons) : Lit(TEXT("not built")) } }));
+					IfThen(SExec, IntOp(TEXT("Greater_IntInt"), ArrLen(MakeVarGet(TEXT("RcMIslands"))), TEXT("0")), [&](UEdGraphPin*& VExec) {
+						MeasureSquare(VExec);
+						FindTarget(VExec);
+						IfThen(VExec, Valid(MakeVarGet(TEXT("RcMTarget"))), [&](UEdGraphPin*& TExec) {
+							IfThen(TExec, StrEq(MakeVarGet(TEXT("RcMState")), nullptr, TEXT("done")), [&](UEdGraphPin*& DExec) {
+								RegisterPort(DExec, ApiPin, SelfPin, TEXT("load"));
+								SpawnFlag(DExec, SelfPin, TEXT("0.67"));
+								MLog(DExec, ApiPin, SelfPin, TEXT("port flag raised, square size "), DblS(MakeVarGet(TEXT("RcMCell"))));
+							}, [&](UEdGraphPin*& OExec) {
+								IfThen(OExec, StrEq(MakeVarGet(TEXT("RcMState")), nullptr, TEXT("offered")), [&](UEdGraphPin*& QExec) {
+									SpawnFlag(QExec, SelfPin, TEXT("1.0"));
+									MLog(QExec, ApiPin, SelfPin, TEXT("mission flag raised over "), IslandLine(QExec, MakeVarGet(TEXT("RcMTarget"))));
+								}, NoOp);
+							});
+						}, [&](UEdGraphPin*& NExec) {
+							IfThen(NExec, NotB(StrEq(MakeVarGet(TEXT("RcMTgtId")), nullptr, TEXT(""))), [&](UEdGraphPin*& MExec) {
+								MLog(MExec, ApiPin, SelfPin, TEXT("start: no island has the saved target id "), MakeVarGet(TEXT("RcMTgtId")));
+							}, NoOp);
+						});
+					}, [&](UEdGraphPin*& NExec) {
+						MLogText(NExec, ApiPin, SelfPin, TEXT("start: no islands found"));
+					});
+					SetVarLit(SExec, TEXT("bRcMFirstPoll"), TEXT("true"));
+					SetVarLit(SExec, TEXT("RcMTestTicks"), TEXT("0"));
+					SetTimerOn(SExec, SelfPin, TEXT("RcMissionPoll"), TEXT("10.0"), true);
+				}
+
+				// RcMissionPoll: every 10 s.
+				{
+					UEdGraphPin* PExec = FindPinCI(MissionPollEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+					UEdGraphPin* SelfPin = nullptr;
+					UEdGraphPin* ApiPin = nullptr;
+					EmitGetModApi(Graph, ModApiClass, PExec, SelfPin, ApiPin);
+					IfThen(PExec, StrEq(MakeVarGet(TEXT("RcMState")), nullptr, TEXT("done")), NoOp, [&](UEdGraphPin*& WExec) {
+						TestMode(WExec, ApiPin, SelfPin);
+						// A visit: Birman's tax ship has just docked, or (test mode) the first check after a load.
+						UEdGraphPin* BirmanDocked = BoolOp(TEXT("BooleanAND"), MakeVarGet(TEXT("IsTaxShipPresent")), IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(TEXT("DisplayedHouse")), TEXT("1")));
+						UEdGraphPin* Visit = BoolOp(TEXT("BooleanOR"), BoolOp(TEXT("BooleanAND"), BirmanDocked, NotB(MakeVarGet(TEXT("bRcMDockSeen")))),
+							BoolOp(TEXT("BooleanAND"), MakeVarGet(TEXT("bRcMTest")), MakeVarGet(TEXT("bRcMFirstPoll"))));
+						IfThen(WExec, Visit, [&](UEdGraphPin*& VExec) {
+							UEdGraphPin* Cannons = HasCannons(VExec, SelfPin);
+							UEdGraphPin* Gate = Cannons ? BoolOp(TEXT("BooleanOR"), Cannons, MakeVarGet(TEXT("bRcMTest"))) : MakeVarGet(TEXT("bRcMTest"));
+							MLog(VExec, ApiPin, SelfPin, TEXT("visit: state="), Line({ { TEXT("'"), MakeVarGet(TEXT("RcMState")) },
+								{ TEXT("' ArcoSystems.HasUnlock(unlock.bronzecannons)="), Cannons ? BoolS(Cannons) : Lit(TEXT("not built")) },
+								{ TEXT(" test mode="), BoolS(MakeVarGet(TEXT("bRcMTest"))) } }));
+							IfThen(VExec, Gate, [&](UEdGraphPin*& GExec) {
+								// An earlier offer: still running, or refused (started but not active) and made again below.
+								IfThen(GExec, StrEq(MakeVarGet(TEXT("RcMState")), nullptr, TEXT("offered")), [&](UEdGraphPin*& OExec) {
+									UEdGraphPin* Started = KeyStarted(OExec, SelfPin);
+									const bool bAct = CheckActive(OExec, SelfPin);
+									MLog(OExec, ApiPin, SelfPin, TEXT("visit: earlier offer "), Line({ { TEXT(""), MakeVarGet(TEXT("RcMKey")) },
+										{ TEXT(" started="), Started ? BoolS(Started) : Lit(TEXT("?")) }, { TEXT(" active="), bAct ? BoolS(MakeVarGet(TEXT("bRcMActive"))) : Lit(TEXT("?")) } }));
+									if (Started && bAct)
+									{
+										IfThen(OExec, BoolOp(TEXT("BooleanAND"), Started, NotB(MakeVarGet(TEXT("bRcMActive")))), [&](UEdGraphPin*& RExec) {
+											MLog(RExec, ApiPin, SelfPin, TEXT("refused (or never answered), offering again: "), MakeVarGet(TEXT("RcMKey")));
+											SetVarLit(RExec, TEXT("RcMState"), TEXT(""));
+										}, NoOp);
+									}
+								}, NoOp);
+								// The offer.
+								IfThen(GExec, StrEq(MakeVarGet(TEXT("RcMState")), nullptr, TEXT("")), [&](UEdGraphPin*& FExec) {
+									FindIslands(FExec, SelfPin);
+									SetVarLit(FExec, TEXT("RcMKind"), TEXT("pirate"));
+									ClearArr(FExec, TEXT("RcMCands"));
+									for (int32 Pass = 0; Pass < 2; ++Pass)
+									{
+										auto Collect = [&](UEdGraphPin*& CExec) {
+											EmitForEachVarArray(CExec, TEXT("RcMIslands"), TEXT("RcMIdx"), [&](UEdGraphPin*& IExec, UEdGraphPin* Isl) {
+												UEdGraphPin* Fits = Pass == 0 ? IsPirate(Isl) : StrEq(FactionOf(Isl), nullptr, TEXT("neutral"));
+												IfThen(IExec, BoolOp(TEXT("BooleanAND"), Fits, Field(Isl, TEXT("isKnownIsland"))), [&](UEdGraphPin*& YExec) {
+													UK2Node_CallArrayFunction* A = MakeArrayFn(TEXT("Array_Add"));
+													check(Schema->TryCreateConnection(MakeVarGet(TEXT("RcMCands")), FindPinCI(A, TEXT("TargetArray"), EGPD_Input)));
+													Schema->TryCreateConnection(Isl, FindPinCI(A, TEXT("NewItem"), EGPD_Input));
+													LinkExec(YExec, A);
+												}, NoOp);
+											});
+										};
+										if (Pass == 0) Collect(FExec);
+										else
+										{
+											// No discovered pirate island: a discovered empty island to claim instead.
+											IfThen(FExec, IntOp(TEXT("EqualEqual_IntInt"), ArrLen(MakeVarGet(TEXT("RcMCands"))), TEXT("0")), [&](UEdGraphPin*& EExec) {
+												SetVarLit(EExec, TEXT("RcMKind"), TEXT("empty"));
+												Collect(EExec);
+											}, NoOp);
+										}
+									}
+									IfThen(FExec, IntOp(TEXT("Greater_IntInt"), ArrLen(MakeVarGet(TEXT("RcMCands"))), TEXT("0")), [&](UEdGraphPin*& YExec) {
+										UK2Node_CallFunction* Rnd = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("RandomIntegerInRange")));
+										Schema->TrySetDefaultValue(*FindPinCI(Rnd, TEXT("Min"), EGPD_Input), TEXT("0"));
+										Schema->TryCreateConnection(IntOp(TEXT("Subtract_IntInt"), ArrLen(MakeVarGet(TEXT("RcMCands"))), TEXT("1")), FindPinCI(Rnd, TEXT("Max"), EGPD_Input));
+										SetVarPin(YExec, TEXT("RcMIdx"), Out(Rnd));
+										UK2Node_CallArrayFunction* G = MakeArrayFn(TEXT("Array_Get"));
+										check(Schema->TryCreateConnection(MakeVarGet(TEXT("RcMCands")), FindPinCI(G, TEXT("TargetArray"), EGPD_Input)));
+										Schema->TryCreateConnection(MakeVarGet(TEXT("RcMIdx")), FindPinCI(G, TEXT("Index"), EGPD_Input));
+										SetVarPin(YExec, TEXT("RcMTarget"), FindPinCI(G, TEXT("Item"), EGPD_Output));
+										SetVarPin(YExec, TEXT("RcMTgtId"), IdOf(MakeVarGet(TEXT("RcMTarget"))));
+										SetVarPin(YExec, TEXT("RcMName"), Field(MakeVarGet(TEXT("RcMTarget")), TEXT("DisplayName")));
+										SetVarPin(YExec, TEXT("RcMLabel"), GridLabel(YExec, MakeVarGet(TEXT("RcMTarget"))));
+										// Keys rotate 1..5 by offers made so far (a refused key stays in the started set).
+										UK2Node_CallFunction* Clamp = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Clamp")));
+										Schema->TryCreateConnection(MakeVarGet(TEXT("RcMCount")), FindPinCI(Clamp, TEXT("Value"), EGPD_Input));
+										Schema->TrySetDefaultValue(*FindPinCI(Clamp, TEXT("Min"), EGPD_Input), TEXT("0"));
+										Schema->TrySetDefaultValue(*FindPinCI(Clamp, TEXT("Max"), EGPD_Input), TEXT("4"));
+										SetVarPin(YExec, TEXT("RcMKey"), Cat(Cat(Lit(TEXT("quest.rc.m1.")), MakeVarGet(TEXT("RcMKind"))), Cat(Lit(TEXT(".")), IntS(IntOp(TEXT("Add_IntInt"), Out(Clamp), TEXT("1"))))));
+										// The letter, in the active language, with the island and its square.
+										UEdGraphPin* Tpl = Word(YExec, SelfPin, Cat(Lit(TEXT("rc.m1.body.")), MakeVarGet(TEXT("RcMKind"))));
+										SetVarPin(YExec, TEXT("RcMBody"), Repl(Repl(Tpl, TEXT("{island}"), MakeVarGet(TEXT("RcMName"))), TEXT("{square}"), MakeVarGet(TEXT("RcMLabel"))));
+										auto AddLetter = [&](UEdGraphPin*& AExec, UEdGraphPin* LangPin, const TCHAR* LangLit) {
+											UK2Node_CallFunction* AddStr = MakeModApiCall(Graph, ModApiClass, TEXT("AddNewStrings"), ApiPin, SelfPin);
+											if (LangPin) Schema->TryCreateConnection(LangPin, FindPinCI(AddStr, TEXT("langId"), EGPD_Input));
+											else Schema->TrySetDefaultValue(*FindPinCI(AddStr, TEXT("langId"), EGPD_Input), LangLit);
+											TArray<UEdGraphPin*> KeyPins, ValPins;
+											MakeStringMapInto(Graph, Schema, FindPinCI(AddStr, TEXT("idStringPairs"), EGPD_Input), 1, KeyPins, ValPins);
+											Schema->TrySetDefaultValue(*KeyPins[0], TEXT("rc.m1.letter"));
+											Schema->TryCreateConnection(MakeVarGet(TEXT("RcMBody")), ValPins[0]);
+											LinkExec(AExec, AddStr);
+										};
+										AddLetter(YExec, nullptr, TEXT("en"));
+										UEdGraphPin* OtherLang = BoolOp(TEXT("BooleanAND"), NotB(StrEq(MakeVarGet(TEXT("ActiveLangStr")), nullptr, TEXT("en"))),
+											NotB(StrEq(MakeVarGet(TEXT("ActiveLangStr")), nullptr, TEXT("unknown"))));
+										IfThen(YExec, OtherLang, [&](UEdGraphPin*& LExec2) { AddLetter(LExec2, MakeVarGet(TEXT("ActiveLangStr")), nullptr); }, NoOp);
+										MLog(YExec, ApiPin, SelfPin, TEXT("letter ("), Line({ { TEXT(""), MakeVarGet(TEXT("ActiveLangStr")) }, { TEXT("): "), MakeVarGet(TEXT("RcMBody")) } }));
+										StartQuest(YExec, ApiPin, SelfPin, [&]() { return MakeVarGet(TEXT("RcMKey")); });
+										UEdGraphPin* After = KeyStarted(YExec, SelfPin);
+										SetVarLit(YExec, TEXT("RcMState"), TEXT("offered"));
+										SetVarPin(YExec, TEXT("RcMCount"), IntOp(TEXT("Add_IntInt"), MakeVarGet(TEXT("RcMCount")), TEXT("1")));
+										SetVarLit(YExec, TEXT("RcMTestTicks"), TEXT("0"));
+										SaveState(YExec, ApiPin, SelfPin);
+										SpawnFlag(YExec, SelfPin, TEXT("1.0"));
+										MLog(YExec, ApiPin, SelfPin, TEXT("offered: "), Line({ { TEXT(""), MakeVarGet(TEXT("RcMKey")) }, { TEXT(" started now="), After ? BoolS(After) : Lit(TEXT("?")) },
+											{ TEXT(" kind="), MakeVarGet(TEXT("RcMKind")) }, { TEXT(" of "), IntS(ArrLen(MakeVarGet(TEXT("RcMCands")))) },
+											{ TEXT(" candidates, target "), IslandLine(YExec, MakeVarGet(TEXT("RcMTarget"))) } }));
+									}, [&](UEdGraphPin*& NExec) {
+										MLogText(NExec, ApiPin, SelfPin, TEXT("no discovered pirate or empty island yet; Birman will ask at his next visit"));
+									});
+								}, NoOp);
+							}, NoOp);
+						}, NoOp);
+						SetVarPin(WExec, TEXT("bRcMDockSeen"), BirmanDocked);
+						SetVarLit(WExec, TEXT("bRcMFirstPoll"), TEXT("false"));
+
+						// While offered: has the island been taken?
+						IfThen(WExec, StrEq(MakeVarGet(TEXT("RcMState")), nullptr, TEXT("offered")), [&](UEdGraphPin*& CExec) {
+							FindIslands(CExec, SelfPin);
+							FindTarget(CExec);
+							CheckActive(CExec, SelfPin);
+							SetVarLit(CExec, TEXT("bRcMHit"), TEXT("false"));
+							IfThen(CExec, Valid(MakeVarGet(TEXT("RcMTarget"))), [&](UEdGraphPin*& TExec) {
+								IfThen(TExec, StrEq(MakeVarGet(TEXT("RcMKind")), nullptr, TEXT("pirate")), [&](UEdGraphPin*& PExec2) {
+									SetVarPin(PExec2, TEXT("bRcMHit"), NotB(IsPirate(MakeVarGet(TEXT("RcMTarget")))));
+								}, [&](UEdGraphPin*& EExec) {
+									// Empty island: a player ship (its home island's faction is "Player") within one square.
+									if (OwningP)
+									{
+										UK2Node_CallFunction* GetAll = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetAllActorsOfClass")));
+										Schema->TryCreateConnection(SelfPin, FindPinCI(GetAll, TEXT("WorldContextObject"), EGPD_Input));
+										FindPinCI(GetAll, TEXT("ActorClass"), EGPD_Input)->DefaultObject = NauticalShipClass;
+										LinkExec(EExec, GetAll);
+										SetVarPin(EExec, TEXT("RcMShips"), FindPinCI(GetAll, TEXT("OutActors"), EGPD_Output));
+										EmitForEachVarArray(EExec, TEXT("RcMShips"), TEXT("RcMJ"), [&](UEdGraphPin*& SExec2, UEdGraphPin* Ship) {
+											UEdGraphPin* Home = GetMember(CastPure(Ship, NauticalShipClass), OwningP, NauticalShipClass);
+											IfThen(SExec2, Valid(Home), [&](UEdGraphPin*& HExec) {
+												UEdGraphPin* Mine = StrEq(FactionOf(GetMember(CastPure(Ship, NauticalShipClass), OwningP, NauticalShipClass)), nullptr, TEXT("Player"));
+												UK2Node_CallFunction* D = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Vector_Distance")));
+												Schema->TryCreateConnection(ActorLoc(Ship), FindPinCI(D, TEXT("v1"), EGPD_Input));
+												Schema->TryCreateConnection(ActorLoc(MakeVarGet(TEXT("RcMTarget"))), FindPinCI(D, TEXT("v2"), EGPD_Input));
+												UK2Node_CallFunction* Reach = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Multiply_DoubleDouble")));
+												Schema->TryCreateConnection(MakeVarGet(TEXT("RcMCell")), FindPinCI(Reach, TEXT("A"), EGPD_Input));
+												Schema->TrySetDefaultValue(*FindPinCI(Reach, TEXT("B"), EGPD_Input), TEXT("1.5"));
+												UEdGraphPin* Near = BoolOp(TEXT("LessEqual_DoubleDouble"), Out(D), Out(Reach));
+												IfThen(HExec, Near, [&](UEdGraphPin*& NExec) {
+													IfThen(NExec, Mine, [&](UEdGraphPin*& MExec) {
+														SetVarLit(MExec, TEXT("bRcMHit"), TEXT("true"));
+													}, [&](UEdGraphPin*& OExec) {
+														MLog(OExec, ApiPin, SelfPin, TEXT("a ship not counted as the player's is near the target, its home island's owner is "),
+															FactionOf(GetMember(CastPure(Ship, NauticalShipClass), OwningP, NauticalShipClass)));
+													});
+												}, NoOp);
+											}, NoOp);
+										});
+									}
+								});
+							}, NoOp);
+							// Test mode: the island counts as taken 90 s (9 checks) after the quest is accepted.
+							IfThen(CExec, bActiveMap ? BoolOp(TEXT("BooleanAND"), MakeVarGet(TEXT("bRcMTest")), MakeVarGet(TEXT("bRcMActive"))) : MakeVarGet(TEXT("bRcMTest")), [&](UEdGraphPin*& TExec) {
+								SetVarPin(TExec, TEXT("RcMTestTicks"), IntOp(TEXT("Add_IntInt"), MakeVarGet(TEXT("RcMTestTicks")), TEXT("1")));
+								IfThen(TExec, IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(TEXT("RcMTestTicks")), TEXT("9")), [&](UEdGraphPin*& HExec) {
+									SetVarLit(HExec, TEXT("bRcMHit"), TEXT("true"));
+								}, NoOp);
+							}, NoOp);
+							// Taken while the quest is active (or, if the active check could not be built, while offered).
+							UEdGraphPin* Done = bActiveMap ? BoolOp(TEXT("BooleanAND"), MakeVarGet(TEXT("bRcMHit")), MakeVarGet(TEXT("bRcMActive"))) : MakeVarGet(TEXT("bRcMHit"));
+							IfThen(CExec, Done, [&](UEdGraphPin*& DExec) {
+								MLog(DExec, ApiPin, SelfPin, TEXT("island taken ("), Line({ { TEXT(""), MakeVarGet(TEXT("RcMKind")) }, { TEXT(", test mode "), BoolS(MakeVarGet(TEXT("bRcMTest"))) },
+									{ TEXT("), before: "), IslandLine(DExec, MakeVarGet(TEXT("RcMTarget"))) } }));
+								UK2Node_CallFunction* CallF = MakeCall(Graph, FnSetFaction);
+								Schema->TryCreateConnection(CastPure(MakeVarGet(TEXT("RcMTarget")), IslandClass), FindPinCI(CallF, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+								Schema->TrySetDefaultValue(*FindPinCI(CallF, TEXT("faction"), EGPD_Input), TEXT("whisker"));
+								LinkExec(DExec, CallF);
+								RegisterPort(DExec, ApiPin, SelfPin, TEXT("founded"));
+								SetVarPin(DExec, TEXT("RcMNewName"), Repl(Word(DExec, SelfPin, Lit(TEXT("rc.m1.portname"))), TEXT("{island}"), Field(MakeVarGet(TEXT("RcMTarget")), TEXT("DisplayName"))));
+								MLog(DExec, ApiPin, SelfPin, TEXT("rename requested: "), MakeVarGet(TEXT("RcMNewName")));
+								SetTimerOn(DExec, SelfPin, TEXT("RcMissionRename"), TEXT("0.5"), false);
+								WriteSave(DExec, ApiPin, SelfPin, TEXT("RegardMission_1"), nullptr, TEXT("5"));
+								SetVarLit(DExec, TEXT("RcMState"), TEXT("done"));
+								SaveState(DExec, ApiPin, SelfPin);
+								StartQuest(DExec, ApiPin, SelfPin, [&]() { return Lit(TEXT("quest.rc.m1.report")); });
+								MLog(DExec, ApiPin, SelfPin, TEXT("done: RegardMission_1=5 written, report quest sent; gold (DebtCredit -100) only on the pirate rows, kind="), MakeVarGet(TEXT("RcMKind")));
+							}, NoOp);
+							// A pirate island cleared before the quest was accepted: no reward; a new offer at the next visit.
+							if (bActiveMap)
+							{
+								UEdGraphPin* Lost = BoolOp(TEXT("BooleanAND"), BoolOp(TEXT("BooleanAND"), MakeVarGet(TEXT("bRcMHit")), NotB(MakeVarGet(TEXT("bRcMActive")))),
+									StrEq(MakeVarGet(TEXT("RcMKind")), nullptr, TEXT("pirate")));
+								IfThen(CExec, BoolOp(TEXT("BooleanAND"), Lost, StrEq(MakeVarGet(TEXT("RcMState")), nullptr, TEXT("offered"))), [&](UEdGraphPin*& LExec2) {
+									MLog(LExec2, ApiPin, SelfPin, TEXT("target cleared while the quest was not active (refused or unanswered); no reward, new offer at the next visit: "), MakeVarGet(TEXT("RcMKey")));
+									SetVarLit(LExec2, TEXT("RcMState"), TEXT(""));
+									SaveState(LExec2, ApiPin, SelfPin);
+								}, NoOp);
+							}
+						}, NoOp);
+					});
+				}
+			}
+			for (int32 i = MissionBegin; i < Graph->Nodes.Num(); ++i) MissionNodes.Add(Graph->Nodes[i]);
+
+			// RcMissionRename: write RcMTarget's State back with DisplayName = RcMNewName (every other member as read).
+			const int32 RenameBegin = Graph->Nodes.Num();
+			if (bReady)
+			{
+				UEdGraphPin* NExec = FindPinCI(MissionRenameEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				UEdGraphPin* SelfPin = nullptr;
+				UEdGraphPin* ApiPin = nullptr;
+				EmitGetModApi(Graph, ModApiClass, NExec, SelfPin, ApiPin);
+				auto CastIsl = [&]() -> UEdGraphPin* {
+					UK2Node_DynamicCast* C = NewObject<UK2Node_DynamicCast>(Graph);
+					C->TargetType = IslandClass;
+					Graph->AddNode(C, false, false);
+					C->CreateNewGuid();
+					C->PostPlacedNewNode();
+					C->SetPurity(true);
+					C->AllocateDefaultPins();
+					Schema->TryCreateConnection(MakeVarGet(TEXT("RcMTarget")), FindPinCI(C, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+					for (UEdGraphPin* P : C->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) return P; }
+					return nullptr;
+				};
+				UK2Node_VariableGet* G = NewObject<UK2Node_VariableGet>(Graph);
+				G->VariableReference.SetExternalMember(StateProp->GetFName(), IslandClass);
+				Graph->AddNode(G, false, false);
+				G->CreateNewGuid();
+				G->PostPlacedNewNode();
+				G->AllocateDefaultPins();
+				Schema->TryCreateConnection(CastIsl(), G->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+				UK2Node_BreakStruct* Cur = NewObject<UK2Node_BreakStruct>(Graph);
+				Cur->StructType = IslStateStruct;
+				Cur->bMadeAfterOverridePinRemoval = true;
+				Graph->AddNode(Cur, false, false);
+				Cur->CreateNewGuid();
+				Cur->PostPlacedNewNode();
+				Cur->AllocateDefaultPins();
+				for (UEdGraphPin* P : Cur->Pins) { if (P && P->Direction == EGPD_Input && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Struct) { Schema->TryCreateConnection(G->FindPin(StateProp->GetFName(), EGPD_Output), P); break; } }
+				UK2Node_MakeStruct* Mk = NewObject<UK2Node_MakeStruct>(Graph);
+				Mk->StructType = IslStateStruct;
+				Mk->bMadeAfterOverridePinRemoval = true;
+				Graph->AddNode(Mk, false, false);
+				Mk->CreateNewGuid();
+				Mk->PostPlacedNewNode();
+				Mk->AllocateDefaultPins();
+				int32 Members = 0, Wired = 0;
+				for (TFieldIterator<FProperty> It(IslStateStruct); It; ++It) ++Members;
+				for (UEdGraphPin* P : Mk->Pins)
+				{
+					if (!P || P->Direction != EGPD_Input || P->PinType.PinCategory == UEdGraphSchema_K2::PC_Exec) continue;
+					if (P->PinName == TEXT("DisplayName")) { if (Schema->TryCreateConnection(MakeVarGet(TEXT("RcMNewName")), P)) ++Wired; continue; }
+					UEdGraphPin* From = Cur->FindPin(P->PinName, EGPD_Output);
+					if (From && Schema->TryCreateConnection(From, P)) ++Wired;
+					else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mission] rename: state member %s not carried over"), *P->PinName.ToString());
+				}
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mission] rename: %d of %d state members wired"), Wired, Members);
+				UEdGraphPin* MkOut = nullptr;
+				for (UEdGraphPin* P : Mk->Pins) { if (P && P->Direction == EGPD_Output) { MkOut = P; break; } }
+				UK2Node_VariableSet* Set = NewObject<UK2Node_VariableSet>(Graph);
+				Set->VariableReference.SetExternalMember(StateProp->GetFName(), IslandClass);
+				Graph->AddNode(Set, false, false);
+				Set->CreateNewGuid();
+				Set->PostPlacedNewNode();
+				Set->AllocateDefaultPins();
+				Schema->TryCreateConnection(CastIsl(), Set->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+				if (!MkOut || !Schema->TryCreateConnection(MkOut, Set->FindPin(StateProp->GetFName(), EGPD_Input))) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mission] rename: could not wire the State write"));
+				UK2Node_CallFunction* IsV = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("RcMTarget")), FindPinCI(IsV, TEXT("Object"), EGPD_Input));
+				UK2Node_IfThenElse* Br = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(IsV, TEXT("ReturnValue"), EGPD_Output), Br->GetConditionPin());
+				NExec->MakeLinkTo(Br->GetExecPin());
+				UEdGraphPin* YExec = Br->GetThenPin();
+				LinkExec(YExec, Set);
+				EmitLogPin(Graph, Schema, ModApiClass, YExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Mission renamed the port: "), MakeVarGet(TEXT("RcMNewName")));
+			}
+			for (int32 i = RenameBegin; i < Graph->Nodes.Num(); ++i) MissionNameNodes.Add(Graph->Nodes[i]);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mission] Birman mission wired %d nodes, rename %d nodes"), MissionNodes.Num(), MissionNameNodes.Num());
+		}
+
 		// Safety net for the optional parts: trial compile; if BP_MapLoad has errors, log them and drop that part's nodes.
-		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Blood Tithe Regard"), &TitheLogNodes),
+		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Birman port rename"), &MissionNameNodes),
+			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Birman mission"), &MissionNodes),
+			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Blood Tithe Regard"), &TitheLogNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Blood Tithe cards"), &TitheNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("mural discount"), &DiscountNodes) })
 		{
@@ -6684,7 +7794,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				if (N && N->bHasCompilerMessage && N->ErrorType <= 1 /* EMessageSeverity::Error */)
 				{
 					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("BP_MapLoad compile error on %s (%s): %s"), *N->GetName(),
-						TitheLogNodes.Contains(N) ? TEXT("Blood Tithe Regard") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
+						MissionNameNodes.Contains(N) ? TEXT("Birman port rename") : MissionNodes.Contains(N) ? TEXT("Birman mission") : TitheLogNodes.Contains(N) ? TEXT("Blood Tithe Regard") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
 				}
 			}
 			int32 Removed = 0;

@@ -100,6 +100,16 @@ rc.mood.p.1.body	Lady Persiana hat Gutes über Eure Kolonie gehört: Eure Waren 
 rc.mood.p.2.title	Lady Persiana ist erfreut
 rc.mood.p.2.body	Lady Persiana spricht wohlwollend von Eurer Kolonie: Eure Waren sind ihr 11 % mehr wert.
 rc.regard.needmission	Für {band} braucht es auch die Inselmission von {claw}.
+rc.m1.title.pirate	Admiral Birman: Das Piratennest einnehmen
+rc.m1.title.empty	Admiral Birman: Eine Insel beanspruchen
+rc.m1.report.title	Admiral Birman: Eine Werft für die Flotte
+rc.m1.letter	Admiral Birmans Befehl nennt hier eine Insel, sobald deine Seekarten gelesen sind.
+rc.m1.body.pirate	Deine Bronzekanonen sind der Admiralität aufgefallen. Piraten halten {island}, Feld {square} auf deiner Seekarte. Vertreibe sie, und die Insel wird meine Werft, die mit deiner Kolonie Kanonenkugeln, Segel und Seile handelt. Danach erlässt dir die Admiralität 100 Gold deiner Abgaben. Admiral Birman
+rc.m1.body.empty	Deine Bronzekanonen sind der Admiralität aufgefallen. {island}, Feld {square} auf deiner Seekarte, hat keinen Herrn. Bring ein Schiff bis auf ein Feld heran, um sie zu beanspruchen, und die Insel wird meine Werft, die mit deiner Kolonie Kanonenkugeln, Segel und Seile handelt. Admiral Birman
+rc.m1.report.body	Die Insel trägt die Farben der Admiralität, und meine Werft ist für den Handel geöffnet. Schließe die Mission ab, damit dein Dienst in die Bücher der Admiralität eingetragen wird. Admiral Birman
+rc.m1.portname	{island} (Birman)
+rc.res.m1token	Insel für Admiral Birman eingenommen
+rc.res.m1report	Bericht an die Admiralität überbracht
 rc.mood.p.3.title	Lady Persiana ist Euch ergeben
 rc.mood.p.3.body	Lady Persiana zählt Euch zu den engsten Freunden: Eure Waren sind ihr 18 % mehr wert.
 rc.mood.p.4.title	Lady Persiana schätzt Euch über alles

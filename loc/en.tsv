@@ -101,6 +101,16 @@ rc.mood.p.1.body	Lady Persiana has heard pleasant things about your colony and t
 rc.mood.p.2.title	Lady Persiana Is Pleased
 rc.mood.p.2.body	Lady Persiana mentions your colony at supper, warmly. Her tax clerks will be generous: your goods are worth 11% more to her.
 rc.regard.needmission	{band} also needs {claw}'s island mission.
+rc.m1.title.pirate	Admiral Birman: Take the Pirate Nest
+rc.m1.title.empty	Admiral Birman: Claim an Island
+rc.m1.report.title	Admiral Birman: A Dockyard for the Fleet
+rc.m1.letter	Admiral Birman's orders will name an island here once your sea charts have been read.
+rc.m1.body.pirate	Your bronze cannons have caught the Admiralty's eye. Pirates hold {island}, square {square} on your sea map. Clear them out and the island becomes my dockyard, trading cannonballs, sail and rope with your colony. The Admiralty will take 100 gold off your bill when it is done. Admiral Birman
+rc.m1.body.empty	Your bronze cannons have caught the Admiralty's eye. {island}, square {square} on your sea map, has no master. Bring a ship within one square of it to claim it, and the island becomes my dockyard, trading cannonballs, sail and rope with your colony. Admiral Birman
+rc.m1.report.body	The island flies the Admiralty's colours and my dockyard is open for trade. Close the mission to have your service entered in the Admiralty's books. Admiral Birman
+rc.m1.portname	{island} (Birman)
+rc.res.m1token	Island taken for Admiral Birman
+rc.res.m1report	Admiralty report delivered
 rc.mood.p.3.title	Lady Persiana Is Devoted to You
 rc.mood.p.3.body	Your colony is the talk of the salon. Lady Persiana counts you among her dearest friends: your goods are worth 18% more to her.
 rc.mood.p.4.title	Lady Persiana Holds You in the Highest Esteem

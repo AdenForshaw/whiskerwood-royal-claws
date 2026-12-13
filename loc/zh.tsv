@@ -155,6 +155,16 @@ rc.mood.p.1.body	佩尔西安娜夫人听说了你的殖民地的好名声，你
 rc.mood.p.2.title	佩尔西安娜夫人感到满意
 rc.mood.p.2.body	佩尔西安娜夫人对你的殖民地赞赏有加，你的货物价值提高 11%。
 rc.regard.needmission	{band}还需要完成{claw}的岛屿任务。
+rc.m1.title.pirate	伯曼上将：攻占海盗巢穴
+rc.m1.title.empty	伯曼上将：占领一座岛屿
+rc.m1.report.title	伯曼上将：舰队的船坞
+rc.m1.letter	读完你的海图后，伯曼上将的命令将在此写明一座岛屿。
+rc.m1.body.pirate	你的青铜火炮引起了海军部的注意。海盗占据着海图上 {square} 格的 {island}。把他们赶走，这座岛将成为我的船坞，与你的殖民地交易炮弹、船帆和绳索。完成后，海军部将从你的税款中减免 100 金币。伯曼上将
+rc.m1.body.empty	你的青铜火炮引起了海军部的注意。海图上 {square} 格的 {island} 无人占据。派一艘船驶入其一格范围内即可占领，这座岛将成为我的船坞，与你的殖民地交易炮弹、船帆和绳索。伯曼上将
+rc.m1.report.body	这座岛已飘扬海军部的旗帜，我的船坞已开放贸易。完成任务，你的功绩将载入海军部的记录。伯曼上将
+rc.m1.portname	{island}（伯曼）
+rc.res.m1token	为伯曼上将占领的岛屿
+rc.res.m1report	已向海军部递交报告
 rc.mood.p.3.title	佩尔西安娜夫人对你倾心相待
 rc.mood.p.3.body	佩尔西安娜夫人视你为最亲密的朋友之一，你的货物价值提高 18%。
 rc.mood.p.4.title	佩尔西安娜夫人对你宠信有加
