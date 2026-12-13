@@ -7988,13 +7988,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 				// One crate as the SupplyShipOffers resources text: { resource, minCount, MaxCount, popScaleHalves }.
 				struct FRcWItem { const TCHAR* Res; int32 Min; int32 Max; int32 Psh; };
-				auto CrateText = [](std::initializer_list<FRcWItem> Items, float Scale) -> FString {
+				// PshScale scales only popScaleHalves (how fast the crate grows with population).
+				auto CrateText = [](std::initializer_list<FRcWItem> Items, float Scale, float PshScale = 1.f) -> FString {
 					FString T = TEXT("(");
 					bool bFirst = true;
 					for (const FRcWItem& I : Items)
 					{
 						auto S = [Scale](int32 V) { return FMath::Max(1, FMath::RoundToInt(V * Scale)); };
-						T += FString::Printf(TEXT("%s(Resource=\"%s\",minCount=%d,MaxCount=%d,popScaleHalves=%d)"), bFirst ? TEXT("") : TEXT(","), I.Res, S(I.Min), S(I.Max), S(I.Psh));
+						T += FString::Printf(TEXT("%s(Resource=\"%s\",minCount=%d,MaxCount=%d,popScaleHalves=%d)"), bFirst ? TEXT("") : TEXT(","), I.Res, S(I.Min), S(I.Max), FMath::Max(1, FMath::RoundToInt(I.Psh * Scale * PshScale)));
 						bFirst = false;
 					}
 					return T + TEXT(")");
@@ -8006,12 +8007,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				// Sized for 3 to 5 times the crate's cost (base trade values: iron shot 50, stone shot 12, sail 19, rope 12,
 				// iron bars 19, bronze 12, steel 31, nails 12, fine tea 31, tea 12, bedding 31, spice 31). "A" sizes sit in
 				// tier2/tier3 (below 55 Whiskers), "B" sizes in tier3/tier4 (55 or more), whose costs grow faster.
-				const FString AdmA = CrateText({ { TEXT("iron_cannonball"), 3, 5, 2 }, { TEXT("stone_cannonball"), 8, 13, 4 }, { TEXT("sail"), 5, 8, 2 }, { TEXT("rope"), 5, 8, 2 } }, 1.f);
-				const FString AdmB = CrateText({ { TEXT("iron_cannonball"), 8, 13, 4 }, { TEXT("stone_cannonball"), 21, 34, 8 }, { TEXT("sail"), 13, 21, 4 }, { TEXT("rope"), 13, 21, 4 } }, 1.f);
-				auto FoundA = [&](float K) { return CrateText({ { TEXT("ironbar"), 13, 21, 4 }, { TEXT("bronze"), 13, 21, 4 }, { TEXT("steel"), 8, 13, 3 }, { TEXT("nails"), 13, 21, 4 } }, K); };
-				auto FoundB = [&](float K) { return CrateText({ { TEXT("ironbar"), 34, 55, 16 }, { TEXT("bronze"), 34, 55, 16 }, { TEXT("steel"), 34, 55, 16 }, { TEXT("nails"), 34, 55, 16 } }, K); };
-				auto FineA = [&](float K) { return CrateText({ { TEXT("finetea"), 8, 13, 3 }, { TEXT("tea"), 13, 21, 4 }, { TEXT("bedding"), 5, 8, 2 }, { TEXT("spice"), 5, 8, 2 } }, K); };
-				auto FineB = [&](float K) { return CrateText({ { TEXT("finetea"), 34, 55, 16 }, { TEXT("tea"), 34, 55, 16 }, { TEXT("bedding"), 21, 34, 10 }, { TEXT("spice"), 21, 34, 10 } }, K); };
+				// 1.5: the replaced crates grow with population at half the rate written below: they carry far more value than the vanilla crates.
+				const float RcWPshHalf = 0.5f;
+				const FString AdmA = CrateText({ { TEXT("iron_cannonball"), 3, 5, 2 }, { TEXT("stone_cannonball"), 8, 13, 4 }, { TEXT("sail"), 5, 8, 2 }, { TEXT("rope"), 5, 8, 2 } }, 1.f, RcWPshHalf);
+				const FString AdmB = CrateText({ { TEXT("iron_cannonball"), 8, 13, 4 }, { TEXT("stone_cannonball"), 21, 34, 8 }, { TEXT("sail"), 13, 21, 4 }, { TEXT("rope"), 13, 21, 4 } }, 1.f, RcWPshHalf);
+				auto FoundA = [&](float K) { return CrateText({ { TEXT("ironbar"), 13, 21, 4 }, { TEXT("bronze"), 13, 21, 4 }, { TEXT("steel"), 8, 13, 3 }, { TEXT("nails"), 13, 21, 4 } }, K, RcWPshHalf); };
+				auto FoundB = [&](float K) { return CrateText({ { TEXT("ironbar"), 34, 55, 16 }, { TEXT("bronze"), 34, 55, 16 }, { TEXT("steel"), 34, 55, 16 }, { TEXT("nails"), 34, 55, 16 } }, K, RcWPshHalf); };
+				auto FineA = [&](float K) { return CrateText({ { TEXT("finetea"), 8, 13, 3 }, { TEXT("tea"), 13, 21, 4 }, { TEXT("bedding"), 5, 8, 2 }, { TEXT("spice"), 5, 8, 2 } }, K, RcWPshHalf); };
+				auto FineB = [&](float K) { return CrateText({ { TEXT("finetea"), 34, 55, 16 }, { TEXT("tea"), 34, 55, 16 }, { TEXT("bedding"), 21, 34, 10 }, { TEXT("spice"), 21, 34, 10 } }, K, RcWPshHalf); };
 				const TCHAR* FoodRes[] = { TEXT("berries"), TEXT("Bread"), TEXT("platter"), TEXT("stew"), TEXT("basicRations"), TEXT("mushroom"), TEXT("smokedfish"),
 					TEXT("rawfish"), TEXT("berrysoup"), TEXT("jampastry"), TEXT("fishskewers"), TEXT("simplemeal"), TEXT("heartymeal"), TEXT("cannedfood"), TEXT("advancedRations") };
 
