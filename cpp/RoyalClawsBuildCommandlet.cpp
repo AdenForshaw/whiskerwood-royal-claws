@@ -1737,7 +1737,10 @@ namespace
 	// with two crossed banners carrying the Claw's portrait. The port flag (bPort), over a Claw's port: a pole two
 	// thirds as tall with a crossbar and one wide banner hanging from it. At BeginPlay the banners take the murals' lit
 	// banner shader (style A); if it does not load they keep the pole colour (style B). Both outcomes are logged.
-	UBlueprint* CreateFlagBP(const FString& AssetName, UMaterialInterface* PoleMat, UTexture2D* Portrait, const FMuralLit& Lit, UClass* ModApiClass, bool bPort = false)
+	// 1.5 update: one thin double-sided banner (no crossed second banner) with a trim in the Claw's colour, a small gold
+	// ball on the pole top, and a slow sway (BannerPivot turns a few degrees on a sine of game time, from ReceiveTick).
+	// The game exposes no wind direction (WeatherPreset has wind speeds only), so the banner keeps a fixed heading.
+	UBlueprint* CreateFlagBP(const FString& AssetName, UMaterialInterface* PoleMat, UTexture2D* Portrait, const FMuralLit& Lit, UClass* ModApiClass, bool bPort = false, UMaterialInterface* GoldMat = nullptr)
 	{
 		const FString PkgPath = TEXT("/Game/Mods/RoyalClaws/Flags/") + AssetName;
 		UPackage* Pkg = CreatePackage(*PkgPath);
@@ -1745,7 +1748,8 @@ namespace
 			UBlueprint::StaticClass(), UBlueprintGeneratedClass::StaticClass(), FName("RoyalClawsCommandlet"));
 		UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-		if (!BP || !BP->SimpleConstructionScript || !Cyl || !Cube || !PoleMat || !Portrait)
+		UStaticMesh* Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+		if (!BP || !BP->SimpleConstructionScript || !Cyl || !Cube || !Ball || !PoleMat || !Portrait)
 		{
 			UE_LOG(LogRoyalClawsBuild, Error, TEXT("Flag %s: blueprint=%d cylinder=%d cube=%d colour=%d portrait=%d"), *AssetName, BP != nullptr, Cyl != nullptr, Cube != nullptr, PoleMat != nullptr, Portrait != nullptr);
 			return nullptr;
@@ -1754,7 +1758,10 @@ namespace
 		USCS_Node* RootNode = SCS->CreateNode(USceneComponent::StaticClass(), TEXT("FlagRoot"));
 		CastChecked<USceneComponent>(RootNode->ComponentTemplate)->SetMobility(EComponentMobility::Movable);
 		SCS->AddNode(RootNode);
-		auto Part = [&](const TCHAR* Name, UStaticMesh* Mesh, const FVector& Loc, const FRotator& Rot, const FVector& Scale)
+		USCS_Node* PivotNode = SCS->CreateNode(USceneComponent::StaticClass(), TEXT("BannerPivot"));
+		CastChecked<USceneComponent>(PivotNode->ComponentTemplate)->SetMobility(EComponentMobility::Movable);
+		RootNode->AddChildNode(PivotNode);
+		auto Part = [&](const TCHAR* Name, UStaticMesh* Mesh, const FVector& Loc, const FRotator& Rot, const FVector& Scale, USCS_Node* Parent = nullptr, UMaterialInterface* Mat = nullptr)
 		{
 			USCS_Node* N = SCS->CreateNode(UStaticMeshComponent::StaticClass(), Name);
 			UStaticMeshComponent* T = CastChecked<UStaticMeshComponent>(N->ComponentTemplate);
@@ -1763,25 +1770,33 @@ namespace
 			T->SetRelativeLocation(Loc);
 			T->SetRelativeRotation(Rot);
 			T->SetRelativeScale3D(Scale);
-			T->SetMaterial(0, PoleMat);
+			T->SetMaterial(0, Mat ? Mat : PoleMat);
 			T->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			T->SetCastShadow(false);
-			RootNode->AddChildNode(N);
+			(Parent ? Parent : RootNode)->AddChildNode(N);
 		};
+		UMaterialInterface* Gold = GoldMat ? GoldMat : PoleMat;
 		if (bPort)
 		{
 			// Pole 300 wide, 8,000 tall; a crossbar 7,000 long at its top; one banner 6,000 x 3,500 hanging from the bar,
 			// just in front of the pole.
+			// The banner and its trim hang from a pivot on the bar, so the sway swings them from the top.
 			Part(TEXT("FlagPole"), Cyl, FVector(0.0, 0.0, 4000.0), FRotator::ZeroRotator, FVector(3.0, 3.0, 80.0));
 			Part(TEXT("FlagBar"), Cyl, FVector(0.0, 0.0, 7850.0), FRotator(90.0, 0.0, 0.0), FVector(2.0, 2.0, 70.0));
-			Part(TEXT("FlagBannerA"), Cube, FVector(0.0, 250.0, 5950.0), FRotator::ZeroRotator, FVector(60.0, 1.5, 35.0));
+			Part(TEXT("FlagFinial"), Ball, FVector(0.0, 0.0, 8150.0), FRotator::ZeroRotator, FVector(5.0, 5.0, 5.0), nullptr, Gold);
+			CastChecked<USceneComponent>(PivotNode->ComponentTemplate)->SetRelativeLocation(FVector(0.0, 250.0, 7850.0));
+			Part(TEXT("FlagBannerA"), Cube, FVector(0.0, 0.0, -1900.0), FRotator::ZeroRotator, FVector(60.0, 0.4, 35.0), PivotNode);
+			Part(TEXT("FlagTrim"), Cube, FVector(0.0, 0.0, -1900.0), FRotator::ZeroRotator, FVector(62.0, 0.3, 37.0), PivotNode);
 		}
 		else
 		{
 			// Pole 300 wide, 12,000 tall; two banners 5,000 x 3,500 off its top, at right angles.
+			// One thin banner streaming off the pole top from a pivot on the pole, so the sway swings it about the pole.
 			Part(TEXT("FlagPole"), Cyl, FVector(0.0, 0.0, 6000.0), FRotator::ZeroRotator, FVector(3.0, 3.0, 120.0));
-			Part(TEXT("FlagBannerA"), Cube, FVector(2650.0, 0.0, 10050.0), FRotator::ZeroRotator, FVector(50.0, 1.5, 35.0));
-			Part(TEXT("FlagBannerB"), Cube, FVector(0.0, 2650.0, 10050.0), FRotator(0.0, 90.0, 0.0), FVector(50.0, 1.5, 35.0));
+			Part(TEXT("FlagFinial"), Ball, FVector(0.0, 0.0, 12150.0), FRotator::ZeroRotator, FVector(5.0, 5.0, 5.0), nullptr, Gold);
+			CastChecked<USceneComponent>(PivotNode->ComponentTemplate)->SetRelativeLocation(FVector(0.0, 0.0, 10050.0));
+			Part(TEXT("FlagBannerA"), Cube, FVector(2650.0, 0.0, 0.0), FRotator::ZeroRotator, FVector(50.0, 0.4, 35.0), PivotNode);
+			Part(TEXT("FlagTrim"), Cube, FVector(2650.0, 0.0, 0.0), FRotator::ZeroRotator, FVector(52.0, 0.3, 37.0), PivotNode);
 		}
 
 		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
@@ -1826,7 +1841,6 @@ namespace
 		E = FindPinCI(CastM, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
 		int32 Wired = 0;
 		TArray<const TCHAR*> Panels = { TEXT("FlagBannerA") };
-		if (!bPort) Panels.Add(TEXT("FlagBannerB"));
 		for (const TCHAR* Panel : Panels)
 		{
 			UK2Node_VariableGet* PanelVar = NewObject<UK2Node_VariableGet>(G);
@@ -1859,6 +1873,46 @@ namespace
 			EmitLog(G, K2, ModApiClass, FailE, ApiPin, SelfPin, FString::Printf(TEXT("[RoyalClaws] Mission flag %s raised, style B (banner shader did not load)"), *AssetName));
 		}
 		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mission] flag %s: %d of %d banners wired"), *AssetName, Wired, Panels.Num());
+
+		// Sway: each tick, BannerPivot turns to (pitch 0, yaw A*sin(0.7 t), roll B*sin(0.45 t)), t = game time. The quest
+		// banner swings about the pole (yaw 8, roll 2 degrees); the port banner swings from its bar (yaw 3, roll 5).
+		{
+			UK2Node_Event* Tick = NewObject<UK2Node_Event>(G);
+			Tick->EventReference.SetExternalMember(FName("ReceiveTick"), AActor::StaticClass());
+			Tick->bOverrideFunction = true;
+			G->AddNode(Tick, false, false);
+			Tick->CreateNewGuid();
+			Tick->PostPlacedNewNode();
+			Tick->AllocateDefaultPins();
+			UEdGraphPin* TE = FindPinCI(Tick, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UK2Node_CallFunction* Time = MakeCall(G, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetTimeSeconds")));
+			UEdGraphPin* TimeOut = FindPinCI(Time, TEXT("ReturnValue"), EGPD_Output);
+			auto Wave = [&](double Rate, double Amp) -> UEdGraphPin* {
+				UK2Node_CallFunction* Mul = MakeCall(G, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Multiply_DoubleDouble")));
+				K2->TryCreateConnection(TimeOut, FindPinCI(Mul, TEXT("A"), EGPD_Input));
+				K2->TrySetDefaultValue(*FindPinCI(Mul, TEXT("B"), EGPD_Input), FString::SanitizeFloat(Rate));
+				UK2Node_CallFunction* Sin = MakeCall(G, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Sin")));
+				K2->TryCreateConnection(FindPinCI(Mul, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Sin, TEXT("A"), EGPD_Input));
+				UK2Node_CallFunction* Scale = MakeCall(G, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Multiply_DoubleDouble")));
+				K2->TryCreateConnection(FindPinCI(Sin, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Scale, TEXT("A"), EGPD_Input));
+				K2->TrySetDefaultValue(*FindPinCI(Scale, TEXT("B"), EGPD_Input), FString::SanitizeFloat(Amp));
+				return FindPinCI(Scale, TEXT("ReturnValue"), EGPD_Output);
+			};
+			UK2Node_CallFunction* MakeRot = MakeCall(G, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeRotator")));
+			K2->TryCreateConnection(Wave(0.7, bPort ? 3.0 : 8.0), FindPinCI(MakeRot, TEXT("Yaw"), EGPD_Input));
+			K2->TryCreateConnection(Wave(0.45, bPort ? 5.0 : 2.0), FindPinCI(MakeRot, TEXT("Roll"), EGPD_Input));
+			UK2Node_VariableGet* PivotVar = NewObject<UK2Node_VariableGet>(G);
+			PivotVar->VariableReference.SetSelfMember(FName(TEXT("BannerPivot")));
+			G->AddNode(PivotVar, false, false);
+			PivotVar->CreateNewGuid();
+			PivotVar->PostPlacedNewNode();
+			PivotVar->AllocateDefaultPins();
+			UK2Node_CallFunction* SetRot = MakeCall(G, USceneComponent::StaticClass()->FindFunctionByName(TEXT("K2_SetRelativeRotation")));
+			const bool bSway = K2->TryCreateConnection(FindPinCI(PivotVar, TEXT("BannerPivot"), EGPD_Output), FindPinCI(SetRot, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input))
+				&& K2->TryCreateConnection(FindPinCI(MakeRot, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetRot, TEXT("NewRotation"), EGPD_Input));
+			LinkExec(TE, SetRot);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mission] flag %s: sway %s"), *AssetName, bSway ? TEXT("wired") : TEXT("NOT wired"));
+		}
 
 		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
 		FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::SkipGarbageCollection);
@@ -2354,17 +2408,19 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// Claw flags: the pole in each Claw's bright dossier accent (the dark mural frames vanish against the sea).
 		const FLinearColor FlagColours[3] = { FLinearColor(0.76f, 0.65f, 0.92f, 1.0f), FLinearColor(0.35f, 0.72f, 0.88f, 1.0f), FLinearColor(0.92f, 0.22f, 0.18f, 1.0f) };
 		const TCHAR* FlagNames[3] = { TEXT("Persiana"), TEXT("Birman"), TEXT("Maine") };
+		UMaterialInterface* FlagGold = CreateMuralFrameMIC(TEXT("MI_RCFlag_Gold"), FLinearColor(0.95f, 0.72f, 0.22f, 1.0f));
+		if (FlagGold) MuralAssets.Add(FlagGold);
 		for (int32 i = 0; i < 3; ++i)
 		{
 			UMaterialInterface* PoleMic = CreateMuralFrameMIC(FString::Printf(TEXT("MI_RCFlag_%s"), FlagNames[i]), FlagColours[i]);
-			UBlueprint* FBP = PoleMic ? CreateFlagBP(FString::Printf(TEXT("BP_RCFlag_%s"), FlagNames[i]), PoleMic, Defs[i].Portrait, Lit, ModApiClass) : nullptr;
+			UBlueprint* FBP = PoleMic ? CreateFlagBP(FString::Printf(TEXT("BP_RCFlag_%s"), FlagNames[i]), PoleMic, Defs[i].Portrait, Lit, ModApiClass, false, FlagGold) : nullptr;
 			if (FBP)
 			{
 				MuralAssets.Add(PoleMic);
 				MuralAssets.Add(FBP);
 				FlagClasses[i] = FBP->GeneratedClass;
 			}
-			UBlueprint* PBPF = PoleMic ? CreateFlagBP(FString::Printf(TEXT("BP_RCPortFlag_%s"), FlagNames[i]), PoleMic, Defs[i].Portrait, Lit, ModApiClass, true) : nullptr;
+			UBlueprint* PBPF = PoleMic ? CreateFlagBP(FString::Printf(TEXT("BP_RCPortFlag_%s"), FlagNames[i]), PoleMic, Defs[i].Portrait, Lit, ModApiClass, true, FlagGold) : nullptr;
 			if (PBPF)
 			{
 				MuralAssets.Add(PBPF);
