@@ -1,8 +1,8 @@
 # Royal Houses of the Claw
 
-A Whiskerwood mod (`RoyalClaws`) that turns the tax collector into three rotating Royal Cat Overlords: **Lady Persiana**, **Admiral Birman** and **Baron Maine**. Each Claw has their own portrait, ship livery, tribute terms, rewards, penalties, mission letters and voice.
+A Whiskerwood mod (`RoyalClaws`) that turns the tax collector into three rotating Royal Cat Overlords: **Lady Persiana**, **Admiral Birman** and **Baron Maine**. Each Claw has their own portrait, ship livery, tribute terms, rewards, penalties, mission letters, voice and, in 1.5, their own trading port.
 
-Version 1.3.3. Built for Whiskerwood on Unreal Engine 5.8 and tested on macOS.
+Version 1.5.0. Built for Whiskerwood on Unreal Engine 5.8 and tested on macOS.
 
 ## What it does
 
@@ -14,6 +14,10 @@ Version 1.3.3. Built for Whiskerwood on Unreal Engine 5.8 and tested on macOS.
 - **Claw portraits across the interface.** The visiting Claw replaces the vanilla cat on the dock, payment screen, gift supplies, quest tracker, quest log and Messages list. The Upcoming Taxes screen shows a dossier on the next Claw.
 - **Ship liveries.** The tax collector and its escorts sail in the visiting Claw's colours.
 - **Claw missions with voiced letters.** Five fixed mission slots (two for Persiana, two for Birman, one for Maine). Each letter is written and voiced in its Claw's own character.
+- **Island missions and Claw ports.** Once your colony has bronze cannons, the visiting Claw names a pirate island (or an empty one) and its square on your sea map. Clear the pirates, or sail within one square of an empty island, and it becomes their port: Lady Persiana's atelier, Admiral Birman's dockyard or Baron Maine's foundry. Each port joins your trade partners with its own goods, and a cleared pirate island pays 100 Gold Bars. A red-poled flag marks the target island; the Claw's own banner flies over their port.
+- **Regard.** Each Claw keeps their own Regard, earned from their murals and posters, their island mission and the Blood Tithe. Five tiers (Neutral, Cordial, Warm, Devoted, Exalted) make your goods worth 5% to 25% more to that Claw; Exalted also needs their island mission. The dossier shows how far the next tier is.
+- **Murals and posters.** Each Claw has a wall mural and a poster in the Royal Claw Murals folder of the Decor build bar, buildable from the start.
+- **The supply weasel.** Once the colony is secure, the weasel's second and third crates become the Admiralty Stores and the next Claw's own crate. He has his own portrait on the supply ships.
 - **Next Claw notice** in the game's own notice window as soon as the next Claw is announced, naming the goods they prize.
 - **Languages.** English, German, Japanese, Korean and Simplified Chinese, text and voice, following the game's language setting. In the game's other languages the mod's text and voice are English. See `TRANSLATING.md`.
 
@@ -38,6 +42,7 @@ Subscribe on the Steam Workshop, or copy the contents of `Dist/RoyalClaws/` (wit
 ## Known issues
 
 - The large portrait at the top of the tribute screen still shows the vanilla cat.
+- The island mission letters are voiced in English only. In German, Japanese, Korean and Chinese they play the Claw's general mission recording.
 
 Report problems on the Workshop page with your `modlog.txt` (see `BUILDING.md` for where it lives).
 

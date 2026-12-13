@@ -1,6 +1,23 @@
 # Changelog
 
-## 1.4.0 (unreleased)
+## 1.5.0 (unreleased)
+
+1.4.0 was never uploaded to the Workshop, so its changes are part of this release.
+
+### Added
+- Island missions for all three Claws. Once your colony has bronze cannons, the visiting Claw's letter names a pirate island (or, with none left, an empty one) and its square on your sea map. Clear the pirates, or bring a ship within one square of an empty island, and it becomes that Claw's port: Lady Persiana's atelier, Admiral Birman's dockyard or Baron Maine's foundry. A cleared pirate island also pays 100 Gold Bars.
+- Claw ports trade with your colony. Each joins your trade partners as "<island> (Claw)", with its own goods: the atelier trades bedding, furniture, clothes, fine tea and tea sets; the dockyard cannonballs, sail, rope and cannon frames; the foundry bronze, steel, iron bars and steel plates.
+- Claw flags on the sea map. A red-poled flag with the Claw's portrait and a red arrow marks the island they want taken. Once it is their port, it flies the Claw's own banner in their colours.
+- Regard. Each Claw keeps their own Regard, earned from their murals and posters, their island mission and the Blood Tithe. Five tiers: Neutral, Cordial (goods worth 5% more to that Claw), Warm (11%), Devoted (18%) and Exalted (25%, only after their island mission). The Upcoming Taxes dossier shows each Claw's Regard and how far the next tier is, and a notice appears when you rise into a tier.
+- Wall murals and posters for each Claw in a Royal Claw Murals folder of the Decor build bar, buildable from the start. Posters: "Your Claws Need You", "Workers of the Whiskerwood, Produce!" and "Keep Calm and Pour the Tea". They add beauty (Persiana, Birman) or intimidation (Maine).
+- The supply weasel brings new crates once your colony is secure (enough food and machinery for its Whiskers): the Admiralty Stores and the next Claw's own crate, 30% bigger at Warm Regard or better. The first crate stays the game's emergency crate, and the vanilla crates return whenever the colony is not secure.
+- The weasel has his own portrait on both supply ships.
+- Each Claw's island mission letters (pirate island, empty island and port report) have their own English voice-over that matches the letter.
+- The loading screen shows the weasel behind the three Claws.
+
+### Changed
+- The Blood Tithe takes 1, 2 or 3 random Whiskers, with card titles and loss lines that say so, in all five languages. The old artisan, miner and sailor cards never took anyone, because the game ignores professions on that loss.
+- Mission letter titles are shorter and leave out the Claw's name (the portrait shows who sent it), so they fit in every language.
 
 ### Fixed
 - Baron Maine's Blood Tithe cards on the Gift Supplies screen showed a raw text key, the placeholders "Title" and "AgentLoss" and a warning triangle. They now show the tithe's name, a "Blood Tithe" heading and what you lose (for example "Lose 2 Whiskers"), with Baron Maine's portrait in place of the triangle. The repair also works while the gift screen pauses the game.
