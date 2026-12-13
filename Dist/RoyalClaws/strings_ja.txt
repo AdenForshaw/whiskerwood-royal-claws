@@ -1,17 +1,17 @@
 [[Key,ja Value]]
 rc.toolbar.murals	Royal Claws の壁画
 rc.mural.p.name	レディ・ペルシアナの肖像画
-rc.mural.p.desc	慈悲深き後援者、レディ・ペルシアナの金箔の肖像画。1枚建てるごとに彼女への税が20ゴールド減ります（最大100）。
+rc.mural.p.desc	慈悲深き後援者、レディ・ペルシアナの金箔の肖像画。1枚建てるごとに彼女の評価が1上がります（装飾での上限は5）。
 rc.mural.b.name	バーマン提督の肖像画
-rc.mural.b.desc	王立海軍の監察官、バーマン提督の肖像画。紺色の額縁入り。1枚建てるごとに提督への税が20ゴールド減ります（最大100）。
+rc.mural.b.desc	王立海軍の監察官、バーマン提督の肖像画。紺色の額縁入り。1枚建てるごとに提督の評価が1上がります（装飾での上限は5）。
 rc.mural.t.name	メイン男爵の肖像画
 rc.poster.p.name	ポスター「落ち着いて紅茶を注ごう」
-rc.poster.p.desc	ティーポットを添えたレディ・ペルシアナの豪華なポスター。落ち着いて紅茶を、と呼びかけます。1枚建てるごとに彼女への税が20ゴールド減ります（肖像画と合わせて最大100）。
+rc.poster.p.desc	ティーポットを添えたレディ・ペルシアナの豪華なポスター。落ち着いて紅茶を、と呼びかけます。1枚建てるごとに彼女の評価が2上がります（装飾での上限は5）。
 rc.poster.b.name	ポスター「クローは君を必要としている」
-rc.poster.b.desc	道行く者すべてを指さすバーマン提督の巨大な募兵ポスター。1枚建てるごとに提督への税が20ゴールド減ります（肖像画と合わせて最大100）。
+rc.poster.b.desc	道行く者すべてを指さすバーマン提督の巨大な募兵ポスター。1枚建てるごとに提督の評価が2上がります（装飾での上限は5）。
 rc.poster.t.name	ポスター「ウィスカーウッドの労働者よ、生産せよ！」
-rc.poster.t.desc	働く労働者たちの背後にそびえるメイン男爵の巨大なプロパガンダポスター。1枚建てるごとに男爵への税が20ゴールド減ります（肖像画と合わせて最大100）。
-rc.mural.t.desc	産業の暴君、メイン男爵の煤けた肖像画。1枚建てるごとに男爵への税が20ゴールド減ります（最大100）。
+rc.poster.t.desc	働く労働者たちの背後にそびえるメイン男爵の巨大なプロパガンダポスター。1枚建てるごとに男爵の評価が2上がります（装飾での上限は5）。
+rc.mural.t.desc	産業の暴君、メイン男爵の煤けた肖像画。1枚建てるごとに男爵の評価が1上がります（装飾での上限は5）。
 reward.persian.master	後援を受けた名工
 reward.persian.grandmaster	王立ギルドマスター
 reward.persian.tea	王室の紅茶と石鹸
@@ -34,8 +34,8 @@ sacrifice.tama.two	血の徴収：メイン男爵が髭の民を2人連れ去る
 sacrifice.tama.three	血の徴収：メイン男爵が髭の民を3人連れ去る
 rc.tithe.heading	血の徴収
 rc.tithe.one.cost	無作為に髭の民を1人失う
-rc.tithe.two.cost	無作為に髭の民を2人失う
-rc.tithe.three.cost	無作為に髭の民を3人失う
+rc.tithe.two.cost	無作為に髭の民を2人失う、評価+1
+rc.tithe.three.cost	無作為に髭の民を3人失う、評価+2
 rc.p.sendfull	献上品を贈る
 rc.p.sendingfull	レディ・ペルシアナへ献上中
 rc.p.sendbonus	気前のよい贈り物
@@ -92,6 +92,7 @@ rc.regard.band.2	普通
 rc.regard.band.3	好意
 rc.regard.band.4	心酔
 rc.regard.off	今回の訪問は{n}%割引。
+rc.regard.gold	評価割引（{band}）：-{save}ゴールド。満額の支払いは{old}ではなく{new}ゴールド。
 rc.regard.next	{band}まであと{n}。
 rc.mood.p.3.title	レディ・ペルシアナは喜んでいます
 rc.mood.p.3.body	レディ・ペルシアナはあなたの植民地を好意的に語っています。税は10%割引です。

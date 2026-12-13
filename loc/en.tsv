@@ -2,17 +2,17 @@
 # key<TAB>English text. A line break in the text is written as \n.
 rc.toolbar.murals	Royal Claw Murals
 rc.mural.p.name	Portrait of Lady Persiana
-rc.mural.p.desc	A gilded portrait of Lady Persiana, the benevolent patroness. Each one standing takes 20 gold off her tax bill, to a maximum of 100.
+rc.mural.p.desc	A gilded portrait of Lady Persiana, the benevolent patroness. Each one standing adds 1 to her Regard (decorations count up to 5).
 rc.mural.b.name	Portrait of Admiral Birman
-rc.mural.b.desc	A portrait of Admiral Birman, the Royal Navy inspector, framed in navy blue. Each one standing takes 20 gold off the Admiral's tax bill, to a maximum of 100.
+rc.mural.b.desc	A portrait of Admiral Birman, the Royal Navy inspector, framed in navy blue. Each one standing adds 1 to the Admiral's Regard (decorations count up to 5).
 rc.mural.t.name	Portrait of Baron Maine
 rc.poster.p.name	Poster: Keep Calm and Pour the Tea
-rc.poster.p.desc	A grand poster of Lady Persiana, teapot and all, urging calm and tea. Each one standing takes 20 gold off her tax bill, sharing the portraits' maximum of 100.
+rc.poster.p.desc	A grand poster of Lady Persiana, teapot and all, urging calm and tea. Each one standing adds 2 to her Regard (decorations count up to 5).
 rc.poster.b.name	Poster: Your Claws Need You
-rc.poster.b.desc	A towering recruiting poster of Admiral Birman, pointing at every passer-by. Each one standing takes 20 gold off the Admiral's tax bill, sharing the portraits' maximum of 100.
+rc.poster.b.desc	A towering recruiting poster of Admiral Birman, pointing at every passer-by. Each one standing adds 2 to the Admiral's Regard (decorations count up to 5).
 rc.poster.t.name	Poster: Workers of the Whiskerwood, Produce!
-rc.poster.t.desc	A towering propaganda poster of Baron Maine looming over his toiling workers. Each one standing takes 20 gold off the Baron's tax bill, sharing the portraits' maximum of 100.
-rc.mural.t.desc	A soot-dark portrait of Baron Maine, the industrial tyrant. Each one standing takes 20 gold off the Baron's tax bill, to a maximum of 100.
+rc.poster.t.desc	A towering propaganda poster of Baron Maine looming over his toiling workers. Each one standing adds 2 to the Baron's Regard (decorations count up to 5).
+rc.mural.t.desc	A soot-dark portrait of Baron Maine, the industrial tyrant. Each one standing adds 1 to the Baron's Regard (decorations count up to 5).
 reward.persian.master	Sponsored Master Craftsman
 reward.persian.grandmaster	Royal Guild Master
 reward.persian.tea	Royal Tea & Soaps
@@ -35,8 +35,8 @@ sacrifice.tama.two	BLOOD TITHE: Maine Takes 2 Whiskers
 sacrifice.tama.three	BLOOD TITHE: Maine Takes 3 Whiskers
 rc.tithe.heading	Blood Tithe
 rc.tithe.one.cost	Lose 1 Random Whisker
-rc.tithe.two.cost	Lose 2 Random Whiskers
-rc.tithe.three.cost	Lose 3 Random Whiskers
+rc.tithe.two.cost	Lose 2 Random Whiskers, +1 Regard
+rc.tithe.three.cost	Lose 3 Random Whiskers, +2 Regard
 rc.p.sendfull	Present Tribute
 rc.p.sendingfull	Presenting Tribute to Lady Persiana
 rc.p.sendbonus	Generous Offering
@@ -93,6 +93,7 @@ rc.regard.band.2	Neutral
 rc.regard.band.3	Warm
 rc.regard.band.4	Devoted
 rc.regard.off	{n}% off this visit.
+rc.regard.gold	Regard discount ({band}): -{save} gold. Full payment {new} gold instead of {old}.
 rc.regard.next	{n} more for {band}.
 rc.mood.p.3.title	Lady Persiana Is Pleased
 rc.mood.p.3.body	Lady Persiana mentions your colony at supper, warmly. Her tax clerks will be generous: 10% off her bill.

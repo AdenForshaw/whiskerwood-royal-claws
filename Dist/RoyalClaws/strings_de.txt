@@ -1,17 +1,17 @@
 [[Key,de Value]]
 rc.toolbar.murals	Royal-Claws-Wandbilder
 rc.mural.p.name	Porträt von Lady Persiana
-rc.mural.p.desc	Ein vergoldetes Porträt von Lady Persiana, der gütigen Gönnerin. Jedes stehende Porträt senkt ihre Steuerrechnung um 20 Gold, höchstens um 100.
+rc.mural.p.desc	Ein vergoldetes Porträt von Lady Persiana, der gütigen Gönnerin. Jedes stehende Porträt erhöht ihr Ansehen um 1 (Dekorationen zählen bis 5).
 rc.mural.b.name	Porträt von Admiral Birman
-rc.mural.b.desc	Ein Porträt von Admiral Birman, dem Inspektor der Königlichen Marine, in marineblauem Rahmen. Jedes stehende Porträt senkt die Steuerrechnung des Admirals um 20 Gold, höchstens um 100.
+rc.mural.b.desc	Ein Porträt von Admiral Birman, dem Inspektor der Königlichen Marine, in marineblauem Rahmen. Jedes stehende Porträt erhöht das Ansehen des Admirals um 1 (Dekorationen zählen bis 5).
 rc.mural.t.name	Porträt von Baron Maine
 rc.poster.p.name	Plakat: Ruhe bewahren und Tee einschenken
-rc.poster.p.desc	Ein prächtiges Plakat von Lady Persiana samt Teekanne, das zu Ruhe und Tee mahnt. Jedes stehende Plakat senkt ihre Steuerrechnung um 20 Gold, zusammen mit den Porträts höchstens um 100.
+rc.poster.p.desc	Ein prächtiges Plakat von Lady Persiana samt Teekanne, das zu Ruhe und Tee mahnt. Jedes stehende Plakat erhöht ihr Ansehen um 2 (Dekorationen zählen bis 5).
 rc.poster.b.name	Plakat: Deine Klauen brauchen dich
-rc.poster.b.desc	Ein riesiges Werbeplakat von Admiral Birman, der auf jeden Vorbeigehenden zeigt. Jedes stehende Plakat senkt die Steuerrechnung des Admirals um 20 Gold, zusammen mit den Porträts höchstens um 100.
+rc.poster.b.desc	Ein riesiges Werbeplakat von Admiral Birman, der auf jeden Vorbeigehenden zeigt. Jedes stehende Plakat erhöht das Ansehen des Admirals um 2 (Dekorationen zählen bis 5).
 rc.poster.t.name	Plakat: Arbeiter des Whiskerwood, produziert!
-rc.poster.t.desc	Ein riesiges Propagandaplakat, auf dem Baron Maine über seinen schuftenden Arbeitern thront. Jedes stehende Plakat senkt die Steuerrechnung des Barons um 20 Gold, zusammen mit den Porträts höchstens um 100.
-rc.mural.t.desc	Ein rußdunkles Porträt von Baron Maine, dem industriellen Tyrannen. Jedes stehende Porträt senkt die Steuerrechnung des Barons um 20 Gold, höchstens um 100.
+rc.poster.t.desc	Ein riesiges Propagandaplakat, auf dem Baron Maine über seinen schuftenden Arbeitern thront. Jedes stehende Plakat erhöht das Ansehen des Barons um 2 (Dekorationen zählen bis 5).
+rc.mural.t.desc	Ein rußdunkles Porträt von Baron Maine, dem industriellen Tyrannen. Jedes stehende Porträt erhöht das Ansehen des Barons um 1 (Dekorationen zählen bis 5).
 reward.persian.master	Geförderter Handwerksmeister
 reward.persian.grandmaster	Königlicher Gildenmeister
 reward.persian.tea	Königlicher Tee & Seifen
@@ -34,8 +34,8 @@ sacrifice.tama.two	BLUTZEHNT: Maine nimmt 2 Fiepser
 sacrifice.tama.three	BLUTZEHNT: Maine nimmt 3 Fiepser
 rc.tithe.heading	Blutzehnt
 rc.tithe.one.cost	Verlust: 1 zufälliger Fiepser
-rc.tithe.two.cost	Verlust: 2 zufällige Fiepser
-rc.tithe.three.cost	Verlust: 3 zufällige Fiepser
+rc.tithe.two.cost	Verlust: 2 zufällige Fiepser, +1 Ansehen
+rc.tithe.three.cost	Verlust: 3 zufällige Fiepser, +2 Ansehen
 rc.p.sendfull	Tribut überreichen
 rc.p.sendingfull	Tribut für Lady Persiana wird überreicht
 rc.p.sendbonus	Großzügige Gabe
@@ -92,6 +92,7 @@ rc.regard.band.2	Neutral
 rc.regard.band.3	Warm
 rc.regard.band.4	Ergeben
 rc.regard.off	{n} % Nachlass bei diesem Besuch.
+rc.regard.gold	Ansehens-Nachlass ({band}): -{save} Gold. Volle Zahlung {new} statt {old} Gold.
 rc.regard.next	Noch {n} bis {band}.
 rc.mood.p.3.title	Lady Persiana ist erfreut
 rc.mood.p.3.body	Lady Persiana spricht wohlwollend von Eurer Kolonie: 10 % Nachlass auf die Steuer.

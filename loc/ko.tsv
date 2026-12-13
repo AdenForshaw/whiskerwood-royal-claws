@@ -22,8 +22,8 @@ sacrifice.tama.two	피의 십일조: 메인 남작이 위스커 2명을 데려�
 sacrifice.tama.three	피의 십일조: 메인 남작이 위스커 3명을 데려간다
 rc.tithe.heading	피의 십일조
 rc.tithe.one.cost	무작위 위스커 1명을 잃음
-rc.tithe.two.cost	무작위 위스커 2명을 잃음
-rc.tithe.three.cost	무작위 위스커 3명을 잃음
+rc.tithe.two.cost	무작위 위스커 2명을 잃음, 평판 +1
+rc.tithe.three.cost	무작위 위스커 3명을 잃음, 평판 +2
 rc.p.sendfull	공물 바치기
 rc.p.sendingfull	레이디 페르시아나께 공물을 바치는 중
 rc.p.sendbonus	너그러운 헌물
@@ -130,18 +130,18 @@ rc.house.t.debt.sendbonus	공물 쌓기
 rc.house.t.debt.sendpartial	피의 십일조 바치기
 rc.house.t.debt.sendship	피의 십일조 바치기
 rc.mural.p.name	레이디 페르시아나의 초상화
-rc.mural.p.desc	자비로운 후원자 레이디 페르시아나의 금박 초상화. 세워 둔 초상화 하나마다 그녀에게 낼 세금이 20골드 줄어듭니다(최대 100).
+rc.mural.p.desc	자비로운 후원자 레이디 페르시아나의 금박 초상화. 세워 둔 초상화 하나마다 그녀의 평판이 1 오릅니다(장식으로 최대 5).
 rc.mural.b.name	버만 제독의 초상화
-rc.mural.b.desc	왕립 해군 감찰관 버만 제독의 초상화로, 남색 액자에 담겨 있습니다. 세워 둔 초상화 하나마다 제독에게 낼 세금이 20골드 줄어듭니다(최대 100).
+rc.mural.b.desc	왕립 해군 감찰관 버만 제독의 초상화로, 남색 액자에 담겨 있습니다. 세워 둔 초상화 하나마다 제독의 평판이 1 오릅니다(장식으로 최대 5).
 rc.mural.t.name	메인 남작의 초상화
-rc.mural.t.desc	산업계의 폭군 메인 남작의 그을음 낀 초상화. 세워 둔 초상화 하나마다 남작에게 낼 세금이 20골드 줄어듭니다(최대 100).
+rc.mural.t.desc	산업계의 폭군 메인 남작의 그을음 낀 초상화. 세워 둔 초상화 하나마다 남작의 평판이 1 오릅니다(장식으로 최대 5).
 rc.toolbar.murals	Royal Claws 벽화
 rc.poster.p.name	포스터: 침착하게 차를 따르세요
-rc.poster.p.desc	찻주전자와 함께 침착함과 차를 권하는 레이디 페르시아나의 화려한 포스터입니다. 세워 둔 포스터 하나마다 그녀에게 낼 세금이 20골드 줄어듭니다(초상화와 합쳐 최대 100).
+rc.poster.p.desc	찻주전자와 함께 침착함과 차를 권하는 레이디 페르시아나의 화려한 포스터입니다. 세워 둔 포스터 하나마다 그녀의 평판이 2 오릅니다(장식으로 최대 5).
 rc.poster.b.name	포스터: 클로가 당신을 원한다
-rc.poster.b.desc	지나가는 모두를 손가락으로 가리키는 버만 제독의 거대한 모병 포스터입니다. 세워 둔 포스터 하나마다 제독에게 낼 세금이 20골드 줄어듭니다(초상화와 합쳐 최대 100).
+rc.poster.b.desc	지나가는 모두를 손가락으로 가리키는 버만 제독의 거대한 모병 포스터입니다. 세워 둔 포스터 하나마다 제독의 평판이 2 오릅니다(장식으로 최대 5).
 rc.poster.t.name	포스터: 위스커우드의 노동자여, 생산하라!
-rc.poster.t.desc	고된 노동자들 위로 우뚝 선 메인 남작의 거대한 선전 포스터입니다. 세워 둔 포스터 하나마다 남작에게 낼 세금이 20골드 줄어듭니다(초상화와 합쳐 최대 100).
+rc.poster.t.desc	고된 노동자들 위로 우뚝 선 메인 남작의 거대한 선전 포스터입니다. 세워 둔 포스터 하나마다 남작의 평판이 2 오릅니다(장식으로 최대 5).
 rc.regard.prefix	평판:
 rc.regard.band.0	냉담
 rc.regard.band.1	불만
@@ -162,3 +162,4 @@ rc.mood.t.3.title	메인 남작님이 기뻐합니다
 rc.mood.t.3.body	메인 남작님이 당신의 식민지를 호의적으로 이야기합니다. 세금 10% 할인.
 rc.mood.t.4.title	메인 남작님이 당신에게 헌신합니다
 rc.mood.t.4.body	메인 남작님은 당신을 가장 가까운 친구로 여깁니다. 세금 20% 할인.
+rc.regard.gold	평판 할인({band}): -{save}골드. 전액 납부 {old}골드 대신 {new}골드.
