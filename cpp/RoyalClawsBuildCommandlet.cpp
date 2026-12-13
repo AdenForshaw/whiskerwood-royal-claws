@@ -5158,8 +5158,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				// --- Regard (1.5): per Claw points = min(murals + 2 x posters, 5) + mission points (RegardMission_<c> in the
 				//     save, written by a completed mission; nothing writes it yet). Counted from standing buildings every
 				//     pass, so a 1.4.0 save's murals count at once and demolishing one takes its points away. Bands:
-				//     0 Cold (<= -3), 1 Cool (-2..-1), 2 Neutral (0..2), 3 Warm (3..5), 4 Devoted (6+). Warm takes 10% and
-				//     Devoted 20% off the collecting Claw's payment targets. The points go into the save as Regard_<c>, the
+				//     0 Cold (<= -3), 1 Cool (-2..-1), 2 Neutral (0..2), 3 Warm (3..5), 4 Devoted (6+). While a Warm or Devoted
+				//     Claw's tax ship is docked, the tax goods are worth 11% or 25% more (see below). The points go into the save as Regard_<c>, the
 				//     dossier shows RcRegard_<c>, and a rise into Warm or Devoted queues that Claw's notice. ---
 				auto IfB = [&](UEdGraphPin*& Exec, UEdGraphPin* Cond, TFunctionRef<void(UEdGraphPin*&)> Body) {
 					UK2Node_IfThenElse* Br = MakeBranch();
@@ -5327,7 +5327,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					}
 					SetI(QExec, BandVar, MakeVarGet(TEXT("RcNewBand")));
 
-					// Dossier line: "Regard: Warm (4). 10% off this visit. 2 more for Devoted."
+					// Dossier line: "Regard: Warm (4). Goods worth 11% more to this Claw. 2 more for Devoted."
 					if (bWords)
 					{
 						UEdGraphPin* BandNow = MakeVarGet(*BandVar);
