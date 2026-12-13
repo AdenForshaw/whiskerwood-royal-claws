@@ -325,7 +325,7 @@ for _row, _asset, _key, _house, _icon, _decor, _sort, _costs in _MURAL_ITEMS:
 #   Keys rotate so a refused offer can be made again. Both are completed by the hidden token rc_m<c>_token, which the
 #   OK-only notice quest.rc.m<c>.report gives when the mod sees the island taken. The +5 Regard is written by the mod.
 # Senders: the vanilla Claw senders the house letters already use (claw.dukemicalico for Persiana, claw.captaintama for
-# Maine). Each letter reuses that Claw's existing mission recording for now.
+# Maine). Each letter has its own recording (English); other languages play the Claw's Mission recording for now.
 def _dump_rows(table_json: str) -> dict:
     with open(LOGS_DIR / table_json, encoding="utf-8") as f:
         data = json.load(f)
@@ -360,6 +360,7 @@ MISSION_CLAWS = (
     (2, "claw.captaintama", "T_Poster_Tama", ("bronze", "steel", "ironbar", "steelplates", "ironore", "copperore", "tinore", "coal", "goldbar")),
 )
 MISSION_GOLD_BARS = 100
+VO_LANG_FALLBACK: dict[str, str] = {}  # English-only recording -> the recording other languages play instead
 _M_QUEST = {"demoLocked": "false", "issuingFaction": "claws", "daysToComplete": "0", "useLocalTracking": "false",
             "goal2_type": "None", "goal2_key": "None", "goal2_count": "0",
             "failureAction1": "None", "failureAction2": "None", "failureAction3": "None"}
@@ -373,14 +374,20 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
     startup_lines += _copied_row("ActionResults", f"reward_rc_m{_c}_token", _ACT["reward_protection_8"], {
         "EffectType": "ResourceReward", "resource1": f"rc_m{_c}_token", "resourceCt1": "1",
         "resource2": "None", "resourceCt2": "0", "resource3": "None", "resourceCt3": "0"})
-    for _key, _body in ((f"letter.rc.m{_c}", f"rc.m{_c}.letter"), (f"letter.rc.m{_c}.report", f"rc.m{_c}.report.body")):
+    # One letter row per recording: the pirate and empty offers show the same runtime text (rc.m<c>.letter) but each
+    # has its own voice-over, which names no island (VO_<Claw>_MPirate / MEmpty / MReport, English only so far).
+    _vo = CLAW_VO_NAMES[_c]
+    for _key, _body, _line in ((f"letter.rc.m{_c}", f"rc.m{_c}.letter", "MPirate"), (f"letter.rc.m{_c}.empty", f"rc.m{_c}.letter", "MEmpty"),
+                               (f"letter.rc.m{_c}.report", f"rc.m{_c}.report.body", "MReport")):
+        _asset = f"VO_{_vo}_{_line}"
+        VO_LANG_FALLBACK[_asset] = f"VO_{_vo}_Mission"
         startup_lines += _copied_row("MailManLetters", _key, _LET["radient.claw.3"], {
-            "ID": _key, "sender": _sender, "voiceover": VOICE_ASSETS[_c], "voiceover_extra": "None",
+            "ID": _key, "sender": _sender, "voiceover": f"/Game/Mods/RoyalClaws/Audio/{_asset}.{_asset}", "voiceover_extra": "None",
             "p1_key": "story.common.intro1", "p2_key": _body, "p3_key": "None", "p4_key": "None"})
     for _kind, _gold in (("pirate", f"reward_rc_m{_c}_gold"), ("empty", "None")):
         for _n in range(1, 6):
             startup_lines += _copied_row("Quests_Lookup", f"quest.rc.m{_c}.{_kind}.{_n}", _QST["quest.radient.claw.3"], {
-                **_M_QUEST, "questTitle": f"rc.m{_c}.title.{_kind}", "questDesc": f"letter.rc.m{_c}",
+                **_M_QUEST, "questTitle": f"rc.m{_c}.title.{_kind}", "questDesc": f"letter.rc.m{_c}" + ("" if _kind == "pirate" else ".empty"),
                 "goal1_type": "ResourceEarned", "goal1_key": f"rc_m{_c}_token", "goal1_count": "1",
                 "successAction1": _gold, "successAction2": "None", "successAction3": "None"})
     startup_lines += _copied_row("Quests_Lookup", f"quest.rc.m{_c}.report", _QST["quest.32"], {
@@ -418,6 +425,8 @@ def write_vo_file(lang: str, suffix: str) -> None:
     lines = [f"# Voice-over for language {lang}: MailManLetters voiceover writes, run at save load by BP_MapLoad."]
     for target, asset in VO_ROWS:
         name = asset + suffix
+        if suffix and not (AUDIO_DIR / f"{name}.wav").exists() and asset in VO_LANG_FALLBACK:
+            name = VO_LANG_FALLBACK[asset] + suffix
         if suffix:
             wav = AUDIO_DIR / f"{name}.wav"
             if not wav.exists() and lang in STAND_IN_VO_LANGS:

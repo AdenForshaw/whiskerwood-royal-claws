@@ -18,8 +18,11 @@ WRITE	MailManLetters	letter.extratax|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Ta
 WRITE	MailManLetters	letter.pop2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission_ja.VO_Tama_Mission_ja
 WRITE	MailManLetters	letter.needwork|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission_ja.VO_Tama_Mission_ja
 WRITE	MailManLetters	letter.rc.m0|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Mission_ja.VO_Persiana_Mission_ja
+WRITE	MailManLetters	letter.rc.m0.empty|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Mission_ja.VO_Persiana_Mission_ja
 WRITE	MailManLetters	letter.rc.m0.report|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Mission_ja.VO_Persiana_Mission_ja
 WRITE	MailManLetters	letter.rc.m1|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Mission_ja.VO_Birman_Mission_ja
+WRITE	MailManLetters	letter.rc.m1.empty|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Mission_ja.VO_Birman_Mission_ja
 WRITE	MailManLetters	letter.rc.m1.report|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Mission_ja.VO_Birman_Mission_ja
 WRITE	MailManLetters	letter.rc.m2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission_ja.VO_Tama_Mission_ja
+WRITE	MailManLetters	letter.rc.m2.empty|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission_ja.VO_Tama_Mission_ja
 WRITE	MailManLetters	letter.rc.m2.report|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission_ja.VO_Tama_Mission_ja

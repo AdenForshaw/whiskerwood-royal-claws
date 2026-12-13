@@ -17,3 +17,15 @@ VO_Persiana_Slot2	rc.quest.p.4.body
 VO_Birman_Slot3	rc.quest.b.1.body					一艘海盗船正在骚扰我的航线，我绝不容忍。击沉一艘海盗船，完成后立即报告。伯曼上将的要求不容打折。
 VO_Birman_Slot4	rc.quest.b.3.body					
 VO_Tama_Slot5	rc.quest.t.1.body					
+# 1.5 island missions (English only so far; other languages play the Claw's Mission recording). Read from the letter
+# text in loc/en.tsv (rc.m<c>.body.pirate/empty, rc.m<c>.report.body) with the island and its square replaced by
+# "the island named in this letter", the sign-off left out and 100 written out.
+VO_Persiana_MPirate	mod	Darlings, those dreadful pirates have taken the island named in this letter, and it is far too pretty for them. Clear them out and I shall open my atelier there, trading fine bedding, furniture and tea with your colony. You will have one hundred Gold Bars for your trouble.				
+VO_Persiana_MEmpty	mod	Darlings, the island named in this letter has nobody at all, which is simply a waste of a view. Bring a ship within one square of it to claim it, and I shall open my atelier there, trading fine bedding, furniture and tea with your colony.				
+VO_Persiana_MReport	mod	My atelier is open and my colours fly over the island. Close the mission and I shall tell the whole salon what a treasure your colony is.				
+VO_Birman_MPirate	mod	Your bronze cannons have caught the Admiralty's eye. Pirates hold the island named in this letter. Clear them out and the island becomes my dockyard, trading cannonballs, sail and rope with your colony. The Admiralty will pay you one hundred Gold Bars when it is done.				
+VO_Birman_MEmpty	mod	Your bronze cannons have caught the Admiralty's eye. The island named in this letter has no master. Bring a ship within one square of it to claim it, and the island becomes my dockyard, trading cannonballs, sail and rope with your colony.				
+VO_Birman_MReport	mod	The island flies the Admiralty's colours and my dockyard is open for trade. Close the mission to have your service entered in the Admiralty's books.				
+VO_Tama_MPirate	mod	Pirates are squatting on the island named in this letter, and they are sitting on good ore. Clear them out and I will build a foundry there, trading bronze, steel and iron bars with your colony. Do it and you get one hundred Gold Bars.				
+VO_Tama_MEmpty	mod	Nobody holds the island named in this letter, and empty ground makes me no money. Bring a ship within one square of it to claim it, and I will build a foundry there, trading bronze, steel and iron bars with your colony.				
+VO_Tama_MReport	mod	My furnaces are lit and my colours fly over the island. Close the mission and the foundry is open for business.				

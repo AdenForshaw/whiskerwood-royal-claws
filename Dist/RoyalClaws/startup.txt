@@ -358,7 +358,7 @@ ADD_ROW	MailManLetters	letter.rc.m0
 WRITE	MailManLetters	letter.rc.m0|ID	letter.rc.m0
 WRITE	MailManLetters	letter.rc.m0|swapGroupOverrideId	None
 WRITE	MailManLetters	letter.rc.m0|sender	claw.dukemicalico
-WRITE	MailManLetters	letter.rc.m0|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Mission.VO_Persiana_Mission
+WRITE	MailManLetters	letter.rc.m0|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_MPirate.VO_Persiana_MPirate
 WRITE	MailManLetters	letter.rc.m0|voiceover_extra	None
 WRITE	MailManLetters	letter.rc.m0|p1_key	story.common.intro1
 WRITE	MailManLetters	letter.rc.m0|p1_vo	None
@@ -368,11 +368,25 @@ WRITE	MailManLetters	letter.rc.m0|p3_key	None
 WRITE	MailManLetters	letter.rc.m0|p3_vo	None
 WRITE	MailManLetters	letter.rc.m0|p4_key	None
 WRITE	MailManLetters	letter.rc.m0|p4_vo	None
+ADD_ROW	MailManLetters	letter.rc.m0.empty
+WRITE	MailManLetters	letter.rc.m0.empty|ID	letter.rc.m0.empty
+WRITE	MailManLetters	letter.rc.m0.empty|swapGroupOverrideId	None
+WRITE	MailManLetters	letter.rc.m0.empty|sender	claw.dukemicalico
+WRITE	MailManLetters	letter.rc.m0.empty|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_MEmpty.VO_Persiana_MEmpty
+WRITE	MailManLetters	letter.rc.m0.empty|voiceover_extra	None
+WRITE	MailManLetters	letter.rc.m0.empty|p1_key	story.common.intro1
+WRITE	MailManLetters	letter.rc.m0.empty|p1_vo	None
+WRITE	MailManLetters	letter.rc.m0.empty|p2_key	rc.m0.letter
+WRITE	MailManLetters	letter.rc.m0.empty|p2_vo	None
+WRITE	MailManLetters	letter.rc.m0.empty|p3_key	None
+WRITE	MailManLetters	letter.rc.m0.empty|p3_vo	None
+WRITE	MailManLetters	letter.rc.m0.empty|p4_key	None
+WRITE	MailManLetters	letter.rc.m0.empty|p4_vo	None
 ADD_ROW	MailManLetters	letter.rc.m0.report
 WRITE	MailManLetters	letter.rc.m0.report|ID	letter.rc.m0.report
 WRITE	MailManLetters	letter.rc.m0.report|swapGroupOverrideId	None
 WRITE	MailManLetters	letter.rc.m0.report|sender	claw.dukemicalico
-WRITE	MailManLetters	letter.rc.m0.report|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Mission.VO_Persiana_Mission
+WRITE	MailManLetters	letter.rc.m0.report|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_MReport.VO_Persiana_MReport
 WRITE	MailManLetters	letter.rc.m0.report|voiceover_extra	None
 WRITE	MailManLetters	letter.rc.m0.report|p1_key	story.common.intro1
 WRITE	MailManLetters	letter.rc.m0.report|p1_vo	None
@@ -529,7 +543,7 @@ WRITE	Quests_Lookup	quest.rc.m0.pirate.5|successMessage	None
 WRITE	Quests_Lookup	quest.rc.m0.pirate.5|permenantUnlocksOnStart	()
 ADD_ROW	Quests_Lookup	quest.rc.m0.empty.1
 WRITE	Quests_Lookup	quest.rc.m0.empty.1|questTitle	rc.m0.title.empty
-WRITE	Quests_Lookup	quest.rc.m0.empty.1|questDesc	letter.rc.m0
+WRITE	Quests_Lookup	quest.rc.m0.empty.1|questDesc	letter.rc.m0.empty
 WRITE	Quests_Lookup	quest.rc.m0.empty.1|demoLocked	false
 WRITE	Quests_Lookup	quest.rc.m0.empty.1|acceptText	choice.acceptQuest
 WRITE	Quests_Lookup	quest.rc.m0.empty.1|declineText	choice.refuse
@@ -558,7 +572,7 @@ WRITE	Quests_Lookup	quest.rc.m0.empty.1|successMessage	None
 WRITE	Quests_Lookup	quest.rc.m0.empty.1|permenantUnlocksOnStart	()
 ADD_ROW	Quests_Lookup	quest.rc.m0.empty.2
 WRITE	Quests_Lookup	quest.rc.m0.empty.2|questTitle	rc.m0.title.empty
-WRITE	Quests_Lookup	quest.rc.m0.empty.2|questDesc	letter.rc.m0
+WRITE	Quests_Lookup	quest.rc.m0.empty.2|questDesc	letter.rc.m0.empty
 WRITE	Quests_Lookup	quest.rc.m0.empty.2|demoLocked	false
 WRITE	Quests_Lookup	quest.rc.m0.empty.2|acceptText	choice.acceptQuest
 WRITE	Quests_Lookup	quest.rc.m0.empty.2|declineText	choice.refuse
@@ -587,7 +601,7 @@ WRITE	Quests_Lookup	quest.rc.m0.empty.2|successMessage	None
 WRITE	Quests_Lookup	quest.rc.m0.empty.2|permenantUnlocksOnStart	()
 ADD_ROW	Quests_Lookup	quest.rc.m0.empty.3
 WRITE	Quests_Lookup	quest.rc.m0.empty.3|questTitle	rc.m0.title.empty
-WRITE	Quests_Lookup	quest.rc.m0.empty.3|questDesc	letter.rc.m0
+WRITE	Quests_Lookup	quest.rc.m0.empty.3|questDesc	letter.rc.m0.empty
 WRITE	Quests_Lookup	quest.rc.m0.empty.3|demoLocked	false
 WRITE	Quests_Lookup	quest.rc.m0.empty.3|acceptText	choice.acceptQuest
 WRITE	Quests_Lookup	quest.rc.m0.empty.3|declineText	choice.refuse
@@ -616,7 +630,7 @@ WRITE	Quests_Lookup	quest.rc.m0.empty.3|successMessage	None
 WRITE	Quests_Lookup	quest.rc.m0.empty.3|permenantUnlocksOnStart	()
 ADD_ROW	Quests_Lookup	quest.rc.m0.empty.4
 WRITE	Quests_Lookup	quest.rc.m0.empty.4|questTitle	rc.m0.title.empty
-WRITE	Quests_Lookup	quest.rc.m0.empty.4|questDesc	letter.rc.m0
+WRITE	Quests_Lookup	quest.rc.m0.empty.4|questDesc	letter.rc.m0.empty
 WRITE	Quests_Lookup	quest.rc.m0.empty.4|demoLocked	false
 WRITE	Quests_Lookup	quest.rc.m0.empty.4|acceptText	choice.acceptQuest
 WRITE	Quests_Lookup	quest.rc.m0.empty.4|declineText	choice.refuse
@@ -645,7 +659,7 @@ WRITE	Quests_Lookup	quest.rc.m0.empty.4|successMessage	None
 WRITE	Quests_Lookup	quest.rc.m0.empty.4|permenantUnlocksOnStart	()
 ADD_ROW	Quests_Lookup	quest.rc.m0.empty.5
 WRITE	Quests_Lookup	quest.rc.m0.empty.5|questTitle	rc.m0.title.empty
-WRITE	Quests_Lookup	quest.rc.m0.empty.5|questDesc	letter.rc.m0
+WRITE	Quests_Lookup	quest.rc.m0.empty.5|questDesc	letter.rc.m0.empty
 WRITE	Quests_Lookup	quest.rc.m0.empty.5|demoLocked	false
 WRITE	Quests_Lookup	quest.rc.m0.empty.5|acceptText	choice.acceptQuest
 WRITE	Quests_Lookup	quest.rc.m0.empty.5|declineText	choice.refuse
@@ -761,7 +775,7 @@ ADD_ROW	MailManLetters	letter.rc.m1
 WRITE	MailManLetters	letter.rc.m1|ID	letter.rc.m1
 WRITE	MailManLetters	letter.rc.m1|swapGroupOverrideId	None
 WRITE	MailManLetters	letter.rc.m1|sender	claw.birman
-WRITE	MailManLetters	letter.rc.m1|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Mission.VO_Birman_Mission
+WRITE	MailManLetters	letter.rc.m1|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_MPirate.VO_Birman_MPirate
 WRITE	MailManLetters	letter.rc.m1|voiceover_extra	None
 WRITE	MailManLetters	letter.rc.m1|p1_key	story.common.intro1
 WRITE	MailManLetters	letter.rc.m1|p1_vo	None
@@ -771,11 +785,25 @@ WRITE	MailManLetters	letter.rc.m1|p3_key	None
 WRITE	MailManLetters	letter.rc.m1|p3_vo	None
 WRITE	MailManLetters	letter.rc.m1|p4_key	None
 WRITE	MailManLetters	letter.rc.m1|p4_vo	None
+ADD_ROW	MailManLetters	letter.rc.m1.empty
+WRITE	MailManLetters	letter.rc.m1.empty|ID	letter.rc.m1.empty
+WRITE	MailManLetters	letter.rc.m1.empty|swapGroupOverrideId	None
+WRITE	MailManLetters	letter.rc.m1.empty|sender	claw.birman
+WRITE	MailManLetters	letter.rc.m1.empty|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_MEmpty.VO_Birman_MEmpty
+WRITE	MailManLetters	letter.rc.m1.empty|voiceover_extra	None
+WRITE	MailManLetters	letter.rc.m1.empty|p1_key	story.common.intro1
+WRITE	MailManLetters	letter.rc.m1.empty|p1_vo	None
+WRITE	MailManLetters	letter.rc.m1.empty|p2_key	rc.m1.letter
+WRITE	MailManLetters	letter.rc.m1.empty|p2_vo	None
+WRITE	MailManLetters	letter.rc.m1.empty|p3_key	None
+WRITE	MailManLetters	letter.rc.m1.empty|p3_vo	None
+WRITE	MailManLetters	letter.rc.m1.empty|p4_key	None
+WRITE	MailManLetters	letter.rc.m1.empty|p4_vo	None
 ADD_ROW	MailManLetters	letter.rc.m1.report
 WRITE	MailManLetters	letter.rc.m1.report|ID	letter.rc.m1.report
 WRITE	MailManLetters	letter.rc.m1.report|swapGroupOverrideId	None
 WRITE	MailManLetters	letter.rc.m1.report|sender	claw.birman
-WRITE	MailManLetters	letter.rc.m1.report|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Mission.VO_Birman_Mission
+WRITE	MailManLetters	letter.rc.m1.report|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_MReport.VO_Birman_MReport
 WRITE	MailManLetters	letter.rc.m1.report|voiceover_extra	None
 WRITE	MailManLetters	letter.rc.m1.report|p1_key	story.common.intro1
 WRITE	MailManLetters	letter.rc.m1.report|p1_vo	None
@@ -932,7 +960,7 @@ WRITE	Quests_Lookup	quest.rc.m1.pirate.5|successMessage	None
 WRITE	Quests_Lookup	quest.rc.m1.pirate.5|permenantUnlocksOnStart	()
 ADD_ROW	Quests_Lookup	quest.rc.m1.empty.1
 WRITE	Quests_Lookup	quest.rc.m1.empty.1|questTitle	rc.m1.title.empty
-WRITE	Quests_Lookup	quest.rc.m1.empty.1|questDesc	letter.rc.m1
+WRITE	Quests_Lookup	quest.rc.m1.empty.1|questDesc	letter.rc.m1.empty
 WRITE	Quests_Lookup	quest.rc.m1.empty.1|demoLocked	false
 WRITE	Quests_Lookup	quest.rc.m1.empty.1|acceptText	choice.acceptQuest
 WRITE	Quests_Lookup	quest.rc.m1.empty.1|declineText	choice.refuse
@@ -961,7 +989,7 @@ WRITE	Quests_Lookup	quest.rc.m1.empty.1|successMessage	None
 WRITE	Quests_Lookup	quest.rc.m1.empty.1|permenantUnlocksOnStart	()
 ADD_ROW	Quests_Lookup	quest.rc.m1.empty.2
 WRITE	Quests_Lookup	quest.rc.m1.empty.2|questTitle	rc.m1.title.empty
-WRITE	Quests_Lookup	quest.rc.m1.empty.2|questDesc	letter.rc.m1
+WRITE	Quests_Lookup	quest.rc.m1.empty.2|questDesc	letter.rc.m1.empty
 WRITE	Quests_Lookup	quest.rc.m1.empty.2|demoLocked	false
 WRITE	Quests_Lookup	quest.rc.m1.empty.2|acceptText	choice.acceptQuest
 WRITE	Quests_Lookup	quest.rc.m1.empty.2|declineText	choice.refuse
@@ -990,7 +1018,7 @@ WRITE	Quests_Lookup	quest.rc.m1.empty.2|successMessage	None
 WRITE	Quests_Lookup	quest.rc.m1.empty.2|permenantUnlocksOnStart	()
 ADD_ROW	Quests_Lookup	quest.rc.m1.empty.3
 WRITE	Quests_Lookup	quest.rc.m1.empty.3|questTitle	rc.m1.title.empty
-WRITE	Quests_Lookup	quest.rc.m1.empty.3|questDesc	letter.rc.m1
+WRITE	Quests_Lookup	quest.rc.m1.empty.3|questDesc	letter.rc.m1.empty
 WRITE	Quests_Lookup	quest.rc.m1.empty.3|demoLocked	false
 WRITE	Quests_Lookup	quest.rc.m1.empty.3|acceptText	choice.acceptQuest
 WRITE	Quests_Lookup	quest.rc.m1.empty.3|declineText	choice.refuse
@@ -1019,7 +1047,7 @@ WRITE	Quests_Lookup	quest.rc.m1.empty.3|successMessage	None
 WRITE	Quests_Lookup	quest.rc.m1.empty.3|permenantUnlocksOnStart	()
 ADD_ROW	Quests_Lookup	quest.rc.m1.empty.4
 WRITE	Quests_Lookup	quest.rc.m1.empty.4|questTitle	rc.m1.title.empty
-WRITE	Quests_Lookup	quest.rc.m1.empty.4|questDesc	letter.rc.m1
+WRITE	Quests_Lookup	quest.rc.m1.empty.4|questDesc	letter.rc.m1.empty
 WRITE	Quests_Lookup	quest.rc.m1.empty.4|demoLocked	false
 WRITE	Quests_Lookup	quest.rc.m1.empty.4|acceptText	choice.acceptQuest
 WRITE	Quests_Lookup	quest.rc.m1.empty.4|declineText	choice.refuse
@@ -1048,7 +1076,7 @@ WRITE	Quests_Lookup	quest.rc.m1.empty.4|successMessage	None
 WRITE	Quests_Lookup	quest.rc.m1.empty.4|permenantUnlocksOnStart	()
 ADD_ROW	Quests_Lookup	quest.rc.m1.empty.5
 WRITE	Quests_Lookup	quest.rc.m1.empty.5|questTitle	rc.m1.title.empty
-WRITE	Quests_Lookup	quest.rc.m1.empty.5|questDesc	letter.rc.m1
+WRITE	Quests_Lookup	quest.rc.m1.empty.5|questDesc	letter.rc.m1.empty
 WRITE	Quests_Lookup	quest.rc.m1.empty.5|demoLocked	false
 WRITE	Quests_Lookup	quest.rc.m1.empty.5|acceptText	choice.acceptQuest
 WRITE	Quests_Lookup	quest.rc.m1.empty.5|declineText	choice.refuse
@@ -1164,7 +1192,7 @@ ADD_ROW	MailManLetters	letter.rc.m2
 WRITE	MailManLetters	letter.rc.m2|ID	letter.rc.m2
 WRITE	MailManLetters	letter.rc.m2|swapGroupOverrideId	None
 WRITE	MailManLetters	letter.rc.m2|sender	claw.captaintama
-WRITE	MailManLetters	letter.rc.m2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission.VO_Tama_Mission
+WRITE	MailManLetters	letter.rc.m2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_MPirate.VO_Tama_MPirate
 WRITE	MailManLetters	letter.rc.m2|voiceover_extra	None
 WRITE	MailManLetters	letter.rc.m2|p1_key	story.common.intro1
 WRITE	MailManLetters	letter.rc.m2|p1_vo	None
@@ -1174,11 +1202,25 @@ WRITE	MailManLetters	letter.rc.m2|p3_key	None
 WRITE	MailManLetters	letter.rc.m2|p3_vo	None
 WRITE	MailManLetters	letter.rc.m2|p4_key	None
 WRITE	MailManLetters	letter.rc.m2|p4_vo	None
+ADD_ROW	MailManLetters	letter.rc.m2.empty
+WRITE	MailManLetters	letter.rc.m2.empty|ID	letter.rc.m2.empty
+WRITE	MailManLetters	letter.rc.m2.empty|swapGroupOverrideId	None
+WRITE	MailManLetters	letter.rc.m2.empty|sender	claw.captaintama
+WRITE	MailManLetters	letter.rc.m2.empty|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_MEmpty.VO_Tama_MEmpty
+WRITE	MailManLetters	letter.rc.m2.empty|voiceover_extra	None
+WRITE	MailManLetters	letter.rc.m2.empty|p1_key	story.common.intro1
+WRITE	MailManLetters	letter.rc.m2.empty|p1_vo	None
+WRITE	MailManLetters	letter.rc.m2.empty|p2_key	rc.m2.letter
+WRITE	MailManLetters	letter.rc.m2.empty|p2_vo	None
+WRITE	MailManLetters	letter.rc.m2.empty|p3_key	None
+WRITE	MailManLetters	letter.rc.m2.empty|p3_vo	None
+WRITE	MailManLetters	letter.rc.m2.empty|p4_key	None
+WRITE	MailManLetters	letter.rc.m2.empty|p4_vo	None
 ADD_ROW	MailManLetters	letter.rc.m2.report
 WRITE	MailManLetters	letter.rc.m2.report|ID	letter.rc.m2.report
 WRITE	MailManLetters	letter.rc.m2.report|swapGroupOverrideId	None
 WRITE	MailManLetters	letter.rc.m2.report|sender	claw.captaintama
-WRITE	MailManLetters	letter.rc.m2.report|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Mission.VO_Tama_Mission
+WRITE	MailManLetters	letter.rc.m2.report|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_MReport.VO_Tama_MReport
 WRITE	MailManLetters	letter.rc.m2.report|voiceover_extra	None
 WRITE	MailManLetters	letter.rc.m2.report|p1_key	story.common.intro1
 WRITE	MailManLetters	letter.rc.m2.report|p1_vo	None
@@ -1335,7 +1377,7 @@ WRITE	Quests_Lookup	quest.rc.m2.pirate.5|successMessage	None
 WRITE	Quests_Lookup	quest.rc.m2.pirate.5|permenantUnlocksOnStart	()
 ADD_ROW	Quests_Lookup	quest.rc.m2.empty.1
 WRITE	Quests_Lookup	quest.rc.m2.empty.1|questTitle	rc.m2.title.empty
-WRITE	Quests_Lookup	quest.rc.m2.empty.1|questDesc	letter.rc.m2
+WRITE	Quests_Lookup	quest.rc.m2.empty.1|questDesc	letter.rc.m2.empty
 WRITE	Quests_Lookup	quest.rc.m2.empty.1|demoLocked	false
 WRITE	Quests_Lookup	quest.rc.m2.empty.1|acceptText	choice.acceptQuest
 WRITE	Quests_Lookup	quest.rc.m2.empty.1|declineText	choice.refuse
@@ -1364,7 +1406,7 @@ WRITE	Quests_Lookup	quest.rc.m2.empty.1|successMessage	None
 WRITE	Quests_Lookup	quest.rc.m2.empty.1|permenantUnlocksOnStart	()
 ADD_ROW	Quests_Lookup	quest.rc.m2.empty.2
 WRITE	Quests_Lookup	quest.rc.m2.empty.2|questTitle	rc.m2.title.empty
-WRITE	Quests_Lookup	quest.rc.m2.empty.2|questDesc	letter.rc.m2
+WRITE	Quests_Lookup	quest.rc.m2.empty.2|questDesc	letter.rc.m2.empty
 WRITE	Quests_Lookup	quest.rc.m2.empty.2|demoLocked	false
 WRITE	Quests_Lookup	quest.rc.m2.empty.2|acceptText	choice.acceptQuest
 WRITE	Quests_Lookup	quest.rc.m2.empty.2|declineText	choice.refuse
@@ -1393,7 +1435,7 @@ WRITE	Quests_Lookup	quest.rc.m2.empty.2|successMessage	None
 WRITE	Quests_Lookup	quest.rc.m2.empty.2|permenantUnlocksOnStart	()
 ADD_ROW	Quests_Lookup	quest.rc.m2.empty.3
 WRITE	Quests_Lookup	quest.rc.m2.empty.3|questTitle	rc.m2.title.empty
-WRITE	Quests_Lookup	quest.rc.m2.empty.3|questDesc	letter.rc.m2
+WRITE	Quests_Lookup	quest.rc.m2.empty.3|questDesc	letter.rc.m2.empty
 WRITE	Quests_Lookup	quest.rc.m2.empty.3|demoLocked	false
 WRITE	Quests_Lookup	quest.rc.m2.empty.3|acceptText	choice.acceptQuest
 WRITE	Quests_Lookup	quest.rc.m2.empty.3|declineText	choice.refuse
@@ -1422,7 +1464,7 @@ WRITE	Quests_Lookup	quest.rc.m2.empty.3|successMessage	None
 WRITE	Quests_Lookup	quest.rc.m2.empty.3|permenantUnlocksOnStart	()
 ADD_ROW	Quests_Lookup	quest.rc.m2.empty.4
 WRITE	Quests_Lookup	quest.rc.m2.empty.4|questTitle	rc.m2.title.empty
-WRITE	Quests_Lookup	quest.rc.m2.empty.4|questDesc	letter.rc.m2
+WRITE	Quests_Lookup	quest.rc.m2.empty.4|questDesc	letter.rc.m2.empty
 WRITE	Quests_Lookup	quest.rc.m2.empty.4|demoLocked	false
 WRITE	Quests_Lookup	quest.rc.m2.empty.4|acceptText	choice.acceptQuest
 WRITE	Quests_Lookup	quest.rc.m2.empty.4|declineText	choice.refuse
@@ -1451,7 +1493,7 @@ WRITE	Quests_Lookup	quest.rc.m2.empty.4|successMessage	None
 WRITE	Quests_Lookup	quest.rc.m2.empty.4|permenantUnlocksOnStart	()
 ADD_ROW	Quests_Lookup	quest.rc.m2.empty.5
 WRITE	Quests_Lookup	quest.rc.m2.empty.5|questTitle	rc.m2.title.empty
-WRITE	Quests_Lookup	quest.rc.m2.empty.5|questDesc	letter.rc.m2
+WRITE	Quests_Lookup	quest.rc.m2.empty.5|questDesc	letter.rc.m2.empty
 WRITE	Quests_Lookup	quest.rc.m2.empty.5|demoLocked	false
 WRITE	Quests_Lookup	quest.rc.m2.empty.5|acceptText	choice.acceptQuest
 WRITE	Quests_Lookup	quest.rc.m2.empty.5|declineText	choice.refuse

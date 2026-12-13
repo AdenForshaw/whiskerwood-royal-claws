@@ -31,7 +31,7 @@ VOICES = {
     "Birman": ("voice_9cdrbnt0aiju", "Crisp naval command, measured and uncompromising", -16.9),
     "Tama": ("voice_yns0q05yfio6", "Gruff, commanding, impatient", -17.1),
 }
-LANGUAGE_HINTS = {"de": "de-DE", "ja": "ja-JP", "ko": "ko-KR", "zh": "cmn-CN"}
+LANGUAGE_HINTS = {"en": "en-GB", "de": "de-DE", "ja": "ja-JP", "ko": "ko-KR", "zh": "cmn-CN"}
 
 
 def read_tsv(path: Path) -> dict[str, str]:
@@ -79,7 +79,7 @@ def record(row: dict[str, str], lang: str, raw_dir: Path) -> Path:
     else:
         raise SystemExit(f"TTS failed for {row['line']} ({lang})")
     gain = target - mean_volume(raw)
-    out = AUDIO_DIR / f"{row['line']}_{lang}.wav"
+    out = AUDIO_DIR / (f"{row['line']}.wav" if lang == "en" else f"{row['line']}_{lang}.wav")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-af", f"volume={gain:.1f}dB,alimiter=limit=0.97",
                     "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", str(out)], check=True)
     print(f"{out.name}: gain {gain:+.1f} dB, mean {mean_volume(out):.1f} dB (target {target})")
@@ -98,7 +98,10 @@ def main() -> None:
     rows = [r for r in vo_lines() if not args.lines or r["line"] in args.lines]
     for lang in args.langs:
         for row in rows:
-            record(row, lang, args.raw_dir)
+            if row.get(lang) or row["source"] != "mod":
+                record(row, lang, args.raw_dir)
+            else:
+                print(f"{row['line']}: no {lang} text yet, skipped")
 
 
 if __name__ == "__main__":
