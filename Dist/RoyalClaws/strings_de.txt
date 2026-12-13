@@ -100,36 +100,36 @@ rc.mood.p.1.body	Lady Persiana hat Gutes über Eure Kolonie gehört: Eure Waren 
 rc.mood.p.2.title	Lady Persiana ist erfreut
 rc.mood.p.2.body	Lady Persiana spricht wohlwollend von Eurer Kolonie: Eure Waren sind ihr 11 % mehr wert.
 rc.regard.needmission	Für {band} braucht es auch die Inselmission von {claw}.
-rc.m1.title.pirate	Admiral Birman: Das Piratennest einnehmen
-rc.m1.title.empty	Admiral Birman: Eine Insel beanspruchen
-rc.m1.report.title	Admiral Birman: Eine Werft für die Flotte
+rc.m1.title.pirate	Das Piratennest einnehmen
+rc.m1.title.empty	Eine Insel beanspruchen
+rc.m1.report.title	Eine Werft für die Flotte
 rc.m1.letter	Admiral Birmans Befehl nennt hier eine Insel, sobald deine Seekarten gelesen sind.
-rc.m1.body.pirate	Deine Bronzekanonen sind der Admiralität aufgefallen. Piraten halten {island}, Feld {square} auf deiner Seekarte. Vertreibe sie, und die Insel wird meine Werft, die mit deiner Kolonie Kanonenkugeln, Segel und Seile handelt. Danach zahlt dir die Admiralität 100 Goldbarren. Admiral Birman
-rc.m1.body.empty	Deine Bronzekanonen sind der Admiralität aufgefallen. {island}, Feld {square} auf deiner Seekarte, hat keinen Herrn. Bring ein Schiff bis auf ein Feld heran, um sie zu beanspruchen, und die Insel wird meine Werft, die mit deiner Kolonie Kanonenkugeln, Segel und Seile handelt. Admiral Birman
-rc.m1.report.body	Die Insel trägt die Farben der Admiralität, und meine Werft ist für den Handel geöffnet. Schließe die Mission ab, damit dein Dienst in die Bücher der Admiralität eingetragen wird. Admiral Birman
+rc.m1.body.pirate	Deine Bronzekanonen sind der Admiralität aufgefallen. Piraten halten {island}, Feld {square} auf deiner Seekarte. Vertreibe sie, und die Insel wird meine Werft, die mit deiner Kolonie Kanonenkugeln, Segel und Seile handelt. Danach zahlt dir die Admiralität 100 Goldbarren.\nAdmiral Birman
+rc.m1.body.empty	Deine Bronzekanonen sind der Admiralität aufgefallen. {island}, Feld {square} auf deiner Seekarte, hat keinen Herrn. Bring ein Schiff bis auf ein Feld heran, um sie zu beanspruchen, und die Insel wird meine Werft, die mit deiner Kolonie Kanonenkugeln, Segel und Seile handelt.\nAdmiral Birman
+rc.m1.report.body	Die Insel trägt die Farben der Admiralität, und meine Werft ist für den Handel geöffnet. Schließe die Mission ab, damit dein Dienst in die Bücher der Admiralität eingetragen wird.\nAdmiral Birman
 rc.m1.portname	{island} (Birman)
-rc.res.m1token	Insel für Admiral Birman eingenommen
-rc.res.m1report	Bericht an die Admiralität überbracht
-rc.m0.title.pirate	Lady Persiana: Eine Insel von Piraten befreien
-rc.m0.title.empty	Lady Persiana: Eine Insel beanspruchen
-rc.m0.report.title	Lady Persiana: Das Atelier öffnet
+rc.res.m1token	Admiral Birmans Werft
+rc.res.m1report	den Bericht für die Admiralität
+rc.m0.title.pirate	Eine Insel von Piraten befreien
+rc.m0.title.empty	Eine Insel beanspruchen
+rc.m0.report.title	Das Atelier öffnet
 rc.m0.letter	Lady Persianas Bitte nennt hier eine Insel, sobald deine Seekarten gelesen sind.
-rc.m0.body.pirate	Ihr Lieben, diese grässlichen Piraten haben {island} eingenommen, Feld {square} auf eurer Seekarte, und die Insel ist viel zu hübsch für sie. Vertreibt sie, und ich eröffne dort mein Atelier, das mit eurer Kolonie feines Bettzeug, Möbel und Tee handelt. Für eure Mühe bekommt ihr 100 Goldbarren. Lady Persiana
-rc.m0.body.empty	Ihr Lieben, auf {island}, Feld {square} auf eurer Seekarte, wohnt niemand, und das ist eine Verschwendung dieser Aussicht. Bringt ein Schiff bis auf ein Feld heran, um sie zu beanspruchen, und ich eröffne dort mein Atelier, das mit eurer Kolonie feines Bettzeug, Möbel und Tee handelt. Lady Persiana
-rc.m0.report.body	Mein Atelier ist geöffnet, und meine Farben wehen über der Insel. Schließt die Mission ab, und ich erzähle dem ganzen Salon, welch ein Schatz eure Kolonie ist. Lady Persiana
+rc.m0.body.pirate	Ihr Lieben, diese grässlichen Piraten haben {island} eingenommen, Feld {square} auf eurer Seekarte, und die Insel ist viel zu hübsch für sie. Vertreibt sie, und ich eröffne dort mein Atelier, das mit eurer Kolonie feines Bettzeug, Möbel und Tee handelt. Für eure Mühe bekommt ihr 100 Goldbarren.\nLady Persiana
+rc.m0.body.empty	Ihr Lieben, auf {island}, Feld {square} auf eurer Seekarte, wohnt niemand, und das ist eine Verschwendung dieser Aussicht. Bringt ein Schiff bis auf ein Feld heran, um sie zu beanspruchen, und ich eröffne dort mein Atelier, das mit eurer Kolonie feines Bettzeug, Möbel und Tee handelt.\nLady Persiana
+rc.m0.report.body	Mein Atelier ist geöffnet, und meine Farben wehen über der Insel. Schließt die Mission ab, und ich erzähle dem ganzen Salon, welch ein Schatz eure Kolonie ist.\nLady Persiana
 rc.m0.portname	{island} (Persiana)
-rc.res.m0token	Insel für Lady Persiana eingenommen
-rc.res.m0report	Nachricht an Lady Persiana überbracht
-rc.m2.title.pirate	Baron Maine: Die Piraten ausräuchern
-rc.m2.title.empty	Baron Maine: Eine Insel beanspruchen
-rc.m2.report.title	Baron Maine: Die Gießerei brennt
+rc.res.m0token	Lady Persianas Atelier
+rc.res.m0report	die Nachricht an Lady Persiana
+rc.m2.title.pirate	Die Piraten ausräuchern
+rc.m2.title.empty	Eine Insel beanspruchen
+rc.m2.report.title	Die Gießerei brennt
 rc.m2.letter	Baron Maines Befehl nennt hier eine Insel, sobald deine Seekarten gelesen sind.
-rc.m2.body.pirate	Piraten hocken auf {island}, Feld {square} auf deiner Seekarte, und sie sitzen auf gutem Erz. Vertreib sie, und ich baue dort eine Gießerei, die mit deiner Kolonie Bronze, Stahl und Eisenbarren handelt. Erledige das, und du bekommst 100 Goldbarren. Baron Maine
-rc.m2.body.empty	Niemand hält {island}, Feld {square} auf deiner Seekarte, und leeres Land bringt mir kein Geld. Bring ein Schiff bis auf ein Feld heran, um sie zu beanspruchen, und ich baue dort eine Gießerei, die mit deiner Kolonie Bronze, Stahl und Eisenbarren handelt. Baron Maine
-rc.m2.report.body	Meine Öfen brennen, und meine Farben wehen über der Insel. Schließ die Mission ab, und die Gießerei ist offen fürs Geschäft. Baron Maine
+rc.m2.body.pirate	Piraten hocken auf {island}, Feld {square} auf deiner Seekarte, und sie sitzen auf gutem Erz. Vertreib sie, und ich baue dort eine Gießerei, die mit deiner Kolonie Bronze, Stahl und Eisenbarren handelt. Erledige das, und du bekommst 100 Goldbarren.\nBaron Maine
+rc.m2.body.empty	Niemand hält {island}, Feld {square} auf deiner Seekarte, und leeres Land bringt mir kein Geld. Bring ein Schiff bis auf ein Feld heran, um sie zu beanspruchen, und ich baue dort eine Gießerei, die mit deiner Kolonie Bronze, Stahl und Eisenbarren handelt.\nBaron Maine
+rc.m2.report.body	Meine Öfen brennen, und meine Farben wehen über der Insel. Schließ die Mission ab, und die Gießerei ist offen fürs Geschäft.\nBaron Maine
 rc.m2.portname	{island} (Maine)
-rc.res.m2token	Insel für Baron Maine eingenommen
-rc.res.m2report	Bericht an Baron Maine überbracht
+rc.res.m2token	Baron Maines Gießerei
+rc.res.m2report	den Bericht an Baron Maine
 rc.mood.p.3.title	Lady Persiana ist Euch ergeben
 rc.mood.p.3.body	Lady Persiana zählt Euch zu den engsten Freunden: Eure Waren sind ihr 18 % mehr wert.
 rc.mood.p.4.title	Lady Persiana schätzt Euch über alles
