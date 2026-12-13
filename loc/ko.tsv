@@ -166,3 +166,5 @@ rc.regard.gold	평판 할인({band}): -{save}골드. 전액 납부 {old}골드 �
 rc.regard.hdr	{claw}이(가) {pct}% 공물을 요구합니다({base}%에서 평판 '{band}'로 {off}% 할인). 전액 납부 {old}골드 대신 {new}골드.
 rc.regard.hdr0	{claw}이(가) {pct}% 공물을 요구합니다({base}%에서 평판 '{band}'로 {off}% 할인).
 rc.regard.pctline	평판 할인({band}): 전액 납부에 청구액의 {base}% 대신 {pct}% 필요.
+rc.regard.taxhdr	{claw}이(가) 세금을 {off}% 덜 걷습니다(평판 '{band}').
+rc.regard.taxline	평판 할인({band}): 이 클로가 징수하는 동안 생산세, 인구세, 행정세 {off}% 감소.

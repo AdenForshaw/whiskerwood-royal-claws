@@ -5460,7 +5460,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					Schema->TryCreateConnection(HouseIs(0), FindPinCI(Sel0, TEXT("bPickA"), EGPD_Input));
 					UK2Node_CallFunction* Mul = Math(TEXT("Multiply_DoubleDouble"));
 					Schema->TryCreateConnection(Out(Sel0), FindPinCI(Mul, TEXT("A"), EGPD_Input));
-					Schema->TryCreateConnection(Keep, FindPinCI(Mul, TEXT("B"), EGPD_Input));
+					// 1.5 smaller-bill test: payment targets stay at the house values; Regard lowers the tax rates instead
+					Schema->TrySetDefaultValue(*FindPinCI(Mul, TEXT("B"), EGPD_Input), TEXT("1.0"));
 					UK2Node_CallFunction* Floor = Math(TEXT("FMax"));
 					Schema->TryCreateConnection(Out(Mul), FindPinCI(Floor, TEXT("A"), EGPD_Input));
 					Schema->TrySetDefaultValue(*FindPinCI(Floor, TEXT("B"), EGPD_Input), FString::SanitizeFloat(TierFloor[r]));
@@ -5473,6 +5474,41 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					Schema->TryCreateConnection(NewShare, FindPinCI(W, TEXT("valueStringified"), EGPD_Input));
 					LinkExec(QExec, W);
 					Line = Cat(Line, Cat(Str(FString::Printf(TEXT(" %s="), TierRows[r])), NewShare));
+				}
+				// Regard discount as a smaller bill: the collecting Claw's production tax rate (its house value) and the
+				// game's population and admin tax rates, times Keep (0.9 Warm, 0.8 Devoted, 1.0 otherwise). Written every
+				// pass after ApplyHouseN, so below Warm, or for another Claw, they return to the house and game values.
+				{
+					UK2Node_CallFunction* P1 = Math(TEXT("SelectFloat"));
+					Schema->TrySetDefaultValue(*FindPinCI(P1, TEXT("A"), EGPD_Input), TEXT("0.04"));
+					Schema->TrySetDefaultValue(*FindPinCI(P1, TEXT("B"), EGPD_Input), TEXT("0.05"));
+					Schema->TryCreateConnection(HouseIs(1), FindPinCI(P1, TEXT("bPickA"), EGPD_Input));
+					UK2Node_CallFunction* P0 = Math(TEXT("SelectFloat"));
+					Schema->TrySetDefaultValue(*FindPinCI(P0, TEXT("A"), EGPD_Input), TEXT("0.03"));
+					Schema->TryCreateConnection(Out(P1), FindPinCI(P0, TEXT("B"), EGPD_Input));
+					Schema->TryCreateConnection(HouseIs(0), FindPinCI(P0, TEXT("bPickA"), EGPD_Input));
+					struct FTune { const TCHAR* Row; UEdGraphPin* Base; const TCHAR* Lit; };
+					const FTune Tunes[] = {
+						{ TEXT("debt_productionTaxMultiplier"), Out(P0), nullptr },
+						{ TEXT("debt_populationCostRatio"), nullptr, TEXT("0.02") },
+						{ TEXT("debt_adminPerDay"), nullptr, TEXT("0.334") },
+						{ TEXT("debt_adminBase"), nullptr, TEXT("13.0") },
+					};
+					for (const FTune& T : Tunes)
+					{
+						UK2Node_CallFunction* Mul = Math(TEXT("Multiply_DoubleDouble"));
+						if (T.Base) Schema->TryCreateConnection(T.Base, FindPinCI(Mul, TEXT("A"), EGPD_Input));
+						else Schema->TrySetDefaultValue(*FindPinCI(Mul, TEXT("A"), EGPD_Input), T.Lit);
+						Schema->TryCreateConnection(Keep, FindPinCI(Mul, TEXT("B"), EGPD_Input));
+						UEdGraphPin* V = DblStr(Out(Mul));
+						UK2Node_CallFunction* W = MakeModApiCall(Graph, ModApiClass, TEXT("WriteDataTableValue"), QApi, QSelf);
+						Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("datatableName"), EGPD_Input), TEXT("SystemTunes"));
+						Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("rowId"), EGPD_Input), T.Row);
+						Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("ColumnName"), EGPD_Input), TEXT("FloatValue"));
+						Schema->TryCreateConnection(V, FindPinCI(W, TEXT("valueStringified"), EGPD_Input));
+						LinkExec(QExec, W);
+						Line = Cat(Line, Cat(Str(FString::Printf(TEXT(" %s="), T.Row)), V));
+					}
 				}
 				// The discount in gold, from the bill estimate: Full payment before and after, for the dossier and the log
 				{
@@ -5647,7 +5683,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						// No readable bill: say it as the share of the bill instead of showing 0 gold
 						UEdGraphPin* PctTpl = Word(QExec, Str(TEXT("rc.regard.pctline")));
 						UEdGraphPin* PctTxt = Repl(Repl(Repl(PctTpl, TEXT("{band}"), BandW), TEXT("{pct}"), PctOf(FullNew)), TEXT("{base}"), PctOf(FullBase));
-						SetI(QExec, TEXT("RcDiscLine"), SelStr(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 3), SelStr(HaveGold(), Txt, PctTxt), Str(TEXT(""))));
+						UEdGraphPin* OffD = IntStr(SelInt(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 4), nullptr, 20, nullptr, 10));
+						UEdGraphPin* TaxTxt = Repl(Repl(Word(QExec, Str(TEXT("rc.regard.taxline"))), TEXT("{band}"), BandW), TEXT("{off}"), OffD);
+						SetI(QExec, TEXT("RcDiscLine"), SelStr(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 3), TaxTxt, Str(TEXT(""))));
 					}
 					Line = Cat(Line, Cat(Str(TEXT(" estimate=")), DblStr(Estimate)));
 					if (Total) Line = Cat(Line, Cat(Str(TEXT(" totalDebt=")), DblStr(Total)));
@@ -5666,7 +5704,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							TEXT("{off}"), OffPct), TEXT("{band}"), BandW2), TEXT("{new}"), GroupStr(MakeVarGet(TEXT("RcNewBand")))), TEXT("{old}"), GroupStr(MakeVarGet(TEXT("RcNewPts"))));
 						UEdGraphPin* Ours0 = Repl(Repl(Repl(Repl(Repl(HdrTpl0, TEXT("{claw}"), ClawW), TEXT("{pct}"), PctOf(FullNew)), TEXT("{base}"), PctOf(FullBase)),
 							TEXT("{off}"), OffPct), TEXT("{band}"), BandW2);
-						UEdGraphPin* Ours = SelStr(HaveGold(), OursG, Ours0);
+						UEdGraphPin* Ours = Repl(Repl(Repl(Word(QExec, Str(TEXT("rc.regard.taxhdr"))), TEXT("{claw}"), ClawW), TEXT("{off}"), OffPct), TEXT("{band}"), BandW2);
 						auto CurHdr = [&](UEdGraphPin*& X) { return Word(X, Str(TEXT("debt.inventorydesc"))); };
 						IfB(QExec, Out([&]() { UK2Node_CallFunction* N = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
 								Schema->TryCreateConnection(CurHdr(QExec), FindPinCI(N, TEXT("A"), EGPD_Input));

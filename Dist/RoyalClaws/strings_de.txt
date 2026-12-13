@@ -96,6 +96,8 @@ rc.regard.gold	Ansehens-Nachlass ({band}): -{save} Gold. Volle Zahlung {new} sta
 rc.regard.hdr	{claw} verlangt {pct} % Tribut ({base} %, minus {off} % für Ansehen „{band}“). Volle Zahlung {new} statt {old} Gold.
 rc.regard.hdr0	{claw} verlangt {pct} % Tribut ({base} %, minus {off} % für Ansehen „{band}“).
 rc.regard.pctline	Ansehens-Nachlass ({band}): Volle Zahlung braucht {pct} % der Rechnung statt {base} %.
+rc.regard.taxhdr	{claw} besteuert dich {off} % weniger (Ansehen „{band}“).
+rc.regard.taxline	Ansehens-Nachlass ({band}): Produktions-, Bevölkerungs- und Verwaltungssteuer {off} % niedriger, solange diese Kralle eintreibt.
 rc.regard.next	Noch {n} bis {band}.
 rc.mood.p.3.title	Lady Persiana ist erfreut
 rc.mood.p.3.body	Lady Persiana spricht wohlwollend von Eurer Kolonie: 10 % Nachlass auf die Steuer.

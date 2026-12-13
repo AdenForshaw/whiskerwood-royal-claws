@@ -451,6 +451,8 @@ STATIC_STRINGS = {
     "rc.regard.hdr": "{claw} demands {pct}% tribute ({base}%, less {off}% for {band} Regard). Full payment {new} gold instead of {old}.",
     "rc.regard.hdr0": "{claw} demands {pct}% tribute ({base}%, less {off}% for {band} Regard).",
     "rc.regard.pctline": "Regard discount ({band}): Full payment needs {pct}% of the bill instead of {base}%.",
+    "rc.regard.taxhdr": "{claw} taxes you {off}% less ({band} Regard).",
+    "rc.regard.taxline": "Regard discount ({band}): production, population and admin tax {off}% lower while this Claw collects.",
     "rc.regard.next": "{n} more for {band}.",
     "rc.mood.p.3.title": "Lady Persiana Is Pleased",
     "rc.mood.p.3.body": "Lady Persiana mentions your colony at supper, warmly. Her tax clerks will be generous: 10% off her bill.",

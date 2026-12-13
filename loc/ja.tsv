@@ -166,3 +166,5 @@ rc.regard.gold	評価割引（{band}）：-{save}ゴールド。満額の支払�
 rc.regard.hdr	{claw}は{pct}%の貢納を要求（{base}%から評価「{band}」で{off}%割引）。満額は{old}ではなく{new}ゴールド。
 rc.regard.hdr0	{claw}は{pct}%の貢納を要求（{base}%から評価「{band}」で{off}%割引）。
 rc.regard.pctline	評価割引（{band}）：満額の支払いは請求額の{base}%ではなく{pct}%。
+rc.regard.taxhdr	{claw}の課税が{off}%軽くなる（評価「{band}」）。
+rc.regard.taxline	評価割引（{band}）：このクローの徴収中、生産税・人口税・行政税が{off}%減。
