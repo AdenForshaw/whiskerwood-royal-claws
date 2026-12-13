@@ -1780,7 +1780,7 @@ namespace
 		// Both flags: pole 300 wide, 12,000 tall, a gold ball on top, and one thin banner 5,000 x 3,500 streaming off the
 		// pole top from a pivot on the pole (the sway swings it about the pole), trimmed in the Claw's colour.
 		// The mission target flag (not bPort) has a red pole and a red arrow round the pole's foot pointing down at the
-		// island, bobbing gently (ArrowPivot). The port flag, over a Claw's port, keeps the Claw's colour throughout.
+		// island, standing still. The port flag, over a Claw's port, keeps the Claw's colour throughout.
 		UMaterialInterface* PoleColour = (!bPort && TargetMat) ? TargetMat : PoleMat;
 		Part(TEXT("FlagPole"), Cyl, FVector(0.0, 0.0, 6000.0), FRotator::ZeroRotator, FVector(3.0, 3.0, 120.0), nullptr, PoleColour);
 		Part(TEXT("FlagFinial"), Ball, FVector(0.0, 0.0, 12150.0), FRotator::ZeroRotator, FVector(5.0, 5.0, 5.0), nullptr, Gold);
@@ -1841,7 +1841,6 @@ namespace
 		E = FindPinCI(CastM, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
 		int32 Wired = 0;
 		TArray<const TCHAR*> Panels = { TEXT("FlagBannerA") };
-		bool bBob = bPort;
 		for (const TCHAR* Panel : Panels)
 		{
 			UK2Node_VariableGet* PanelVar = NewObject<UK2Node_VariableGet>(G);
@@ -1912,27 +1911,8 @@ namespace
 			const bool bSway = K2->TryCreateConnection(FindPinCI(PivotVar, TEXT("BannerPivot"), EGPD_Output), FindPinCI(SetRot, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input))
 				&& K2->TryCreateConnection(FindPinCI(MakeRot, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetRot, TEXT("NewRotation"), EGPD_Input));
 			LinkExec(TE, SetRot);
-			if (ArrowNode)
-			{
-				// The arrow bobs 400 up and down about its rest height (2,600), a little faster than the sway.
-				UK2Node_CallFunction* Add = MakeCall(G, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Add_DoubleDouble")));
-				K2->TryCreateConnection(Wave(1.6, 400.0), FindPinCI(Add, TEXT("A"), EGPD_Input));
-				K2->TrySetDefaultValue(*FindPinCI(Add, TEXT("B"), EGPD_Input), TEXT("2600.0"));
-				UK2Node_CallFunction* MakeLoc = MakeCall(G, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeVector")));
-				K2->TryCreateConnection(FindPinCI(Add, TEXT("ReturnValue"), EGPD_Output), FindPinCI(MakeLoc, TEXT("Z"), EGPD_Input));
-				UK2Node_VariableGet* ArrowVar = NewObject<UK2Node_VariableGet>(G);
-				ArrowVar->VariableReference.SetSelfMember(FName(TEXT("ArrowPivot")));
-				G->AddNode(ArrowVar, false, false);
-				ArrowVar->CreateNewGuid();
-				ArrowVar->PostPlacedNewNode();
-				ArrowVar->AllocateDefaultPins();
-				UK2Node_CallFunction* SetLoc = MakeCall(G, USceneComponent::StaticClass()->FindFunctionByName(TEXT("K2_SetRelativeLocation")));
-				bBob = K2->TryCreateConnection(FindPinCI(ArrowVar, TEXT("ArrowPivot"), EGPD_Output), FindPinCI(SetLoc, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input))
-					&& K2->TryCreateConnection(FindPinCI(MakeLoc, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetLoc, TEXT("NewLocation"), EGPD_Input));
-				LinkExec(TE, SetLoc);
-			}
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mission] flag %s: sway %s, %s"), *AssetName, bSway ? TEXT("wired") : TEXT("NOT wired"),
-				bPort ? TEXT("port (no arrow)") : (bBob ? TEXT("target arrow bobs") : TEXT("target arrow NOT wired")));
+				bPort ? TEXT("port (no arrow)") : TEXT("target arrow, still"));
 		}
 
 		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
