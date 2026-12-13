@@ -350,6 +350,9 @@ namespace
 		// The build menu: the murals' folder in the Decor bar (the same table and name Fancy Decoratives registers).
 		EmitRegisterDataTable(Graph, Schema, ModApiClass, TailExec, ModApiPin, SelfPin,
 			TEXT("ToolbarDefinitions"), TEXT("/Game/Data/ToolbarDefinitions.ToolbarDefinitions"));
+		// The supply weasel's crates (1.5): BP_MapLoad's RcWeaselCheck rewrites the second and third crate's goods.
+		EmitRegisterDataTable(Graph, Schema, ModApiClass, TailExec, ModApiPin, SelfPin,
+			TEXT("SupplyShipOffers"), TEXT("/Game/Data/SupplyShipOffers.SupplyShipOffers"));
 	}
 
 	// One AddNewStrings call per language. "en" also goes to "dev", as before. The game rebuilds its word map only when
@@ -2902,6 +2905,18 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcMQStates")), QArrType);
 			}
 		}
+		// The supply weasel's crates (1.5), see RcWeaselCheck.
+		{
+			for (const TCHAR* V : { TEXT("RcWFood"), TEXT("RcWTools"), TEXT("RcWPop"), TEXT("RcWCI"), TEXT("RcWK") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
+			for (const TCHAR* V : { TEXT("RcWSig"), TEXT("RcWLine"), TEXT("RcWLast") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType, TEXT(""));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bRcWSecure"), BoolType, TEXT("false"));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcWKeys"), FEdGraphPinType(UEdGraphSchema_K2::PC_Name, NAME_None, nullptr, EPinContainerType::Array, false, FEdGraphTerminalType()));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcWVals"), FEdGraphPinType(UEdGraphSchema_K2::PC_Int, NAME_None, nullptr, EPinContainerType::Array, false, FEdGraphTerminalType()));
+			UScriptStruct* ChoiceStruct = nullptr;
+			for (TObjectIterator<UScriptStruct> It; It; ++It) { if (It->GetName() == TEXT("SupplyShipChoice")) { ChoiceStruct = *It; break; } }
+			if (ChoiceStruct)
+				FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcWChoices"), FEdGraphPinType(UEdGraphSchema_K2::PC_Struct, NAME_None, ChoiceStruct, EPinContainerType::Array, false, FEdGraphTerminalType()));
+		}
 		// ApplyMuralDiscount
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("MuralCount"), IntType, TEXT("0"));
 		// ListLanguageIds' result type is read from the stand-in: a string array is used as is, any other array is
@@ -3076,6 +3091,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// The Claws' island missions (1.5): two optional parts, so a failing State write drops only the renames.
 		TArray<UEdGraphNode*> MissionNodes;
 		TArray<UEdGraphNode*> MissionNameNodes;
+		// The supply weasel's crates (1.5): the crate swap and the offers log are two optional parts.
+		TArray<UEdGraphNode*> WeaselNodes;
+		TArray<UEdGraphNode*> WeaselLogNodes;
 		UK2Node_CustomEvent* MissionStartEvts[3];
 		UK2Node_CustomEvent* MissionPollEvts[3];
 		UK2Node_CustomEvent* MissionRenameEvts[3];
@@ -6534,6 +6552,26 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TrySetDefaultValue(*FindPinCI(SetTimer, TEXT("bLooping"), EGPD_Input), TEXT("true"));
 			LinkExec(LExec, SetTimer);
 
+			// The supply weasel's crates: RcWeaselCheck every 10 s, on its own branch of a Sequence so that removing the
+			// weasel part never cuts this chain.
+			{
+				UK2Node_ExecutionSequence* WSeq = NewObject<UK2Node_ExecutionSequence>(Graph);
+				Graph->AddNode(WSeq, false, false);
+				WSeq->CreateNewGuid();
+				WSeq->PostPlacedNewNode();
+				WSeq->AllocateDefaultPins();
+				LExec->MakeLinkTo(WSeq->GetExecPin());
+				LExec = WSeq->GetThenPinGivenIndex(0);
+				UEdGraphPin* WExec = WSeq->GetThenPinGivenIndex(1);
+				UK2Node_CallFunction* WTimer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
+				Schema->TryCreateConnection(SelfPin, FindPinCI(WTimer, TEXT("Object"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(WTimer, TEXT("FunctionName"), EGPD_Input), TEXT("RcWeaselCheck"));
+				Schema->TrySetDefaultValue(*FindPinCI(WTimer, TEXT("Time"), EGPD_Input), TEXT("10.0"));
+				Schema->TrySetDefaultValue(*FindPinCI(WTimer, TEXT("bLooping"), EGPD_Input), TEXT("true"));
+				WExec->MakeLinkTo(WTimer->FindPin(UEdGraphSchema_K2::PN_Execute));
+				WeaselNodes.Add(WTimer);
+			}
+
 			// The Claws' island missions: RcMissionStart_<c> 8 to 9 s after the save has loaded. Last in this chain, so if the
 			// safety net drops the mission part, nothing after it is cut off.
 			for (int32 MC = 0; MC < 3; ++MC)
@@ -7876,8 +7914,389 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mission] missions wired %d nodes, renames %d nodes"), MissionNodes.Num(), MissionNameNodes.Num());
 		}
 
+		// --- The supply weasel's crates (1.5) ---
+		// The weasel's crates are the SupplyShipOffers rows that qualify by population, in table order, then a Reject
+		// choice the game adds: tier1 (below 55 Whiskers), tier2 (any), tier3 (21 or more), tier4 (55 or more). Its
+		// cost is the row's base plus (population * 3 + day) * multiplier / divisor, so it never depends on the goods.
+		// RcWeaselCheck runs every 10 s from the save load: it counts every food, Machinery (Tools) and the Whiskers.
+		// The colony is secure from 8 food per Whisker and 1 Machinery per 5 Whiskers, and stays secure until it drops
+		// below 6 food per Whisker or 1 Machinery per 7. While secure, the second crate becomes the Admiralty Stores
+		// (shot, sail, rope) and the third the next Claw's crate (DisplayedHouse: Lady Persiana's Fine Goods, or the
+		// Foundry Crate for Admiral Birman and Baron Maine), with 30% more of everything at Warm Regard or better
+		// (RcPts_<c> >= 5). Below 55 Whiskers those are tier2 and tier3; from 55 they are tier3 and tier4, so the
+		// first crate (tier1, or tier2 from 55) always stays the game's own emergency crate. Not secure: all vanilla.
+		// The rows are written only when that choice changes (RcWSig). While a weasel is docked, its offers are logged
+		// whenever they change (arrival and every reroll). The game rolls a ship's crates when it is scheduled, a few
+		// days before it docks, so a change reaches the next weasel after that. Log prefix "[RoyalClaws] Weasel".
+		// Built inside a lambda, which compiles as its own function, so Main stays under the compiler's size limit (C4883).
+		[&]()
+		{
+			UClass* BankClass = nullptr;
+			for (TObjectIterator<UClass> It; It; ++It) { if (It->GetName() == TEXT("PlayerBank")) { BankClass = *It; break; } }
+			UScriptStruct* SsStateStruct = nullptr;
+			UScriptStruct* SsChoiceStruct = nullptr;
+			UScriptStruct* ResCollStruct = nullptr;
+			for (TObjectIterator<UScriptStruct> It; It; ++It)
+			{
+				if (It->GetName() == TEXT("SupplyShipState")) SsStateStruct = *It;
+				else if (It->GetName() == TEXT("SupplyShipChoice")) SsChoiceStruct = *It;
+				else if (It->GetName() == TEXT("ResourceCollection")) ResCollStruct = *It;
+			}
+			FObjectProperty* BankProp = CastField<FObjectProperty>(FindFProperty<FProperty>(ArcoSystemsClass, TEXT("m_playerBank")));
+			UFunction* FnResCount = BankClass ? BankClass->FindFunctionByName(TEXT("GetResourceCount")) : nullptr;
+			UFunction* FnPop = ArcoSystemsClass->FindFunctionByName(TEXT("GetPopulationTotal"));
+			UFunction* FnDocked = ArcoSystemsClass->FindFunctionByName(TEXT("GetCurrentlyDockedShipInfo"));
+			UFunction* FnSelStr = UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("SelectString"));
+			UFunction* FnSelInt = UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("SelectInt"));
+			const bool bWReady = BankClass && BankProp && FnResCount && FnPop && FnSelStr && FnSelInt;
+			const bool bWLogReady = bWReady && FnDocked && DockedShipStruct && SsStateStruct && SsChoiceStruct && ResCollStruct;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Weasel] bank=%d count=%d population=%d select=%d/%d docked=%d structs=%d/%d/%d -> crates %s, offers log %s"),
+				BankProp != nullptr, FnResCount != nullptr, FnPop != nullptr, FnSelStr != nullptr, FnSelInt != nullptr, FnDocked != nullptr,
+				SsStateStruct != nullptr, SsChoiceStruct != nullptr, ResCollStruct != nullptr, bWReady ? TEXT("built") : TEXT("SKIPPED"), bWLogReady ? TEXT("built") : TEXT("SKIPPED"));
+
+			if (bWReady)
+			{
+				for (UScriptStruct* S : { SsStateStruct, SsChoiceStruct, ResCollStruct }) { if (S) S->SetMetaData(TEXT("BlueprintType"), TEXT("true")); }
+
+				// One crate as the SupplyShipOffers resources text: { resource, minCount, MaxCount, popScaleHalves }.
+				struct FRcWItem { const TCHAR* Res; int32 Min; int32 Max; int32 Psh; };
+				auto CrateText = [](std::initializer_list<FRcWItem> Items, float Scale) -> FString {
+					FString T = TEXT("(");
+					bool bFirst = true;
+					for (const FRcWItem& I : Items)
+					{
+						auto S = [Scale](int32 V) { return FMath::Max(1, FMath::RoundToInt(V * Scale)); };
+						T += FString::Printf(TEXT("%s(Resource=\"%s\",minCount=%d,MaxCount=%d,popScaleHalves=%d)"), bFirst ? TEXT("") : TEXT(","), I.Res, S(I.Min), S(I.Max), S(I.Psh));
+						bFirst = false;
+					}
+					return T + TEXT(")");
+				};
+				// The game's own crates (SupplyShipOffers as shipped), written back whenever the colony is not secure.
+				const FString Van2 = CrateText({ { TEXT("basicRations"), 8, 13, 2 }, { TEXT("wood"), 8, 13, 2 }, { TEXT("planks"), 13, 21, 6 }, { TEXT("simpleclothes"), 3, 5, 4 } }, 1.f);
+				const FString Van3 = CrateText({ { TEXT("Tools"), 2, 3, 1 }, { TEXT("basicRations"), 13, 21, 6 }, { TEXT("finetea"), 8, 13, 4 }, { TEXT("clothes"), 5, 5, 4 } }, 1.f);
+				const FString Van4 = CrateText({ { TEXT("tea"), 8, 13, 10 }, { TEXT("finetea"), 8, 13, 6 }, { TEXT("clothes"), 13, 8, 6 }, { TEXT("Tools"), 5, 8, 2 } }, 1.f);
+				// Sized for 3 to 5 times the crate's cost (base trade values: iron shot 50, stone shot 12, sail 19, rope 12,
+				// iron bars 19, bronze 12, steel 31, nails 12, fine tea 31, tea 12, bedding 31, spice 31). "A" sizes sit in
+				// tier2/tier3 (below 55 Whiskers), "B" sizes in tier3/tier4 (55 or more), whose costs grow faster.
+				const FString AdmA = CrateText({ { TEXT("iron_cannonball"), 3, 5, 2 }, { TEXT("stone_cannonball"), 8, 13, 4 }, { TEXT("sail"), 5, 8, 2 }, { TEXT("rope"), 5, 8, 2 } }, 1.f);
+				const FString AdmB = CrateText({ { TEXT("iron_cannonball"), 8, 13, 4 }, { TEXT("stone_cannonball"), 21, 34, 8 }, { TEXT("sail"), 13, 21, 4 }, { TEXT("rope"), 13, 21, 4 } }, 1.f);
+				auto FoundA = [&](float K) { return CrateText({ { TEXT("ironbar"), 13, 21, 4 }, { TEXT("bronze"), 13, 21, 4 }, { TEXT("steel"), 8, 13, 3 }, { TEXT("nails"), 13, 21, 4 } }, K); };
+				auto FoundB = [&](float K) { return CrateText({ { TEXT("ironbar"), 34, 55, 16 }, { TEXT("bronze"), 34, 55, 16 }, { TEXT("steel"), 34, 55, 16 }, { TEXT("nails"), 34, 55, 16 } }, K); };
+				auto FineA = [&](float K) { return CrateText({ { TEXT("finetea"), 8, 13, 3 }, { TEXT("tea"), 13, 21, 4 }, { TEXT("bedding"), 5, 8, 2 }, { TEXT("spice"), 5, 8, 2 } }, K); };
+				auto FineB = [&](float K) { return CrateText({ { TEXT("finetea"), 34, 55, 16 }, { TEXT("tea"), 34, 55, 16 }, { TEXT("bedding"), 21, 34, 10 }, { TEXT("spice"), 21, 34, 10 } }, K); };
+				const TCHAR* FoodRes[] = { TEXT("berries"), TEXT("Bread"), TEXT("platter"), TEXT("stew"), TEXT("basicRations"), TEXT("mushroom"), TEXT("smokedfish"),
+					TEXT("rawfish"), TEXT("berrysoup"), TEXT("jampastry"), TEXT("fishskewers"), TEXT("simplemeal"), TEXT("heartymeal"), TEXT("cannedfood"), TEXT("advancedRations") };
+
+				const int32 WB = Graph->Nodes.Num();
+				auto Out = [&](UK2Node* N) -> UEdGraphPin* { return FindPinCI(N, TEXT("ReturnValue"), EGPD_Output); };
+				auto Lit = [&](const FString& S) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+					Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("A"), EGPD_Input), S);
+					return Out(C);
+				};
+				auto Cat = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+					Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+					return Out(C);
+				};
+				auto Conv = [&](UClass* Lib, const TCHAR* FnName, const TCHAR* Arg, UEdGraphPin* In) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, Lib->FindFunctionByName(FnName));
+					if (!Schema->TryCreateConnection(In, FindPinCI(C, Arg, EGPD_Input))) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Weasel] could not wire %s.%s"), FnName, Arg);
+					return Out(C);
+				};
+				auto NameS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_NameToString"), TEXT("InName"), P); };
+				auto StrName = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_StringToName"), TEXT("InString"), P); };
+				auto IntS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_IntToString"), TEXT("InInt"), P); };
+				auto BoolS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"), P); };
+				auto NotB = [&](UEdGraphPin* B) { return Conv(UKismetMathLibrary::StaticClass(), TEXT("Not_PreBool"), TEXT("A"), B); };
+				auto Line = [&](std::initializer_list<TPair<const TCHAR*, UEdGraphPin*>> Parts) -> UEdGraphPin* {
+					UEdGraphPin* Res = nullptr;
+					for (const TPair<const TCHAR*, UEdGraphPin*>& Part : Parts)
+					{
+						UEdGraphPin* Piece = Cat(Lit(Part.Key), Part.Value);
+						Res = Res ? Cat(Res, Piece) : Piece;
+					}
+					return Res;
+				};
+				auto StrEq = [&](UEdGraphPin* A, UEdGraphPin* B, const TCHAR* BLit) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
+					Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+					if (B) Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+					else Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), BLit);
+					return Out(C);
+				};
+				auto BoolOp = [&](const TCHAR* FnName, UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(FnName));
+					Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+					return Out(C);
+				};
+				// An int operation with B wired (BPin) or literal (BLit).
+				auto IntOp = [&](const TCHAR* FnName, UEdGraphPin* A, UEdGraphPin* BPin, const TCHAR* BLit) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(FnName));
+					Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+					if (BPin) Schema->TryCreateConnection(BPin, FindPinCI(C, TEXT("B"), EGPD_Input));
+					else Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), BLit);
+					return Out(C);
+				};
+				// SelectString(A, B, bPickA), each side wired or literal.
+				auto SelS = [&](UEdGraphPin* Pick, UEdGraphPin* APin, const FString& ALit, UEdGraphPin* BPin, const FString& BLit) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, FnSelStr);
+					Schema->TryCreateConnection(Pick, FindPinCI(C, TEXT("bPickA"), EGPD_Input));
+					if (APin) Schema->TryCreateConnection(APin, FindPinCI(C, TEXT("A"), EGPD_Input));
+					else Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("A"), EGPD_Input), ALit);
+					if (BPin) Schema->TryCreateConnection(BPin, FindPinCI(C, TEXT("B"), EGPD_Input));
+					else Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), BLit);
+					return Out(C);
+				};
+				auto SelI = [&](UEdGraphPin* Pick, UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, FnSelInt);
+					Schema->TryCreateConnection(Pick, FindPinCI(C, TEXT("bPickA"), EGPD_Input));
+					Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+					return Out(C);
+				};
+				auto SetVarPin = [&](UEdGraphPin*& Exec, const TCHAR* Var, UEdGraphPin* Val) {
+					UK2Node_VariableSet* S = MakeVarSet(Var);
+					if (Val) Schema->TryCreateConnection(Val, FindPinCI(S, Var, EGPD_Input));
+					LinkExec(Exec, S);
+				};
+				auto SetVarLit = [&](UEdGraphPin*& Exec, const TCHAR* Var, const TCHAR* Val) {
+					UK2Node_VariableSet* S = MakeVarSet(Var);
+					Schema->TrySetDefaultValue(*FindPinCI(S, Var, EGPD_Input), Val);
+					LinkExec(Exec, S);
+				};
+				auto IfThen = [&](UEdGraphPin*& Exec, UEdGraphPin* Cond, TFunctionRef<void(UEdGraphPin*&)> Yes, TFunctionRef<void(UEdGraphPin*&)> No) {
+					UK2Node_IfThenElse* Br = MakeBranch();
+					Schema->TryCreateConnection(Cond, Br->GetConditionPin());
+					Exec->MakeLinkTo(Br->GetExecPin());
+					UEdGraphPin* T = Br->GetThenPin();
+					UEdGraphPin* E = Br->GetElsePin();
+					Yes(T);
+					No(E);
+					UK2Node_VariableSet* M = MakeMergeSink();
+					UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+					T->MakeLinkTo(MIn);
+					E->MakeLinkTo(MIn);
+					Exec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				};
+				auto NoOp = [](UEdGraphPin*&) {};
+				auto CastPure = [&](UEdGraphPin* Obj, UClass* Cls) -> UEdGraphPin* {
+					UK2Node_DynamicCast* C = NewObject<UK2Node_DynamicCast>(Graph);
+					C->TargetType = Cls;
+					Graph->AddNode(C, false, false);
+					C->CreateNewGuid();
+					C->PostPlacedNewNode();
+					C->SetPurity(true);
+					C->AllocateDefaultPins();
+					Schema->TryCreateConnection(Obj, FindPinCI(C, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+					for (UEdGraphPin* P : C->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) return P; }
+					check(false);
+					return nullptr;
+				};
+				auto GetMember = [&](UEdGraphPin* Obj, FProperty* Prop, UClass* Owner) -> UEdGraphPin* {
+					UK2Node_VariableGet* N = NewObject<UK2Node_VariableGet>(Graph);
+					N->VariableReference.SetExternalMember(Prop->GetFName(), Owner);
+					Graph->AddNode(N, false, false);
+					N->CreateNewGuid();
+					N->PostPlacedNewNode();
+					N->AllocateDefaultPins();
+					if (UEdGraphPin* Self = N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input)) Schema->TryCreateConnection(Obj, Self);
+					return N->FindPin(Prop->GetFName(), EGPD_Output);
+				};
+				auto BreakOf = [&](UScriptStruct* St, UEdGraphPin* In) -> UK2Node_BreakStruct* {
+					UK2Node_BreakStruct* B = NewObject<UK2Node_BreakStruct>(Graph);
+					B->StructType = St;
+					B->bMadeAfterOverridePinRemoval = true;
+					Graph->AddNode(B, false, false);
+					B->CreateNewGuid();
+					B->PostPlacedNewNode();
+					B->AllocateDefaultPins();
+					bool bWired = false;
+					for (UEdGraphPin* P : B->Pins) { if (P && P->Direction == EGPD_Input) { bWired = Schema->TryCreateConnection(In, P); break; } }
+					if (!bWired) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Weasel] could not break %s"), *St->GetName());
+					return B;
+				};
+				auto WLog = [&](UEdGraphPin*& Exec, UEdGraphPin* ApiPin, UEdGraphPin* SelfPin, const TCHAR* Prefix, UEdGraphPin* Val) {
+					EmitLogPin(Graph, Schema, ModApiClass, Exec, ApiPin, SelfPin, FString(TEXT("[RoyalClaws] Weasel ")) + Prefix, Val);
+				};
+
+				UK2Node_CustomEvent* WEvt = MakeCustomEvt(TEXT("RcWeaselCheck"));
+				UEdGraphPin* Exec = FindPinCI(WEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				UEdGraphPin* SelfPin = nullptr;
+				UEdGraphPin* ApiPin = nullptr;
+				EmitGetModApi(Graph, ModApiClass, Exec, SelfPin, ApiPin);
+				UK2Node_CallFunction* GetSysN = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetActorOfClass")));
+				Schema->TryCreateConnection(SelfPin, FindPinCI(GetSysN, TEXT("WorldContextObject"), EGPD_Input));
+				FindPinCI(GetSysN, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
+				if (GetSysN->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, GetSysN);
+				UEdGraphPin* SysAny = Out(GetSysN);
+				UK2Node_CallFunction* SysValid = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
+				Schema->TryCreateConnection(SysAny, FindPinCI(SysValid, TEXT("Object"), EGPD_Input));
+				UK2Node_IfThenElse* SysBr = MakeBranch();
+				Schema->TryCreateConnection(Out(SysValid), SysBr->GetConditionPin());
+				Exec->MakeLinkTo(SysBr->GetExecPin());
+				Exec = SysBr->GetThenPin();
+				auto Sys = [&]() { return CastPure(SysAny, ArcoSystemsClass); };
+				auto Count = [&](const TCHAR* Res) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, FnResCount);
+					Schema->TryCreateConnection(GetMember(Sys(), BankProp, ArcoSystemsClass), C->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+					// The name may be passed by reference, so it is wired from a node, not set as a default.
+					Schema->TryCreateConnection(StrName(Lit(Res)), FindPinCI(C, TEXT("Resource"), EGPD_Input));
+					if (C->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, C);
+					return Out(C);
+				};
+
+				// Counts: every food, Machinery and the Whiskers.
+				UEdGraphPin* FoodSum = nullptr;
+				for (const TCHAR* F : FoodRes) { UEdGraphPin* N = Count(F); FoodSum = FoodSum ? IntOp(TEXT("Add_IntInt"), FoodSum, N, nullptr) : N; }
+				SetVarPin(Exec, TEXT("RcWFood"), FoodSum);
+				SetVarPin(Exec, TEXT("RcWTools"), Count(TEXT("Tools")));
+				{
+					UK2Node_CallFunction* PopN = MakeCall(Graph, FnPop);
+					Schema->TryCreateConnection(Sys(), PopN->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+					if (PopN->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, PopN);
+					SetVarPin(Exec, TEXT("RcWPop"), Out(PopN));
+				}
+				auto Food = [&]() { return MakeVarGet(TEXT("RcWFood")); };
+				auto Tools = [&]() { return MakeVarGet(TEXT("RcWTools")); };
+				auto Pop = [&]() { return MakeVarGet(TEXT("RcWPop")); };
+				// Secure with hysteresis: in from 8 food per Whisker and 1 Machinery per 5, out below 6 and 1 per 7.
+				auto Enough = [&](const TCHAR* FoodPer, const TCHAR* PerTool) -> UEdGraphPin* {
+					return BoolOp(TEXT("BooleanAND"),
+						IntOp(TEXT("GreaterEqual_IntInt"), Food(), IntOp(TEXT("Multiply_IntInt"), Pop(), nullptr, FoodPer), nullptr),
+						IntOp(TEXT("GreaterEqual_IntInt"), IntOp(TEXT("Multiply_IntInt"), Tools(), nullptr, PerTool), Pop(), nullptr));
+				};
+				UEdGraphPin* Was = MakeVarGet(TEXT("bRcWSecure"));
+				UEdGraphPin* NowSecure = BoolOp(TEXT("BooleanAND"), IntOp(TEXT("Greater_IntInt"), Pop(), nullptr, TEXT("0")),
+					BoolOp(TEXT("BooleanOR"), BoolOp(TEXT("BooleanAND"), Was, Enough(TEXT("6"), TEXT("7"))),
+						BoolOp(TEXT("BooleanAND"), NotB(MakeVarGet(TEXT("bRcWSecure"))), Enough(TEXT("8"), TEXT("5")))));
+				SetVarPin(Exec, TEXT("bRcWSecure"), NowSecure);
+
+				auto Secure = [&]() { return MakeVarGet(TEXT("bRcWSecure")); };
+				auto Big = [&]() { return IntOp(TEXT("GreaterEqual_IntInt"), Pop(), nullptr, TEXT("55")); };
+				auto House = [&]() { return MakeVarGet(TEXT("DisplayedHouse")); };
+				auto IsPersiana = [&]() { return IntOp(TEXT("EqualEqual_IntInt"), House(), nullptr, TEXT("0")); };
+				auto Warm = [&]() {
+					UEdGraphPin* Pts = SelI(IsPersiana(), MakeVarGet(TEXT("RcPts_0")), SelI(IntOp(TEXT("EqualEqual_IntInt"), House(), nullptr, TEXT("1")), MakeVarGet(TEXT("RcPts_1")), MakeVarGet(TEXT("RcPts_2"))));
+					return IntOp(TEXT("GreaterEqual_IntInt"), Pts, nullptr, TEXT("5"));
+				};
+				// What the rows should hold, as a short tag: "vanilla", or "secure A|B <house>" plus " warm".
+				UEdGraphPin* Sig = SelS(Secure(),
+					Line({ { TEXT("secure "), SelS(Big(), nullptr, TEXT("B"), nullptr, TEXT("A")) }, { TEXT(" "), IntS(House()) }, { TEXT(""), SelS(Warm(), nullptr, TEXT(" warm"), nullptr, TEXT("")) } }),
+					TEXT(""), nullptr, TEXT("vanilla"));
+				IfThen(Exec, NotB(StrEq(Sig, MakeVarGet(TEXT("RcWSig")), nullptr)), [&](UEdGraphPin*& CExec) {
+					SetVarPin(CExec, TEXT("RcWSig"), Sig);
+					auto Crate = [&](bool bB) -> UEdGraphPin* {
+						UEdGraphPin* Fine = SelS(Warm(), nullptr, bB ? FineB(1.3f) : FineA(1.3f), nullptr, bB ? FineB(1.f) : FineA(1.f));
+						UEdGraphPin* Found = SelS(Warm(), nullptr, bB ? FoundB(1.3f) : FoundA(1.3f), nullptr, bB ? FoundB(1.f) : FoundA(1.f));
+						return SelS(IsPersiana(), Fine, TEXT(""), Found, TEXT(""));
+					};
+					UEdGraphPin* Rows[3] = {
+						SelS(BoolOp(TEXT("BooleanAND"), Secure(), NotB(Big())), nullptr, AdmA, nullptr, Van2),
+						SelS(Secure(), SelS(Big(), nullptr, AdmB, Crate(false), TEXT("")), TEXT(""), nullptr, Van3),
+						SelS(BoolOp(TEXT("BooleanAND"), Secure(), Big()), Crate(true), TEXT(""), nullptr, Van4) };
+					const TCHAR* RowIds[3] = { TEXT("tier2"), TEXT("tier3"), TEXT("tier4") };
+					for (int32 r = 0; r < 3; ++r)
+					{
+						UK2Node_CallFunction* W = MakeModApiCall(Graph, ModApiClass, TEXT("WriteDataTableValue"), ApiPin, SelfPin);
+						Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("datatableName"), EGPD_Input), TEXT("SupplyShipOffers"));
+						Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("rowId"), EGPD_Input), RowIds[r]);
+						Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("ColumnName"), EGPD_Input), TEXT("Resources"));
+						Schema->TryCreateConnection(Rows[r], FindPinCI(W, TEXT("valueStringified"), EGPD_Input));
+						LinkExec(CExec, W);
+					}
+					WLog(CExec, ApiPin, SelfPin, TEXT("crates: "), Line({ { TEXT(""), MakeVarGet(TEXT("RcWSig")) }, { TEXT(" (food="), IntS(Food()) },
+						{ TEXT(" machinery="), IntS(Tools()) }, { TEXT(" whiskers="), IntS(Pop()) },
+						{ TEXT("; secure from 8 food and 1 machinery per 5 whiskers, stays secure down to 6 and 1 per 7)"), Lit(TEXT("")) } }));
+					// Read the rows back from the live table, so the log proves the swap took.
+					for (int32 r = 0; r < 3; ++r)
+					{
+						UK2Node_CallFunction* R = MakeModApiCall(Graph, ModApiClass, TEXT("ReadDataTableValue"), ApiPin, SelfPin);
+						Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("datatableName"), EGPD_Input), TEXT("SupplyShipOffers"));
+						Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("rowId"), EGPD_Input), RowIds[r]);
+						Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("ColumnName"), EGPD_Input), TEXT("Resources"));
+						LinkExec(CExec, R);
+						WLog(CExec, ApiPin, SelfPin, *FString::Printf(TEXT("row %s now: "), RowIds[r]), Out(R));
+					}
+				}, NoOp);
+				for (int32 i = WB; i < Graph->Nodes.Num(); ++i) WeaselNodes.Add(Graph->Nodes[i]);
+
+				// The offers of a docked weasel, logged when they change: arrival and every reroll.
+				if (bWLogReady)
+				{
+					const int32 LB = Graph->Nodes.Num();
+					UK2Node_CallFunction* GetDocked = MakeCall(Graph, FnDocked);
+					Schema->TryCreateConnection(Sys(), GetDocked->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+					if (GetDocked->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, GetDocked);
+					UK2Node_BreakStruct* Ship = BreakOf(DockedShipStruct, Out(GetDocked));
+					UK2Node_BreakStruct* SsState = BreakOf(SsStateStruct, FindPinCI(Ship, TEXT("asSupplyShip"), EGPD_Output));
+					SetVarPin(Exec, TEXT("RcWChoices"), FindPinCI(SsState, TEXT("choices"), EGPD_Output));
+					UK2Node_EnumEquality* AtDock = NewObject<UK2Node_EnumEquality>(Graph);
+					Graph->AddNode(AtDock, false, false);
+					AtDock->CreateNewGuid();
+					AtDock->PostPlacedNewNode();
+					AtDock->AllocateDefaultPins();
+					UEdGraphPin* AtDockOut = nullptr;
+					{
+						TArray<UEdGraphPin*> InPins;
+						for (UEdGraphPin* P : AtDock->Pins) { if (!P) continue; if (P->Direction == EGPD_Input) InPins.Add(P); else AtDockOut = P; }
+						if (InPins.Num() >= 2)
+						{
+							Schema->TryCreateConnection(FindPinCI(Ship, TEXT("shipState"), EGPD_Output), InPins[0]);
+							Schema->TrySetDefaultValue(*InPins[1], TEXT("AT_DOCK"));
+						}
+					}
+					UK2Node_CallArrayFunction* NChoices = MakeArrayFn(TEXT("Array_Length"));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("RcWChoices")), FindPinCI(NChoices, TEXT("TargetArray"), EGPD_Input));
+					UEdGraphPin* WeaselHere = BoolOp(TEXT("BooleanAND"), AtDockOut, IntOp(TEXT("Greater_IntInt"), Out(NChoices), nullptr, TEXT("0")));
+					IfThen(Exec, WeaselHere, [&](UEdGraphPin*& DExec) {
+						SetVarLit(DExec, TEXT("RcWLine"), TEXT(""));
+						EmitForEachVarArray(DExec, TEXT("RcWChoices"), TEXT("RcWCI"), [&](UEdGraphPin*& CExec, UEdGraphPin* Choice) {
+							UK2Node_BreakStruct* Ch = BreakOf(SsChoiceStruct, Choice);
+							UK2Node_BreakStruct* Rc = BreakOf(ResCollStruct, FindPinCI(Ch, TEXT("Resources"), EGPD_Output));
+							UEdGraphPin* MapOut = FindPinCI(Rc, TEXT("counts"), EGPD_Output);
+							UK2Node_CallFunction* Keys = MakeCall(Graph, UBlueprintMapLibrary::StaticClass()->FindFunctionByName(TEXT("Map_Keys")));
+							UEdGraphPin* KIn = FindPinCI(Keys, TEXT("TargetMap"), EGPD_Input);
+							Schema->TryCreateConnection(MapOut, KIn);
+							Keys->PinConnectionListChanged(KIn);
+							UK2Node_CallFunction* Vals = MakeCall(Graph, UBlueprintMapLibrary::StaticClass()->FindFunctionByName(TEXT("Map_Values")));
+							UEdGraphPin* VIn = FindPinCI(Vals, TEXT("TargetMap"), EGPD_Input);
+							Schema->TryCreateConnection(MapOut, VIn);
+							Vals->PinConnectionListChanged(VIn);
+							if (Keys->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(CExec, Keys);
+							if (Vals->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(CExec, Vals);
+							SetVarPin(CExec, TEXT("RcWKeys"), FindPinCI(Keys, TEXT("Keys"), EGPD_Output));
+							SetVarPin(CExec, TEXT("RcWVals"), FindPinCI(Vals, TEXT("Values"), EGPD_Output));
+							SetVarPin(CExec, TEXT("RcWLine"), Cat(MakeVarGet(TEXT("RcWLine")), Line({ { TEXT("["), IntS(MakeVarGet(TEXT("RcWCI"))) }, { TEXT("] "), Lit(TEXT("")) } })));
+							EmitForEachVarArray(CExec, TEXT("RcWKeys"), TEXT("RcWK"), [&](UEdGraphPin*& KExec, UEdGraphPin* Key) {
+								UK2Node_CallArrayFunction* GetV = MakeArrayFn(TEXT("Array_Get"));
+								Schema->TryCreateConnection(MakeVarGet(TEXT("RcWVals")), FindPinCI(GetV, TEXT("TargetArray"), EGPD_Input));
+								Schema->TryCreateConnection(MakeVarGet(TEXT("RcWK")), FindPinCI(GetV, TEXT("Index"), EGPD_Input));
+								SetVarPin(KExec, TEXT("RcWLine"), Cat(MakeVarGet(TEXT("RcWLine")), Line({ { TEXT(""), NameS(Key) }, { TEXT(" x"), IntS(FindPinCI(GetV, TEXT("Item"), EGPD_Output)) }, { TEXT(", "), Lit(TEXT("")) } })));
+							});
+							SetVarPin(CExec, TEXT("RcWLine"), Cat(MakeVarGet(TEXT("RcWLine")), Line({ { TEXT("cost "), IntS(FindPinCI(Ch, TEXT("Cost"), EGPD_Output)) },
+								{ TEXT(" reject="), BoolS(FindPinCI(Ch, TEXT("isRejectChoice"), EGPD_Output)) }, { TEXT(" rejectionCost="), IntS(FindPinCI(Ch, TEXT("rejectionCost"), EGPD_Output)) }, { TEXT("; "), Lit(TEXT("")) } })));
+						});
+						IfThen(DExec, NotB(StrEq(MakeVarGet(TEXT("RcWLine")), MakeVarGet(TEXT("RcWLast")), nullptr)), [&](UEdGraphPin*& NExec) {
+							SetVarPin(NExec, TEXT("RcWLast"), MakeVarGet(TEXT("RcWLine")));
+							WLog(NExec, ApiPin, SelfPin, TEXT("offers: "), Line({ { TEXT(""), MakeVarGet(TEXT("RcWLine")) }, { TEXT("(crates "), MakeVarGet(TEXT("RcWSig")) },
+								{ TEXT(", food="), IntS(Food()) }, { TEXT(" machinery="), IntS(Tools()) }, { TEXT(" whiskers="), IntS(Pop()) }, { TEXT(")"), Lit(TEXT("")) } }));
+						}, NoOp);
+					}, [&](UEdGraphPin*& GExec) {
+						SetVarLit(GExec, TEXT("RcWLast"), TEXT(""));
+					});
+					for (int32 i = LB; i < Graph->Nodes.Num(); ++i) { WeaselLogNodes.Add(Graph->Nodes[i]); WeaselNodes.Remove(Graph->Nodes[i]); }
+				}
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Weasel] crates wired %d nodes, offers log %d nodes"), WeaselNodes.Num(), WeaselLogNodes.Num());
+			}
+		}();
+
 		// Safety net for the optional parts: trial compile; if BP_MapLoad has errors, log them and drop that part's nodes.
-		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Claw port renames"), &MissionNameNodes),
+		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("weasel offers log"), &WeaselLogNodes),
+			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("weasel crates"), &WeaselNodes),
+			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Claw port renames"), &MissionNameNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Claw missions"), &MissionNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Blood Tithe Regard"), &TitheLogNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Blood Tithe cards"), &TitheNodes),
@@ -7895,7 +8314,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				if (N && N->bHasCompilerMessage && N->ErrorType <= 1 /* EMessageSeverity::Error */)
 				{
 					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("BP_MapLoad compile error on %s (%s): %s"), *N->GetName(),
-						MissionNameNodes.Contains(N) ? TEXT("Claw port renames") : MissionNodes.Contains(N) ? TEXT("Claw missions") : TitheLogNodes.Contains(N) ? TEXT("Blood Tithe Regard") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
+						WeaselLogNodes.Contains(N) ? TEXT("weasel offers log") : WeaselNodes.Contains(N) ? TEXT("weasel crates") : MissionNameNodes.Contains(N) ? TEXT("Claw port renames") : MissionNodes.Contains(N) ? TEXT("Claw missions") : TitheLogNodes.Contains(N) ? TEXT("Blood Tithe Regard") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
 				}
 			}
 			int32 Removed = 0;
