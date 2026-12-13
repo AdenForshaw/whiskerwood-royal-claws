@@ -143,24 +143,37 @@ rc.poster.b.desc	지나가는 모두를 손가락으로 가리키는 버만 제�
 rc.poster.t.name	포스터: 위스커우드의 노동자여, 생산하라!
 rc.poster.t.desc	고된 노동자들 위로 우뚝 선 메인 남작의 거대한 선전 포스터입니다. 세워 둔 포스터 하나마다 남작의 평판이 2 오릅니다(장식으로 최대 5).
 rc.regard.prefix	평판:
-rc.regard.band.0	냉담
-rc.regard.band.1	불만
-rc.regard.band.2	보통
-rc.regard.band.3	호의
-rc.regard.band.4	헌신
+rc.regard.band.0	보통
+rc.regard.band.1	우호
+rc.regard.band.2	호의
+rc.regard.band.3	헌신
+rc.regard.band.4	총애
 rc.regard.off	이 클로에게 물품 가치 {n}% 상승.
 rc.regard.next	{band}까지 {n} 남음.
-rc.mood.p.3.title	레이디 페르시아나님이 기뻐합니다
-rc.mood.p.3.body	레이디 페르시아나님이 당신의 식민지를 호의적으로 이야기합니다. 물품 가치 11% 상승.
-rc.mood.p.4.title	레이디 페르시아나님이 당신에게 헌신합니다
-rc.mood.p.4.body	레이디 페르시아나님은 당신을 가장 가까운 친구로 여깁니다. 물품 가치 25% 상승.
-rc.mood.b.3.title	버만 제독님이 기뻐합니다
-rc.mood.b.3.body	버만 제독님이 당신의 식민지를 호의적으로 이야기합니다. 물품 가치 11% 상승.
-rc.mood.b.4.title	버만 제독님이 당신에게 헌신합니다
-rc.mood.b.4.body	버만 제독님은 당신을 가장 가까운 친구로 여깁니다. 물품 가치 25% 상승.
-rc.mood.t.3.title	메인 남작님이 기뻐합니다
-rc.mood.t.3.body	메인 남작님이 당신의 식민지를 호의적으로 이야기합니다. 물품 가치 11% 상승.
-rc.mood.t.4.title	메인 남작님이 당신에게 헌신합니다
-rc.mood.t.4.body	메인 남작님은 당신을 가장 가까운 친구로 여깁니다. 물품 가치 25% 상승.
+rc.mood.p.1.title	레이디 페르시아나님이 주목합니다
+rc.mood.p.1.body	레이디 페르시아나님이 당신의 식민지에 대한 좋은 소문을 들었습니다. 물품 가치 5% 상승.
+rc.mood.p.2.title	레이디 페르시아나님이 기뻐합니다
+rc.mood.p.2.body	레이디 페르시아나님이 당신의 식민지를 호의적으로 이야기합니다. 물품 가치 11% 상승.
+rc.regard.needmission	{band}에는 {claw}의 섬 임무도 필요합니다.
+rc.mood.p.3.title	레이디 페르시아나님이 당신에게 헌신합니다
+rc.mood.p.3.body	레이디 페르시아나님은 당신을 가장 가까운 친구로 여깁니다. 물품 가치 18% 상승.
+rc.mood.p.4.title	레이디 페르시아나님의 총애를 받습니다
+rc.mood.p.4.body	당신의 항구에 그녀의 깃발이 걸리고 살롱에서는 당신을 위해 건배합니다. 물품 가치 25% 상승.
+rc.mood.b.1.title	버만 제독님이 주목합니다
+rc.mood.b.1.body	버만 제독님이 당신의 식민지를 해도에 표시했습니다. 물품 가치 5% 상승.
+rc.mood.b.2.title	버만 제독님이 기뻐합니다
+rc.mood.b.2.body	버만 제독님이 당신의 식민지를 호의적으로 이야기합니다. 물품 가치 11% 상승.
+rc.mood.b.3.title	버만 제독님이 당신에게 헌신합니다
+rc.mood.b.3.body	버만 제독님은 당신을 가장 가까운 친구로 여깁니다. 물품 가치 18% 상승.
+rc.mood.b.4.title	버만 제독님의 총애를 받습니다
+rc.mood.b.4.body	당신의 조선소에 해군본부의 깃발이 휘날립니다. 버만 제독님은 당신의 식민지를 함대의 일원으로 여깁니다. 물품 가치 25% 상승.
+rc.mood.t.1.title	메인 남작님이 주목합니다
+rc.mood.t.1.body	메인 남작님이 당신의 식민지 이름을 기억했습니다. 이번에는 좋은 소식입니다. 물품 가치 5% 상승.
+rc.mood.t.2.title	메인 남작님이 기뻐합니다
+rc.mood.t.2.body	메인 남작님이 당신의 식민지를 호의적으로 이야기합니다. 물품 가치 11% 상승.
+rc.mood.t.3.title	메인 남작님이 당신에게 헌신합니다
+rc.mood.t.3.body	메인 남작님은 당신을 가장 가까운 친구로 여깁니다. 물품 가치 18% 상승.
+rc.mood.t.4.title	메인 남작님의 총애를 받습니다
+rc.mood.t.4.body	당신의 항구는 남작을 섬기고 용광로는 식지 않습니다. 그는 당신을 가족이라 부릅니다. 물품 가치 25% 상승.
 rc.regard.valhdr	{claw}이(가) 당신의 물품을 {pct}% 더 높이 평가합니다(평판 '{band}').
-rc.regard.valline	평판 보너스({band}): 이 클로의 세금선이 정박해 있는 동안 물품 가치가 {pct}% 높아집니다(선호 물품 포함 기본값의 최대 +50%).
+rc.regard.valline	평판 보너스({band}): 이 클로의 세금선이 정박해 있는 동안 물품 가치가 {pct}% 높아집니다.

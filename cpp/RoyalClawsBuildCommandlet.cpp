@@ -1395,7 +1395,7 @@ namespace
 				static TArray<FString> MoodStore;
 				if (MoodStore.Num() == 0)
 					for (const TCHAR* C : { TEXT("p"), TEXT("b"), TEXT("t") })
-						for (int32 B : { 3, 4 })
+						for (int32 B : { 1, 2, 3, 4 })
 						{
 							MoodStore.Add(FString::Printf(TEXT("RcMood_%s_%d"), C, B));
 							MoodStore.Add(FString::Printf(TEXT("letter.royalclaws.mood.%s.%d"), C, B));
@@ -2533,9 +2533,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EnvoyNotif_0"), MailNotifType);
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EnvoyNotif_1"), MailNotifType);
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EnvoyNotif_2"), MailNotifType);
-			// Regard band-change notices (1.5): RcMood_<p|b|t>_<3|4> for Warm and Devoted
+			// Regard band-change notices (1.5): RcMood_<p|b|t>_<1..4> for Cordial, Warm, Devoted and Exalted
 			for (const TCHAR* C : { TEXT("p"), TEXT("b"), TEXT("t") })
-				for (int32 B : { 3, 4 })
+				for (int32 B : { 1, 2, 3, 4 })
 					FBlueprintEditorUtils::AddMemberVariable(BP, FName(*FString::Printf(TEXT("RcMood_%s_%d"), C, B)), MailNotifType);
 		}
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LastModeOption"), StrType, TEXT(""));
@@ -5120,8 +5120,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		}
 
 		// --- Wire ApplyMuralDiscount (1.5: Regard): each Claw's Regard comes from its standing murals (+1) and posters
-		// (+2), capped at +5, plus mission and Blood Tithe points from the save. While the collecting Claw is Warm (3..5)
-		// or Devoted (6+), the tax goods are worth more to them (see the Regard bonus block), and the payment screen's
+		// (+2), capped at +5, plus mission and Blood Tithe points from the save. While the collecting Claw is Cordial or
+		// better, the tax goods are worth more to them (see the Regard bonus block), and the payment screen's
 		// header and the dossier say so. Runs 0.2 s after ApplyHouseN and every 5 s, so building or demolishing a mural
 		// shows within seconds. Main removes these nodes if they fail to compile.
 		{
@@ -5160,11 +5160,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					return Out(C);
 				};
 				// --- Regard (1.5): per Claw points = min(murals + 2 x posters, 5) + mission points (RegardMission_<c> in the
-				//     save, written by a completed mission; nothing writes it yet). Counted from standing buildings every
-				//     pass, so a 1.4.0 save's murals count at once and demolishing one takes its points away. Bands:
-				//     0 Cold (<= -3), 1 Cool (-2..-1), 2 Neutral (0..2), 3 Warm (3..5), 4 Devoted (6+). While a Warm or Devoted
-				//     Claw's tax ship is docked, the tax goods are worth 11% or 25% more (see below). The points go into the save as Regard_<c>, the
-				//     dossier shows RcRegard_<c>, and a rise into Warm or Devoted queues that Claw's notice. ---
+				//     save, written when that Claw's island mission completes) + Maine's Blood Tithe points (at most 5).
+				//     Counted from standing buildings every pass, so a 1.4.0 save's murals count at once and demolishing one
+				//     takes its points away. Bands: 0 Neutral (0..1), 1 Cordial (2..4), 2 Warm (5..7), 3 Devoted (8..9),
+				//     4 Exalted (10+, only once the Claw's island mission is done). While a Cordial or better Claw's tax ship
+				//     is docked, the tax goods are worth 5, 11, 18 or 25% more (see below). The points go into the save as
+				//     Regard_<c>, the dossier shows RcRegard_<c>, and a rise into a new band queues that Claw's notice. ---
 				auto IfB = [&](UEdGraphPin*& Exec, UEdGraphPin* Cond, TFunctionRef<void(UEdGraphPin*&)> Body) {
 					UK2Node_IfThenElse* Br = MakeBranch();
 					Schema->TryCreateConnection(Cond, Br->GetConditionPin());
@@ -5262,6 +5263,13 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					LinkExec(Exec, Add);
 				};
 
+				// Goods bonus per band, in percent: Cordial 5, Warm 11, Devoted 18, Exalted 25
+				auto BandPct = [&](UEdGraphPin* B) -> UEdGraphPin* {
+					return SelInt(IntOp(TEXT("GreaterEqual_IntInt"), B, nullptr, 4), nullptr, 25,
+						SelInt(IntOp(TEXT("GreaterEqual_IntInt"), B, nullptr, 3), nullptr, 18,
+							SelInt(IntOp(TEXT("GreaterEqual_IntInt"), B, nullptr, 2), nullptr, 11,
+								SelInt(IntOp(TEXT("GreaterEqual_IntInt"), B, nullptr, 1), nullptr, 5, nullptr, 0), 0), 0), 0);
+				};
 				const TCHAR* ClawCodes[3] = { TEXT("p"), TEXT("b"), TEXT("t") };
 				for (int32 c = 0; c < 3; ++c)
 				{
@@ -5293,13 +5301,22 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					}
 					SetI(QExec, TEXT("RcNewPts"), IntOp(TEXT("Add_IntInt"), Deco, Extra));
 
-					// Band = how many of -2, 0, 3, 6 the points reach
+					// Band = how many of 2, 5, 8 the points reach, plus Exalted at 10 once this Claw's island mission is done
+					// (RegardMission_<c> above 0): 0 Neutral, 1 Cordial, 2 Warm, 3 Devoted, 4 Exalted
 					UEdGraphPin* Band = nullptr;
-					for (int32 Th : { -2, 0, 3, 6 })
+					for (int32 Th : { 2, 5, 8 })
 					{
 						UK2Node_CallFunction* B2I = Math(TEXT("Conv_BoolToInt"));
 						Schema->TryCreateConnection(IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(TEXT("RcNewPts")), nullptr, Th), FindPinCI(B2I, TEXT("InBool"), EGPD_Input));
 						Band = Band ? IntOp(TEXT("Add_IntInt"), Band, Out(B2I)) : Out(B2I);
+					}
+					{
+						UK2Node_CallFunction* Ex = Math(TEXT("BooleanAND"));
+						Schema->TryCreateConnection(IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(TEXT("RcNewPts")), nullptr, 10), FindPinCI(Ex, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(IntOp(TEXT("Greater_IntInt"), Out(MissionInt), nullptr, 0), FindPinCI(Ex, TEXT("B"), EGPD_Input));
+						UK2Node_CallFunction* B2I = Math(TEXT("Conv_BoolToInt"));
+						Schema->TryCreateConnection(Out(Ex), FindPinCI(B2I, TEXT("InBool"), EGPD_Input));
+						Band = IntOp(TEXT("Add_IntInt"), Band, Out(B2I));
 					}
 					SetI(QExec, TEXT("RcNewBand"), Band);
 
@@ -5313,7 +5330,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						SetI(WExec, PtsVar, MakeVarGet(TEXT("RcNewPts")));
 					});
 
-					// A rise into Warm or Devoted (not on the first pass after loading) queues the Claw's notice
+					// A rise into a new band (not on the first pass after loading) queues the Claw's notice for that band
 					if (bMood)
 					{
 						UEdGraphPin* Rose = IntOp(TEXT("Greater_IntInt"), MakeVarGet(TEXT("RcNewBand")), MakeVarGet(*BandVar));
@@ -5321,7 +5338,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						Schema->TryCreateConnection(Rose, FindPinCI(NotFirst, TEXT("A"), EGPD_Input));
 						Schema->TryCreateConnection(IntOp(TEXT("NotEqual_IntInt"), MakeVarGet(*BandVar), nullptr, -1), FindPinCI(NotFirst, TEXT("B"), EGPD_Input));
 						IfB(QExec, Out(NotFirst), [&](UEdGraphPin*& NExec) {
-							for (int32 B : { 3, 4 })
+							for (int32 B : { 1, 2, 3, 4 })
 							{
 								IfB(NExec, IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(TEXT("RcNewBand")), nullptr, B), [&](UEdGraphPin*& BExec) {
 									QueueNotice(BExec, FString::Printf(TEXT("RcMood_%s_%d"), ClawCodes[c], B));
@@ -5331,7 +5348,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					}
 					SetI(QExec, BandVar, MakeVarGet(TEXT("RcNewBand")));
 
-					// Dossier line: "Regard: Warm (4). Goods worth 11% more to this Claw. 2 more for Devoted."
+					// Dossier line: "Regard: Devoted (8). Goods worth 18% more to this Claw. Exalted also needs Admiral Birman's
+					// island mission." or "... 2 more for Exalted."
 					if (bWords)
 					{
 						UEdGraphPin* BandNow = MakeVarGet(*BandVar);
@@ -5340,15 +5358,21 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						UEdGraphPin* NextWord = Word(QExec, Cat(Str(TEXT("rc.regard.band.")), IntStr(IntOp(TEXT("Add_IntInt"), MakeVarGet(*BandVar), nullptr, 1))));
 						UEdGraphPin* OffTpl = Word(QExec, Str(TEXT("rc.regard.off")));
 						UEdGraphPin* NextTpl = Word(QExec, Str(TEXT("rc.regard.next")));
-						UEdGraphPin* Pct = SelInt(IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*BandVar), nullptr, 4), nullptr, 25, nullptr, 11);
-						UEdGraphPin* OffPart = SelStr(IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*BandVar), nullptr, 3), Cat(Str(TEXT(" ")), Repl(OffTpl, TEXT("{n}"), IntStr(Pct))), Str(TEXT("")));
-						// Points needed for the next band: its threshold (-2, 0, 3, 6 for bands 0..3) minus the points
-						UEdGraphPin* NextTh = SelInt(IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(*BandVar), nullptr, 0), nullptr, -2,
-							SelInt(IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(*BandVar), nullptr, 1), nullptr, 0,
-								SelInt(IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(*BandVar), nullptr, 2), nullptr, 3, nullptr, 6), 0), 0);
+						UEdGraphPin* Pct = BandPct(MakeVarGet(*BandVar));
+						UEdGraphPin* OffPart = SelStr(IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*BandVar), nullptr, 1), Cat(Str(TEXT(" ")), Repl(OffTpl, TEXT("{n}"), IntStr(Pct))), Str(TEXT("")));
+						// Points needed for the next band: its threshold (2, 5, 8, 10 for bands 0..3) minus the points
+						UEdGraphPin* NextTh = SelInt(IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(*BandVar), nullptr, 0), nullptr, 2,
+							SelInt(IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(*BandVar), nullptr, 1), nullptr, 5,
+								SelInt(IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(*BandVar), nullptr, 2), nullptr, 8, nullptr, 10), 0), 0);
 						UEdGraphPin* Need = IntOp(TEXT("Subtract_IntInt"), NextTh, MakeVarGet(*PtsVar));
-						UEdGraphPin* NextPart = SelStr(IntOp(TEXT("Less_IntInt"), BandNow, nullptr, 4),
-							Cat(Str(TEXT(" ")), Repl(Repl(NextTpl, TEXT("{n}"), IntStr(Need)), TEXT("{band}"), NextWord)), Str(TEXT("")));
+						UEdGraphPin* NeedTxt = Cat(Str(TEXT(" ")), Repl(Repl(NextTpl, TEXT("{n}"), IntStr(Need)), TEXT("{band}"), NextWord));
+						// Devoted without the island mission: Exalted needs the mission, whatever the points
+						UEdGraphPin* MissionTxt = Cat(Str(TEXT(" ")), Repl(Repl(Word(QExec, Str(TEXT("rc.regard.needmission"))), TEXT("{band}"), NextWord),
+							TEXT("{claw}"), Word(QExec, Str(*FString::Printf(TEXT("rc.claw.%s.name"), ClawCodes[c])))));
+						UK2Node_CallFunction* NeedsMission = Math(TEXT("BooleanAND"));
+						Schema->TryCreateConnection(IntOp(TEXT("EqualEqual_IntInt"), BandNow, nullptr, 3), FindPinCI(NeedsMission, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(IntOp(TEXT("LessEqual_IntInt"), Out(MissionInt), nullptr, 0), FindPinCI(NeedsMission, TEXT("B"), EGPD_Input));
+						UEdGraphPin* NextPart = SelStr(IntOp(TEXT("Less_IntInt"), BandNow, nullptr, 4), SelStr(Out(NeedsMission), MissionTxt, NeedTxt), Str(TEXT("")));
 						UEdGraphPin* Head = Cat(Cat(Cat(Prefix, Str(TEXT(" "))), BandWord), Cat(Cat(Str(TEXT(" (")), IntStr(MakeVarGet(*PtsVar))), Str(TEXT(")."))));
 						SetI(QExec, RegVar, Cat(Cat(Head, OffPart), NextPart));
 					}
@@ -5357,11 +5381,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				// The collecting Claw's band
 				UEdGraphPin* HouseBand = SelInt(HouseIs(0), MakeVarGet(TEXT("RcBand_0")), 0, SelInt(HouseIs(1), MakeVarGet(TEXT("RcBand_1")), 0, MakeVarGet(TEXT("RcBand_2")), 0), 0);
 
-				// Regard bonus (1.5): while a Warm or Devoted Claw's tax ship is docked, the tax goods are worth more: x1.11 (Warm) and
-				// x1.25 (Devoted) on top of that house's own ResourceLookup.baseTradeValue, always, prized goods included; the total
+				// Regard bonus (1.5): while a Cordial or better Claw's tax ship is docked, the tax goods are worth more: x1.05
+				// (Cordial), x1.11 (Warm), x1.18 (Devoted) and x1.25 (Exalted) on top of that house's own ResourceLookup.baseTradeValue, always, prized goods included; the total
 				// is capped at 1.5 x the house value (not the vanilla value), so the bonus never vanishes on a house's prized goods. The builder's ModAPI has no SetTaxOverrideValues, so the
-				// values are written with WriteDataTableValue like the house's own: every pass while Warm or Devoted (ApplyHouseN
-				// rewrites the house values on each apply), and the house values once when the Claw drops below Warm.
+				// values are written with WriteDataTableValue like the house's own: every pass while Cordial or better (ApplyHouseN
+				// rewrites the house values on each apply), and the house values once when the Claw drops to Neutral.
 				{
 					static const TCHAR* Goods[] = { TEXT("rawfish"), TEXT("trinkets"), TEXT("wood"), TEXT("coal"), TEXT("potash"), TEXT("copperore"), TEXT("goldore"), TEXT("nails"), TEXT("sail"), TEXT("berries"), TEXT("flax"), TEXT("cotton"), TEXT("rocksalt"), TEXT("tinore"), TEXT("ironore"), TEXT("goldbar"), TEXT("cannedfood") };
 					struct FOv { int32 House; int32 Band; int32 V[17]; };
@@ -5369,18 +5393,24 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						{ 0, 0, { 2, 4, 7, 7, 7, 19, 80, 12, 19, 4, 7, 29, 7, 12, 19, 326, 7 } },
 						{ 1, 0, { 2, 3, 11, 7, 7, 19, 80, 18, 29, 4, 4, 19, 7, 12, 19, 210, 11 } },
 						{ 2, 0, { 2, 3, 7, 11, 7, 29, 80, 12, 19, 4, 4, 19, 7, 18, 29, 210, 7 } },
-						{ 0, 3, { 2, 4, 8, 8, 8, 21, 89, 13, 21, 4, 8, 32, 8, 13, 21, 362, 8 } },
+						{ 0, 1, { 2, 4, 7, 7, 7, 20, 84, 13, 20, 4, 7, 30, 7, 13, 20, 342, 7 } },
+						{ 0, 2, { 2, 4, 8, 8, 8, 21, 89, 13, 21, 4, 8, 32, 8, 13, 21, 362, 8 } },
+						{ 0, 3, { 2, 5, 8, 8, 8, 22, 94, 14, 22, 5, 8, 34, 8, 14, 22, 385, 8 } },
 						{ 0, 4, { 3, 5, 9, 9, 9, 24, 100, 15, 24, 5, 9, 36, 9, 15, 24, 408, 9 } },
-						{ 1, 3, { 2, 3, 12, 8, 8, 21, 89, 20, 32, 4, 4, 21, 8, 13, 21, 233, 12 } },
+						{ 1, 1, { 2, 3, 12, 7, 7, 20, 84, 19, 30, 4, 4, 20, 7, 13, 20, 221, 12 } },
+						{ 1, 2, { 2, 3, 12, 8, 8, 21, 89, 20, 32, 4, 4, 21, 8, 13, 21, 233, 12 } },
+						{ 1, 3, { 2, 4, 13, 8, 8, 22, 94, 21, 34, 5, 5, 22, 8, 14, 22, 248, 13 } },
 						{ 1, 4, { 3, 4, 14, 9, 9, 24, 100, 23, 36, 5, 5, 24, 9, 15, 24, 263, 14 } },
-						{ 2, 3, { 2, 3, 8, 12, 8, 32, 89, 13, 21, 4, 4, 21, 8, 20, 32, 233, 8 } },
+						{ 2, 1, { 2, 3, 7, 12, 7, 30, 84, 13, 20, 4, 4, 20, 7, 19, 30, 221, 7 } },
+						{ 2, 2, { 2, 3, 8, 12, 8, 32, 89, 13, 21, 4, 4, 21, 8, 20, 32, 233, 8 } },
+						{ 2, 3, { 2, 4, 8, 13, 8, 34, 94, 14, 22, 5, 5, 22, 8, 21, 34, 248, 8 } },
 						{ 2, 4, { 3, 4, 9, 14, 9, 36, 100, 15, 24, 5, 5, 24, 9, 23, 36, 263, 9 } },
 					};
 					// Only while the tax ship is at the dock (IsTaxShipPresent, the same test as the dock medallion), so sales to
 					// other ships between visits pay the house values. Docking runs ApplyHouseN and this pass 0.2 s later;
 					// departure is picked up by the 5 s recount.
 					UEdGraphPin* BandIfDocked = SelInt(MakeVarGet(TEXT("IsTaxShipPresent")), HouseBand, 0, nullptr, 0);
-					UEdGraphPin* OvBand = SelInt(IntOp(TEXT("GreaterEqual_IntInt"), BandIfDocked, nullptr, 4), nullptr, 4, SelInt(IntOp(TEXT("GreaterEqual_IntInt"), BandIfDocked, nullptr, 3), nullptr, 3, nullptr, 0), 0);
+					UEdGraphPin* OvBand = BandIfDocked;
 					UEdGraphPin* OvKey = IntOp(TEXT("Add_IntInt"), IntOp(TEXT("Multiply_IntInt"), MakeVarGet(TEXT("DisplayedHouse")), nullptr, 10), OvBand);
 					UK2Node_CallFunction* Due = Math(TEXT("BooleanOR"));
 					Schema->TryCreateConnection(IntOp(TEXT("Greater_IntInt"), OvBand, nullptr, 0), FindPinCI(Due, TEXT("A"), EGPD_Input));
@@ -5409,29 +5439,29 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						}
 					});
 				}
-				// Dossier line and payment screen header for a Warm or Devoted collecting Claw
+				// Dossier line and payment screen header for a Cordial or better collecting Claw
 				{
 					if (bWords)
 					{
 						UEdGraphPin* BandW = Word(QExec, Cat(Str(TEXT("rc.regard.band.")), IntStr(HouseBand)));
-						UEdGraphPin* PctV = IntStr(SelInt(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 4), nullptr, 25, nullptr, 11));
+						UEdGraphPin* PctV = IntStr(BandPct(HouseBand));
 						UEdGraphPin* ValTxt = Repl(Repl(Word(QExec, Str(TEXT("rc.regard.valline"))), TEXT("{band}"), BandW), TEXT("{pct}"), PctV);
-						SetI(QExec, TEXT("RcDiscLine"), SelStr(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 3), ValTxt, Str(TEXT(""))));
+						SetI(QExec, TEXT("RcDiscLine"), SelStr(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 1), ValTxt, Str(TEXT(""))));
 					}
-					// Payment screen header (debt.inventorydesc) for a Warm or Devoted collecting Claw. Whatever the game or
-					// ApplyHouseN last wrote there is kept as RcHdrOrig and put back when the Claw is below Warm.
+					// Payment screen header (debt.inventorydesc) for a Cordial or better collecting Claw. Whatever the game or
+					// ApplyHouseN last wrote there is kept as RcHdrOrig and put back when the Claw is Neutral.
 					if (bWords && GLocApi.CanReadActive())
 					{
 						UEdGraphPin* ClawW = Word(QExec, SelStr(HouseIs(0), Str(TEXT("rc.claw.p.name")), SelStr(HouseIs(1), Str(TEXT("rc.claw.b.name")), Str(TEXT("rc.claw.t.name")))));
 						UEdGraphPin* BandW2 = Word(QExec, Cat(Str(TEXT("rc.regard.band.")), IntStr(HouseBand)));
-						UEdGraphPin* PctV2 = IntStr(SelInt(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 4), nullptr, 25, nullptr, 11));
+						UEdGraphPin* PctV2 = IntStr(BandPct(HouseBand));
 						UEdGraphPin* Ours = Repl(Repl(Repl(Word(QExec, Str(TEXT("rc.regard.valhdr"))), TEXT("{claw}"), ClawW), TEXT("{pct}"), PctV2), TEXT("{band}"), BandW2);
 						auto CurHdr = [&](UEdGraphPin*& X) { return Word(X, Str(TEXT("debt.inventorydesc"))); };
 						IfB(QExec, Out([&]() { UK2Node_CallFunction* N = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
 								Schema->TryCreateConnection(CurHdr(QExec), FindPinCI(N, TEXT("A"), EGPD_Input));
 								Schema->TryCreateConnection(MakeVarGet(TEXT("RcHdrLast")), FindPinCI(N, TEXT("B"), EGPD_Input)); return N; }()),
 							[&](UEdGraphPin*& OExec) { SetI(OExec, TEXT("RcHdrOrig"), CurHdr(OExec)); });
-						SetI(QExec, TEXT("RcHdrLast"), SelStr(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 3), Ours, MakeVarGet(TEXT("RcHdrOrig"))));
+						SetI(QExec, TEXT("RcHdrLast"), SelStr(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 1), Ours, MakeVarGet(TEXT("RcHdrOrig"))));
 						UK2Node_CallFunction* Differs = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
 						Schema->TryCreateConnection(CurHdr(QExec), FindPinCI(Differs, TEXT("A"), EGPD_Input));
 						Schema->TryCreateConnection(MakeVarGet(TEXT("RcHdrLast")), FindPinCI(Differs, TEXT("B"), EGPD_Input));

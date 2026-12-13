@@ -86,27 +86,40 @@ rc.claw.p.name	佩尔西安娜夫人
 rc.claw.b.name	伯曼上将
 rc.claw.t.name	缅因男爵
 rc.regard.prefix	好感：
-rc.regard.band.0	冷淡
-rc.regard.band.1	不悦
-rc.regard.band.2	中立
-rc.regard.band.3	友好
-rc.regard.band.4	倾心
+rc.regard.band.0	中立
+rc.regard.band.1	亲切
+rc.regard.band.2	友好
+rc.regard.band.3	倾心
+rc.regard.band.4	宠信
 rc.regard.off	对此爪而言，货物价值提高 {n}%。
 rc.regard.valhdr	{claw}对你的货物估价高 {pct}%（好感「{band}」）。
-rc.regard.valline	好感加成（{band}）：此爪的收税船停靠期间，你的货物价值提高 {pct}%（含偏好货物，最多比基础值高 50%）。
+rc.regard.valline	好感加成（{band}）：此爪的收税船停靠期间，你的货物价值提高 {pct}%。
 rc.regard.next	距{band}还差 {n}。
-rc.mood.p.3.title	佩尔西安娜夫人感到满意
-rc.mood.p.3.body	佩尔西安娜夫人对你的殖民地赞赏有加，你的货物价值提高 11%。
-rc.mood.p.4.title	佩尔西安娜夫人对你倾心相待
-rc.mood.p.4.body	佩尔西安娜夫人视你为最亲密的朋友之一，你的货物价值提高 25%。
-rc.mood.b.3.title	伯曼上将感到满意
-rc.mood.b.3.body	伯曼上将对你的殖民地赞赏有加，你的货物价值提高 11%。
-rc.mood.b.4.title	伯曼上将对你倾心相待
-rc.mood.b.4.body	伯曼上将视你为最亲密的朋友之一，你的货物价值提高 25%。
-rc.mood.t.3.title	缅因男爵感到满意
-rc.mood.t.3.body	缅因男爵对你的殖民地赞赏有加，你的货物价值提高 11%。
-rc.mood.t.4.title	缅因男爵对你倾心相待
-rc.mood.t.4.body	缅因男爵视你为最亲密的朋友之一，你的货物价值提高 25%。
+rc.mood.p.1.title	佩尔西安娜夫人注意到了你
+rc.mood.p.1.body	佩尔西安娜夫人听说了你的殖民地的好名声，你的货物价值提高 5%。
+rc.mood.p.2.title	佩尔西安娜夫人感到满意
+rc.mood.p.2.body	佩尔西安娜夫人对你的殖民地赞赏有加，你的货物价值提高 11%。
+rc.regard.needmission	{band}还需要完成{claw}的岛屿任务。
+rc.mood.p.3.title	佩尔西安娜夫人对你倾心相待
+rc.mood.p.3.body	佩尔西安娜夫人视你为最亲密的朋友之一，你的货物价值提高 18%。
+rc.mood.p.4.title	佩尔西安娜夫人对你宠信有加
+rc.mood.p.4.body	你的港口飘扬着她的旗帜，她的沙龙为你举杯，你的货物价值提高 25%。
+rc.mood.b.1.title	伯曼上将注意到了你
+rc.mood.b.1.body	伯曼上将把你的殖民地标在了海图上，你的货物价值提高 5%。
+rc.mood.b.2.title	伯曼上将感到满意
+rc.mood.b.2.body	伯曼上将对你的殖民地赞赏有加，你的货物价值提高 11%。
+rc.mood.b.3.title	伯曼上将对你倾心相待
+rc.mood.b.3.body	伯曼上将视你为最亲密的朋友之一，你的货物价值提高 18%。
+rc.mood.b.4.title	伯曼上将对你宠信有加
+rc.mood.b.4.body	你的船坞飘扬着海军部的旗帜，伯曼上将视你的殖民地为舰队的一员，你的货物价值提高 25%。
+rc.mood.t.1.title	缅因男爵注意到了你
+rc.mood.t.1.body	缅因男爵记住了你的殖民地的名字，这次是好消息：你的货物价值提高 5%。
+rc.mood.t.2.title	缅因男爵感到满意
+rc.mood.t.2.body	缅因男爵对你的殖民地赞赏有加，你的货物价值提高 11%。
+rc.mood.t.3.title	缅因男爵对你倾心相待
+rc.mood.t.3.body	缅因男爵视你为最亲密的朋友之一，你的货物价值提高 18%。
+rc.mood.t.4.title	缅因男爵对你宠信有加
+rc.mood.t.4.body	你的港口听命于男爵，熔炉从不熄火。他称你为家人：你的货物价值提高 25%。
 rc.dossier.header.envoy	猫大人王室 • 即将到来的使节
 rc.dossier.header.tithe	猫大人王室 • 血税警告
 rc.dossier.heading.thresholds	税额与声望门槛

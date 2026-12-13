@@ -87,27 +87,40 @@ rc.claw.p.name	Lady Persiana
 rc.claw.b.name	Admiral Birman
 rc.claw.t.name	Baron Maine
 rc.regard.prefix	Regard:
-rc.regard.band.0	Cold
-rc.regard.band.1	Cool
-rc.regard.band.2	Neutral
-rc.regard.band.3	Warm
-rc.regard.band.4	Devoted
+rc.regard.band.0	Neutral
+rc.regard.band.1	Cordial
+rc.regard.band.2	Warm
+rc.regard.band.3	Devoted
+rc.regard.band.4	Exalted
 rc.regard.off	Goods worth {n}% more to this Claw.
 rc.regard.valhdr	{claw} values your goods {pct}% more ({band} Regard).
-rc.regard.valline	Regard bonus ({band}): your goods are worth {pct}% more while this Claw's tax ship is docked (at most +50% over base, prized goods included).
+rc.regard.valline	Regard bonus ({band}): your goods are worth {pct}% more while this Claw's tax ship is docked.
 rc.regard.next	{n} more for {band}.
-rc.mood.p.3.title	Lady Persiana Is Pleased
-rc.mood.p.3.body	Lady Persiana mentions your colony at supper, warmly. Her tax clerks will be generous: your goods are worth 11% more to her.
-rc.mood.p.4.title	Lady Persiana Is Devoted to You
-rc.mood.p.4.body	Your colony is the talk of the salon. Lady Persiana counts you among her dearest friends: your goods are worth 25% more to her.
-rc.mood.b.3.title	Admiral Birman Is Pleased
-rc.mood.b.3.body	Admiral Birman notes your colony as a dependable port. High praise, by naval standards: your goods are worth 11% more to him.
-rc.mood.b.4.title	Admiral Birman Is Devoted to You
-rc.mood.b.4.body	The fleet drinks to your colony's health. Admiral Birman trusts you with his charts: your goods are worth 25% more to him.
-rc.mood.t.3.title	Baron Maine Is Pleased
-rc.mood.t.3.body	Baron Maine sends a bottle of something fine and unlabelled. He is pleased with you: your goods are worth 11% more to him.
-rc.mood.t.4.title	Baron Maine Is Devoted to You
-rc.mood.t.4.body	Baron Maine calls you a friend of the family. Few hear those words and fewer forget them: your goods are worth 25% more to him.
+rc.mood.p.1.title	Lady Persiana Takes Notice
+rc.mood.p.1.body	Lady Persiana has heard pleasant things about your colony and told her clerks to be civil: your goods are worth 5% more to her.
+rc.mood.p.2.title	Lady Persiana Is Pleased
+rc.mood.p.2.body	Lady Persiana mentions your colony at supper, warmly. Her tax clerks will be generous: your goods are worth 11% more to her.
+rc.regard.needmission	{band} also needs {claw}'s island mission.
+rc.mood.p.3.title	Lady Persiana Is Devoted to You
+rc.mood.p.3.body	Your colony is the talk of the salon. Lady Persiana counts you among her dearest friends: your goods are worth 18% more to her.
+rc.mood.p.4.title	Lady Persiana Holds You in the Highest Esteem
+rc.mood.p.4.body	Your port flies her colours and your name is toasted in her salon. Nothing is too good for her favourite colony: your goods are worth 25% more to her.
+rc.mood.b.1.title	Admiral Birman Takes Notice
+rc.mood.b.1.body	Admiral Birman has marked your colony on his charts. A start: your goods are worth 5% more to him.
+rc.mood.b.2.title	Admiral Birman Is Pleased
+rc.mood.b.2.body	Admiral Birman notes your colony as a dependable port. High praise, by naval standards: your goods are worth 11% more to him.
+rc.mood.b.3.title	Admiral Birman Is Devoted to You
+rc.mood.b.3.body	The fleet drinks to your colony's health. Admiral Birman trusts you with his charts: your goods are worth 18% more to him.
+rc.mood.b.4.title	Admiral Birman Holds You in the Highest Esteem
+rc.mood.b.4.body	Your dockyard flies the Admiralty's colours. Admiral Birman counts your colony as one of the fleet: your goods are worth 25% more to him.
+rc.mood.t.1.title	Baron Maine Takes Notice
+rc.mood.t.1.body	Baron Maine has learnt your colony's name. That is rarely good news, but today it is: your goods are worth 5% more to him.
+rc.mood.t.2.title	Baron Maine Is Pleased
+rc.mood.t.2.body	Baron Maine sends a bottle of something fine and unlabelled. He is pleased with you: your goods are worth 11% more to him.
+rc.mood.t.3.title	Baron Maine Is Devoted to You
+rc.mood.t.3.body	Baron Maine calls you a friend of the family. Few hear those words and fewer forget them: your goods are worth 18% more to him.
+rc.mood.t.4.title	Baron Maine Holds You in the Highest Esteem
+rc.mood.t.4.body	Your port answers to the Baron and its furnaces never cool. He calls you family, and means it: your goods are worth 25% more to him.
 rc.dossier.header.envoy	ROYAL HOUSE OF THE CLAW • UPCOMING ENVOY
 rc.dossier.header.tithe	ROYAL HOUSE OF THE CLAW • BLOOD TITHE WARNING
 rc.dossier.heading.thresholds	TAX & STANDING THRESHOLDS
