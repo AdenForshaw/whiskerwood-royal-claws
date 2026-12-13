@@ -2198,6 +2198,17 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	{
 		const FString VoEnFile = DistDir / TEXT("vo_en.txt");
 		if (FPaths::FileExists(VoEnFile) && !ParseTsvFile(VoEnFile, VoEnCmds)) return 1;
+		// English recordings that only vo_en.txt names (the 1.5 mission letters) are imported too.
+		for (const FTsvCommand& Cmd : VoEnCmds)
+		{
+			FString PkgPath, ObjName;
+			if (Cmd.Op == TEXT("WRITE") && Cmd.Value.Split(TEXT("."), &PkgPath, &ObjName, ESearchCase::CaseSensitive, ESearchDir::FromEnd)
+				&& PkgPath == TEXT("/Game/Mods/RoyalClaws/Audio/") + ObjName)
+			{
+				AudioNames.AddUnique(ObjName);
+			}
+		}
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Loc] English voice-over: %d letter rows, %d recordings to import so far"), VoEnCmds.Num(), AudioNames.Num());
 		for (const FString& Lang : LocLangs)
 		{
 			const FString VoFile = DistDir / FString::Printf(TEXT("vo_%s.txt"), *Lang);
