@@ -5073,7 +5073,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				If(E, Closed, [&](UEdGraphPin*& C) {
 					SetV(C, TEXT("bTitheLogOpen"), nullptr, TEXT("false"));
 					// Regard (1.5): the 2-whisker card gives Maine +1 Regard, the 3-whisker card +2, kept in the save as
-					// RegardTithe_2, outside the decoration cap. Once per screen, and never for a choice already made when
+					// RegardTithe_2, outside the decoration cap and at most +5 in all. Once per screen, and never for a choice already made when
 					// the screen opened.
 					UEdGraphPin* Bonus = nullptr;
 					{
@@ -5100,7 +5100,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						UK2Node_CallFunction* Sum = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Add_IntInt")));
 						Schema->TryCreateConnection(FindPinCI(TInt, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Sum, TEXT("A"), EGPD_Input));
 						Schema->TryCreateConnection(Bonus, FindPinCI(Sum, TEXT("B"), EGPD_Input));
-						UEdGraphPin* NewT = Conv(TEXT("Conv_IntToString"), TEXT("InInt"), FindPinCI(Sum, TEXT("ReturnValue"), EGPD_Output));
+						// At most +5 Regard from the Blood Tithe in all
+						UK2Node_CallFunction* CapT = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Min")));
+						Schema->TryCreateConnection(FindPinCI(Sum, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CapT, TEXT("A"), EGPD_Input));
+						Schema->TrySetDefaultValue(*FindPinCI(CapT, TEXT("B"), EGPD_Input), TEXT("5"));
+						UEdGraphPin* NewT = Conv(TEXT("Conv_IntToString"), TEXT("InInt"), FindPinCI(CapT, TEXT("ReturnValue"), EGPD_Output));
 						UK2Node_CallFunction* WriteT = MakeModApiCall(Graph, ModApiClass, TEXT("WriteModSaveData"), LApi, LSelf);
 						Schema->TrySetDefaultValue(*FindPinCI(WriteT, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
 						Schema->TrySetDefaultValue(*FindPinCI(WriteT, TEXT("Key"), EGPD_Input), TEXT("RegardTithe_2"));
@@ -5277,7 +5281,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UEdGraphPin* Extra = Out(MissionInt);
 					if (c == 2)
 					{
-						// Maine also keeps the Regard his Blood Tithe cards gave (RegardTithe_2), outside the decoration cap
+						// Maine also keeps the Regard his Blood Tithe cards gave (RegardTithe_2, at most 5), outside the decoration cap
 						UK2Node_CallFunction* ReadTithe = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModSaveData"), QApi, QSelf);
 						Schema->TrySetDefaultValue(*FindPinCI(ReadTithe, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
 						Schema->TrySetDefaultValue(*FindPinCI(ReadTithe, TEXT("Key"), EGPD_Input), TEXT("RegardTithe_2"));
@@ -5285,7 +5289,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						LinkExec(QExec, ReadTithe);
 						UK2Node_CallFunction* TitheInt = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_StringToInt")));
 						Schema->TryCreateConnection(Out(ReadTithe), FindPinCI(TitheInt, TEXT("InString"), EGPD_Input));
-						Extra = IntOp(TEXT("Add_IntInt"), Extra, Out(TitheInt));
+						Extra = IntOp(TEXT("Add_IntInt"), Extra, IntOp(TEXT("Min"), Out(TitheInt), nullptr, 5));
 					}
 					SetI(QExec, TEXT("RcNewPts"), IntOp(TEXT("Add_IntInt"), Deco, Extra));
 
@@ -5354,8 +5358,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				UEdGraphPin* HouseBand = SelInt(HouseIs(0), MakeVarGet(TEXT("RcBand_0")), 0, SelInt(HouseIs(1), MakeVarGet(TEXT("RcBand_1")), 0, MakeVarGet(TEXT("RcBand_2")), 0), 0);
 
 				// Regard bonus (1.5): while a Warm or Devoted Claw's tax ship is docked, the tax goods are worth more: x1.11 (Warm) and
-				// x1.25 (Devoted) on that house's own ResourceLookup.baseTradeValue, each capped at 1.5 x the vanilla value so
-				// Persiana's prized goods stay within +50 percent. The builder's ModAPI has no SetTaxOverrideValues, so the
+				// x1.25 (Devoted) on top of that house's own ResourceLookup.baseTradeValue, always, prized goods included; the total
+				// is capped at 1.5 x the house value (not the vanilla value), so the bonus never vanishes on a house's prized goods. The builder's ModAPI has no SetTaxOverrideValues, so the
 				// values are written with WriteDataTableValue like the house's own: every pass while Warm or Devoted (ApplyHouseN
 				// rewrites the house values on each apply), and the house values once when the Claw drops below Warm.
 				{
@@ -5365,12 +5369,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						{ 0, 0, { 2, 4, 7, 7, 7, 19, 80, 12, 19, 4, 7, 29, 7, 12, 19, 326, 7 } },
 						{ 1, 0, { 2, 3, 11, 7, 7, 19, 80, 18, 29, 4, 4, 19, 7, 12, 19, 210, 11 } },
 						{ 2, 0, { 2, 3, 7, 11, 7, 29, 80, 12, 19, 4, 4, 19, 7, 18, 29, 210, 7 } },
-						{ 0, 3, { 2, 4, 8, 8, 8, 21, 89, 13, 21, 4, 8, 32, 8, 13, 21, 350, 8 } },
-						{ 0, 4, { 2, 4, 9, 9, 9, 24, 100, 15, 24, 5, 8, 32, 9, 15, 24, 350, 9 } },
+						{ 0, 3, { 2, 4, 8, 8, 8, 21, 89, 13, 21, 4, 8, 32, 8, 13, 21, 362, 8 } },
+						{ 0, 4, { 3, 5, 9, 9, 9, 24, 100, 15, 24, 5, 9, 36, 9, 15, 24, 408, 9 } },
 						{ 1, 3, { 2, 3, 12, 8, 8, 21, 89, 20, 32, 4, 4, 21, 8, 13, 21, 233, 12 } },
-						{ 1, 4, { 2, 4, 12, 9, 9, 24, 100, 20, 32, 5, 5, 24, 9, 15, 24, 262, 12 } },
+						{ 1, 4, { 3, 4, 14, 9, 9, 24, 100, 23, 36, 5, 5, 24, 9, 15, 24, 263, 14 } },
 						{ 2, 3, { 2, 3, 8, 12, 8, 32, 89, 13, 21, 4, 4, 21, 8, 20, 32, 233, 8 } },
-						{ 2, 4, { 2, 4, 9, 12, 9, 32, 100, 15, 24, 5, 5, 24, 9, 20, 32, 262, 9 } },
+						{ 2, 4, { 3, 4, 9, 14, 9, 36, 100, 15, 24, 5, 5, 24, 9, 23, 36, 263, 9 } },
 					};
 					// Only while the tax ship is at the dock (IsTaxShipPresent, the same test as the dock medallion), so sales to
 					// other ships between visits pay the house values. Docking runs ApplyHouseN and this pass 0.2 s later;
