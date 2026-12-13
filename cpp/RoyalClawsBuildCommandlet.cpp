@@ -2672,6 +2672,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		}
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcNewPts"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcDiscLine"), StrType, TEXT(""));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcHdrOrig"), StrType, TEXT(""));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcHdrLast"), StrType, TEXT(""));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheChosenCount"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bTitheStaleAtOpen"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcNewBand"), IntType, TEXT("0"));
@@ -5499,10 +5501,21 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UEdGraphPin* EstPin = nullptr;
 					for (UEdGraphPin* P : Brk->Pins) { if (P && P->Direction == EGPD_Output && P->PinName.ToString().StartsWith(TEXT("estimate"), ESearchCase::IgnoreCase)) { EstPin = P; break; } }
 					UEdGraphPin* Estimate = ToDbl(EstPin);
-					UE_LOG(LogRoyalClawsBuild, Display, TEXT("Regard: bill struct=%s estimate pin=%d"), BillStruct ? *BillStruct->GetName() : TEXT("none"), Estimate != nullptr);
+					// GetTaxBillEstimate's estimate reads 0 in this patch; the running bill is GetTotalDebt (both are logged)
+					UFunction* TotalFn = ArcoSystemsClass->FindFunctionByName(TEXT("GetTotalDebt"));
+					UEdGraphPin* Total = nullptr;
+					if (TotalFn)
+					{
+						UK2Node_CallFunction* TotalN = MakeCall(Graph, TotalFn);
+						Schema->TryCreateConnection(SysPin, FindPinCI(TotalN, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+						if (TotalN->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(QExec, TotalN);
+						Total = ToDbl(Out(TotalN));
+					}
+					UEdGraphPin* GoldBase = Total ? Total : Estimate;
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("Regard: bill struct=%s estimate pin=%d GetTotalDebt=%d"), BillStruct ? *BillStruct->GetName() : TEXT("none"), Estimate != nullptr, TotalFn != nullptr);
 					auto GoldOf = [&](UEdGraphPin* ShareP) -> UEdGraphPin* {
 						UK2Node_CallFunction* Mul = Math(TEXT("Multiply_DoubleDouble"));
-						Schema->TryCreateConnection(Estimate, FindPinCI(Mul, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(GoldBase, FindPinCI(Mul, TEXT("A"), EGPD_Input));
 						Schema->TryCreateConnection(ShareP, FindPinCI(Mul, TEXT("B"), EGPD_Input));
 						UK2Node_CallFunction* Rnd = Math(TEXT("Round"));
 						Schema->TryCreateConnection(Out(Mul), FindPinCI(Rnd, TEXT("A"), EGPD_Input));
@@ -5521,6 +5534,67 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						SetI(QExec, TEXT("RcDiscLine"), SelStr(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 3), Txt, Str(TEXT(""))));
 					}
 					Line = Cat(Line, Cat(Str(TEXT(" estimate=")), DblStr(Estimate)));
+					if (Total) Line = Cat(Line, Cat(Str(TEXT(" totalDebt=")), DblStr(Total)));
+					// Payment screen header (debt.inventorydesc) for a Warm or Devoted collecting Claw: the effective share and
+					// the Full payment in gold. Whatever the game or ApplyHouseN last wrote there is kept as RcHdrOrig and put
+					// back when the Claw is below Warm.
+					if (bWords && GLocApi.CanReadActive())
+					{
+						auto PctOf = [&](UEdGraphPin* ShareP) -> UEdGraphPin* {
+							UK2Node_CallFunction* Mul = Math(TEXT("Multiply_DoubleDouble"));
+							Schema->TryCreateConnection(ShareP, FindPinCI(Mul, TEXT("A"), EGPD_Input));
+							Schema->TrySetDefaultValue(*FindPinCI(Mul, TEXT("B"), EGPD_Input), TEXT("100.0"));
+							UK2Node_CallFunction* Rnd = Math(TEXT("Round"));
+							Schema->TryCreateConnection(Out(Mul), FindPinCI(Rnd, TEXT("A"), EGPD_Input));
+							return IntStr(Out(Rnd));
+						};
+						UEdGraphPin* ClawW = Word(QExec, SelStr(HouseIs(0), Str(TEXT("rc.claw.p.name")), SelStr(HouseIs(1), Str(TEXT("rc.claw.b.name")), Str(TEXT("rc.claw.t.name")))));
+						UEdGraphPin* HdrTpl = Word(QExec, Str(TEXT("rc.regard.hdr")));
+						UEdGraphPin* BandW2 = Word(QExec, Cat(Str(TEXT("rc.regard.band.")), IntStr(HouseBand)));
+						UEdGraphPin* OffPct = IntStr(SelInt(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 4), nullptr, 20, nullptr, 10));
+						UEdGraphPin* Ours = Repl(Repl(Repl(Repl(Repl(Repl(Repl(HdrTpl, TEXT("{claw}"), ClawW), TEXT("{pct}"), PctOf(FullNew)), TEXT("{base}"), PctOf(FullBase)),
+							TEXT("{off}"), OffPct), TEXT("{band}"), BandW2), TEXT("{new}"), IntStr(MakeVarGet(TEXT("RcNewBand")))), TEXT("{old}"), IntStr(MakeVarGet(TEXT("RcNewPts"))));
+						auto CurHdr = [&](UEdGraphPin*& X) { return Word(X, Str(TEXT("debt.inventorydesc"))); };
+						IfB(QExec, Out([&]() { UK2Node_CallFunction* N = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
+								Schema->TryCreateConnection(CurHdr(QExec), FindPinCI(N, TEXT("A"), EGPD_Input));
+								Schema->TryCreateConnection(MakeVarGet(TEXT("RcHdrLast")), FindPinCI(N, TEXT("B"), EGPD_Input)); return N; }()),
+							[&](UEdGraphPin*& OExec) { SetI(OExec, TEXT("RcHdrOrig"), CurHdr(OExec)); });
+						SetI(QExec, TEXT("RcHdrLast"), SelStr(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 3), Ours, MakeVarGet(TEXT("RcHdrOrig"))));
+						UK2Node_CallFunction* Differs = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
+						Schema->TryCreateConnection(CurHdr(QExec), FindPinCI(Differs, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(MakeVarGet(TEXT("RcHdrLast")), FindPinCI(Differs, TEXT("B"), EGPD_Input));
+						IfB(QExec, Out(Differs), [&](UEdGraphPin*& HExec) {
+							UEdGraphPin* Lm = EmitGetLocManager(Graph, Schema, HExec, QSelf);
+							UK2Node_CallFunction* GetAct = EmitLocManagerCall(Graph, Schema, GLocApi.GetActiveLanguage, Lm, QSelf, HExec);
+							UEdGraphPin* ActRaw = FindFirstOutputDataPin(GetAct);
+							UEdGraphPin* ActStr = ConvertStringLike(Graph, Schema, ActRaw, UEdGraphSchema_K2::PC_String);
+							UK2Node_CallFunction* NotNone = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
+							Schema->TryCreateConnection(ActStr, FindPinCI(NotNone, TEXT("A"), EGPD_Input));
+							Schema->TrySetDefaultValue(*FindPinCI(NotNone, TEXT("B"), EGPD_Input), TEXT("None"));
+							UK2Node_CallFunction* NotEmpty = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
+							Schema->TryCreateConnection(ActStr, FindPinCI(NotEmpty, TEXT("A"), EGPD_Input));
+							Schema->TrySetDefaultValue(*FindPinCI(NotEmpty, TEXT("B"), EGPD_Input), TEXT(""));
+							UK2Node_CallFunction* Both = Math(TEXT("BooleanAND"));
+							Schema->TryCreateConnection(Out(NotNone), FindPinCI(Both, TEXT("A"), EGPD_Input));
+							Schema->TryCreateConnection(Out(NotEmpty), FindPinCI(Both, TEXT("B"), EGPD_Input));
+							IfB(HExec, Out(Both), [&](UEdGraphPin*& AExec) {
+								UK2Node_CallFunction* AddStr = MakeModApiCall(Graph, ModApiClass, TEXT("AddNewStrings"), QApi, QSelf);
+								UEdGraphPin* LangPin = FindPinCI(AddStr, TEXT("langId"), EGPD_Input);
+								UEdGraphPin* LangSrc = LangPin ? ConvertStringLike(Graph, Schema, ActRaw, LangPin->PinType.PinCategory) : nullptr;
+								if (!LangSrc || !Schema->TryCreateConnection(LangSrc, LangPin))
+								{
+									UE_LOG(LogRoyalClawsBuild, Error, TEXT("Regard header: active language did not connect; header not wired"));
+									return;
+								}
+								TArray<UEdGraphPin*> KeyPins, ValPins;
+								MakeStringMapInto(Graph, Schema, FindPinCI(AddStr, TEXT("idStringPairs"), EGPD_Input), 1, KeyPins, ValPins);
+								Schema->TrySetDefaultValue(*KeyPins[0], TEXT("debt.inventorydesc"));
+								Schema->TryCreateConnection(MakeVarGet(TEXT("RcHdrLast")), ValPins[0]);
+								LinkExec(AExec, AddStr);
+								EmitLogPin(Graph, Schema, ModApiClass, AExec, QApi, QSelf, TEXT("[RoyalClaws] Regard (test): payment header now "), MakeVarGet(TEXT("RcHdrLast")));
+							});
+						});
+					}
 					Line = Cat(Line, Cat(Str(TEXT(" fullGold=")), Cat(IntStr(MakeVarGet(TEXT("RcNewPts"))), Cat(Str(TEXT("->")), IntStr(MakeVarGet(TEXT("RcNewBand")))))));
 				}
 				// Test build: log the line when it changes

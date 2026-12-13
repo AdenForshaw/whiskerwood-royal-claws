@@ -163,3 +163,4 @@ rc.mood.t.3.body	メイン男爵はあなたの植民地を好意的に語って
 rc.mood.t.4.title	メイン男爵はあなたに心酔しています
 rc.mood.t.4.body	メイン男爵はあなたを最も親しい友の一人と見なしています。税は20%割引です。
 rc.regard.gold	評価割引（{band}）：-{save}ゴールド。満額の支払いは{old}ではなく{new}ゴールド。
+rc.regard.hdr	{claw}は{pct}%の貢納を要求（{base}%から評価「{band}」で{off}%割引）。満額は{old}ではなく{new}ゴールド。

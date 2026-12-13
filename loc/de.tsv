@@ -163,3 +163,4 @@ rc.mood.t.3.body	Baron Maine spricht wohlwollend von Eurer Kolonie: 10 % Nachlas
 rc.mood.t.4.title	Baron Maine ist Euch ergeben
 rc.mood.t.4.body	Baron Maine zählt Euch zu den engsten Freunden: 20 % Nachlass auf die Steuer.
 rc.regard.gold	Ansehens-Nachlass ({band}): -{save} Gold. Volle Zahlung {new} statt {old} Gold.
+rc.regard.hdr	{claw} verlangt {pct} % Tribut ({base} %, minus {off} % für Ansehen „{band}“). Volle Zahlung {new} statt {old} Gold.

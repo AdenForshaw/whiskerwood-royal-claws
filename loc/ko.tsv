@@ -163,3 +163,4 @@ rc.mood.t.3.body	메인 남작님이 당신의 식민지를 호의적으로 이�
 rc.mood.t.4.title	메인 남작님이 당신에게 헌신합니다
 rc.mood.t.4.body	메인 남작님은 당신을 가장 가까운 친구로 여깁니다. 세금 20% 할인.
 rc.regard.gold	평판 할인({band}): -{save}골드. 전액 납부 {old}골드 대신 {new}골드.
+rc.regard.hdr	{claw}이(가) {pct}% 공물을 요구합니다({base}%에서 평판 '{band}'로 {off}% 할인). 전액 납부 {old}골드 대신 {new}골드.

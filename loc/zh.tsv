@@ -163,3 +163,4 @@ rc.mood.t.3.body	缅因男爵对你的殖民地赞赏有加，税款优惠 10%�
 rc.mood.t.4.title	缅因男爵对你倾心相待
 rc.mood.t.4.body	缅因男爵视你为最亲密的朋友之一，税款优惠 20%。
 rc.regard.gold	好感折扣（{band}）：-{save} 金币。全额缴纳 {new} 金币，原为 {old}。
+rc.regard.hdr	{claw}要求缴纳 {pct}% 贡税（{base}%，好感「{band}」减免 {off}%）。全额缴纳 {new} 金币，原为 {old}。
