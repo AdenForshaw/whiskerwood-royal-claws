@@ -168,3 +168,5 @@ rc.regard.hdr0	{claw}要求缴纳 {pct}% 贡税（{base}%，好感「{band}」�
 rc.regard.pctline	好感折扣（{band}）：全额缴纳只需账单的 {pct}%，原为 {base}%。
 rc.regard.taxhdr	{claw}对你少征 {off}% 的税（好感「{band}」）。
 rc.regard.taxline	好感折扣（{band}）：此爪收税期间，生产税、人口税和行政税降低 {off}%。
+rc.regard.valhdr	{claw}对你的货物估价高 {pct}%（好感「{band}」）。
+rc.regard.valline	好感加成（{band}）：此爪收税期间，你的货物抵税价值提高 {pct}%（含偏好货物，最多比基础值高 50%）。

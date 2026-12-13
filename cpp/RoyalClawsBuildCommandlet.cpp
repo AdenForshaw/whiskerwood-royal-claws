@@ -2677,6 +2677,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcHdrOrig"), StrType, TEXT(""));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcHdrLast"), StrType, TEXT(""));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcHudDebt"), IntType, TEXT("0"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcOvKey"), IntType, TEXT("-1"));
 		{
 			FEdGraphPinType UwType(UEdGraphSchema_K2::PC_Object, NAME_None, UUserWidget::StaticClass(), EPinContainerType::None, false, FEdGraphTerminalType());
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcDebtsView"), UwType);
@@ -5475,39 +5476,52 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					LinkExec(QExec, W);
 					Line = Cat(Line, Cat(Str(FString::Printf(TEXT(" %s="), TierRows[r])), NewShare));
 				}
-				// Regard discount as a smaller bill: the collecting Claw's production tax rate (its house value) and the
-				// game's population and admin tax rates, times Keep (0.9 Warm, 0.8 Devoted, 1.0 otherwise). Written every
-				// pass after ApplyHouseN, so below Warm, or for another Claw, they return to the house and game values.
+				// Regard bonus (1.5): while a Warm or Devoted Claw collects, the tax goods are worth more to them through the
+				// game's SetTaxOverrideValues: x1.11 (Warm) and x1.25 (Devoted) on that house's own values, each capped at
+				// 1.5 x the vanilla value so Persiana's prized goods stay within +50 percent. Set again only when the collecting
+				// Claw or band changes (RcOvKey, -1 after load so the first pass always sets or clears); below Warm it is cleared.
 				{
-					UK2Node_CallFunction* P1 = Math(TEXT("SelectFloat"));
-					Schema->TrySetDefaultValue(*FindPinCI(P1, TEXT("A"), EGPD_Input), TEXT("0.04"));
-					Schema->TrySetDefaultValue(*FindPinCI(P1, TEXT("B"), EGPD_Input), TEXT("0.05"));
-					Schema->TryCreateConnection(HouseIs(1), FindPinCI(P1, TEXT("bPickA"), EGPD_Input));
-					UK2Node_CallFunction* P0 = Math(TEXT("SelectFloat"));
-					Schema->TrySetDefaultValue(*FindPinCI(P0, TEXT("A"), EGPD_Input), TEXT("0.03"));
-					Schema->TryCreateConnection(Out(P1), FindPinCI(P0, TEXT("B"), EGPD_Input));
-					Schema->TryCreateConnection(HouseIs(0), FindPinCI(P0, TEXT("bPickA"), EGPD_Input));
-					struct FTune { const TCHAR* Row; UEdGraphPin* Base; const TCHAR* Lit; };
-					const FTune Tunes[] = {
-						{ TEXT("debt_productionTaxMultiplier"), Out(P0), nullptr },
-						{ TEXT("debt_populationCostRatio"), nullptr, TEXT("0.02") },
-						{ TEXT("debt_adminPerDay"), nullptr, TEXT("0.334") },
-						{ TEXT("debt_adminBase"), nullptr, TEXT("13.0") },
+					static const TCHAR* Goods[] = { TEXT("rawfish"), TEXT("trinkets"), TEXT("wood"), TEXT("coal"), TEXT("potash"), TEXT("copperore"), TEXT("goldore"), TEXT("nails"), TEXT("sail"), TEXT("berries"), TEXT("flax"), TEXT("cotton"), TEXT("rocksalt"), TEXT("tinore"), TEXT("ironore"), TEXT("goldbar"), TEXT("cannedfood") };
+					struct FOv { int32 House; int32 Band; int32 V[17]; };
+					static const FOv Ovs[] = {
+						{ 0, 3, { 2, 4, 8, 8, 8, 21, 89, 13, 21, 4, 7, 29, 8, 13, 21, 326, 8 } },
+						{ 0, 4, { 3, 4, 9, 9, 9, 24, 100, 15, 24, 5, 7, 29, 9, 15, 24, 326, 9 } },
+						{ 1, 3, { 2, 3, 11, 8, 8, 21, 89, 18, 29, 4, 4, 21, 8, 13, 21, 233, 11 } },
+						{ 1, 4, { 3, 4, 11, 9, 9, 24, 100, 18, 29, 5, 5, 24, 9, 15, 24, 263, 11 } },
+						{ 2, 3, { 2, 3, 8, 12, 8, 32, 89, 13, 21, 4, 4, 21, 8, 20, 32, 233, 8 } },
+						{ 2, 4, { 3, 4, 9, 14, 9, 36, 100, 15, 24, 5, 5, 24, 9, 23, 36, 263, 9 } },
 					};
-					for (const FTune& T : Tunes)
+					const bool bOv = ModApiClass->FindFunctionByName(TEXT("SetTaxOverrideValues")) != nullptr;
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("Regard: SetTaxOverrideValues=%d"), bOv ? 1 : 0);
+					if (bOv)
 					{
-						UK2Node_CallFunction* Mul = Math(TEXT("Multiply_DoubleDouble"));
-						if (T.Base) Schema->TryCreateConnection(T.Base, FindPinCI(Mul, TEXT("A"), EGPD_Input));
-						else Schema->TrySetDefaultValue(*FindPinCI(Mul, TEXT("A"), EGPD_Input), T.Lit);
-						Schema->TryCreateConnection(Keep, FindPinCI(Mul, TEXT("B"), EGPD_Input));
-						UEdGraphPin* V = DblStr(Out(Mul));
-						UK2Node_CallFunction* W = MakeModApiCall(Graph, ModApiClass, TEXT("WriteDataTableValue"), QApi, QSelf);
-						Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("datatableName"), EGPD_Input), TEXT("SystemTunes"));
-						Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("rowId"), EGPD_Input), T.Row);
-						Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("ColumnName"), EGPD_Input), TEXT("FloatValue"));
-						Schema->TryCreateConnection(V, FindPinCI(W, TEXT("valueStringified"), EGPD_Input));
-						LinkExec(QExec, W);
-						Line = Cat(Line, Cat(Str(FString::Printf(TEXT(" %s="), T.Row)), V));
+						UEdGraphPin* OvBand = SelInt(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 4), nullptr, 4, SelInt(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 3), nullptr, 3, nullptr, 0), 0);
+						UEdGraphPin* OvKey = SelInt(IntOp(TEXT("Greater_IntInt"), OvBand, nullptr, 0), IntOp(TEXT("Add_IntInt"), IntOp(TEXT("Multiply_IntInt"), MakeVarGet(TEXT("DisplayedHouse")), nullptr, 10), OvBand), 0, nullptr, 0);
+						IfB(QExec, IntOp(TEXT("NotEqual_IntInt"), OvKey, MakeVarGet(TEXT("RcOvKey"))), [&](UEdGraphPin*& OExec) {
+							SetI(OExec, TEXT("RcOvKey"), OvKey);
+							for (const FOv& O : Ovs)
+							{
+								IfB(OExec, IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(TEXT("RcOvKey")), nullptr, O.House * 10 + O.Band), [&](UEdGraphPin*& SExec) {
+									UK2Node_CallFunction* Ov = MakeModApiCall(Graph, ModApiClass, TEXT("SetTaxOverrideValues"), QApi, QSelf);
+									TArray<UEdGraphPin*> KeyPins, ValPins;
+									MakeStringMapInto(Graph, Schema, FindPinCI(Ov, TEXT("values"), EGPD_Input), UE_ARRAY_COUNT(Goods), KeyPins, ValPins);
+									FString Desc;
+									for (int32 g = 0; g < UE_ARRAY_COUNT(Goods); ++g)
+									{
+										Schema->TrySetDefaultValue(*KeyPins[g], Goods[g]);
+										Schema->TrySetDefaultValue(*ValPins[g], FString::FromInt(O.V[g]));
+										Desc += FString::Printf(TEXT(" %s=%d"), Goods[g], O.V[g]);
+									}
+									LinkExec(SExec, Ov);
+									EmitLog(Graph, Schema, ModApiClass, SExec, QApi, QSelf, FString::Printf(TEXT("[RoyalClaws] Regard (test): tax values for house %d band %d:%s"), O.House, O.Band, *Desc));
+								});
+							}
+							IfB(OExec, IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(TEXT("RcOvKey")), nullptr, 0), [&](UEdGraphPin*& CExec3) {
+								UK2Node_CallFunction* Clr = MakeModApiCall(Graph, ModApiClass, TEXT("SetTaxOverrideValues"), QApi, QSelf);
+								LinkExec(CExec3, Clr);
+								EmitLog(Graph, Schema, ModApiClass, CExec3, QApi, QSelf, TEXT("[RoyalClaws] Regard (test): tax values back to normal"));
+							});
+						});
 					}
 				}
 				// The discount in gold, from the bill estimate: Full payment before and after, for the dossier and the log
@@ -5684,7 +5698,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						UEdGraphPin* PctTpl = Word(QExec, Str(TEXT("rc.regard.pctline")));
 						UEdGraphPin* PctTxt = Repl(Repl(Repl(PctTpl, TEXT("{band}"), BandW), TEXT("{pct}"), PctOf(FullNew)), TEXT("{base}"), PctOf(FullBase));
 						UEdGraphPin* OffD = IntStr(SelInt(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 4), nullptr, 20, nullptr, 10));
-						UEdGraphPin* TaxTxt = Repl(Repl(Word(QExec, Str(TEXT("rc.regard.taxline"))), TEXT("{band}"), BandW), TEXT("{off}"), OffD);
+						UEdGraphPin* PctV = IntStr(SelInt(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 4), nullptr, 25, nullptr, 11));
+						UEdGraphPin* TaxTxt = Repl(Repl(Word(QExec, Str(TEXT("rc.regard.valline"))), TEXT("{band}"), BandW), TEXT("{pct}"), PctV);
 						SetI(QExec, TEXT("RcDiscLine"), SelStr(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 3), TaxTxt, Str(TEXT(""))));
 					}
 					Line = Cat(Line, Cat(Str(TEXT(" estimate=")), DblStr(Estimate)));
@@ -5704,7 +5719,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							TEXT("{off}"), OffPct), TEXT("{band}"), BandW2), TEXT("{new}"), GroupStr(MakeVarGet(TEXT("RcNewBand")))), TEXT("{old}"), GroupStr(MakeVarGet(TEXT("RcNewPts"))));
 						UEdGraphPin* Ours0 = Repl(Repl(Repl(Repl(Repl(HdrTpl0, TEXT("{claw}"), ClawW), TEXT("{pct}"), PctOf(FullNew)), TEXT("{base}"), PctOf(FullBase)),
 							TEXT("{off}"), OffPct), TEXT("{band}"), BandW2);
-						UEdGraphPin* Ours = Repl(Repl(Repl(Word(QExec, Str(TEXT("rc.regard.taxhdr"))), TEXT("{claw}"), ClawW), TEXT("{off}"), OffPct), TEXT("{band}"), BandW2);
+						UEdGraphPin* PctV2 = IntStr(SelInt(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 4), nullptr, 25, nullptr, 11));
+						UEdGraphPin* Ours = Repl(Repl(Repl(Word(QExec, Str(TEXT("rc.regard.valhdr"))), TEXT("{claw}"), ClawW), TEXT("{pct}"), PctV2), TEXT("{band}"), BandW2);
 						auto CurHdr = [&](UEdGraphPin*& X) { return Word(X, Str(TEXT("debt.inventorydesc"))); };
 						IfB(QExec, Out([&]() { UK2Node_CallFunction* N = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
 								Schema->TryCreateConnection(CurHdr(QExec), FindPinCI(N, TEXT("A"), EGPD_Input));

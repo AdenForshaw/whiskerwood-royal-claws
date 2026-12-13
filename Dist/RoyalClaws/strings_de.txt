@@ -98,6 +98,8 @@ rc.regard.hdr0	{claw} verlangt {pct} % Tribut ({base} %, minus {off} % für Anse
 rc.regard.pctline	Ansehens-Nachlass ({band}): Volle Zahlung braucht {pct} % der Rechnung statt {base} %.
 rc.regard.taxhdr	{claw} besteuert dich {off} % weniger (Ansehen „{band}“).
 rc.regard.taxline	Ansehens-Nachlass ({band}): Produktions-, Bevölkerungs- und Verwaltungssteuer {off} % niedriger, solange diese Kralle eintreibt.
+rc.regard.valhdr	{claw} schätzt deine Waren {pct} % höher (Ansehen „{band}“).
+rc.regard.valline	Ansehens-Bonus ({band}): Deine Waren zählen als Steuer {pct} % mehr, solange diese Kralle eintreibt (höchstens +50 % über dem Grundwert, begehrte Waren eingeschlossen).
 rc.regard.next	Noch {n} bis {band}.
 rc.mood.p.3.title	Lady Persiana ist erfreut
 rc.mood.p.3.body	Lady Persiana spricht wohlwollend von Eurer Kolonie: 10 % Nachlass auf die Steuer.

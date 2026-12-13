@@ -168,3 +168,5 @@ rc.regard.hdr0	{claw}이(가) {pct}% 공물을 요구합니다({base}%에서 평
 rc.regard.pctline	평판 할인({band}): 전액 납부에 청구액의 {base}% 대신 {pct}% 필요.
 rc.regard.taxhdr	{claw}이(가) 세금을 {off}% 덜 걷습니다(평판 '{band}').
 rc.regard.taxline	평판 할인({band}): 이 클로가 징수하는 동안 생산세, 인구세, 행정세 {off}% 감소.
+rc.regard.valhdr	{claw}이(가) 당신의 물품을 {pct}% 더 높이 평가합니다(평판 '{band}').
+rc.regard.valline	평판 보너스({band}): 이 클로가 징수하는 동안 물품의 세금 가치가 {pct}% 높아집니다(선호 물품 포함 기본값의 최대 +50%).
