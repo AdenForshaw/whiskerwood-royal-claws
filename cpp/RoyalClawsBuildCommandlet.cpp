@@ -2149,6 +2149,34 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		ImportedTextures.Add(FoundTex);
 	}
 
+	// 2a. The weasel supplier's portrait (1.5), shown for both supply ships (CommonIcons portrait_SUPPLY_SHIP_EMBARK and
+	// portrait_SUPPLY_SHIP_TRADE). Portraits/T_Portrait_Weasel.png is imported as T_Supplier_Weasel: PatchClawPortraits
+	// treats any texture named "T_Portrait_*" as a Claw portrait and would swap it for the visiting Claw.
+	{
+		const FString WeaselTmp = FPaths::ProjectSavedDir() / TEXT("RoyalClawsImport/T_Supplier_Weasel.png");
+		IFileManager::Get().Copy(*WeaselTmp, *(PortraitsDir / TEXT("T_Portrait_Weasel.png")), true, true);
+		UAutomatedAssetImportData* ImportData = NewObject<UAutomatedAssetImportData>();
+		ImportData->bReplaceExisting = true;
+		ImportData->DestinationPath = TEXT("/Game/Mods/RoyalClaws/Portraits");
+		ImportData->Filenames = { WeaselTmp };
+		UTexture2D* WeaselTex = nullptr;
+		for (UObject* Obj : AssetToolsModule.Get().ImportAssetsAutomated(ImportData))
+		{
+			if (UTexture2D* Tex = Cast<UTexture2D>(Obj)) { if (Tex->GetName() == TEXT("T_Supplier_Weasel")) { WeaselTex = Tex; break; } }
+		}
+		if (!WeaselTex)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("Failed to import the weasel supplier portrait"));
+			return 1;
+		}
+		WeaselTex->LODGroup = TEXTUREGROUP_UI;
+		WeaselTex->SRGB = true;
+		WeaselTex->PostEditChange();
+		if (!SaveAssetPackage(WeaselTex->GetOutermost(), WeaselTex)) return 1;
+		ImportedTextures.Add(WeaselTex);
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Weasel] supplier portrait imported as T_Supplier_Weasel"));
+	}
+
 	// 2b. Import the 3 Claw mission voiceover WAVs into /Game/Mods/RoyalClaws/Audio/
 	const FString AudioDir = InputRoot / TEXT("Audio");
 	TArray<FString> AudioNames = {

@@ -258,6 +258,14 @@ for _code, _tex in (("persiana", "T_Poster_Persiana"), ("birman", "T_Poster_Birm
     startup_lines.append(f"ADD_ROW\tCommonIcons\trc_face_{_code}")
     startup_lines.append(f"WRITE\tCommonIcons\trc_face_{_code}|iconTexture\t/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/{_tex}.{_tex}'")
     startup_lines.append(f"WRITE\tCommonIcons\trc_face_{_code}|defaultColor\t(B=0,G=0,R=0,A=0)")
+# The weasel supplier's portrait (1.5) on both supply ships, through the game's per-ship portrait rows. The texture
+# is imported as T_Supplier_Weasel (from Portraits/T_Portrait_Weasel.png): a "T_Portrait_" name would look like a Claw
+# portrait to the live portrait painter, which swaps those for the visiting Claw. portrait_weasels is left alone, as
+# pirate ships fall back to it.
+for _ship in ("SUPPLY_SHIP_EMBARK", "SUPPLY_SHIP_TRADE"):
+    startup_lines.append(f"ADD_ROW\tCommonIcons\tportrait_{_ship}")
+    startup_lines.append(f"WRITE\tCommonIcons\tportrait_{_ship}|iconTexture\t/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Supplier_Weasel.T_Supplier_Weasel'")
+    startup_lines.append(f"WRITE\tCommonIcons\tportrait_{_ship}|defaultColor\t(B=0,G=0,R=0,A=0)")
 startup_lines.append(f"ADD_ROW\tToolbarDefinitions\t{MURAL_TOOLBAR_ROW}")
 startup_lines.append(f"WRITE\tToolbarDefinitions\t{MURAL_TOOLBAR_ROW}|toolbarItems\t({toolbar_item('GRIDACTOR_GROUP', group=MURAL_TOOLBAR_GROUP)})")
 startup_lines.append("APPEND_ITEM\tToolbarDefinitions\ttoolbar_decor|toolbarItems\t" + toolbar_item(
