@@ -1,5 +1,5 @@
 # OP	TABLE_OR_LANG	TARGET	VALUE
-WRITE	CommonIcons	portrait_claws|iconTexture	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Persiana.T_Portrait_Persiana'
+WRITE	CommonIcons	rc_face_resident|iconTexture	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Persiana.T_Portrait_Persiana'
 WRITE	ClawsGiftPools	pool_basic|descriptorKey	None
 WRITE	ClawsGiftPools	pool_basic|generationOptions	(nOptions=3,percentChanceToShowTechnology=0.450000,nMinTechnologies=0,nMaxTechnologies=1,percentChanceToShowWorldEffect=0.250000,nMinWorldEffects=0,nMaxWorldEffects=1)
 WRITE	ClawsGiftPools	pool_basic|previewResources	("finetea","jampastry","clothes")

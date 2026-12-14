@@ -258,6 +258,11 @@ for _code, _tex in (("persiana", "T_Poster_Persiana"), ("birman", "T_Poster_Birm
     startup_lines.append(f"ADD_ROW\tCommonIcons\trc_face_{_code}")
     startup_lines.append(f"WRITE\tCommonIcons\trc_face_{_code}|iconTexture\t/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/{_tex}.{_tex}'")
     startup_lines.append(f"WRITE\tCommonIcons\trc_face_{_code}|defaultColor\t(B=0,G=0,R=0,A=0)")
+# The resident Claw's face for the next Claw notice (1.5.0): houseN.txt rewrites it as the Claws rotate. The game's
+# own portrait_claws row is left alone, so Duke Micalico's letters keep his portrait.
+startup_lines.append("ADD_ROW\tCommonIcons\trc_face_resident")
+startup_lines.append("WRITE\tCommonIcons\trc_face_resident|iconTexture\t/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Persiana.T_Portrait_Persiana'")
+startup_lines.append("WRITE\tCommonIcons\trc_face_resident|defaultColor\t(B=0,G=0,R=0,A=0)")
 # The weasel supplier's portrait (1.5) on both supply ships, through the game's per-ship portrait rows. The texture
 # is imported as T_Supplier_Weasel (from Portraits/T_Portrait_Weasel.png): a "T_Portrait_" name would look like a Claw
 # portrait to the live portrait painter, which swaps those for the visiting Claw. portrait_weasels is left alone, as
@@ -810,7 +815,7 @@ def write_house_file(
 ) -> None:
     lines = ["# OP\tTABLE_OR_LANG\tTARGET\tVALUE"]
     lines.append(
-        f"WRITE\tCommonIcons\tportrait_claws|iconTexture\t"
+        f"WRITE\tCommonIcons\trc_face_resident|iconTexture\t"
         f"/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/{portrait_asset}.{portrait_asset}'"
     )
     lines.extend(pool_ops)

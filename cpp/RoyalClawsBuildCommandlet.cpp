@@ -1433,10 +1433,11 @@ namespace
 							PText->ImportText_Direct(N.Body, PText->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
 						if (FProperty* PIcon = SP->Struct->FindPropertyByName(TEXT("customIconKey")))
 						{
-							// Regard notices carry their own Claw's poster (CommonIcons rc_face_*); the envoy keeps the resident Claw.
+							// Regard notices carry their own Claw's poster (CommonIcons rc_face_*); the envoy shows the resident Claw
+							// (rc_face_resident, rewritten by houseN.txt; the game's portrait_claws row stays vanilla for Duke Micalico).
 							const FString V = N.Var;
 							const TCHAR* Icon = V.StartsWith(TEXT("RcMood_p")) ? TEXT("rc_face_persiana") : V.StartsWith(TEXT("RcMood_b")) ? TEXT("rc_face_birman")
-								: V.StartsWith(TEXT("RcMood_t")) ? TEXT("rc_face_maine") : TEXT("portrait_claws");
+								: V.StartsWith(TEXT("RcMood_t")) ? TEXT("rc_face_maine") : TEXT("rc_face_resident");
 							PIcon->ImportText_Direct(Icon, PIcon->ContainerPtrToValuePtr<void>(StructPtr), CDO, PPF_None);
 						}
 					}
@@ -4488,8 +4489,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					Schema->TryCreateConnection(FindPinCI(IsVanCat, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ShouldPatch, TEXT("A"), EGPD_Input));
 					Schema->TryCreateConnection(FindPinCI(ModDiff, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ShouldPatch, TEXT("B"), EGPD_Input));
 
+					// A quest card or letter that names no Claw (Duke Micalico's opening letters, "Underground Riches", the
+					// game's own quests) keeps the game's portrait: only cards matched to a Claw, and the tax family
+					// widgets, are painted. Before 1.5.0 an unmatched card took the visiting Claw's face.
+					UK2Node_CallFunction* PatchAllowed = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+					Schema->TryCreateConnection(FindPinCI(ShouldPatch, TEXT("ReturnValue"), EGPD_Output), FindPinCI(PatchAllowed, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(FindPinCI(AllowModSwap, TEXT("ReturnValue"), EGPD_Output), FindPinCI(PatchAllowed, TEXT("B"), EGPD_Input));
 					UK2Node_IfThenElse* PatchBr = MakeBranch();
-					Schema->TryCreateConnection(FindPinCI(ShouldPatch, TEXT("ReturnValue"), EGPD_Output), PatchBr->GetConditionPin());
+					Schema->TryCreateConnection(FindPinCI(PatchAllowed, TEXT("ReturnValue"), EGPD_Output), PatchBr->GetConditionPin());
 					CheckNameExec->MakeLinkTo(PatchBr->GetExecPin());
 
 					UEdGraphPin* DoPatchExec = PatchBr->GetThenPin();
