@@ -24,9 +24,10 @@ reward.birman.sailors	Transferred Navy Deckhand
 reward.birman.officers	Commissioned Naval Officer
 reward.birman.rigging	Decommissioned Rigging
 reward.birman.armory	Surplus Naval Ordnance
+reward.birman.sailcloth	Admiralty Sailcloth
 reward.birman.rations	Quartermaster's Sea Stores
 reward.birman.commendation	Admiralty Commendation
-reward.tama.foundry	Foundry Ingots & Coal
+reward.tama.foundry	Foundry Ingots & Steel
 reward.tama.hardware	Heavy Workshop Crates
 reward.tama.masonry	Quarry & Boiler Ballast
 reward.tama.foreman	Indentured Pit Foreman
@@ -168,11 +169,11 @@ rc.dossier.p.rewards	• Fine Tea, Jam Pastries, Tailored Cloaks & Soap\n• Spo
 rc.dossier.p.special	• Champagne-Gold Silk Sails & Alabaster Hulls\n• Gentle tax inspections — ideal for expanding artisan districts.
 rc.dossier.b.motto	Royal Navy Inspector — demands punctual quotas and rewards maritime industry.
 rc.dossier.b.thresholds	• 100% Full Payment: Basic Naval Supply Pool\n• 125%+ Surplus: Medium Naval Pool (2 Choices!)\n• 165%+ Fleet Excess: Advanced Admiralty Pool\n• Strict Penalties on late or partial tax deliveries
-rc.dossier.b.rewards	• Planks, Rope, Canned Food, Steel & Naval Ordnance\n• Trained Sailors & Shipwright Apprentices\n• Fair Winds & Admiralty Fleet Buffs
+rc.dossier.b.rewards	• Rope, Nails, Sails, Canned Food & Steel\n• Trained Sailors & Shipwright Apprentices\n• Fair Winds & Admiralty Fleet Buffs
 rc.dossier.b.special	• Royal Admiralty Sapphire Sails & Slate-Navy Hulls\n• Expects full exports — stock surplus bullion or ore before arrival.
 rc.dossier.t.motto	Cruel Industrial Tyrant — extracts heavy tribute from his iron foundries and demands flesh for shortfalls.
 rc.dossier.t.thresholds	• 110% Standard Tribute: Required to avoid punishment!\n• 140%+ Foundry Bonus: Medium Pool (2 Choices!)\n• 185%+ Overdrive: Advanced Heavy Foundry Pool\n• <100% Shortfall / Late: TRIGGERS BLOOD TITHE!
-rc.dossier.t.rewards	• Coal, Iron Ore, Steel Ingots, Steam Parts & Tools\n• Heavy Foundry Blueprints & Industrial Workforce\n• High-yield industrial shipments when quotas are exceeded
+rc.dossier.t.rewards	• Iron & Copper Bars, Steel, Machinery & Workshop Tools\n• Heavy Foundry Blueprints & Industrial Workforce\n• High-yield industrial shipments when quotas are exceeded
 rc.dossier.t.special	• BLOOD TITHE: Paying <100% forces a Colony Whisker Sacrifice!\n• Soot-Black Obsidian Sails & Scorched Blood-Crimson Hulls.
 rc.house.p.dockedship.tax.shipname	Lady Persiana
 rc.house.p.dockedship.tax.flavorquote	Ah, how lovely your little colony grows...

@@ -501,9 +501,10 @@ STATIC_STRINGS = {
     "reward.birman.officers": "Commissioned Naval Officer",
     "reward.birman.rigging": "Decommissioned Rigging",
     "reward.birman.armory": "Surplus Naval Ordnance",
+    "reward.birman.sailcloth": "Admiralty Sailcloth",
     "reward.birman.rations": "Quartermaster's Sea Stores",
     "reward.birman.commendation": "Admiralty Commendation",
-    "reward.tama.foundry": "Foundry Ingots & Coal",
+    "reward.tama.foundry": "Foundry Ingots & Steel",
     "reward.tama.hardware": "Heavy Workshop Crates",
     "reward.tama.masonry": "Quarry & Boiler Ballast",
     "reward.tama.foreman": "Indentured Pit Foreman",
@@ -651,11 +652,11 @@ STATIC_STRINGS = {
     "rc.dossier.p.special": "• Champagne-Gold Silk Sails & Alabaster Hulls\n• Gentle tax inspections — ideal for expanding artisan districts.",
     "rc.dossier.b.motto": "Royal Navy Inspector — demands punctual quotas and rewards maritime industry.",
     "rc.dossier.b.thresholds": "• 100% Full Payment: Basic Naval Supply Pool\n• 125%+ Surplus: Medium Naval Pool (2 Choices!)\n• 165%+ Fleet Excess: Advanced Admiralty Pool\n• Strict Penalties on late or partial tax deliveries",
-    "rc.dossier.b.rewards": "• Planks, Rope, Canned Food, Steel & Naval Ordnance\n• Trained Sailors & Shipwright Apprentices\n• Fair Winds & Admiralty Fleet Buffs",
+    "rc.dossier.b.rewards": "• Rope, Nails, Sails, Canned Food & Steel\n• Trained Sailors & Shipwright Apprentices\n• Fair Winds & Admiralty Fleet Buffs",
     "rc.dossier.b.special": "• Royal Admiralty Sapphire Sails & Slate-Navy Hulls\n• Expects full exports — stock surplus bullion or ore before arrival.",
     "rc.dossier.t.motto": "Cruel Industrial Tyrant — extracts heavy tribute from his iron foundries and demands flesh for shortfalls.",
     "rc.dossier.t.thresholds": "• 110% Standard Tribute: Required to avoid punishment!\n• 140%+ Foundry Bonus: Medium Pool (2 Choices!)\n• 185%+ Overdrive: Advanced Heavy Foundry Pool\n• <100% Shortfall / Late: TRIGGERS BLOOD TITHE!",
-    "rc.dossier.t.rewards": "• Coal, Iron Ore, Steel Ingots, Steam Parts & Tools\n• Heavy Foundry Blueprints & Industrial Workforce\n• High-yield industrial shipments when quotas are exceeded",
+    "rc.dossier.t.rewards": "• Iron & Copper Bars, Steel, Machinery & Workshop Tools\n• Heavy Foundry Blueprints & Industrial Workforce\n• High-yield industrial shipments when quotas are exceeded",
     "rc.dossier.t.special": "• BLOOD TITHE: Paying <100% forces a Colony Whisker Sacrifice!\n• Soot-Black Obsidian Sails & Scorched Blood-Crimson Hulls.",
 }
 
@@ -995,12 +996,12 @@ write_house_file(
 birman_pools = (
     pool_write_ops(
         "pool_basic", n_options=3, tech_chance=0.40, min_tech=0, max_tech=1, eff_chance=0.0, min_eff=0, max_eff=0,
-        preview_res=["planks", "rope", "cannedfood"],
+        preview_res=["planks", "rope", "cannedfood", "sail"],
         bundles=[
             fmt_agent_choice("reward.birman.sailors", "AgentReward", 1, [("Sailor", "guild_explorers")]),
-            fmt_bundle_choice("reward.birman.rigging", {"rope": 10, "planks": 15}),
+            fmt_bundle_choice("reward.birman.rigging", {"rope": 6, "nails": 6, "planks": 12}),
             fmt_bundle_choice("reward.birman.rations", {"cannedfood": 13, "smokedfish": 10}),
-            fmt_bundle_choice("reward.birman.armory", {"bronze": 6, "ironbar": 5}),
+            fmt_bundle_choice("reward.birman.sailcloth", {"sail": 4, "rope": 4}),
         ],
         effects=[],
     )
@@ -1009,19 +1010,20 @@ birman_pools = (
         preview_res=["sail", "steel", "cannedfood", "medicine"],
         bundles=[
             fmt_agent_choice("reward.birman.sailors", "AgentReward", 1, [("Sailor", "guild_explorers")]),
-            fmt_bundle_choice("reward.birman.rigging", {"sail": 6, "rope": 15, "planks": 21}),
-            fmt_bundle_choice("reward.birman.armory", {"steel": 8, "bronze": 13, "iron_cannonball": 10}),
+            fmt_bundle_choice("reward.birman.rigging", {"sail": 5, "rope": 10, "nails": 6}),
+            fmt_bundle_choice("reward.birman.armory", {"steel": 6, "bronze": 8}),
             fmt_bundle_choice("reward.birman.rations", {"cannedfood": 21, "smokedfish": 15, "medicine": 6}),
         ],
         effects=["worldeffect.qualityMachinery", "pleasantWeather"],
     )
     + pool_write_ops(
         "pool_advanced", n_options=4, tech_chance=0.50, min_tech=1, max_tech=2, eff_chance=0.60, min_eff=1, max_eff=1,
-        preview_res=["sail", "steel", "bronzecannons", "claw_letterofrecomendation"],
+        preview_res=["sail", "steel", "stone_cannonball", "claw_letterofrecomendation"],
         bundles=[
             fmt_agent_choice("reward.birman.officers", "AgentReward", 1, [("Officer", "guild_engineering")]),
-            fmt_bundle_choice("reward.birman.armory", {"steel": 13, "bronzecannons": 2, "iron_cannonball": 18}),
-            fmt_bundle_choice("reward.birman.rigging", {"sail": 10, "rope": 21, "steelplates": 8}),
+            # Cannon Tower Plans (an unlock) may replace this card once a probe finds the tower's unlock key.
+            fmt_bundle_choice("reward.birman.armory", {"steel": 10, "stone_cannonball": 10}),
+            fmt_bundle_choice("reward.birman.rigging", {"sail": 8, "rope": 12, "steelplates": 5}),
             fmt_bundle_choice("reward.birman.commendation", {"claw_letterofrecomendation": 1, "precisionscales": 4}),
         ],
         effects=["worldeffect.qualityMachinery", "pleasantWeather", "worldeffect.goodwill"],
@@ -1075,8 +1077,8 @@ tama_pools = (
         "pool_medium", n_options=4, tech_chance=0.35, min_tech=1, max_tech=1, eff_chance=0.45, min_eff=1, max_eff=1,
         preview_res=["ironbar", "Tools", "stone", "fuel"],
         bundles=[
-            fmt_bundle_choice("reward.tama.foundry", {"ironbar": 18, "copperbar": 13, "coal": 25}),
-            fmt_bundle_choice("reward.tama.hardware", {"Tools": 15, "vises": 4, "firetongs": 4}),
+            fmt_bundle_choice("reward.tama.foundry", {"ironbar": 18, "copperbar": 13, "steel": 4}),
+            fmt_bundle_choice("reward.tama.hardware", {"Tools": 6, "vises": 4, "firetongs": 4}),
             fmt_bundle_choice("reward.tama.masonry", {"stone": 80, "steelplates": 5, "fuel": 28}),
             fmt_agent_choice("reward.tama.foreman", "AgentReward", 1, [("Apprentice", "guild_miners")]),
         ],
@@ -1084,10 +1086,10 @@ tama_pools = (
     )
     + pool_write_ops(
         "pool_advanced", n_options=5, tech_chance=0.40, min_tech=1, max_tech=2, eff_chance=0.55, min_eff=1, max_eff=1,
-        preview_res=["ironbar", "steelplates", "Tools", "fuel", "coal"],
+        preview_res=["ironbar", "steelplates", "Tools", "fuel", "steel"],
         bundles=[
-            fmt_bundle_choice("reward.tama.foundry", {"ironbar": 25, "copperbar": 18, "coal": 35}),
-            fmt_bundle_choice("reward.tama.hardware", {"Tools": 21, "vises": 6, "firetongs": 6, "nails": 25}),
+            fmt_bundle_choice("reward.tama.foundry", {"ironbar": 25, "copperbar": 18, "steel": 8}),
+            fmt_bundle_choice("reward.tama.hardware", {"Tools": 10, "vises": 6, "firetongs": 6, "nails": 10}),
             fmt_bundle_choice("reward.tama.masonry", {"stone": 120, "steelplates": 10, "fuel": 35}),
             fmt_agent_choice("reward.tama.foreman", "AgentReward", 1, [("Master", "guild_miners")]),
         ],

@@ -11,9 +11,10 @@ reward.birman.sailors	Versetzter Marinematrose
 reward.birman.officers	Ernannter Marineoffizier
 reward.birman.rigging	Ausgemusterte Takelage
 reward.birman.armory	Überschüssige Marinegeschütze
+reward.birman.sailcloth	Segeltuch der Admiralität
 reward.birman.rations	Seevorräte des Zahlmeisters
 reward.birman.commendation	Belobigung der Admiralität
-reward.tama.foundry	Gießereibarren & Kohle
+reward.tama.foundry	Gießereibarren & Stahl
 reward.tama.hardware	Schwere Werkstattkisten
 reward.tama.masonry	Steinbruch- & Kesselballast
 reward.tama.foreman	Leibeigener Grubenvorarbeiter
@@ -84,11 +85,11 @@ rc.dossier.p.rewards	• Feiner Tee, Fruchtpasteten, Umhänge & Seife\n• Gefö
 rc.dossier.p.special	• Champagnergoldene Seidensegel & Alabasterrümpfe\n• Sanfte Steuerprüfungen: ideal für wachsende Handwerksviertel.
 rc.dossier.b.motto	Inspektor der Königlichen Marine: verlangt pünktliche Quoten und belohnt die Seefahrt.
 rc.dossier.b.thresholds	• 100 % Volle Zahlung: Basis-Marinepool\n• 125 %+ Überschuss: Mittlerer Marinepool (2 zur Wahl!)\n• 165 %+ Flottenüberschuss: Großer Admiralitätspool\n• Strenge Strafen bei später oder teilweiser Zahlung
-rc.dossier.b.rewards	• Planken, Seile, Dosennahrung, Stahl & Marinegeschütze\n• Ausgebildete Seeleute & Schiffbaulehrlinge\n• Günstige Winde & Flottenboni der Admiralität
+rc.dossier.b.rewards	• Seile, Nägel, Segel, Dosennahrung & Stahl\n• Ausgebildete Seeleute & Schiffbaulehrlinge\n• Günstige Winde & Flottenboni der Admiralität
 rc.dossier.b.special	• Saphirsegel der Admiralität & schieferblaue Rümpfe\n• Erwartet volle Exporte: lagere vor der Ankunft Barren oder Erz ein.
 rc.dossier.t.motto	Grausamer Industrietyrann: presst schweren Tribut aus seinen Eisengießereien und fordert Fleisch für Fehlbeträge.
 rc.dossier.t.thresholds	• 110 % Standardtribut: Pflicht, um Strafe zu vermeiden!\n• 140 %+ Gießereibonus: Mittlerer Pool (2 zur Wahl!)\n• 185 %+ Volllast: Großer Schwergießerei-Pool\n• <100 % Fehlbetrag / Verspätung: LÖST BLUTZEHNT AUS!
-rc.dossier.t.rewards	• Kohle, Eisenerz, Stahlbarren, Dampfteile & Metallwerkzeug\n• Baupläne der Schweren Gießerei & Industriearbeiter\n• Ergiebige Industrielieferungen bei übererfüllter Quote
+rc.dossier.t.rewards	• Eisen- & Kupferbarren, Stahl, Maschinen & Werkzeug\n• Baupläne der Schweren Gießerei & Industriearbeiter\n• Ergiebige Industrielieferungen bei übererfüllter Quote
 rc.dossier.t.special	• BLUTZEHNT: Unter 100 % erzwingt ein Fiepser-Opfer!\n• Rußschwarze Obsidiansegel & versengte blutrote Rümpfe.
 rc.house.p.dockedship.tax.shipname	Lady Persiana
 rc.house.p.dockedship.tax.flavorquote	Ach, wie hübsch deine kleine Kolonie gedeiht ...
