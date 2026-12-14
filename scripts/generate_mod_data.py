@@ -220,7 +220,7 @@ for row in TAMA_LETTERS:
 MURALS = [
     # (row, asset name, claw code, house index, icon portrait, decorType, toolbar sort, costs)
     ("rc_mural_persiana", "BP_RCMural_Persiana", "p", 0, "T_Portrait_Persiana", "beauty", 26,
-     [("planks", 8), ("Fabric", 4), ("trinkets", 2)]),
+     [("planks", 8), ("Fabric", 4)]),
     ("rc_mural_birman", "BP_RCMural_Birman", "b", 1, "T_Portrait_Birman", "beauty", 27,
      [("planks", 8), ("rope", 4), ("Fabric", 2)]),
     ("rc_mural_maine", "BP_RCMural_Tama", "t", 2, "T_Portrait_Tama", "intimidation", 28,
@@ -232,7 +232,7 @@ MURALS = [
 POSTERS = [
     # (row, asset name, claw code, house index, decorType, toolbar sort, costs)
     ("rc_poster_persiana", "BP_RCPoster_Persiana", "p", 0, "beauty", 29,
-     [("planks", 12), ("Fabric", 6), ("trinkets", 3)]),
+     [("planks", 12), ("Fabric", 6)]),
     ("rc_poster_birman", "BP_RCPoster_Birman", "b", 1, "beauty", 30,
      [("planks", 12), ("rope", 6), ("Fabric", 3)]),
     ("rc_poster_maine", "BP_RCPoster_Tama", "t", 2, "intimidation", 31,

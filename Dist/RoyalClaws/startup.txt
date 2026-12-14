@@ -57,8 +57,8 @@ WRITE	GridActors	rc_mural_persiana|cost1	planks
 WRITE	GridActors	rc_mural_persiana|ct1	8
 WRITE	GridActors	rc_mural_persiana|cost2	Fabric
 WRITE	GridActors	rc_mural_persiana|ct2	4
-WRITE	GridActors	rc_mural_persiana|cost3	trinkets
-WRITE	GridActors	rc_mural_persiana|ct3	2
+WRITE	GridActors	rc_mural_persiana|cost3	None
+WRITE	GridActors	rc_mural_persiana|ct3	0
 WRITE	GridActors	rc_mural_persiana|cost4	None
 WRITE	GridActors	rc_mural_persiana|ct4	0
 WRITE	GridActors	rc_mural_persiana|unlockPrerequisite	None
@@ -183,8 +183,8 @@ WRITE	GridActors	rc_poster_persiana|cost1	planks
 WRITE	GridActors	rc_poster_persiana|ct1	12
 WRITE	GridActors	rc_poster_persiana|cost2	Fabric
 WRITE	GridActors	rc_poster_persiana|ct2	6
-WRITE	GridActors	rc_poster_persiana|cost3	trinkets
-WRITE	GridActors	rc_poster_persiana|ct3	3
+WRITE	GridActors	rc_poster_persiana|cost3	None
+WRITE	GridActors	rc_poster_persiana|ct3	0
 WRITE	GridActors	rc_poster_persiana|cost4	None
 WRITE	GridActors	rc_poster_persiana|ct4	0
 WRITE	GridActors	rc_poster_persiana|unlockPrerequisite	None
