@@ -42,7 +42,6 @@ Subscribe on the Steam Workshop, or copy the contents of `Dist/RoyalClaws/` (wit
 ## Known issues
 
 - The large portrait at the top of the tribute screen still shows the vanilla cat.
-- The island mission letters are voiced in English only. In German, Japanese, Korean and Chinese they play the Claw's general mission recording.
 
 Report problems on the Workshop page with your `modlog.txt` (see `BUILDING.md` for where it lives).
 

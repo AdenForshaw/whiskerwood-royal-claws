@@ -12,7 +12,7 @@
 - Wall murals and posters for each Claw in a Royal Claw Murals folder of the Decor build bar, buildable from the start. Posters: "Your Claws Need You", "Workers of the Whiskerwood, Produce!" and "Keep Calm and Pour the Tea". They add beauty (Persiana, Birman) or intimidation (Maine).
 - The supply weasel brings new crates once your colony is secure (enough food and machinery for its Whiskers): the Admiralty Stores and the next Claw's own crate, 30% bigger at Warm Regard or better. The first crate stays the game's emergency crate, and the vanilla crates return whenever the colony is not secure.
 - The weasel has his own portrait on both supply ships.
-- Each Claw's island mission letters (pirate island, empty island and port report) have their own English voice-over that matches the letter.
+- Each Claw's island mission letters (pirate island, empty island and port report) have their own voice-over that matches the letter, in all five languages.
 - The loading screen shows the weasel behind the three Claws.
 
 ### Changed
