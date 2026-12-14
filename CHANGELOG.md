@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.2 (unreleased)
+
+### Changed
+- Clearing a pirate island for a Claw now pays 20 Gold Bars instead of 100. The port itself is the main prize; 100 bars was worth more than a mid-game tax bill.
+
 ## 1.5.1 (2026-12-14)
 
 ### Added

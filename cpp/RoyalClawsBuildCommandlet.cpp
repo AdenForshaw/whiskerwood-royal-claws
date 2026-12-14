@@ -7081,7 +7081,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// port: SetFaction("whisker"), the trade personality rc.<claw>, the name "<island> (<Claw>)" (RcMissionRename_<c>
 		// writes State.DisplayName), and the Claw's port flag (one wide banner on a crossbar) in place of the tall
 		// quest flag. RegardMission_<c> = 5, and the OK-only report quest quest.rc.m<c>.report gives the hidden token
-		// rc_m<c>_token, which completes the main quest through the game's own goal check (pirate rows give 100 gold
+		// rc_m<c>_token, which completes the main quest through the game's own goal check (pirate rows give 20 gold
 		// bars, empty rows none). Every load re-registers rc.<claw> on the port and raises its flag; a port is known by
 		// its personality or its "(<Claw>)" name as well as by the mod save, so it comes back even if the mod save data
 		// was lost (and the save is then repaired). Mod save keys: rc_m<c>_state (""/offered/done), rc_m<c>_target (island
@@ -8042,7 +8042,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								SetVarLit(DExec, *VN(TEXT("RcMState")), TEXT("done"));
 								SaveState(DExec, ApiPin, SelfPin);
 								StartQuest(DExec, ApiPin, SelfPin, [&]() { return Lit(KeyN(TEXT("quest.rc.m%d.report"))); });
-								MLog(DExec, ApiPin, SelfPin, TEXT("done: Regard +5 written, report quest sent; 100 gold bars only on the pirate rows, kind="), MakeVarGet(*VN(TEXT("RcMKind"))));
+								MLog(DExec, ApiPin, SelfPin, TEXT("done: Regard +5 written, report quest sent; 20 gold bars only on the pirate rows, kind="), MakeVarGet(*VN(TEXT("RcMKind"))));
 							}, NoOp);
 							// A pirate island cleared before the quest was accepted: no reward; a new offer at the next visit.
 							if (bActiveMap)
