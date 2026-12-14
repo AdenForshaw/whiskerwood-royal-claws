@@ -22,6 +22,7 @@
 ### Fixed
 - Baron Maine's Blood Tithe cards on the Gift Supplies screen showed a raw text key, the placeholders "Title" and "AgentLoss" and a warning triangle. They now show the tithe's name, a "Blood Tithe" heading and what you lose (for example "Lose 2 Whiskers"), with Baron Maine's portrait in place of the triangle. The repair also works while the gift screen pauses the game.
 - A quest card naming two Claws could be repainted with the second Claw's face. The first Claw named on a card now owns it.
+- Duke Micalico's letters (the opening letter, the warehouse letter and "Underground Riches") showed the visiting Claw's portrait. They now keep the Duke's own portrait: the game's shared Claw portrait is left alone, and a letter or quest card that names no Claw is no longer repainted.
 
 ## 1.3.3 (2026-12-08)
 
