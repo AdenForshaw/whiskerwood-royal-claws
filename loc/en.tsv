@@ -128,6 +128,12 @@ rc.m2.letter	Baron Maine's orders will name an island here once your sea charts 
 rc.m2.body.pirate	Pirates are squatting on {island}, square {square} on your sea map, and they are sitting on good ore. Clear them out and I will build a foundry there, trading bronze, steel and iron bars with your colony. Do it and you get 100 Gold Bars.\nBaron Maine
 rc.m2.body.empty	Nobody holds {island}, square {square} on your sea map, and empty ground makes me no money. Bring a ship within one square of it to claim it, and I will build a foundry there, trading bronze, steel and iron bars with your colony.\nBaron Maine
 rc.m2.report.body	My furnaces are lit and my colours fly over the island. Close the mission and the foundry is open for business.\nBaron Maine
+rc.w0.title	A Portrait for Lady Persiana
+rc.w0.body	Darlings, I have looked all over your colony and found not one portrait of me. Do put that right. My portraits are under Decorations, in the Royal Claw Murals folder, and each costs only 8 Planks and 4 Fabric. Build two and I shall be Cordial: each portrait adds 1 to my Regard and each poster 2, and while I am Cordial your goods are worth 5% more to me. I shall send 2 Gold Bars for the frames.\nLady Persiana
+rc.w1.title	A Portrait for Admiral Birman
+rc.w1.body	I have inspected your colony and found no likeness of the Admiralty anywhere. That will be corrected. My portraits are under Decorations, in the Royal Claw Murals folder: 8 Planks, 4 Rope and 2 Fabric each. Build two and I shall be Cordial: each portrait adds 1 to my Regard and each poster 2, and while I am Cordial your goods are worth 5% more to the Navy. Two Gold Bars will follow for your trouble.\nAdmiral Birman
+rc.w2.title	A Portrait for Baron Maine
+rc.w2.body	Not one portrait of me in this whole colony. Workers forget who they work for. Mine are under Decorations, in the Royal Claw Murals folder: 8 Stone, 4 Planks and 2 Coal each. Build two and I will be Cordial: each portrait adds 1 to my Regard and each poster 2, and while I am Cordial your goods are worth 5% more to me. I will pay 2 Gold Bars, no more.\nBaron Maine
 rc.m2.portname	{island} (Maine)
 rc.res.m2token	Baron Maine's foundry
 rc.res.m2report	Baron Maine's report

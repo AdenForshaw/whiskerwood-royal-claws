@@ -2991,6 +2991,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), StrType, TEXT(""));
 			for (const TCHAR* V : { TEXT("bRcMDockSeen"), TEXT("bRcMActive"), TEXT("bRcMHit"), TEXT("bRcMTest") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("bRcMFirstPoll")), BoolType, TEXT("true"));
+			// The portrait quest (1.5.1), see RcMissionPoll_<c>.
+			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcPCount")), IntType, TEXT("0"));
+			for (const TCHAR* V : { TEXT("RcPState"), TEXT("RcPKey") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), StrType, TEXT(""));
+			for (const TCHAR* V : { TEXT("bRcPDockSeen"), TEXT("bRcPActive"), TEXT("bRcPNow") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcMScale")), RealType, TEXT("1.0"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcMCell")), RealType, TEXT("0.0"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcMOffer")), NameArrType);
@@ -7432,8 +7436,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					for (UEdGraphPin* P : N->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Boolean) return P; }
 					return nullptr;
 				};
-				// Whether the quest tracker has started the quest in RcMKey (refused, unanswered, active or done), or nullptr.
-				auto KeyStarted = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfPin) -> UEdGraphPin* {
+				// Whether the quest tracker has started the quest in KeyVar (refused, unanswered, active or done), or nullptr.
+				auto KeyStarted = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfPin, const TCHAR* KeyVar = TEXT("RcMKey")) -> UEdGraphPin* {
 					if (!bStartedSet) return nullptr;
 					UEdGraphPin* Tracker = GetMember(GetSys(Exec, SelfPin), TrackerProp, ArcoSystemsClass);
 					UK2Node_CallFunction* Has = MakeCall(Graph, UBlueprintSetLibrary::StaticClass()->FindFunctionByName(TEXT("Set_Contains")));
@@ -7446,12 +7450,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mission] Set_Contains kept a wildcard pin: started check skipped"));
 						return nullptr;
 					}
-					Schema->TryCreateConnection(StrName(MakeVarGet(*VN(TEXT("RcMKey")))), Item);
+					Schema->TryCreateConnection(StrName(MakeVarGet(*VN(KeyVar))), Item);
 					return Out(Has);
 				};
-				// bRcMActive = the quest in RcMKey is among the tracker's active quests (accepted, not finished).
-				auto CheckActive = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfPin) -> bool {
-					SetVarLit(Exec, *VN(TEXT("bRcMActive")), TEXT("false"));
+				// ActVar = the quest in KeyVar is among the tracker's active quests (accepted, not finished).
+				auto CheckActive = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfPin, const TCHAR* KeyVar = TEXT("RcMKey"), const TCHAR* ActVar = TEXT("bRcMActive")) -> bool {
+					SetVarLit(Exec, *VN(ActVar), TEXT("false"));
 					if (!bActiveMap) return false;
 					UEdGraphPin* Tracker = GetMember(GetSys(Exec, SelfPin), TrackerProp, ArcoSystemsClass);
 					UK2Node_CallFunction* Vals = MakeCall(Graph, UBlueprintMapLibrary::StaticClass()->FindFunctionByName(TEXT("Map_Values")));
@@ -7477,8 +7481,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						for (UEdGraphPin* P : B->Pins) { if (P && P->Direction == EGPD_Input) { Schema->TryCreateConnection(QState, P); break; } }
 						UEdGraphPin* DefKey = FindPinCI(B, TEXT("questDefKey"), EGPD_Output);
 						if (!DefKey) { UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Mission] QuestBatchState has no questDefKey pin")); return; }
-						IfThen(QExec, StrEq(NameS(DefKey), MakeVarGet(*VN(TEXT("RcMKey"))), nullptr), [&](UEdGraphPin*& YExec) {
-							SetVarLit(YExec, *VN(TEXT("bRcMActive")), TEXT("true"));
+						IfThen(QExec, StrEq(NameS(DefKey), MakeVarGet(*VN(KeyVar)), nullptr), [&](UEdGraphPin*& YExec) {
+							SetVarLit(YExec, *VN(ActVar), TEXT("true"));
 						}, NoOp);
 					});
 					return true;
@@ -7701,6 +7705,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					EmitGetModApi(Graph, ModApiClass, SExec, SelfPin, ApiPin);
 					TestMode(SExec, ApiPin, SelfPin);
 					ReadState(SExec, ApiPin, SelfPin);
+					SetVarPin(SExec, *VN(TEXT("RcPState")), ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_w%d_state"))));
+					SetVarPin(SExec, *VN(TEXT("RcPKey")), ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_w%d_key"))));
+					SetVarPin(SExec, *VN(TEXT("RcPCount")), StrInt(ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_w%d_offers")))));
+					SetVarLit(SExec, *VN(TEXT("bRcPDockSeen")), TEXT("false"));
 					FindIslands(SExec, SelfPin);
 					UEdGraphPin* Cannons = HasCannons(SExec, SelfPin);
 					MLog(SExec, ApiPin, SelfPin, TEXT("start: state="), Line({ { TEXT("'"), MakeVarGet(*VN(TEXT("RcMState"))) }, { TEXT("' target="), MakeVarGet(*VN(TEXT("RcMTgtId"))) },
@@ -7756,11 +7764,100 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UEdGraphPin* SelfPin = nullptr;
 					UEdGraphPin* ApiPin = nullptr;
 					EmitGetModApi(Graph, ModApiClass, PExec, SelfPin, ApiPin);
+					// --- The portrait quest (1.5.1): when this Claw's tax ship docks and the colony has none of their murals or
+					//     posters, the Claw asks for two portraits (quest.rc.w<c>.<n>, Regard 2 = Cordial, 2 Gold Bars). Once per
+					//     save; refused (started, never active) is offered again at a later visit. State in the mod save:
+					//     rc_w<c>_state ""/offered/accepted/done, rc_w<c>_key, rc_w<c>_offers. If it is offered on a visit,
+					//     the island mission waits for the next one (bRcPNow). ---
+					SetVarLit(PExec, *VN(TEXT("bRcPNow")), TEXT("false"));
+					UEdGraphPin* PDocked = BoolOp(TEXT("BooleanAND"), MakeVarGet(TEXT("IsTaxShipPresent")), IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(TEXT("DisplayedHouse")), *FString::FromInt(MC)));
+					if (MuralClasses[MC] && PosterClasses[MC])
+					{
+						auto SaveP = [&](UEdGraphPin*& Exec) {
+							WriteSave(Exec, ApiPin, SelfPin, *KeyN(TEXT("rc_w%d_state")), MakeVarGet(*VN(TEXT("RcPState"))), nullptr);
+							WriteSave(Exec, ApiPin, SelfPin, *KeyN(TEXT("rc_w%d_key")), MakeVarGet(*VN(TEXT("RcPKey"))), nullptr);
+							WriteSave(Exec, ApiPin, SelfPin, *KeyN(TEXT("rc_w%d_offers")), IntS(MakeVarGet(*VN(TEXT("RcPCount")))), nullptr);
+						};
+						auto CountP = [&](UEdGraphPin*& Exec, UClass* Cls) -> UEdGraphPin* {
+							UK2Node_CallFunction* All = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetAllActorsOfClass")));
+							Schema->TryCreateConnection(SelfPin, FindPinCI(All, TEXT("WorldContextObject"), EGPD_Input));
+							FindPinCI(All, TEXT("ActorClass"), EGPD_Input)->DefaultObject = Cls;
+							LinkExec(Exec, All);
+							UK2Node_CallArrayFunction* Len = MakeArrayFn(TEXT("Array_Length"));
+							Schema->TryCreateConnection(FindPinCI(All, TEXT("OutActors"), EGPD_Output), FindPinCI(Len, TEXT("TargetArray"), EGPD_Input));
+							Len->PinConnectionListChanged(FindPinCI(Len, TEXT("TargetArray"), EGPD_Input));
+							return Out(Len);
+						};
+						IfThen(PExec, StrEq(MakeVarGet(*VN(TEXT("RcPState"))), nullptr, TEXT("done")), NoOp, [&](UEdGraphPin*& QExec) {
+							// Offered and now accepted, or accepted and now finished (completed, or dropped by the player).
+							IfThen(QExec, StrEq(MakeVarGet(*VN(TEXT("RcPState"))), nullptr, TEXT("offered")), [&](UEdGraphPin*& OExec) {
+								if (CheckActive(OExec, SelfPin, TEXT("RcPKey"), TEXT("bRcPActive")))
+								{
+									IfThen(OExec, MakeVarGet(*VN(TEXT("bRcPActive"))), [&](UEdGraphPin*& AExec) {
+										SetVarLit(AExec, *VN(TEXT("RcPState")), TEXT("accepted"));
+										SaveP(AExec);
+										MLog(AExec, ApiPin, SelfPin, TEXT("portrait quest accepted: "), MakeVarGet(*VN(TEXT("RcPKey"))));
+									}, NoOp);
+								}
+							}, NoOp);
+							IfThen(QExec, StrEq(MakeVarGet(*VN(TEXT("RcPState"))), nullptr, TEXT("accepted")), [&](UEdGraphPin*& AExec) {
+								if (CheckActive(AExec, SelfPin, TEXT("RcPKey"), TEXT("bRcPActive")))
+								{
+									IfThen(AExec, MakeVarGet(*VN(TEXT("bRcPActive"))), NoOp, [&](UEdGraphPin*& DExec) {
+										SetVarLit(DExec, *VN(TEXT("RcPState")), TEXT("done"));
+										SaveP(DExec);
+										MLog(DExec, ApiPin, SelfPin, TEXT("portrait quest finished: "), MakeVarGet(*VN(TEXT("RcPKey"))));
+									});
+								}
+							}, NoOp);
+							// A visit: this Claw's tax ship has just docked.
+							IfThen(QExec, BoolOp(TEXT("BooleanAND"), PDocked, NotB(MakeVarGet(*VN(TEXT("bRcPDockSeen"))))), [&](UEdGraphPin*& VExec) {
+								IfThen(VExec, StrEq(MakeVarGet(*VN(TEXT("RcPState"))), nullptr, TEXT("offered")), [&](UEdGraphPin*& OExec) {
+									UEdGraphPin* Started = KeyStarted(OExec, SelfPin, TEXT("RcPKey"));
+									const bool bAct = CheckActive(OExec, SelfPin, TEXT("RcPKey"), TEXT("bRcPActive"));
+									if (Started && bAct)
+									{
+										IfThen(OExec, BoolOp(TEXT("BooleanAND"), Started, NotB(MakeVarGet(*VN(TEXT("bRcPActive"))))), [&](UEdGraphPin*& RExec) {
+											MLog(RExec, ApiPin, SelfPin, TEXT("portrait quest refused (or never answered), may ask again: "), MakeVarGet(*VN(TEXT("RcPKey"))));
+											SetVarLit(RExec, *VN(TEXT("RcPState")), TEXT(""));
+										}, NoOp);
+									}
+								}, NoOp);
+								IfThen(VExec, StrEq(MakeVarGet(*VN(TEXT("RcPState"))), nullptr, TEXT("")), [&](UEdGraphPin*& FExec) {
+									UEdGraphPin* Murals = CountP(FExec, MuralClasses[MC]);
+									UEdGraphPin* Posters = CountP(FExec, PosterClasses[MC]);
+									UK2Node_CallFunction* Sum = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Add_IntInt")));
+									Schema->TryCreateConnection(Murals, FindPinCI(Sum, TEXT("A"), EGPD_Input));
+									Schema->TryCreateConnection(Posters, FindPinCI(Sum, TEXT("B"), EGPD_Input));
+									SetVarPin(FExec, *VN(TEXT("RcMIdx")), Out(Sum));
+									MLog(FExec, ApiPin, SelfPin, TEXT("portrait quest visit: murals and posters standing="), IntS(MakeVarGet(*VN(TEXT("RcMIdx")))));
+									IfThen(FExec, IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(*VN(TEXT("RcMIdx"))), TEXT("0")), [&](UEdGraphPin*& YExec) {
+										// Keys rotate 1..5 by offers made so far (a refused key stays in the started set).
+										UK2Node_CallFunction* Clamp = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Clamp")));
+										Schema->TryCreateConnection(MakeVarGet(*VN(TEXT("RcPCount"))), FindPinCI(Clamp, TEXT("Value"), EGPD_Input));
+										Schema->TrySetDefaultValue(*FindPinCI(Clamp, TEXT("Min"), EGPD_Input), TEXT("0"));
+										Schema->TrySetDefaultValue(*FindPinCI(Clamp, TEXT("Max"), EGPD_Input), TEXT("4"));
+										SetVarPin(YExec, *VN(TEXT("RcPKey")), Cat(Lit(KeyN(TEXT("quest.rc.w%d."))), IntS(IntOp(TEXT("Add_IntInt"), Out(Clamp), TEXT("1")))));
+										StartQuest(YExec, ApiPin, SelfPin, [&]() { return MakeVarGet(*VN(TEXT("RcPKey"))); });
+										SetVarLit(YExec, *VN(TEXT("RcPState")), TEXT("offered"));
+										SetVarPin(YExec, *VN(TEXT("RcPCount")), IntOp(TEXT("Add_IntInt"), MakeVarGet(*VN(TEXT("RcPCount"))), TEXT("1")));
+										SaveP(YExec);
+										SetVarLit(YExec, *VN(TEXT("bRcPNow")), TEXT("true"));
+										MLog(YExec, ApiPin, SelfPin, TEXT("portrait quest offered: "), MakeVarGet(*VN(TEXT("RcPKey"))));
+									}, NoOp);
+								}, NoOp);
+							}, NoOp);
+						});
+						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Portrait quest] %s: offered at a tax visit with no murals or posters standing"), MCfg.Name);
+					}
+					else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Portrait quest] %s: SKIPPED (no mural or poster class)"), MCfg.Name);
+					SetVarPin(PExec, *VN(TEXT("bRcPDockSeen")), PDocked);
 					IfThen(PExec, StrEq(MakeVarGet(*VN(TEXT("RcMState"))), nullptr, TEXT("done")), NoOp, [&](UEdGraphPin*& WExec) {
 						TestMode(WExec, ApiPin, SelfPin);
 						// A visit: Birman's tax ship has just docked, or (test mode) the first check after a load.
 						UEdGraphPin* BirmanDocked = BoolOp(TEXT("BooleanAND"), MakeVarGet(TEXT("IsTaxShipPresent")), IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(TEXT("DisplayedHouse")), *FString::FromInt(MC)));
-						UEdGraphPin* Visit = BoolOp(TEXT("BooleanOR"), BoolOp(TEXT("BooleanAND"), BirmanDocked, NotB(MakeVarGet(*VN(TEXT("bRcMDockSeen"))))),
+						UEdGraphPin* Visit = BoolOp(TEXT("BooleanOR"), BoolOp(TEXT("BooleanAND"), BoolOp(TEXT("BooleanAND"), BirmanDocked, NotB(MakeVarGet(*VN(TEXT("bRcMDockSeen"))))),
+								NotB(MakeVarGet(*VN(TEXT("bRcPNow"))))),
 							BoolOp(TEXT("BooleanAND"), MakeVarGet(*VN(TEXT("bRcMTest"))), MakeVarGet(*VN(TEXT("bRcMFirstPoll")))));
 						IfThen(WExec, Visit, [&](UEdGraphPin*& VExec) {
 							UEdGraphPin* Cannons = HasCannons(VExec, SelfPin);
@@ -8477,6 +8574,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		IFileManager::Get().Copy(*DstUPlugin, *SrcUPlugin, true, true);
 	}
 
-	UE_LOG(LogRoyalClawsBuild, Display, TEXT("=== RoyalClaws v1.5.0 Asset, Widget & Blueprint Generation SUCCEEDED! ==="));
+	UE_LOG(LogRoyalClawsBuild, Display, TEXT("=== RoyalClaws v1.5.1 Asset, Widget & Blueprint Generation SUCCEEDED! ==="));
 	return 0;
 }

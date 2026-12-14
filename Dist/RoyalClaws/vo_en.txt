@@ -26,3 +26,6 @@ WRITE	MailManLetters	letter.rc.m1.report|voiceover	/Game/Mods/RoyalClaws/Audio/V
 WRITE	MailManLetters	letter.rc.m2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_MPirate.VO_Tama_MPirate
 WRITE	MailManLetters	letter.rc.m2.empty|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_MEmpty.VO_Tama_MEmpty
 WRITE	MailManLetters	letter.rc.m2.report|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_MReport.VO_Tama_MReport
+WRITE	MailManLetters	letter.rc.w0|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Murals.VO_Persiana_Murals
+WRITE	MailManLetters	letter.rc.w1|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Murals.VO_Birman_Murals
+WRITE	MailManLetters	letter.rc.w2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Murals.VO_Tama_Murals

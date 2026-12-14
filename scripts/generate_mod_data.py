@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates all data payloads for RoyalClaws v1.5.0:
+"""Generates all data payloads for RoyalClaws v1.5.1:
 Instead of AddDataTableRow on ClawsGiftPools (which UModAPI rejects on FClawsGiftPool),
 each House directly mutates the 3 existing rows in ClawsGiftPools:
   - Persiana: pool_basic (Full 1.0x), pool_medium (Bonus1 1.15x), pool_advanced (Bonus3 1.50x)
@@ -404,6 +404,35 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
         assert _r in _RES, f"Claw {_c}'s port trades {_r}, which is not in ResourceLookup"
     assert _sender in {str(r.get("sender")) for r in _LET.values()}, f"no vanilla letter uses sender {_sender}"
 
+# --- The Claws' portrait quests (1.5.1) -----------------------------------------------------------------------------
+# Players did not know the murals exist, so a Claw whose tax ship docks while the colony has none of their murals or
+# posters asks for two portraits: Regard 2, Cordial, the first tier (+5% goods value). The quest's goal is the game's
+# own BuildingTypeCount on the Claw's mural row (it counts murals placed while the quest runs); the reward is 1 Gold
+# Bar per portrait. BP_MapLoad (RcMissionPoll_<c>) starts it with dev_startQuest, once per save, and offers it again
+# at a later visit if it was refused (keys rotate quest.rc.w<c>.1..5, as the island missions' do). If the island
+# mission is due on the same visit, the portrait quest goes first and the mission waits for the next visit.
+# Letters: the Claw's own sender and recording, VO_<Claw>_Murals, which reads the letter without its sign-off.
+PORTRAIT_QUEST_COUNT = 2
+PORTRAIT_QUEST_GOLD = 2
+_PORTRAIT_COSTS = {0: [("planks", 8), ("Fabric", 4)], 1: [("planks", 8), ("rope", 4), ("Fabric", 2)], 2: [("stone", 8), ("planks", 4), ("coal", 2)]}
+for _row, _asset, _code, _house, _portrait, _decor, _sort, _costs in MURALS:
+    # The letters quote these costs word for word: change the letters (and their recordings) with the recipes.
+    assert _costs == _PORTRAIT_COSTS[_house], f"{_row} costs changed: update rc.w{_house}.body in every language"
+startup_lines += _copied_row("ActionResults", "reward_rc_w_gold", _ACT["reward_protection_8"], {
+    "EffectType": "ResourceReward", "resource1": "goldbar", "resourceCt1": str(PORTRAIT_QUEST_GOLD),
+    "resource2": "None", "resourceCt2": "0", "resource3": "None", "resourceCt3": "0"})
+for _c, _sender, _poster, _trades in MISSION_CLAWS:
+    _mural_row = MURALS[_c][0]
+    _asset = f"VO_{CLAW_VO_NAMES[_c]}_Murals"
+    startup_lines += _copied_row("MailManLetters", f"letter.rc.w{_c}", _LET["radient.claw.3"], {
+        "ID": f"letter.rc.w{_c}", "sender": _sender, "voiceover": f"/Game/Mods/RoyalClaws/Audio/{_asset}.{_asset}", "voiceover_extra": "None",
+        "p1_key": "story.common.intro1", "p2_key": f"rc.w{_c}.body", "p3_key": "None", "p4_key": "None"})
+    for _n in range(1, 6):
+        startup_lines += _copied_row("Quests_Lookup", f"quest.rc.w{_c}.{_n}", _QST["quest.shipyard"], {
+            **_M_QUEST, "questTitle": f"rc.w{_c}.title", "questDesc": f"letter.rc.w{_c}",
+            "goal1_type": "BuildingTypeCount", "goal1_key": _mural_row, "goal1_count": str(PORTRAIT_QUEST_COUNT),
+            "successAction1": "reward_rc_w_gold", "successAction2": "None", "successAction3": "None"})
+
 (DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
 
 # --- Voice-over per language -----------------------------------------------------------------------------------------
@@ -580,6 +609,13 @@ STATIC_STRINGS = {
     "rc.m2.body.pirate": "Pirates are squatting on {island}, square {square} on your sea map, and they are sitting on good ore. Clear them out and I will build a foundry there, trading bronze, steel and iron bars with your colony. Do it and you get 100 Gold Bars.\nBaron Maine",
     "rc.m2.body.empty": "Nobody holds {island}, square {square} on your sea map, and empty ground makes me no money. Bring a ship within one square of it to claim it, and I will build a foundry there, trading bronze, steel and iron bars with your colony.\nBaron Maine",
     "rc.m2.report.body": "My furnaces are lit and my colours fly over the island. Close the mission and the foundry is open for business.\nBaron Maine",
+    # Portrait quests (1.5.1): see PORTRAIT_QUEST_COUNT. Each names its Claw, so the card painter gives it their face.
+    "rc.w0.title": "A Portrait for Lady Persiana",
+    "rc.w0.body": "Darlings, I have looked all over your colony and found not one portrait of me. Do put that right. My portraits are under Decorations, in the Royal Claw Murals folder, and each costs only 8 Planks and 4 Fabric. Build two and I shall be Cordial: each portrait adds 1 to my Regard and each poster 2, and while I am Cordial your goods are worth 5% more to me. I shall send 2 Gold Bars for the frames.\nLady Persiana",
+    "rc.w1.title": "A Portrait for Admiral Birman",
+    "rc.w1.body": "I have inspected your colony and found no likeness of the Admiralty anywhere. That will be corrected. My portraits are under Decorations, in the Royal Claw Murals folder: 8 Planks, 4 Rope and 2 Fabric each. Build two and I shall be Cordial: each portrait adds 1 to my Regard and each poster 2, and while I am Cordial your goods are worth 5% more to the Navy. Two Gold Bars will follow for your trouble.\nAdmiral Birman",
+    "rc.w2.title": "A Portrait for Baron Maine",
+    "rc.w2.body": "Not one portrait of me in this whole colony. Workers forget who they work for. Mine are under Decorations, in the Royal Claw Murals folder: 8 Stone, 4 Planks and 2 Coal each. Build two and I will be Cordial: each portrait adds 1 to my Regard and each poster 2, and while I am Cordial your goods are worth 5% more to me. I will pay 2 Gold Bars, no more.\nBaron Maine",
     "rc.m2.portname": "{island} (Maine)",
     "rc.res.m2token": "Baron Maine's foundry",
     "rc.res.m2report": "Baron Maine's report",
@@ -1104,4 +1140,4 @@ _tmpl = [
 _tmpl += [f"{k}\t{escape_loc(v)}" for k, v in LOC_TEMPLATE.items()]
 (LOC_DIR / "en.tsv").write_text("\n".join(_tmpl) + "\n", encoding="utf-8")
 
-print("Generated and validated RoyalClaws v1.5.0 data files (direct pool_basic/medium/advanced mutation)!")
+print("Generated and validated RoyalClaws v1.5.1 data files (direct pool_basic/medium/advanced mutation)!")

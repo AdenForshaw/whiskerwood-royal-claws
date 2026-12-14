@@ -127,6 +127,12 @@ rc.m2.letter	Baron Maines Befehl nennt hier eine Insel, sobald deine Seekarten g
 rc.m2.body.pirate	Piraten hocken auf {island}, Feld {square} auf deiner Seekarte, und sie sitzen auf gutem Erz. Vertreib sie, und ich baue dort eine Gießerei, die mit deiner Kolonie Bronze, Stahl und Eisenbarren handelt. Erledige das, und du bekommst 100 Goldbarren.\nBaron Maine
 rc.m2.body.empty	Niemand hält {island}, Feld {square} auf deiner Seekarte, und leeres Land bringt mir kein Geld. Bring ein Schiff bis auf ein Feld heran, um sie zu beanspruchen, und ich baue dort eine Gießerei, die mit deiner Kolonie Bronze, Stahl und Eisenbarren handelt.\nBaron Maine
 rc.m2.report.body	Meine Öfen brennen, und meine Farben wehen über der Insel. Schließ die Mission ab, und die Gießerei ist offen fürs Geschäft.\nBaron Maine
+rc.w0.title	Ein Porträt für Lady Persiana
+rc.w0.body	Ihr Lieben, ich habe eure ganze Kolonie abgesucht und kein einziges Porträt von mir gefunden. Bitte ändert das. Meine Porträts findet ihr unter Dekorationen im Ordner Royal-Claws-Wandbilder, und jedes kostet nur 8 Planken und 4 Stoffe. Baut zwei, und ich bin euch Freundlich gesinnt: Jedes Porträt erhöht mein Ansehen um 1, jedes Plakat um 2, und solange ich Freundlich bin, sind mir eure Waren 5 % mehr wert. Für die Rahmen schicke ich 2 Goldbarren.\nLady Persiana
+rc.w1.title	Ein Porträt für Admiral Birman
+rc.w1.body	Ich habe deine Kolonie inspiziert und nirgends ein Bildnis der Admiralität gefunden. Das wird berichtigt. Meine Porträts findest du unter Dekorationen im Ordner Royal-Claws-Wandbilder: je 8 Planken, 4 Seile und 2 Stoffe. Bau zwei, und ich bin dir Freundlich gesinnt: Jedes Porträt erhöht mein Ansehen um 1, jedes Plakat um 2, und solange ich Freundlich bin, sind deine Waren der Marine 5 % mehr wert. Für deine Mühe folgen 2 Goldbarren.\nAdmiral Birman
+rc.w2.title	Ein Porträt für Baron Maine
+rc.w2.body	Kein einziges Porträt von mir in der ganzen Kolonie. Arbeiter vergessen, für wen sie arbeiten. Meine findest du unter Dekorationen im Ordner Royal-Claws-Wandbilder: je 8 Stein, 4 Planken und 2 Kohle. Bau zwei, und ich bin dir Freundlich gesinnt: Jedes Porträt erhöht mein Ansehen um 1, jedes Plakat um 2, und solange ich Freundlich bin, sind mir deine Waren 5 % mehr wert. Ich zahle 2 Goldbarren, keinen mehr.\nBaron Maine
 rc.m2.portname	{island} (Maine)
 rc.res.m2token	Baron Maines Gießerei
 rc.res.m2report	den Bericht an Baron Maine

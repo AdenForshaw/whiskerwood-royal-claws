@@ -2,7 +2,7 @@
 
 A Whiskerwood mod (`RoyalClaws`) that turns the tax collector into three rotating Royal Cat Overlords: **Lady Persiana**, **Admiral Birman** and **Baron Maine**. Each Claw has their own portrait, ship livery, tribute terms, rewards, penalties, mission letters, voice and, in 1.5, their own trading port.
 
-Version 1.5.0. Built for Whiskerwood on Unreal Engine 5.8 and tested on macOS.
+Version 1.5.1. Built for Whiskerwood on Unreal Engine 5.8 and tested on macOS.
 
 ## What it does
 
@@ -16,7 +16,7 @@ Version 1.5.0. Built for Whiskerwood on Unreal Engine 5.8 and tested on macOS.
 - **Claw missions with voiced letters.** Five fixed mission slots (two for Persiana, two for Birman, one for Maine). Each letter is written and voiced in its Claw's own character.
 - **Island missions and Claw ports.** Once your colony has bronze cannons, the visiting Claw names a pirate island (or an empty one) and its square on your sea map. Clear the pirates, or sail within one square of an empty island, and it becomes their port: Lady Persiana's atelier, Admiral Birman's dockyard or Baron Maine's foundry. Each port joins your trade partners with its own goods, and a cleared pirate island pays 100 Gold Bars. A red-poled flag marks the target island; the Claw's own banner flies over their port.
 - **Regard.** Each Claw keeps their own Regard, earned from their murals and posters, their island mission and the Blood Tithe. Five tiers (Neutral, Cordial, Warm, Devoted, Exalted) make your goods worth 5% to 25% more to that Claw; Exalted also needs their island mission. The dossier shows how far the next tier is.
-- **Murals and posters.** Each Claw has a wall mural and a poster in the Royal Claw Murals folder of the Decor build bar, buildable from the start.
+- **Murals and posters.** Each Claw has a wall mural and a poster in the Royal Claw Murals folder of the Decor build bar, buildable from the start. A Claw who finds none of their murals or posters when their tax ship docks asks for two portraits, and pays 2 Gold Bars when they stand.
 - **The supply weasel.** Once the colony is secure, the weasel's second and third crates become the Admiralty Stores and the next Claw's own crate. He has his own portrait on the supply ships.
 - **Next Claw notice** in the game's own notice window as soon as the next Claw is announced, naming the goods they prize.
 - **Languages.** English, German, Japanese, Korean and Simplified Chinese, text and voice, following the game's language setting. In the game's other languages the mod's text and voice are English. See `TRANSLATING.md`.
