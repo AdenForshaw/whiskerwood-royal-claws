@@ -4,6 +4,9 @@
 
 ### Changed
 - Clearing a pirate island for a Claw now pays 20 Gold Bars instead of 100. The port itself is the main prize; 100 bars was worth more than a mid-game tax bill.
+- Admiral Birman no longer gives Bronze Cannons or Iron Cannonballs, which arrived before you could build anything to fire them. His top-tier ordnance gift is now Steel and Stone Cannonballs, and his basic ordnance gift is replaced by Admiralty Sailcloth (Sail and Rope).
+- Admiral Birman's rigging gifts are smaller but now include a few Nails, so they still help repair your first ship without covering your nail needs for good.
+- Baron Maine's foundry gifts give Steel instead of Coal, since Coal is one of his own tribute goods. His workshop gifts carry less Machinery (6 and 10, down from 15 and 21) and fewer Nails (10, down from 25).
 
 ## 1.5.1 (2026-12-14)
 

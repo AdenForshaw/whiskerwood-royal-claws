@@ -11,9 +11,10 @@ reward.birman.sailors	전속된 해군 갑판원
 reward.birman.officers	임관한 해군 장교
 reward.birman.rigging	퇴역 함선 삭구
 reward.birman.armory	잉여 해군 병기
+reward.birman.sailcloth	해군본부 돛천
 reward.birman.rations	보급관의 항해 식량
 reward.birman.commendation	해군본부 표창
-reward.tama.foundry	주조소 주괴와 석탄
+reward.tama.foundry	주조소 주괴와 강철
 reward.tama.hardware	중공방 상자
 reward.tama.masonry	채석장 및 보일러 밸러스트
 reward.tama.foreman	계약 노역 갱도 감독
@@ -84,11 +85,11 @@ rc.dossier.p.rewards	• 고급 차, 잼 페이스트리, 망토, 비누\n• �
 rc.dossier.p.special	• 샴페인 골드 비단 돛과 설화석고 선체\n• 온화한 세금 감찰: 장인 구역 확장에 이상적.
 rc.dossier.b.motto	왕립 해군 감찰관. 기한 내 할당량을 요구하고 해운업에 보상합니다.
 rc.dossier.b.thresholds	• 100% 전액 납부: 기본 해군 보급\n• 125% 이상 초과: 중급 해군 보급 (2개 선택!)\n• 165% 이상 함대 잉여: 상급 해군본부 보급\n• 지연 또는 일부 납부 시 엄중한 처벌
-rc.dossier.b.rewards	• 목재 판재, 밧줄, 통조림 음식, 강철, 해군 병기\n• 숙련 선원과 조선공 견습생\n• 순풍과 해군본부 함대 강화
+rc.dossier.b.rewards	• 밧줄, 못, 돛, 통조림 음식, 강철\n• 숙련 선원과 조선공 견습생\n• 순풍과 해군본부 함대 강화
 rc.dossier.b.special	• 해군본부 사파이어 돛과 슬레이트 네이비 선체\n• 전량 수출을 기대함: 도착 전에 주괴나 광석을 비축할 것.
 rc.dossier.t.motto	잔혹한 산업 폭군. 철 주조소에서 무거운 공물을 짜내고 부족분엔 피와 살을 요구합니다.
 rc.dossier.t.thresholds	• 110% 표준 공물: 처벌을 피하려면 필수!\n• 140% 이상 주조소 보너스: 중급 보상 (2개 선택!)\n• 185% 이상 전력 가동: 상급 중주조소 보상\n• 100% 미만 / 지연: 피의 십일조 발동!
-rc.dossier.t.rewards	• 석탄, 철광석, 강철 주괴, 증기 부품, 금속 도구\n• 중주조소 설계도와 산업 노동력\n• 할당량 초과 시 고수익 산업 물자
+rc.dossier.t.rewards	• 철괴와 구리괴, 강철, 기계, 공구\n• 중주조소 설계도와 산업 노동력\n• 할당량 초과 시 고수익 산업 물자
 rc.dossier.t.special	• 피의 십일조: 100% 미만 납부 시 위스커 희생 강제!\n• 그을린 흑요석 돛과 검붉게 탄 선체.
 rc.house.p.dockedship.tax.shipname	레이디 페르시아나
 rc.house.p.dockedship.tax.flavorquote	어머, 당신의 작은 식민지가 참 예쁘게 자라고 있네요...

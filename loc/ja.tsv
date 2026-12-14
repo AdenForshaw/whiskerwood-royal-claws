@@ -11,9 +11,10 @@ reward.birman.sailors	転属の海軍甲板員
 reward.birman.officers	任官した海軍士官
 reward.birman.rigging	退役艦の索具
 reward.birman.armory	余剰の海軍兵装
+reward.birman.sailcloth	海軍本部の帆布
 reward.birman.rations	主計長の航海糧食
 reward.birman.commendation	海軍本部の表彰
-reward.tama.foundry	鋳造所のインゴットと石炭
+reward.tama.foundry	鋳造所のインゴットと鋼鉄
 reward.tama.hardware	重工房の木箱
 reward.tama.masonry	採石場とボイラーのバラスト
 reward.tama.foreman	年季奉公の坑夫頭
@@ -84,11 +85,11 @@ rc.dossier.p.rewards	• 高級茶、ジャムパン、外套、石鹸\n• 後�
 rc.dossier.p.special	• シャンパンゴールドの絹の帆と雪花石膏の船体\n• 穏やかな税査察。職人街の拡大に最適。
 rc.dossier.b.motto	王立海軍監察官。期限どおりの規定量を求め、海運業に報いる。
 rc.dossier.b.thresholds	• 100% 全額納付：基本の海軍補給\n• 125%以上 超過：中級の海軍補給（2つ選択！）\n• 165%以上 艦隊余剰：上級の海軍本部補給\n• 遅延・一部納付には厳罰
-rc.dossier.b.rewards	• 板材、ロープ、缶詰食品、鋼鉄、海軍兵装\n• 熟練の船員と船大工見習い\n• 順風と海軍本部の艦隊強化
+rc.dossier.b.rewards	• ロープ、釘、帆、缶詰食品、鋼鉄\n• 熟練の船員と船大工見習い\n• 順風と海軍本部の艦隊強化
 rc.dossier.b.special	• 海軍本部のサファイアの帆とスレートネイビーの船体\n• 全量の輸出を期待。到着前に延べ棒か鉱石を蓄えておくこと。
 rc.dossier.t.motto	残酷な産業の暴君。鉄の鋳造所から重い貢ぎ物を搾り取り、不足には血肉を求める。
 rc.dossier.t.thresholds	• 110% 標準の貢ぎ物：罰を避けるには必須！\n• 140%以上 鋳造所ボーナス：中級の報酬（2つ選択！）\n• 185%以上 全開稼働：上級の重鋳造所報酬\n• 100%未満・遅延：血の徴収が発動！
-rc.dossier.t.rewards	• 石炭、鉄鉱石、鋼鉄の延べ棒、蒸気部品、金属製の工具\n• 重鋳造所の設計図と産業労働力\n• 規定量を超えれば高収益の産業物資
+rc.dossier.t.rewards	• 鉄と銅の延べ棒、鋼鉄、機械、工具\n• 重鋳造所の設計図と産業労働力\n• 規定量を超えれば高収益の産業物資
 rc.dossier.t.special	• 血の徴収：100%未満の納付で髭の民の犠牲を強制！\n• 煤けた黒曜石の帆と焦げた血紅の船体。
 rc.house.p.dockedship.tax.shipname	レディ・ペルシアナ
 rc.house.p.dockedship.tax.flavorquote	まあ、あなたの小さな入植地、なんて素敵に育っていますこと…
