@@ -220,22 +220,23 @@ for row in TAMA_LETTERS:
 MURALS = [
     # (row, asset name, claw code, house index, icon portrait, decorType, toolbar sort, costs)
     ("rc_mural_persiana", "BP_RCMural_Persiana", "p", 0, "T_Portrait_Persiana", "beauty", 26,
-     [("goldbar", 4), ("bedding", 6), ("Fabric", 6), ("furniture", 4)]),
+     [("planks", 8), ("Fabric", 4), ("trinkets", 2)]),
     ("rc_mural_birman", "BP_RCMural_Birman", "b", 1, "T_Portrait_Birman", "beauty", 27,
-     [("sail", 6), ("rope", 8), ("planks", 10), ("bronze", 2)]),
+     [("planks", 8), ("rope", 4), ("Fabric", 2)]),
     ("rc_mural_maine", "BP_RCMural_Tama", "t", 2, "T_Portrait_Tama", "intimidation", 28,
-     [("steel", 4), ("nails", 8), ("coal", 6), ("ironbar", 4)]),
+     [("stone", 8), ("planks", 4), ("coal", 2)]),
 ]
-# Poster murals: 2 wide x 3 high parodies of famous posters (Portraits/T_Poster_<Name>.png). They cost about 1.5 times
-# the Claw's small mural and count towards the same Regard.
+# Poster murals: 2 wide x 3 high parodies of famous posters (Portraits/T_Poster_<Name>.png). They cost 1.5 times the
+# Claw's small mural and count towards the same Regard. Recipes use early to mid-game goods only (vanilla decorations
+# cost 1 or 2 Wood, Planks or Bricks; ours carry Regard, so they cost a step more). No bricks: see MISSING_RESOURCES.
 POSTERS = [
     # (row, asset name, claw code, house index, decorType, toolbar sort, costs)
     ("rc_poster_persiana", "BP_RCPoster_Persiana", "p", 0, "beauty", 29,
-     [("goldbar", 6), ("bedding", 9), ("Fabric", 9), ("furniture", 6)]),
+     [("planks", 12), ("Fabric", 6), ("trinkets", 3)]),
     ("rc_poster_birman", "BP_RCPoster_Birman", "b", 1, "beauty", 30,
-     [("sail", 9), ("rope", 12), ("planks", 15), ("bronze", 3)]),
+     [("planks", 12), ("rope", 6), ("Fabric", 3)]),
     ("rc_poster_maine", "BP_RCPoster_Tama", "t", 2, "intimidation", 31,
-     [("steel", 6), ("nails", 12), ("coal", 9), ("ironbar", 6)]),
+     [("stone", 12), ("planks", 6), ("coal", 3)]),
 ]
 # The murals sit in their own folder in the Decor bar, so more can be added without widening it (the Fancy Decoratives
 # pattern): a ToolbarDefinitions row holding one GRIDACTOR_GROUP of MURAL_TOOLBAR_GROUP, and a FOLDER item opening it,
