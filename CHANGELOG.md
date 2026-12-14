@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.5.1 (unreleased)
+## 1.5.1 (2026-12-14)
 
 ### Added
 - A portrait quest from each Claw. When a Claw's tax ship docks and your colony has none of their murals or posters, they ask you to build two of their portraits, which makes them Cordial (your goods worth 5% more to them). The letter says where to find the portraits, what they cost and how Regard works, and the Claw pays 2 Gold Bars when both stand. Each Claw asks once per colony and asks again at a later visit if you refuse. If their island mission is due on the same visit, the portrait quest comes first. The letters are voiced in all five languages.

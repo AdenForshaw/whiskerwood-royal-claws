@@ -4,29 +4,10 @@
 	"publishedfileid"		"3850353765"
 	"contentfolder"		"/Users/aden/general-admin/whiskerwood-royal-claws/Dist/RoyalClaws"
 	"previewfile"		"/Users/aden/general-admin/whiskerwood-royal-claws/Dist/WorkshopPreview_v3.jpg"
-	"changenote"		"[h2]Royal Claws 1.5.0[/h2]
+	"changenote"		"[h2]Royal Claws 1.5.1[/h2]
 
 [h3]New[/h3]
 [list]
-[*]Island missions: once you have bronze cannons, each Claw asks you to clear a pirate island (or claim an empty one). It becomes their port: Lady Persiana's atelier, Admiral Birman's dockyard or Baron Maine's foundry. A cleared pirate island pays 100 Gold Bars.
-[*]Claw ports join your trade partners, each with its own goods.
-[*]Claw flags on the sea map: a red-poled flag marks the island a Claw wants taken, and their own banner flies over their port.
-[*]Regard: each Claw's Regard rises with their murals, posters, island mission and the Blood Tithe. Five tiers make your goods worth up to 25% more to that Claw.
-[*]Murals and posters for each Claw in the Decor build bar, built from everyday goods such as Planks, Fabric, Rope and Stone.
-[*]The supply weasel brings new crates once your colony is secure, and has his own portrait.
-[*]Voice-over for every island mission letter in all five languages, and a new loading screen.
-[/list]
-
-[h3]Changed[/h3]
-[list]
-[*]The Blood Tithe takes 1, 2 or 3 random Whiskers, and its cards say so.
-[*]Shorter mission letter titles that fit in every language.
-[/list]
-
-[h3]Fixed[/h3]
-[list]
-[*]Baron Maine's Blood Tithe cards showed a raw text key and placeholders. They now show the tithe and what you lose, with his portrait.
-[*]A quest card naming two Claws could show the second Claw's face. The first Claw named now owns it.
-[*]Duke Micalico's letters showed the visiting Claw's portrait. They now keep his own.
+[*]A portrait quest from each Claw. If none of their murals or posters stand when their tax ship docks, they ask you to build two of their portraits and pay 2 Gold Bars when both stand. Two portraits make that Claw Cordial, so your goods are worth 5% more to them. The letter says where to find the portraits and what they cost, and it is voiced in all five languages.
 [/list]"
 }
