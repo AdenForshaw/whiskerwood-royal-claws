@@ -23,9 +23,10 @@ reward.birman.sailors	Versetzter Marinematrose
 reward.birman.officers	Ernannter Marineoffizier
 reward.birman.rigging	Ausgemusterte Takelage
 reward.birman.armory	Überschüssige Marinegeschütze
+reward.birman.sailcloth	Segeltuch der Admiralität
 reward.birman.rations	Seevorräte des Zahlmeisters
 reward.birman.commendation	Belobigung der Admiralität
-reward.tama.foundry	Gießereibarren & Kohle
+reward.tama.foundry	Gießereibarren & Stahl
 reward.tama.hardware	Schwere Werkstattkisten
 reward.tama.masonry	Steinbruch- & Kesselballast
 reward.tama.foreman	Leibeigener Grubenvorarbeiter
@@ -104,7 +105,7 @@ rc.m1.title.pirate	Das Piratennest einnehmen
 rc.m1.title.empty	Eine Insel beanspruchen
 rc.m1.report.title	Eine Werft für die Flotte
 rc.m1.letter	Admiral Birmans Befehl nennt hier eine Insel, sobald deine Seekarten gelesen sind.
-rc.m1.body.pirate	Deine Bronzekanonen sind der Admiralität aufgefallen. Piraten halten {island}, Feld {square} auf deiner Seekarte. Vertreibe sie, und die Insel wird meine Werft, die mit deiner Kolonie Kanonenkugeln, Segel und Seile handelt. Danach zahlt dir die Admiralität 100 Goldbarren.\nAdmiral Birman
+rc.m1.body.pirate	Deine Bronzekanonen sind der Admiralität aufgefallen. Piraten halten {island}, Feld {square} auf deiner Seekarte. Vertreibe sie, und die Insel wird meine Werft, die mit deiner Kolonie Kanonenkugeln, Segel und Seile handelt. Danach zahlt dir die Admiralität 20 Goldbarren.\nAdmiral Birman
 rc.m1.body.empty	Deine Bronzekanonen sind der Admiralität aufgefallen. {island}, Feld {square} auf deiner Seekarte, hat keinen Herrn. Bring ein Schiff bis auf ein Feld heran, um sie zu beanspruchen, und die Insel wird meine Werft, die mit deiner Kolonie Kanonenkugeln, Segel und Seile handelt.\nAdmiral Birman
 rc.m1.report.body	Die Insel trägt die Farben der Admiralität, und meine Werft ist für den Handel geöffnet. Schließe die Mission ab, damit dein Dienst in die Bücher der Admiralität eingetragen wird.\nAdmiral Birman
 rc.m1.portname	{island} (Birman)
@@ -114,7 +115,7 @@ rc.m0.title.pirate	Eine Insel von Piraten befreien
 rc.m0.title.empty	Eine Insel beanspruchen
 rc.m0.report.title	Das Atelier öffnet
 rc.m0.letter	Lady Persianas Bitte nennt hier eine Insel, sobald deine Seekarten gelesen sind.
-rc.m0.body.pirate	Ihr Lieben, diese grässlichen Piraten haben {island} eingenommen, Feld {square} auf eurer Seekarte, und die Insel ist viel zu hübsch für sie. Vertreibt sie, und ich eröffne dort mein Atelier, das mit eurer Kolonie feines Bettzeug, Möbel und Tee handelt. Für eure Mühe bekommt ihr 100 Goldbarren.\nLady Persiana
+rc.m0.body.pirate	Ihr Lieben, diese grässlichen Piraten haben {island} eingenommen, Feld {square} auf eurer Seekarte, und die Insel ist viel zu hübsch für sie. Vertreibt sie, und ich eröffne dort mein Atelier, das mit eurer Kolonie feines Bettzeug, Möbel und Tee handelt. Für eure Mühe bekommt ihr 20 Goldbarren.\nLady Persiana
 rc.m0.body.empty	Ihr Lieben, auf {island}, Feld {square} auf eurer Seekarte, wohnt niemand, und das ist eine Verschwendung dieser Aussicht. Bringt ein Schiff bis auf ein Feld heran, um sie zu beanspruchen, und ich eröffne dort mein Atelier, das mit eurer Kolonie feines Bettzeug, Möbel und Tee handelt.\nLady Persiana
 rc.m0.report.body	Mein Atelier ist geöffnet, und meine Farben wehen über der Insel. Schließt die Mission ab, und ich erzähle dem ganzen Salon, welch ein Schatz eure Kolonie ist.\nLady Persiana
 rc.m0.portname	{island} (Persiana)
@@ -124,7 +125,7 @@ rc.m2.title.pirate	Die Piraten ausräuchern
 rc.m2.title.empty	Eine Insel beanspruchen
 rc.m2.report.title	Die Gießerei brennt
 rc.m2.letter	Baron Maines Befehl nennt hier eine Insel, sobald deine Seekarten gelesen sind.
-rc.m2.body.pirate	Piraten hocken auf {island}, Feld {square} auf deiner Seekarte, und sie sitzen auf gutem Erz. Vertreib sie, und ich baue dort eine Gießerei, die mit deiner Kolonie Bronze, Stahl und Eisenbarren handelt. Erledige das, und du bekommst 100 Goldbarren.\nBaron Maine
+rc.m2.body.pirate	Piraten hocken auf {island}, Feld {square} auf deiner Seekarte, und sie sitzen auf gutem Erz. Vertreib sie, und ich baue dort eine Gießerei, die mit deiner Kolonie Bronze, Stahl und Eisenbarren handelt. Erledige das, und du bekommst 20 Goldbarren.\nBaron Maine
 rc.m2.body.empty	Niemand hält {island}, Feld {square} auf deiner Seekarte, und leeres Land bringt mir kein Geld. Bring ein Schiff bis auf ein Feld heran, um sie zu beanspruchen, und ich baue dort eine Gießerei, die mit deiner Kolonie Bronze, Stahl und Eisenbarren handelt.\nBaron Maine
 rc.m2.report.body	Meine Öfen brennen, und meine Farben wehen über der Insel. Schließ die Mission ab, und die Gießerei ist offen fürs Geschäft.\nBaron Maine
 rc.w0.title	Ein Porträt für Lady Persiana
@@ -167,9 +168,9 @@ rc.dossier.p.rewards	• Feiner Tee, Fruchtpasteten, Umhänge & Seife\n• Gefö
 rc.dossier.p.special	• Champagnergoldene Seidensegel & Alabasterrümpfe\n• Sanfte Steuerprüfungen: ideal für wachsende Handwerksviertel.
 rc.dossier.b.motto	Inspektor der Königlichen Marine: verlangt pünktliche Quoten und belohnt die Seefahrt.
 rc.dossier.b.thresholds	• 100 % Volle Zahlung: Basis-Marinepool\n• 125 %+ Überschuss: Mittlerer Marinepool (2 zur Wahl!)\n• 165 %+ Flottenüberschuss: Großer Admiralitätspool\n• Strenge Strafen bei später oder teilweiser Zahlung
-rc.dossier.b.rewards	• Planken, Seile, Dosennahrung, Stahl & Marinegeschütze\n• Ausgebildete Seeleute & Schiffbaulehrlinge\n• Günstige Winde & Flottenboni der Admiralität
+rc.dossier.b.rewards	• Seile, Nägel, Segel, Dosennahrung & Stahl\n• Ausgebildete Seeleute & Schiffbaulehrlinge\n• Günstige Winde & Flottenboni der Admiralität
 rc.dossier.b.special	• Saphirsegel der Admiralität & schieferblaue Rümpfe\n• Erwartet volle Exporte: lagere vor der Ankunft Barren oder Erz ein.
 rc.dossier.t.motto	Grausamer Industrietyrann: presst schweren Tribut aus seinen Eisengießereien und fordert Fleisch für Fehlbeträge.
 rc.dossier.t.thresholds	• 110 % Standardtribut: Pflicht, um Strafe zu vermeiden!\n• 140 %+ Gießereibonus: Mittlerer Pool (2 zur Wahl!)\n• 185 %+ Volllast: Großer Schwergießerei-Pool\n• <100 % Fehlbetrag / Verspätung: LÖST BLUTZEHNT AUS!
-rc.dossier.t.rewards	• Kohle, Eisenerz, Stahlbarren, Dampfteile & Metallwerkzeug\n• Baupläne der Schweren Gießerei & Industriearbeiter\n• Ergiebige Industrielieferungen bei übererfüllter Quote
+rc.dossier.t.rewards	• Eisen- & Kupferbarren, Stahl, Maschinen & Werkzeug\n• Baupläne der Schweren Gießerei & Industriearbeiter\n• Ergiebige Industrielieferungen bei übererfüllter Quote
 rc.dossier.t.special	• BLUTZEHNT: Unter 100 % erzwingt ein Fiepser-Opfer!\n• Rußschwarze Obsidiansegel & versengte blutrote Rümpfe.
