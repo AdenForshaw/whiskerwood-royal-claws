@@ -7771,6 +7771,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					//     the island mission waits for the next one (bRcPNow). ---
 					SetVarLit(PExec, *VN(TEXT("bRcPNow")), TEXT("false"));
 					UEdGraphPin* PDocked = BoolOp(TEXT("BooleanAND"), MakeVarGet(TEXT("IsTaxShipPresent")), IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(TEXT("DisplayedHouse")), *FString::FromInt(MC)));
+					// Built inside a lambda, which compiles as its own function, so Main stays under the compiler's size limit (C4883).
+					[&]() {
 					if (MuralClasses[MC] && PosterClasses[MC])
 					{
 						auto SaveP = [&](UEdGraphPin*& Exec) {
@@ -7851,6 +7853,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Portrait quest] %s: offered at a tax visit with no murals or posters standing"), MCfg.Name);
 					}
 					else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Portrait quest] %s: SKIPPED (no mural or poster class)"), MCfg.Name);
+					}();
 					SetVarPin(PExec, *VN(TEXT("bRcPDockSeen")), PDocked);
 					IfThen(PExec, StrEq(MakeVarGet(*VN(TEXT("RcMState"))), nullptr, TEXT("done")), NoOp, [&](UEdGraphPin*& WExec) {
 						TestMode(WExec, ApiPin, SelfPin);
