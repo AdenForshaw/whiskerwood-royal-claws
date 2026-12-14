@@ -7088,6 +7088,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// ID), rc_m<c>_kind (pirate/empty), rc_m<c>_key, rc_m<c>_offers. Log prefix "[RoyalClaws] Mission <Claw>".
 		// Dev builds only (ROYALCLAWS_DEV=1 at build time): mod option RoyalClaws-MissionTest "On" offers each Claw's
 		// mission at the first check after a load without the ship or the cannons; the island must still really be taken.
+		// Built inside a lambda, which compiles as its own function, so Main stays under the compiler's size limit (C4883).
+		[&]()
 		{
 			UClass* IslandClass = nullptr;
 			UClass* OceanClass = nullptr;
@@ -8133,7 +8135,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				} // each Claw
 			} // bReady
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mission] missions wired %d nodes, renames %d nodes"), MissionNodes.Num(), MissionNameNodes.Num());
-		}
+		}();
 
 		// --- The supply weasel's crates (1.5) ---
 		// The weasel's crates are the SupplyShipOffers rows that qualify by population, in table order, then a Reject
