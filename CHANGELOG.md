@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.5.0 (unreleased)
+## 1.5.0 (2026-12-14)
 
 1.4.0 was never uploaded to the Workshop, so its changes are part of this release.
 
