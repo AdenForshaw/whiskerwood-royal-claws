@@ -2997,6 +2997,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcPCount")), IntType, TEXT("0"));
 			for (const TCHAR* V : { TEXT("RcPState"), TEXT("RcPKey") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), StrType, TEXT(""));
 			for (const TCHAR* V : { TEXT("bRcPDockSeen"), TEXT("bRcPActive"), TEXT("bRcPNow") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), BoolType, TEXT("false"));
+			// The survivors offer (1.5.2), see RcMissionPoll_<c>.
+			for (const TCHAR* V : { TEXT("RcSCount"), TEXT("RcSLetters") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), IntType, TEXT("0"));
+			for (const TCHAR* V : { TEXT("RcSState"), TEXT("RcSKey") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), StrType, TEXT(""));
+			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("bRcSActive")), BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcMScale")), RealType, TEXT("1.0"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcMCell")), RealType, TEXT("0.0"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcMOffer")), NameArrType);
@@ -7163,6 +7167,13 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UFunction* FnHandle = PcPlayClass ? PcPlayClass->FindFunctionByName(TEXT("HandleHudAction")) : nullptr;
 			UFunction* FnHasUnlock = ArcoSystemsClass->FindFunctionByName(TEXT("HasUnlock"));
 			if (FnHasUnlock && !FnHasUnlock->HasAnyFunctionFlags(FUNC_BlueprintCallable | FUNC_BlueprintPure)) FnHasUnlock = nullptr;
+			// The colony's stock of one resource (ArcoSystems.m_playerBank.GetResourceCount), as RcWeaselCheck reads it:
+			// the survivors offer (1.5.2) is only made while the colony holds a Letter of Recommendation.
+			UClass* SBankClass = nullptr;
+			for (TObjectIterator<UClass> It; It; ++It) { if (It->GetName() == TEXT("PlayerBank")) { SBankClass = *It; break; } }
+			FObjectProperty* SBankProp = CastField<FObjectProperty>(FindFProperty<FProperty>(ArcoSystemsClass, TEXT("m_playerBank")));
+			UFunction* FnSResCount = SBankClass ? SBankClass->FindFunctionByName(TEXT("GetResourceCount")) : nullptr;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Survivors] bank=%d m_playerBank=%d GetResourceCount=%d"), SBankClass != nullptr, SBankProp != nullptr, FnSResCount != nullptr);
 			FObjectProperty* OwningP = NauticalShipClass ? CastField<FObjectProperty>(FindFProperty<FProperty>(NauticalShipClass, TEXT("owningIsland"))) : nullptr;
 			// Read-only Blueprint access to a ship's home island; the patched class dump carries the same flags into the cook.
 			if (OwningP) OwningP->SetPropertyFlags(CPF_BlueprintVisible | CPF_BlueprintReadOnly);
@@ -7753,6 +7764,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					SetVarPin(SExec, *VN(TEXT("RcPState")), ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_w%d_state"))));
 					SetVarPin(SExec, *VN(TEXT("RcPKey")), ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_w%d_key"))));
 					SetVarPin(SExec, *VN(TEXT("RcPCount")), StrInt(ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_w%d_offers")))));
+					SetVarPin(SExec, *VN(TEXT("RcSState")), ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_s%d_state"))));
+					SetVarPin(SExec, *VN(TEXT("RcSKey")), ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_s%d_key"))));
+					SetVarPin(SExec, *VN(TEXT("RcSCount")), StrInt(ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_s%d_offers")))));
 					SetVarLit(SExec, *VN(TEXT("bRcPDockSeen")), TEXT("false"));
 					FindIslands(SExec, SelfPin);
 					UEdGraphPin* Cannons = HasCannons(SExec, SelfPin);
@@ -7905,6 +7919,82 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Portrait quest] %s: offered at a tax visit with no murals or posters standing, once Fabric is researched"), MCfg.Name);
 					}
 					else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Portrait quest] %s: SKIPPED (no mural or poster class)"), MCfg.Name);
+					}();
+					// --- Survivors of a failed colony (1.5.2): when this Claw's tax ship docks and the colony holds a Letter
+					//     of Recommendation, the Claw offers 3 Master whiskers of their guild for 1 Letter (quest.rc.s<c>.<n>,
+					//     a ResourceTurnIn). Once per visit; a refused or ignored offer is made again at the next visit, and
+					//     once the quest ends (whiskers delivered, or dropped) a new one can be offered. State in the mod save:
+					//     rc_s<c>_state ""/offered/accepted, rc_s<c>_key, rc_s<c>_offers. Same visit as the portrait quest
+					//     or the island mission: offered as well. ---
+					[&]() {
+					if (!SBankProp || !FnSResCount)
+					{
+						UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Survivors] %s: SKIPPED (no player bank read)"), MCfg.Name);
+						return;
+					}
+					auto SaveS = [&](UEdGraphPin*& Exec) {
+						WriteSave(Exec, ApiPin, SelfPin, *KeyN(TEXT("rc_s%d_state")), MakeVarGet(*VN(TEXT("RcSState"))), nullptr);
+						WriteSave(Exec, ApiPin, SelfPin, *KeyN(TEXT("rc_s%d_key")), MakeVarGet(*VN(TEXT("RcSKey"))), nullptr);
+						WriteSave(Exec, ApiPin, SelfPin, *KeyN(TEXT("rc_s%d_offers")), IntS(MakeVarGet(*VN(TEXT("RcSCount")))), nullptr);
+					};
+					auto SLog = [&](UEdGraphPin*& Exec, const TCHAR* Prefix, UEdGraphPin* Val) {
+						EmitLogPin(Graph, Schema, ModApiClass, Exec, ApiPin, SelfPin, FString::Printf(TEXT("[RoyalClaws] Survivors %s "), MCfg.Name) + Prefix, Val);
+					};
+					// Offered and now accepted, or accepted and now ended (delivered, or dropped by the player).
+					IfThen(PExec, StrEq(MakeVarGet(*VN(TEXT("RcSState"))), nullptr, TEXT("offered")), [&](UEdGraphPin*& OExec) {
+						if (CheckActive(OExec, SelfPin, TEXT("RcSKey"), TEXT("bRcSActive")))
+						{
+							IfThen(OExec, MakeVarGet(*VN(TEXT("bRcSActive"))), [&](UEdGraphPin*& AExec) {
+								SetVarLit(AExec, *VN(TEXT("RcSState")), TEXT("accepted"));
+								SaveS(AExec);
+								SLog(AExec, TEXT("offer accepted: "), MakeVarGet(*VN(TEXT("RcSKey"))));
+							}, NoOp);
+						}
+					}, NoOp);
+					IfThen(PExec, StrEq(MakeVarGet(*VN(TEXT("RcSState"))), nullptr, TEXT("accepted")), [&](UEdGraphPin*& AExec) {
+						if (CheckActive(AExec, SelfPin, TEXT("RcSKey"), TEXT("bRcSActive")))
+						{
+							IfThen(AExec, MakeVarGet(*VN(TEXT("bRcSActive"))), NoOp, [&](UEdGraphPin*& DExec) {
+								SetVarLit(DExec, *VN(TEXT("RcSState")), TEXT(""));
+								SaveS(DExec);
+								SLog(DExec, TEXT("quest ended (letter handed over and whiskers sent, or dropped): "), MakeVarGet(*VN(TEXT("RcSKey"))));
+							});
+						}
+					}, NoOp);
+					// A visit: this Claw's tax ship has just docked.
+					IfThen(PExec, BoolOp(TEXT("BooleanAND"), PDocked, NotB(MakeVarGet(*VN(TEXT("bRcPDockSeen"))))), [&](UEdGraphPin*& VExec) {
+						IfThen(VExec, StrEq(MakeVarGet(*VN(TEXT("RcSState"))), nullptr, TEXT("offered")), [&](UEdGraphPin*& OExec) {
+							UEdGraphPin* Started = KeyStarted(OExec, SelfPin, TEXT("RcSKey"));
+							const bool bAct = CheckActive(OExec, SelfPin, TEXT("RcSKey"), TEXT("bRcSActive"));
+							if (Started && bAct)
+							{
+								IfThen(OExec, BoolOp(TEXT("BooleanAND"), Started, NotB(MakeVarGet(*VN(TEXT("bRcSActive"))))), [&](UEdGraphPin*& RExec) {
+									SLog(RExec, TEXT("offer refused (or never answered), may offer again: "), MakeVarGet(*VN(TEXT("RcSKey"))));
+									SetVarLit(RExec, *VN(TEXT("RcSState")), TEXT(""));
+								}, NoOp);
+							}
+						}, NoOp);
+						IfThen(VExec, StrEq(MakeVarGet(*VN(TEXT("RcSState"))), nullptr, TEXT("")), [&](UEdGraphPin*& FExec) {
+							UK2Node_CallFunction* C = MakeCall(Graph, FnSResCount);
+							Schema->TryCreateConnection(GetMember(GetSys(FExec, SelfPin), SBankProp, ArcoSystemsClass), C->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+							// The name may be passed by reference, so it is wired from a node, not set as a default.
+							Schema->TryCreateConnection(StrName(Lit(TEXT("claw_letterofrecomendation"))), FindPinCI(C, TEXT("Resource"), EGPD_Input));
+							if (C->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(FExec, C);
+							SetVarPin(FExec, *VN(TEXT("RcSLetters")), Out(C));
+							SLog(FExec, TEXT("visit: Letters of Recommendation held="), IntS(MakeVarGet(*VN(TEXT("RcSLetters")))));
+							IfThen(FExec, IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*VN(TEXT("RcSLetters"))), TEXT("1")), [&](UEdGraphPin*& YExec) {
+								// Keys rotate 1..10 by offers made so far (a refused key stays in the started set).
+								SetVarPin(YExec, *VN(TEXT("RcSKey")), Cat(Lit(KeyN(TEXT("quest.rc.s%d."))),
+									IntS(IntOp(TEXT("Add_IntInt"), IntOp(TEXT("Percent_IntInt"), MakeVarGet(*VN(TEXT("RcSCount"))), TEXT("10")), TEXT("1")))));
+								StartQuest(YExec, ApiPin, SelfPin, [&]() { return MakeVarGet(*VN(TEXT("RcSKey"))); });
+								SetVarLit(YExec, *VN(TEXT("RcSState")), TEXT("offered"));
+								SetVarPin(YExec, *VN(TEXT("RcSCount")), IntOp(TEXT("Add_IntInt"), MakeVarGet(*VN(TEXT("RcSCount"))), TEXT("1")));
+								SaveS(YExec);
+								SLog(YExec, TEXT("offered: "), MakeVarGet(*VN(TEXT("RcSKey"))));
+							}, NoOp);
+						}, NoOp);
+					}, NoOp);
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Survivors] %s: offered at a tax visit while the colony holds a Letter of Recommendation"), MCfg.Name);
 					}();
 					SetVarPin(PExec, *VN(TEXT("bRcPDockSeen")), PDocked);
 					IfThen(PExec, StrEq(MakeVarGet(*VN(TEXT("RcMState"))), nullptr, TEXT("done")), NoOp, [&](UEdGraphPin*& WExec) {

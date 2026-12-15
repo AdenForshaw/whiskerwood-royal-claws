@@ -2,6 +2,9 @@
 
 ## 1.5.2 (unreleased)
 
+### Added
+- Survivors of a failed colony. When a Claw's tax ship docks and you hold at least one Letter of Recommendation, the Claw offers three Master whiskers for one Letter: farmers from Lady Persiana, explorers from Admiral Birman and miners from Baron Maine. Refuse or ignore the offer and it comes again at their next visit; once the whiskers arrive, the Claw can offer more. Their traits are the usual luck of the draw. The letters are in all five languages.
+
 ### Changed
 - Clearing a pirate island for a Claw now pays 20 Gold Bars instead of 100. The port itself is the main prize; 100 bars was worth more than a mid-game tax bill.
 - Admiral Birman no longer gives Bronze Cannons or Iron Cannonballs, which arrived before you could build anything to fire them. His top-tier ordnance gift is now Steel and Stone Cannonballs, and his basic ordnance gift is replaced by Admiralty Sailcloth (Sail and Rope).
