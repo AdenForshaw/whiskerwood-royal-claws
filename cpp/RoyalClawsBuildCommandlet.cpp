@@ -56,6 +56,8 @@
 #include "K2Node_VariableSet.h"
 #include "Kismet/BlueprintMapLibrary.h"
 #include "Kismet/BlueprintSetLibrary.h"
+#include "Kismet/DataTableFunctionLibrary.h"
+#include "Kismet/KismetNodeHelperLibrary.h"
 #include "Components/PanelWidget.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetArrayLibrary.h"
@@ -3020,6 +3022,20 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			if (ChoiceStruct)
 				FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcWChoices"), FEdGraphPinType(UEdGraphSchema_K2::PC_Struct, NAME_None, ChoiceStruct, EPinContainerType::Array, false, FEdGraphTerminalType()));
 		}
+		// Whisker boat probe (1.5.2 test build only), see RcBoatInit.
+		{
+			for (const TCHAR* V : { TEXT("RcBI"), TEXT("RcBT"), TEXT("RcBR") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
+			for (const TCHAR* V : { TEXT("RcBLine"), TEXT("RcBLast"), TEXT("RcBTraitStr"), TEXT("RcBType") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType, TEXT(""));
+			for (const TCHAR* V : { TEXT("RcBTraits"), TEXT("RcBRows") })
+				FBlueprintEditorUtils::AddMemberVariable(BP, V, FEdGraphPinType(UEdGraphSchema_K2::PC_Name, NAME_None, nullptr, EPinContainerType::Array, false, FEdGraphTerminalType()));
+			UScriptStruct* PcStruct = nullptr;
+			for (TObjectIterator<UScriptStruct> It; It; ++It) { if (It->GetName() == TEXT("PurchaseableColonist")) { PcStruct = *It; break; } }
+			if (PcStruct)
+			{
+				PcStruct->SetMetaData(TEXT("BlueprintType"), TEXT("true"));
+				FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcBArrivals"), FEdGraphPinType(UEdGraphSchema_K2::PC_Struct, NAME_None, PcStruct, EPinContainerType::Array, false, FEdGraphTerminalType()));
+			}
+		}
 		// ApplyMuralDiscount
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("MuralCount"), IntType, TEXT("0"));
 		// ListLanguageIds' result type is read from the stand-in: a string array is used as is, any other array is
@@ -3197,6 +3213,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// The supply weasel's crates (1.5): the crate swap and the offers log are two optional parts.
 		TArray<UEdGraphNode*> WeaselNodes;
 		TArray<UEdGraphNode*> WeaselLogNodes;
+		// The whisker boat probe (1.5.2 test build only): one optional part, dropped first if it breaks the compile.
+		TArray<UEdGraphNode*> BoatNodes;
 		UK2Node_CustomEvent* MissionStartEvts[3];
 		UK2Node_CustomEvent* MissionPollEvts[3];
 		UK2Node_CustomEvent* MissionRenameEvts[3];
@@ -6681,6 +6699,29 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				WeaselNodes.Add(WTimer);
 			}
 
+			// The whisker boat probe: RcBoatInit once, 7 s after the load, and RcBoatTick every 3 s, on their own branch.
+			{
+				UK2Node_ExecutionSequence* BSeq = NewObject<UK2Node_ExecutionSequence>(Graph);
+				Graph->AddNode(BSeq, false, false);
+				BSeq->CreateNewGuid();
+				BSeq->PostPlacedNewNode();
+				BSeq->AllocateDefaultPins();
+				LExec->MakeLinkTo(BSeq->GetExecPin());
+				LExec = BSeq->GetThenPinGivenIndex(0);
+				UEdGraphPin* BExec = BSeq->GetThenPinGivenIndex(1);
+				for (const TPair<const TCHAR*, const TCHAR*>& T : { TPair<const TCHAR*, const TCHAR*>(TEXT("RcBoatInit"), TEXT("7.0")), TPair<const TCHAR*, const TCHAR*>(TEXT("RcBoatTick"), TEXT("3.0")) })
+				{
+					UK2Node_CallFunction* BTimer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
+					Schema->TryCreateConnection(SelfPin, FindPinCI(BTimer, TEXT("Object"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(BTimer, TEXT("FunctionName"), EGPD_Input), T.Key);
+					Schema->TrySetDefaultValue(*FindPinCI(BTimer, TEXT("Time"), EGPD_Input), T.Value);
+					Schema->TrySetDefaultValue(*FindPinCI(BTimer, TEXT("bLooping"), EGPD_Input), FCString::Strcmp(T.Key, TEXT("RcBoatTick")) == 0 ? TEXT("true") : TEXT("false"));
+					LinkExec(BExec, BTimer);
+					BoatNodes.Add(BTimer);
+				}
+				BoatNodes.Add(BSeq);
+			}
+
 			// The Claws' island missions: RcMissionStart_<c> 8 to 9 s after the save has loaded. Last in this chain, so if the
 			// safety net drops the mission part, nothing after it is cut off.
 			for (int32 MC = 0; MC < 3; ++MC)
@@ -8519,8 +8560,414 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			}
 		}();
 
+		// --- Whisker boat probe (1.5.2 test build only; drop this commit before release) ---
+		// Finds out what a mod can read and change about the whiskers a colonist (whisker) boat brings. Log prefix
+		// "[RoyalClaws] Boat". RcBoatInit (once, 7 s after a load): binds ModAPI.onWhiskerSpawned, registers the game's
+		// WhiskerTraitsLookup, WhiskerGuildsLookup and Scenarios tables (from ArcoGameInstance) with AddDataTable and
+		// dumps them to the log folder, logs every trait row (Type, allowInRandomizer, modifier) and the SystemTunes
+		// arrival rows, then tries the write route: allowInRandomizer = False on every Negative trait, read back to show
+		// whether it took. RcBoatTick (every 3 s): while a ship is at the dock, logs its offered whiskers (name, guild,
+		// education, traits, arrival cost, accepted/rejected/affordable) from ArcoSystems.GetCurrentlyDockedShipInfo
+		// whenever the list changes. RcBoatWhiskerSpawned: logs the same for every whisker spawned after the bind.
+		// Built inside a lambda, which compiles as its own function, so Main stays under the compiler's size limit (C4883).
+		[&]()
+		{
+			UClass* GiClass = nullptr;
+			UClass* AgentClass = nullptr;
+			for (TObjectIterator<UClass> It; It; ++It)
+			{
+				if (It->GetName() == TEXT("ArcoGameInstance")) GiClass = *It;
+				else if (It->GetName() == TEXT("Prototype_Agent")) AgentClass = *It;
+			}
+			UScriptStruct* CharStruct = nullptr;
+			UScriptStruct* PcStruct = nullptr;
+			UScriptStruct* ColStruct = nullptr;
+			for (TObjectIterator<UScriptStruct> It; It; ++It)
+			{
+				if (It->GetName() == TEXT("AgentCharacteristics")) CharStruct = *It;
+				else if (It->GetName() == TEXT("PurchaseableColonist")) PcStruct = *It;
+				else if (It->GetName() == TEXT("ShipData_Colonists")) ColStruct = *It;
+			}
+			UEnum* EduEnum = nullptr;
+			UEnum* ShipTypeEnum = nullptr;
+			for (TObjectIterator<UEnum> It; It; ++It)
+			{
+				if (It->GetName() == TEXT("EAgentEducation")) EduEnum = *It;
+				else if (It->GetName() == TEXT("EShipType")) ShipTypeEnum = *It;
+			}
+			// The docked ship's type: whichever member of DockableShipData holds an EShipType.
+			FName ShipTypeField = NAME_None;
+			for (TFieldIterator<FProperty> P(DockedShipStruct); P; ++P)
+			{
+				const FEnumProperty* EP = CastField<FEnumProperty>(*P);
+				const FByteProperty* BP8 = CastField<FByteProperty>(*P);
+				if ((EP && EP->GetEnum() == ShipTypeEnum) || (BP8 && BP8->Enum == ShipTypeEnum)) { ShipTypeField = P->GetFName(); break; }
+			}
+			FProperty* TraitsTblProp = GiClass ? FindFProperty<FProperty>(GiClass, TEXT("m_whiskerTraits")) : nullptr;
+			FProperty* GuildsTblProp = GiClass ? FindFProperty<FProperty>(GiClass, TEXT("m_whiskerGuilds")) : nullptr;
+			FProperty* ScenTblProp = GiClass ? FindFProperty<FProperty>(GiClass, TEXT("m_scenarioDefs")) : nullptr;
+			FProperty* CharProp = AgentClass ? FindFProperty<FProperty>(AgentClass, TEXT("m_characteristics")) : nullptr;
+			FMulticastDelegateProperty* SpawnProp = FindFProperty<FMulticastDelegateProperty>(ModApiClass, TEXT("onWhiskerSpawned"));
+			UFunction* FnDocked = ArcoSystemsClass->FindFunctionByName(TEXT("GetCurrentlyDockedShipInfo"));
+			UFunction* FnRowNames = UDataTableFunctionLibrary::StaticClass()->FindFunctionByName(TEXT("GetDataTableRowNames"));
+			UFunction* FnEnumName = UKismetNodeHelperLibrary::StaticClass()->FindFunctionByName(TEXT("GetEnumeratorUserFriendlyName"));
+			UFunction* FnToArray = UBlueprintSetLibrary::StaticClass()->FindFunctionByName(TEXT("Set_ToArray"));
+			// The traits are read as names; any other element type is logged as "?" instead of failing the probe.
+			const FSetProperty* TraitsSet = CharStruct ? CastField<FSetProperty>(CharStruct->FindPropertyByName(TEXT("traits"))) : nullptr;
+			const bool bTraitNames = TraitsSet && CastField<FNameProperty>(TraitsSet->ElementProp) != nullptr;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Boat] traits set element %s"), TraitsSet ? *TraitsSet->ElementProp->GetCPPType() : TEXT("missing"));
+			const bool bReady = GiClass && AgentClass && CharStruct && PcStruct && ColStruct && EduEnum && TraitsTblProp && GuildsTblProp && ScenTblProp
+				&& CharProp && SpawnProp && SpawnProp->SignatureFunction && FnDocked && FnRowNames && FnEnumName && FnToArray;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Boat] gameInstance=%d agent=%d structs=%d/%d/%d eduEnum=%d shipType=%s tables=%d/%d/%d characteristics=%d spawned=%d docked=%d rowNames=%d enumName=%d setToArray=%d -> %s"),
+				GiClass != nullptr, AgentClass != nullptr, CharStruct != nullptr, PcStruct != nullptr, ColStruct != nullptr, EduEnum != nullptr, *ShipTypeField.ToString(),
+				TraitsTblProp != nullptr, GuildsTblProp != nullptr, ScenTblProp != nullptr, CharProp != nullptr, SpawnProp != nullptr, FnDocked != nullptr,
+				FnRowNames != nullptr, FnEnumName != nullptr, FnToArray != nullptr, bReady ? TEXT("built") : TEXT("SKIPPED"));
+			if (!bReady) return;
+
+			for (UScriptStruct* S : { CharStruct, PcStruct, ColStruct, DockedShipStruct }) S->SetMetaData(TEXT("BlueprintType"), TEXT("true"));
+
+			const int32 NB = Graph->Nodes.Num();
+			auto Out = [&](UK2Node* N) -> UEdGraphPin* { return FindPinCI(N, TEXT("ReturnValue"), EGPD_Output); };
+			auto Lit = [&](const FString& S) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+				Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("A"), EGPD_Input), S);
+				return Out(C);
+			};
+			auto Cat = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				return Out(C);
+			};
+			auto Conv = [&](UClass* Lib, const TCHAR* FnName, const TCHAR* Arg, UEdGraphPin* In) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, Lib->FindFunctionByName(FnName));
+				if (!Schema->TryCreateConnection(In, FindPinCI(C, Arg, EGPD_Input))) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Boat] could not wire %s.%s"), FnName, Arg);
+				return Out(C);
+			};
+			auto NameS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_NameToString"), TEXT("InName"), P); };
+			auto IntS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_IntToString"), TEXT("InInt"), P); };
+			auto BoolS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"), P); };
+			auto Valid = [&](UEdGraphPin* Obj) { return Conv(UKismetSystemLibrary::StaticClass(), TEXT("IsValid"), TEXT("Object"), Obj); };
+			auto Line = [&](std::initializer_list<TPair<const TCHAR*, UEdGraphPin*>> Parts) -> UEdGraphPin* {
+				UEdGraphPin* Res = nullptr;
+				for (const TPair<const TCHAR*, UEdGraphPin*>& Part : Parts)
+				{
+					UEdGraphPin* Piece = Cat(Lit(Part.Key), Part.Value);
+					Res = Res ? Cat(Res, Piece) : Piece;
+				}
+				return Res;
+			};
+			auto StrEqI = [&](UEdGraphPin* A, UEdGraphPin* B, const TCHAR* BLit) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StriStri")));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				if (B) Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				else Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), BLit);
+				return Out(C);
+			};
+			auto NotB = [&](UEdGraphPin* B) { return Conv(UKismetMathLibrary::StaticClass(), TEXT("Not_PreBool"), TEXT("A"), B); };
+			auto BoolOp = [&](const TCHAR* FnName, UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(FnName));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				return Out(C);
+			};
+			auto GreaterZero = [&](UEdGraphPin* A) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Greater_IntInt")));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), TEXT("0"));
+				return Out(C);
+			};
+			auto SetVarPin = [&](UEdGraphPin*& Exec, const TCHAR* Var, UEdGraphPin* Val) {
+				UK2Node_VariableSet* S = MakeVarSet(Var);
+				if (!Schema->TryCreateConnection(Val, FindPinCI(S, Var, EGPD_Input))) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Boat] could not set %s"), Var);
+				LinkExec(Exec, S);
+			};
+			auto SetVarLit = [&](UEdGraphPin*& Exec, const TCHAR* Var, const TCHAR* Val) {
+				UK2Node_VariableSet* S = MakeVarSet(Var);
+				Schema->TrySetDefaultValue(*FindPinCI(S, Var, EGPD_Input), Val);
+				LinkExec(Exec, S);
+			};
+			auto IfThen = [&](UEdGraphPin*& Exec, UEdGraphPin* Cond, TFunctionRef<void(UEdGraphPin*&)> Yes, TFunctionRef<void(UEdGraphPin*&)> No) {
+				UK2Node_IfThenElse* Br = MakeBranch();
+				Schema->TryCreateConnection(Cond, Br->GetConditionPin());
+				Exec->MakeLinkTo(Br->GetExecPin());
+				UEdGraphPin* T = Br->GetThenPin();
+				UEdGraphPin* E = Br->GetElsePin();
+				Yes(T);
+				No(E);
+				UK2Node_VariableSet* M = MakeMergeSink();
+				UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				T->MakeLinkTo(MIn);
+				E->MakeLinkTo(MIn);
+				Exec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			};
+			auto NoOp = [](UEdGraphPin*&) {};
+			auto CastPure = [&](UEdGraphPin* Obj, UClass* Cls) -> UEdGraphPin* {
+				UK2Node_DynamicCast* C = NewObject<UK2Node_DynamicCast>(Graph);
+				C->TargetType = Cls;
+				Graph->AddNode(C, false, false);
+				C->CreateNewGuid();
+				C->PostPlacedNewNode();
+				C->SetPurity(true);
+				C->AllocateDefaultPins();
+				Schema->TryCreateConnection(Obj, FindPinCI(C, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+				for (UEdGraphPin* P : C->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) return P; }
+				check(false);
+				return nullptr;
+			};
+			auto GetMember = [&](UEdGraphPin* Obj, FProperty* Prop, UClass* Owner) -> UEdGraphPin* {
+				UK2Node_VariableGet* N = NewObject<UK2Node_VariableGet>(Graph);
+				N->VariableReference.SetExternalMember(Prop->GetFName(), Owner);
+				Graph->AddNode(N, false, false);
+				N->CreateNewGuid();
+				N->PostPlacedNewNode();
+				N->AllocateDefaultPins();
+				if (UEdGraphPin* Self = N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input)) Schema->TryCreateConnection(Obj, Self);
+				return N->FindPin(Prop->GetFName(), EGPD_Output);
+			};
+			auto BreakOf = [&](UScriptStruct* St, UEdGraphPin* In) -> UK2Node_BreakStruct* {
+				UK2Node_BreakStruct* B = NewObject<UK2Node_BreakStruct>(Graph);
+				B->StructType = St;
+				B->bMadeAfterOverridePinRemoval = true;
+				Graph->AddNode(B, false, false);
+				B->CreateNewGuid();
+				B->PostPlacedNewNode();
+				B->AllocateDefaultPins();
+				bool bWired = false;
+				for (UEdGraphPin* P : B->Pins) { if (P && P->Direction == EGPD_Input) { bWired = Schema->TryCreateConnection(In, P); break; } }
+				if (!bWired) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Boat] could not break %s"), *St->GetName());
+				return B;
+			};
+			auto F = [&](UK2Node* N, const TCHAR* Name) -> UEdGraphPin* {
+				UEdGraphPin* P = FindPinCI(N, Name, EGPD_Output);
+				if (!P) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Boat] no field %s"), Name);
+				return P;
+			};
+			// An enum value as its display name (GetEnumeratorUserFriendlyName), or "?" if the pin will not wire.
+			auto EnumS = [&](UEnum* En, UEdGraphPin* Val) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, FnEnumName);
+				FindPinCI(C, TEXT("Enum"), EGPD_Input)->DefaultObject = En;
+				if (!Val || !Schema->TryCreateConnection(Val, FindPinCI(C, TEXT("EnumeratorValue"), EGPD_Input)))
+				{
+					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Boat] %s value does not wire to GetEnumeratorUserFriendlyName"), En ? *En->GetName() : TEXT("?"));
+					return Lit(TEXT("?"));
+				}
+				return Out(C);
+			};
+			auto Log = [&](UEdGraphPin*& Exec, UEdGraphPin* ApiPin, UEdGraphPin* SelfPin, const TCHAR* Prefix, UEdGraphPin* Val) {
+				EmitLogPin(Graph, Schema, ModApiClass, Exec, ApiPin, SelfPin, FString(TEXT("[RoyalClaws] Boat ")) + Prefix, Val);
+			};
+			auto ReadCell = [&](UEdGraphPin*& Exec, UEdGraphPin* ApiPin, UEdGraphPin* SelfPin, const TCHAR* Table, UEdGraphPin* RowPin, const TCHAR* RowLit, const TCHAR* Col) -> UEdGraphPin* {
+				UK2Node_CallFunction* R = MakeModApiCall(Graph, ModApiClass, TEXT("ReadDataTableValue"), ApiPin, SelfPin);
+				Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("datatableName"), EGPD_Input), Table);
+				if (RowPin) Schema->TryCreateConnection(RowPin, FindPinCI(R, TEXT("rowId"), EGPD_Input));
+				else Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("rowId"), EGPD_Input), RowLit);
+				Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("ColumnName"), EGPD_Input), Col);
+				if (R->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, R);
+				return Out(R);
+			};
+			// One whisker's characteristics as text. Runs a loop over the traits set, so it takes the exec chain.
+			auto Describe = [&](UEdGraphPin*& Exec, UK2Node_BreakStruct* Ch) -> UEdGraphPin* {
+				SetVarLit(Exec, TEXT("RcBTraitStr"), TEXT("? "));
+				if (bTraitNames)
+				{
+				UK2Node_CallFunction* ToArr = MakeCall(Graph, FnToArray);
+				UEdGraphPin* SetIn = FindPinCI(ToArr, TEXT("A"), EGPD_Input);
+				Schema->TryCreateConnection(F(Ch, TEXT("traits")), SetIn);
+				ToArr->PinConnectionListChanged(SetIn);
+				if (ToArr->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, ToArr);
+				SetVarPin(Exec, TEXT("RcBTraits"), FindPinCI(ToArr, TEXT("Result"), EGPD_Output));
+				SetVarLit(Exec, TEXT("RcBTraitStr"), TEXT(""));
+				EmitForEachVarArray(Exec, TEXT("RcBTraits"), TEXT("RcBT"), [&](UEdGraphPin*& TExec, UEdGraphPin* Trait) {
+					SetVarPin(TExec, TEXT("RcBTraitStr"), Cat(MakeVarGet(TEXT("RcBTraitStr")), Cat(NameS(Trait), Lit(TEXT(" ")))));
+				});
+				}
+				return Line({ { TEXT(""), F(Ch, TEXT("agentName")) }, { TEXT(" guild="), NameS(F(Ch, TEXT("guild"))) },
+					{ TEXT(" education="), EnumS(EduEnum, F(Ch, TEXT("education"))) }, { TEXT(" traits=[ "), MakeVarGet(TEXT("RcBTraitStr")) },
+					{ TEXT("] arrivalCost="), IntS(F(Ch, TEXT("arrivalCost"))) }, { TEXT(" id="), IntS(F(Ch, TEXT("ID"))) } });
+			};
+
+			UK2Node_CustomEvent* InitEvt = MakeCustomEvt(TEXT("RcBoatInit"));
+			UK2Node_CustomEvent* TickEvtB = MakeCustomEvt(TEXT("RcBoatTick"));
+			UK2Node_CustomEvent* SpawnEvt = UK2Node_CustomEvent::CreateFromFunction(FVector2D(0.f, 0.f), Graph, TEXT("RcBoatWhiskerSpawned"), SpawnProp->SignatureFunction, false);
+			check(SpawnEvt);
+			// The spawn handler must be in the skeleton before a delegate can name it.
+			FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+			FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::RegenerateSkeletonOnly | EBlueprintCompileOptions::SkipGarbageCollection);
+
+			// --- RcBoatInit ---
+			{
+				UEdGraphPin* Exec = FindPinCI(InitEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				UEdGraphPin* SelfPin = nullptr;
+				UEdGraphPin* ApiPin = nullptr;
+				EmitGetModApi(Graph, ModApiClass, Exec, SelfPin, ApiPin);
+				EmitLog(Graph, Schema, ModApiClass, Exec, ApiPin, SelfPin, TEXT("[RoyalClaws] Boat probe started (1.5.2 test build)"));
+
+				UK2Node_AddDelegate* AddDel = NewObject<UK2Node_AddDelegate>(Graph);
+				AddDel->SetFromProperty(SpawnProp, false, ModApiClass);
+				Graph->AddNode(AddDel, false, false);
+				AddDel->CreateNewGuid();
+				AddDel->PostPlacedNewNode();
+				AddDel->AllocateDefaultPins();
+				Schema->TryCreateConnection(ApiPin, FindPinCI(AddDel, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				LinkExec(Exec, AddDel);
+				UK2Node_CreateDelegate* CreateDel = NewObject<UK2Node_CreateDelegate>(Graph);
+				Graph->AddNode(CreateDel, false, false);
+				CreateDel->CreateNewGuid();
+				CreateDel->PostPlacedNewNode();
+				CreateDel->AllocateDefaultPins();
+				Schema->TryCreateConnection(SelfPin, CreateDel->GetObjectInPin());
+				Schema->TryCreateConnection(CreateDel->GetDelegateOutPin(), AddDel->GetDelegatePin());
+				CreateDel->SetFunction(TEXT("RcBoatWhiskerSpawned"));
+				CreateDel->HandleAnyChange(true);
+				EmitLog(Graph, Schema, ModApiClass, Exec, ApiPin, SelfPin, TEXT("[RoyalClaws] Boat bound onWhiskerSpawned"));
+
+				// The arrival tunes the game reads for whisker boats (SystemTunes is already in the mod table lookup).
+				for (const TCHAR* Tune : { TEXT("arrival_NewWhiskersAtPop10"), TEXT("arrival_NewWhiskersAtPop100"), TEXT("arrival_RatioOfAffordableWhiskers"),
+					TEXT("arrival_PositiveTraitCostMultiplier"), TEXT("arrival_NegativeTraitCostMultiplier"), TEXT("debt_baseWhiskerCost") })
+				{
+					UEdGraphPin* V = ReadCell(Exec, ApiPin, SelfPin, TEXT("SystemTunes"), nullptr, Tune, TEXT("FloatValue"));
+					Log(Exec, ApiPin, SelfPin, *FString::Printf(TEXT("tune %s="), Tune), V);
+				}
+
+				UK2Node_CallFunction* GetGi = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetGameInstance")));
+				Schema->TryCreateConnection(SelfPin, FindPinCI(GetGi, TEXT("WorldContextObject"), EGPD_Input));
+				if (GetGi->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, GetGi);
+				auto Gi = [&]() { return CastPure(Out(GetGi), GiClass); };
+				IfThen(Exec, Valid(Gi()), [&](UEdGraphPin*& GExec) {
+					const TPair<FProperty*, const TCHAR*> Tables[3] = { { TraitsTblProp, TEXT("WhiskerTraitsLookup") }, { GuildsTblProp, TEXT("WhiskerGuildsLookup") }, { ScenTblProp, TEXT("Scenarios") } };
+					for (const TPair<FProperty*, const TCHAR*>& T : Tables)
+					{
+						IfThen(GExec, Valid(GetMember(Gi(), T.Key, GiClass)), [&](UEdGraphPin*& TExec) {
+							UK2Node_CallFunction* AddDT = MakeModApiCall(Graph, ModApiClass, TEXT("AddDataTable"), ApiPin, SelfPin);
+							Schema->TrySetDefaultValue(*FindPinCI(AddDT, TEXT("datatableName"), EGPD_Input), T.Value);
+							if (!Schema->TryCreateConnection(GetMember(Gi(), T.Key, GiClass), FindPinCI(AddDT, TEXT("Table"), EGPD_Input))) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Boat] could not wire table %s"), T.Value);
+							LinkExec(TExec, AddDT);
+							UK2Node_CallFunction* Dump = MakeModApiCall(Graph, ModApiClass, TEXT("DumpDataTableToLogFolder"), ApiPin, SelfPin);
+							Schema->TrySetDefaultValue(*FindPinCI(Dump, TEXT("datatableName"), EGPD_Input), T.Value);
+							LinkExec(TExec, Dump);
+							EmitLog(Graph, Schema, ModApiClass, TExec, ApiPin, SelfPin, FString::Printf(TEXT("[RoyalClaws] Boat registered %s and dumped it to %s.json"), T.Value, T.Value));
+						}, [&](UEdGraphPin*& NExec) {
+							EmitLog(Graph, Schema, ModApiClass, NExec, ApiPin, SelfPin, FString::Printf(TEXT("[RoyalClaws] Boat %s not found on the game instance"), T.Value));
+						});
+					}
+
+					// Every trait row, then the write test: Negative traits out of the randomizer.
+					UK2Node_CallFunction* Rows = MakeCall(Graph, FnRowNames);
+					Schema->TryCreateConnection(GetMember(Gi(), TraitsTblProp, GiClass), FindPinCI(Rows, TEXT("Table"), EGPD_Input));
+					if (Rows->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(GExec, Rows);
+					SetVarPin(GExec, TEXT("RcBRows"), FindPinCI(Rows, TEXT("OutRowNames"), EGPD_Output));
+					UK2Node_CallArrayFunction* NRows = MakeArrayFn(TEXT("Array_Length"));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("RcBRows")), FindPinCI(NRows, TEXT("TargetArray"), EGPD_Input));
+					Log(GExec, ApiPin, SelfPin, TEXT("trait rows: "), IntS(Out(NRows)));
+					EmitForEachVarArray(GExec, TEXT("RcBRows"), TEXT("RcBR"), [&](UEdGraphPin*& RExec, UEdGraphPin* Row) {
+						UEdGraphPin* Type = ReadCell(RExec, ApiPin, SelfPin, TEXT("WhiskerTraitsLookup"), Row, nullptr, TEXT("Type"));
+						SetVarPin(RExec, TEXT("RcBType"), Type);
+						UEdGraphPin* Allow = ReadCell(RExec, ApiPin, SelfPin, TEXT("WhiskerTraitsLookup"), Row, nullptr, TEXT("allowInRandomizer"));
+						UEdGraphPin* Mod = ReadCell(RExec, ApiPin, SelfPin, TEXT("WhiskerTraitsLookup"), Row, nullptr, TEXT("associatedModifier"));
+						Log(RExec, ApiPin, SelfPin, TEXT("trait "), Line({ { TEXT(""), NameS(Row) }, { TEXT(" type="), MakeVarGet(TEXT("RcBType")) },
+							{ TEXT(" allowInRandomizer="), Allow }, { TEXT(" modifier="), Mod } }));
+						IfThen(RExec, StrEqI(MakeVarGet(TEXT("RcBType")), nullptr, TEXT("Negative")), [&](UEdGraphPin*& WExec) {
+							UK2Node_CallFunction* W = MakeModApiCall(Graph, ModApiClass, TEXT("WriteDataTableValue"), ApiPin, SelfPin);
+							Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("datatableName"), EGPD_Input), TEXT("WhiskerTraitsLookup"));
+							Schema->TryCreateConnection(Row, FindPinCI(W, TEXT("rowId"), EGPD_Input));
+							Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("ColumnName"), EGPD_Input), TEXT("allowInRandomizer"));
+							Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("valueStringified"), EGPD_Input), TEXT("False"));
+							LinkExec(WExec, W);
+							UEdGraphPin* Now = ReadCell(WExec, ApiPin, SelfPin, TEXT("WhiskerTraitsLookup"), Row, nullptr, TEXT("allowInRandomizer"));
+							Log(WExec, ApiPin, SelfPin, TEXT("write test: "), Line({ { TEXT(""), NameS(Row) }, { TEXT(" allowInRandomizer=False written ok="), BoolS(Out(W)) },
+								{ TEXT(" now reads "), Now } }));
+						}, NoOp);
+					});
+					EmitLog(Graph, Schema, ModApiClass, GExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Boat negative traits taken out of the randomizer for this session; whisker boats rolled from now on should carry none"));
+				}, [&](UEdGraphPin*& NExec) {
+					EmitLog(Graph, Schema, ModApiClass, NExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Boat game instance is not an ArcoGameInstance; no tables"));
+				});
+			}
+
+			// --- RcBoatTick: the docked ship's offered whiskers, logged when the list changes ---
+			{
+				UEdGraphPin* Exec = FindPinCI(TickEvtB, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				UEdGraphPin* SelfPin = nullptr;
+				UEdGraphPin* ApiPin = nullptr;
+				EmitGetModApi(Graph, ModApiClass, Exec, SelfPin, ApiPin);
+				UK2Node_CallFunction* GetSysN = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetActorOfClass")));
+				Schema->TryCreateConnection(SelfPin, FindPinCI(GetSysN, TEXT("WorldContextObject"), EGPD_Input));
+				FindPinCI(GetSysN, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
+				if (GetSysN->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, GetSysN);
+				UEdGraphPin* SysAny = Out(GetSysN);
+				IfThen(Exec, Valid(SysAny), [&](UEdGraphPin*& SExec) {
+					UK2Node_CallFunction* GetDocked = MakeCall(Graph, FnDocked);
+					Schema->TryCreateConnection(CastPure(SysAny, ArcoSystemsClass), GetDocked->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+					if (GetDocked->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(SExec, GetDocked);
+					UK2Node_BreakStruct* Ship = BreakOf(DockedShipStruct, Out(GetDocked));
+					UK2Node_BreakStruct* Col = BreakOf(ColStruct, F(Ship, TEXT("asColonists")));
+					SetVarPin(SExec, TEXT("RcBArrivals"), F(Col, TEXT("arrivalsData")));
+					UK2Node_EnumEquality* AtDock = NewObject<UK2Node_EnumEquality>(Graph);
+					Graph->AddNode(AtDock, false, false);
+					AtDock->CreateNewGuid();
+					AtDock->PostPlacedNewNode();
+					AtDock->AllocateDefaultPins();
+					UEdGraphPin* AtDockOut = nullptr;
+					{
+						TArray<UEdGraphPin*> InPins;
+						for (UEdGraphPin* P : AtDock->Pins) { if (!P) continue; if (P->Direction == EGPD_Input) InPins.Add(P); else AtDockOut = P; }
+						if (InPins.Num() >= 2)
+						{
+							Schema->TryCreateConnection(F(Ship, TEXT("shipState")), InPins[0]);
+							Schema->TrySetDefaultValue(*InPins[1], TEXT("AT_DOCK"));
+						}
+					}
+					UK2Node_CallArrayFunction* NArr = MakeArrayFn(TEXT("Array_Length"));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("RcBArrivals")), FindPinCI(NArr, TEXT("TargetArray"), EGPD_Input));
+					IfThen(SExec, BoolOp(TEXT("BooleanAND"), AtDockOut, GreaterZero(Out(NArr))), [&](UEdGraphPin*& DExec) {
+						UEdGraphPin* TypeStr = ShipTypeField.IsNone() ? Lit(TEXT("?")) : EnumS(ShipTypeEnum, F(Ship, *ShipTypeField.ToString()));
+						SetVarPin(DExec, TEXT("RcBLine"), Line({ { TEXT("ship="), TypeStr }, { TEXT(" extraCostPerAcceptance="), IntS(F(Col, TEXT("extraCostPerAcceptance"))) },
+							{ TEXT(" whiskers="), IntS(Out(NArr)) }, { TEXT(":"), Lit(TEXT("")) } }));
+						EmitForEachVarArray(DExec, TEXT("RcBArrivals"), TEXT("RcBI"), [&](UEdGraphPin*& CExec, UEdGraphPin* Elem) {
+							UK2Node_BreakStruct* Pc = BreakOf(PcStruct, Elem);
+							UK2Node_BreakStruct* Ch = BreakOf(CharStruct, F(Pc, TEXT("characteristics")));
+							UEdGraphPin* Desc = Describe(CExec, Ch);
+							SetVarPin(CExec, TEXT("RcBLine"), Cat(MakeVarGet(TEXT("RcBLine")), Line({ { TEXT(" ["), IntS(MakeVarGet(TEXT("RcBI"))) }, { TEXT("] "), Desc },
+								{ TEXT(" accepted="), BoolS(F(Pc, TEXT("alreadyAccepted"))) }, { TEXT(" rejected="), BoolS(F(Pc, TEXT("alreadyRejected"))) },
+								{ TEXT(" canAfford="), BoolS(F(Pc, TEXT("canAfford"))) }, { TEXT(";"), Lit(TEXT("")) } })));
+						});
+						IfThen(DExec, NotB(StrEqI(MakeVarGet(TEXT("RcBLine")), MakeVarGet(TEXT("RcBLast")), nullptr)), [&](UEdGraphPin*& NExec) {
+							SetVarPin(NExec, TEXT("RcBLast"), MakeVarGet(TEXT("RcBLine")));
+							Log(NExec, ApiPin, SelfPin, TEXT("docked "), MakeVarGet(TEXT("RcBLine")));
+						}, NoOp);
+					}, [&](UEdGraphPin*& GExec) {
+						SetVarLit(GExec, TEXT("RcBLast"), TEXT(""));
+					});
+				}, NoOp);
+			}
+
+			// --- RcBoatWhiskerSpawned: every whisker spawned after the bind ---
+			{
+				UEdGraphPin* Exec = FindPinCI(SpawnEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				UEdGraphPin* WhiskerPin = nullptr;
+				for (UEdGraphPin* P : SpawnEvt->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { WhiskerPin = P; break; } }
+				check(WhiskerPin);
+				UEdGraphPin* SelfPin = nullptr;
+				UEdGraphPin* ApiPin = nullptr;
+				EmitGetModApi(Graph, ModApiClass, Exec, SelfPin, ApiPin);
+				UEdGraphPin* Agent = CastPure(WhiskerPin, AgentClass);
+				IfThen(Exec, Valid(Agent), [&](UEdGraphPin*& AExec) {
+					UK2Node_BreakStruct* Ch = BreakOf(CharStruct, GetMember(CastPure(WhiskerPin, AgentClass), CharProp, AgentClass));
+					UEdGraphPin* Desc = Describe(AExec, Ch);
+					Log(AExec, ApiPin, SelfPin, TEXT("whisker spawned: "), Desc);
+				}, [&](UEdGraphPin*& NExec) {
+					EmitLog(Graph, Schema, ModApiClass, NExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Boat whisker spawned, but the actor is not a Prototype_Agent"));
+				});
+			}
+
+			for (int32 i = NB; i < Graph->Nodes.Num(); ++i) BoatNodes.Add(Graph->Nodes[i]);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Boat] probe wired %d nodes"), BoatNodes.Num());
+		}();
+
 		// Safety net for the optional parts: trial compile; if BP_MapLoad has errors, log them and drop that part's nodes.
-		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("weasel offers log"), &WeaselLogNodes),
+		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("whisker boat probe"), &BoatNodes),
+			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("weasel offers log"), &WeaselLogNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("weasel crates"), &WeaselNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Claw port renames"), &MissionNameNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Claw missions"), &MissionNodes),
@@ -8540,7 +8987,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				if (N && N->bHasCompilerMessage && N->ErrorType <= 1 /* EMessageSeverity::Error */)
 				{
 					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("BP_MapLoad compile error on %s (%s): %s"), *N->GetName(),
-						WeaselLogNodes.Contains(N) ? TEXT("weasel offers log") : WeaselNodes.Contains(N) ? TEXT("weasel crates") : MissionNameNodes.Contains(N) ? TEXT("Claw port renames") : MissionNodes.Contains(N) ? TEXT("Claw missions") : TitheLogNodes.Contains(N) ? TEXT("Blood Tithe Regard") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
+						BoatNodes.Contains(N) ? TEXT("whisker boat probe") : WeaselLogNodes.Contains(N) ? TEXT("weasel offers log") : WeaselNodes.Contains(N) ? TEXT("weasel crates") : MissionNameNodes.Contains(N) ? TEXT("Claw port renames") : MissionNodes.Contains(N) ? TEXT("Claw missions") : TitheLogNodes.Contains(N) ? TEXT("Blood Tithe Regard") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
 				}
 			}
 			int32 Removed = 0;
