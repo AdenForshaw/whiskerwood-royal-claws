@@ -7880,7 +7880,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Portrait quest] %s: SKIPPED (no mural or poster class)"), MCfg.Name);
 					}();
 					// --- Survivors of a failed colony (1.5.2): when this Claw's tax ship docks and the colony holds a Letter
-					//     of Recommendation, the Claw offers 3 Master whiskers of their guild for 1 Letter (quest.rc.s<c>.<n>,
+					//     of Recommendation, the Claw offers 3 skilled whiskers of their guild for 1 Letter (quest.rc.s<c>.<n>,
 					//     a ResourceTurnIn). Once per visit; a refused or ignored offer is made again at the next visit, and
 					//     once the quest ends (whiskers delivered, or dropped) a new one can be offered. State in the mod save:
 					//     rc_s<c>_state ""/offered/accepted, rc_s<c>_key, rc_s<c>_offers. Same visit as the portrait quest

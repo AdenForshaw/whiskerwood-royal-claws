@@ -2054,7 +2054,7 @@ WRITE	ActionResults	reward_rc_s0|resourceCt2	0
 WRITE	ActionResults	reward_rc_s0|resource3	None
 WRITE	ActionResults	reward_rc_s0|resourceCt3	0
 WRITE	ActionResults	reward_rc_s0|mustHaveResourceToTrigger	false
-WRITE	ActionResults	reward_rc_s0|agentSpawnParams	((bOverrideEducation=True,education=Master,bOverrideGuild=True,guild="guild_farmers",bOverrideName=False,Name=""))
+WRITE	ActionResults	reward_rc_s0|agentSpawnParams	((bOverrideEducation=True,education=EducatedMaster,bOverrideGuild=True,guild="guild_farmers",bOverrideName=False,Name=""))
 ADD_ROW	MailManLetters	letter.rc.s0
 WRITE	MailManLetters	letter.rc.s0|ID	letter.rc.s0
 WRITE	MailManLetters	letter.rc.s0|swapGroupOverrideId	None
@@ -2371,7 +2371,7 @@ WRITE	ActionResults	reward_rc_s1|resourceCt2	0
 WRITE	ActionResults	reward_rc_s1|resource3	None
 WRITE	ActionResults	reward_rc_s1|resourceCt3	0
 WRITE	ActionResults	reward_rc_s1|mustHaveResourceToTrigger	false
-WRITE	ActionResults	reward_rc_s1|agentSpawnParams	((bOverrideEducation=True,education=Master,bOverrideGuild=True,guild="guild_explorers",bOverrideName=False,Name=""))
+WRITE	ActionResults	reward_rc_s1|agentSpawnParams	((bOverrideEducation=True,education=MasterSailor,bOverrideGuild=True,guild="guild_explorers",bOverrideName=False,Name=""))
 ADD_ROW	MailManLetters	letter.rc.s1
 WRITE	MailManLetters	letter.rc.s1|ID	letter.rc.s1
 WRITE	MailManLetters	letter.rc.s1|swapGroupOverrideId	None
