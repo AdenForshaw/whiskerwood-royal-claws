@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.5.2 (unreleased)
+## 1.5.2 (2026-12-15)
 
 ### Added
 - Survivors of a failed colony. When a Claw's tax ship docks and you hold at least three Letters of Recommendation, the Claw offers three skilled whiskers for three Letters, one per whisker: educated Master farmers from Lady Persiana, Master Sailors of the Explorers' Guild from Admiral Birman and Master miners from Baron Maine. Refuse or ignore the offer and it comes again at their next visit; once the whiskers arrive, the Claw can offer more. Their traits are the usual luck of the draw. The letters are in all five languages.
