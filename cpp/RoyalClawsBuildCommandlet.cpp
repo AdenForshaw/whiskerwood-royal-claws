@@ -7920,8 +7920,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					}
 					else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Portrait quest] %s: SKIPPED (no mural or poster class)"), MCfg.Name);
 					}();
-					// --- Survivors of a failed colony (1.5.2): when this Claw's tax ship docks and the colony holds a Letter
-					//     of Recommendation, the Claw offers 3 skilled whiskers of their guild for 1 Letter (quest.rc.s<c>.<n>,
+					// --- Survivors of a failed colony (1.5.2): when this Claw's tax ship docks and the colony holds 3 Letters
+					//     of Recommendation, the Claw offers 3 skilled whiskers of their guild for 3 Letters, one each (quest.rc.s<c>.<n>,
 					//     a ResourceTurnIn). Once per visit; a refused or ignored offer is made again at the next visit, and
 					//     once the quest ends (whiskers delivered, or dropped) a new one can be offered. State in the mod save:
 					//     rc_s<c>_state ""/offered/accepted, rc_s<c>_key, rc_s<c>_offers. Same visit as the portrait quest
@@ -7982,7 +7982,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							if (C->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(FExec, C);
 							SetVarPin(FExec, *VN(TEXT("RcSLetters")), Out(C));
 							SLog(FExec, TEXT("visit: Letters of Recommendation held="), IntS(MakeVarGet(*VN(TEXT("RcSLetters")))));
-							IfThen(FExec, IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*VN(TEXT("RcSLetters"))), TEXT("1")), [&](UEdGraphPin*& YExec) {
+							IfThen(FExec, IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*VN(TEXT("RcSLetters"))), TEXT("3")), [&](UEdGraphPin*& YExec) {
 								// Keys rotate 1..10 by offers made so far (a refused key stays in the started set).
 								SetVarPin(YExec, *VN(TEXT("RcSKey")), Cat(Lit(KeyN(TEXT("quest.rc.s%d."))),
 									IntS(IntOp(TEXT("Add_IntInt"), IntOp(TEXT("Percent_IntInt"), MakeVarGet(*VN(TEXT("RcSCount"))), TEXT("10")), TEXT("1")))));
@@ -7994,7 +7994,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							}, NoOp);
 						}, NoOp);
 					}, NoOp);
-					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Survivors] %s: offered at a tax visit while the colony holds a Letter of Recommendation"), MCfg.Name);
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Survivors] %s: offered at a tax visit while the colony holds 3 Letters of Recommendation"), MCfg.Name);
 					}();
 					SetVarPin(PExec, *VN(TEXT("bRcPDockSeen")), PDocked);
 					IfThen(PExec, StrEq(MakeVarGet(*VN(TEXT("RcMState"))), nullptr, TEXT("done")), NoOp, [&](UEdGraphPin*& WExec) {
