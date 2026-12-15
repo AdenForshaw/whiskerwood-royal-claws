@@ -71,12 +71,16 @@ aws ec2 stop-instances --instance-ids $I
 
 On the builder the command:
 
-1. syncs `input/` to `C:\WW\Input` and copies the commandlet into the `WWModTools` plugin;
-2. deletes the previous `Content\Mods\RoyalClaws\*.uasset` (a partial load otherwise trips a package save assertion);
-3. builds `WhiskerwoodEditor` (`UBT_EXIT`), runs `-run=RoyalClawsBuild` (`CMDLET_EXIT`), then cooks with `RunUAT BuildCookRun` (`UAT_EXIT`);
-4. uploads `pakchunk177-Windows.pak` as `output/RoyalClaws.pak` and prints `V110_BUILD_COOK_DONE`.
+1. swaps in the patched class dump (see below): it keeps the stock `Content\DynamicClasses\Whiskerwood-0.7.213.0.jmap.gz` in `C:\WW\jmap_backup_isle` and copies `output/v150_mission/jmap/patched/Whiskerwood-0.7.213.0.jmap.gz` over it (`JMAP_STOCK`, `JMAP_PATCHED`);
+2. syncs `input/` to `C:\WW\Input` and copies the commandlet into the `WWModTools` plugin;
+3. deletes the previous `Content\Mods\RoyalClaws\*.uasset` (a partial load otherwise trips a package save assertion);
+4. builds `WhiskerwoodEditor` (`UBT_EXIT`), runs `-run=RoyalClawsBuild` (`CMDLET_EXIT`), then cooks with `RunUAT BuildCookRun` (`UAT_EXIT`);
+5. uploads `pakchunk177-Windows.pak` as `output/RoyalClaws.pak` and prints `V110_BUILD_COOK_DONE`;
+6. always puts the stock class dump back, even after a failure (`JMAP_RESTORED`).
 
-A good run shows all three exit codes as 0 and the line `RoyalClaws v1.2.0 Asset, Widget & Blueprint Generation SUCCEEDED!`. If the commandlet fails, the output shows the `LogRoyalClawsBuild` lines and any `check()` that failed, usually a pin connection with the wrong type (see `MODDING_LEARNINGS.md`).
+**The patched class dump.** The builder's stand-in game classes come from a jmap dump of an older game build, which lacks the `ANauticalIsland` trade setters (`SetFaction`, `SetTradePersonality`, `SetTradePersonalityDefinition`) and the writable island `State`. Without them the commandlet still succeeds but leaves out the island missions and the portrait quests, logging `[Mission] ... setters=0/0/0 ... -> SKIPPED`. `scripts/patch_jmap_island.py` makes the patched copy kept in S3. The cook now fails after the commandlet, before cooking, if any `[Mission]` or `[Portrait quest]` line says `SKIPPED`: it prints `MISSIONS_SKIPPED` and no pak is uploaded. A good run logs `[Mission] ... setters=1/1/1 ... -> built`.
+
+A good run shows all three exit codes as 0, `JMAP_RESTORED`, the `[Mission] ... -> built` line and the line `RoyalClaws v1.2.0 Asset, Widget & Blueprint Generation SUCCEEDED!`. If the commandlet fails, the output shows the `LogRoyalClawsBuild` lines and any `check()` that failed, usually a pin connection with the wrong type (see `MODDING_LEARNINGS.md`).
 
 Always stop the instance after a cook, including after a failure. Stop it; never terminate it. `scripts/aws_teardown.sh` deletes the whole builder setup and is only for retiring it.
 
