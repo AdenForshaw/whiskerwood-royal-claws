@@ -215,8 +215,13 @@ for row in TAMA_LETTERS:
 # --- Wall murals -------------------------------------------------------------------------------------------------------
 # One wall mural per Claw in the Decor menu. The commandlet builds /Game/Mods/RoyalClaws/Murals/BP_RCMural_<Name>; the
 # rows use the game's own GridActors / BuildingIcons aliases, as Fancy Decoratives does. Every column except the arrays
-# is written, copied from the vanilla smallstatue. Every mural is buildable from the start, and each standing mural gives
-# that Claw +1 Regard (posters +2), to at most +5 from decorations (see ApplyMuralDiscount in the commandlet).
+# is written, copied from the vanilla smallstatue. Each standing mural gives that Claw +1 Regard (posters +2), to at most
+# +5 from decorations (see ApplyMuralDiscount in the commandlet).
+# 1.5.2: the murals and posters stay hidden until the colony researches Fabric (MURAL_UNLOCK), as most of them cost
+# Fabric. Maine's cost stone, planks and coal, but are gated with the rest so the folder appears all at once. The row's
+# unlockPrerequisite locks each building and the Decor folder is hidden while locked (as vanilla does for the Nautical
+# and Science folders); the commandlet holds back the portrait quest letters until then too.
+MURAL_UNLOCK = "unlock.fabric"
 MURALS = [
     # (row, asset name, claw code, house index, icon portrait, decorType, toolbar sort, costs)
     ("rc_mural_persiana", "BP_RCMural_Persiana", "p", 0, "T_Portrait_Persiana", "beauty", 26,
@@ -248,9 +253,9 @@ _TOOLBAR_HUD = ('HudAction=(action="",paramString="",paramName="",paramInt=0,par
 
 
 def toolbar_item(item_type: str, loc_key: str = "", icon: str = "None", category: str = "", group: str = "",
-                 tint: bool = True) -> str:
+                 tint: bool = True, required_unlock: str = "", hide_if_locked: bool = False) -> str:
     return (f'(ItemType={item_type},itemKey="",LocKey="{loc_key}",Icon={icon},{_TOOLBAR_HUD},categoryToOpen="{category}",'
-            f'gridActorGroup="{group}",gridActorName="",RequiredUnlock="",hideIfLocked=False,shouldTintIcon={tint},'
+            f'gridActorGroup="{group}",gridActorName="",RequiredUnlock="{required_unlock}",hideIfLocked={hide_if_locked},shouldTintIcon={tint},'
             'hotkeyStr="",showInWheel=True,customTooltip="",associatedShortcutVerb=INVALID)')
 
 
@@ -276,6 +281,7 @@ startup_lines.append(f"ADD_ROW\tToolbarDefinitions\t{MURAL_TOOLBAR_ROW}")
 startup_lines.append(f"WRITE\tToolbarDefinitions\t{MURAL_TOOLBAR_ROW}|toolbarItems\t({toolbar_item('GRIDACTOR_GROUP', group=MURAL_TOOLBAR_GROUP)})")
 startup_lines.append("APPEND_ITEM\tToolbarDefinitions\ttoolbar_decor|toolbarItems\t" + toolbar_item(
     "FOLDER", loc_key="rc.toolbar.murals", category=MURAL_TOOLBAR_ROW, tint=False,
+    required_unlock=MURAL_UNLOCK, hide_if_locked=True,
     icon="\"/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Persiana.T_Portrait_Persiana'\""))
 _MURAL_ITEMS = [
     (_row, _asset, f"rc.mural.{_code}", _house, f"/Game/Mods/RoyalClaws/Portraits/{_portrait}.{_portrait}", _decor, _sort,
@@ -299,7 +305,7 @@ for _row, _asset, _key, _house, _icon, _decor, _sort, _costs in _MURAL_ITEMS:
         ("stringKey", f"{_key}.name"),
         ("Description", f"{_key}.desc"),
         *_cost_cols,
-        ("unlockPrerequisite", "None"),  # unlocked from the start
+        ("unlockPrerequisite", MURAL_UNLOCK),
         ("toolbarGroup", MURAL_TOOLBAR_GROUP), ("toolbarGroupSort", str(_sort)),
         ("useCustomIcon", "true"),
         ("Icon", f"/Script/Engine.Texture2D'{_icon}'"),

@@ -7461,8 +7461,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					if (UEdGraphPin* Self = N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input)) Schema->TryCreateConnection(Obj, Self);
 					return N->FindPin(Prop->GetFName(), EGPD_Output);
 				};
-				// HasUnlock("unlock.bronzecannons") on ArcoSystems, or nullptr if the call is missing.
-				auto HasCannons = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfPin) -> UEdGraphPin* {
+				// ArcoSystems.HasUnlock(Key), or nullptr if the call is missing.
+				auto HasUnlockKey = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfPin, const TCHAR* Key) -> UEdGraphPin* {
 					if (!FnHasUnlock) return nullptr;
 					UEdGraphPin* Sys = GetSys(Exec, SelfPin);
 					UK2Node_CallFunction* N = MakeCall(Graph, FnHasUnlock);
@@ -7471,14 +7471,16 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					for (UEdGraphPin* P : N->Pins)
 					{
 						if (P && P->Direction == EGPD_Input && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Name)
-							Schema->TryCreateConnection(StrName(Lit(TEXT("unlock.bronzecannons"))), P);
+							Schema->TryCreateConnection(StrName(Lit(Key)), P);
 						else if (P && P->Direction == EGPD_Input && P->PinType.PinCategory == UEdGraphSchema_K2::PC_String)
-							Schema->TryCreateConnection(Lit(TEXT("unlock.bronzecannons")), P);
+							Schema->TryCreateConnection(Lit(Key), P);
 					}
 					if (N->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, N);
 					for (UEdGraphPin* P : N->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Boolean) return P; }
 					return nullptr;
 				};
+				// HasUnlock("unlock.bronzecannons"): the island missions' gate.
+				auto HasCannons = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfPin) -> UEdGraphPin* { return HasUnlockKey(Exec, SelfPin, TEXT("unlock.bronzecannons")); };
 				// Whether the quest tracker has started the quest in KeyVar (refused, unanswered, active or done), or nullptr.
 				auto KeyStarted = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfPin, const TCHAR* KeyVar = TEXT("RcMKey")) -> UEdGraphPin* {
 					if (!bStartedSet) return nullptr;
@@ -7811,7 +7813,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					//     posters, the Claw asks for two portraits (quest.rc.w<c>.<n>, Regard 2 = Cordial, 2 Gold Bars). Once per
 					//     save; refused (started, never active) is offered again at a later visit. State in the mod save:
 					//     rc_w<c>_state ""/offered/accepted/done, rc_w<c>_key, rc_w<c>_offers. If it is offered on a visit,
-					//     the island mission waits for the next one (bRcPNow). ---
+					//     the island mission waits for the next one (bRcPNow). 1.5.2: only once the colony has researched
+					//     Fabric (HasUnlock("unlock.fabric")), as the murals and posters stay locked and hidden until then. ---
 					SetVarLit(PExec, *VN(TEXT("bRcPNow")), TEXT("false"));
 					UEdGraphPin* PDocked = BoolOp(TEXT("BooleanAND"), MakeVarGet(TEXT("IsTaxShipPresent")), IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(TEXT("DisplayedHouse")), *FString::FromInt(MC)));
 					// Built inside a lambda, which compiles as its own function, so Main stays under the compiler's size limit (C4883).
@@ -7868,7 +7871,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 										}, NoOp);
 									}
 								}, NoOp);
-								IfThen(VExec, StrEq(MakeVarGet(*VN(TEXT("RcPState"))), nullptr, TEXT("")), [&](UEdGraphPin*& FExec) {
+								IfThen(VExec, StrEq(MakeVarGet(*VN(TEXT("RcPState"))), nullptr, TEXT("")), [&](UEdGraphPin*& NExec) {
+									UEdGraphPin* Fabric = HasUnlockKey(NExec, SelfPin, TEXT("unlock.fabric"));
+									if (!Fabric) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Portrait quest] %s: HasUnlock missing, offered without the Fabric gate"), MCfg.Name);
+									MLog(NExec, ApiPin, SelfPin, TEXT("portrait quest visit: ArcoSystems.HasUnlock(unlock.fabric)="), Fabric ? BoolS(Fabric) : Lit(TEXT("not built")));
+									// Without HasUnlock the condition is the docked ship itself (true here), so the 1.5.1 behaviour stays.
+									IfThen(NExec, Fabric ? Fabric : MakeVarGet(TEXT("IsTaxShipPresent")), [&](UEdGraphPin*& FExec) {
 									UEdGraphPin* Murals = CountP(FExec, MuralClasses[MC]);
 									UEdGraphPin* Posters = CountP(FExec, PosterClasses[MC]);
 									UK2Node_CallFunction* Sum = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Add_IntInt")));
@@ -7890,10 +7898,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 										SetVarLit(YExec, *VN(TEXT("bRcPNow")), TEXT("true"));
 										MLog(YExec, ApiPin, SelfPin, TEXT("portrait quest offered: "), MakeVarGet(*VN(TEXT("RcPKey"))));
 									}, NoOp);
+									}, NoOp);
 								}, NoOp);
 							}, NoOp);
 						});
-						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Portrait quest] %s: offered at a tax visit with no murals or posters standing"), MCfg.Name);
+						UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Portrait quest] %s: offered at a tax visit with no murals or posters standing, once Fabric is researched"), MCfg.Name);
 					}
 					else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Portrait quest] %s: SKIPPED (no mural or poster class)"), MCfg.Name);
 					}();
