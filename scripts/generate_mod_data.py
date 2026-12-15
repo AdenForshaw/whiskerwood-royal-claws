@@ -440,14 +440,15 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
             "successAction1": "reward_rc_w_gold", "successAction2": "None", "successAction3": "None"})
 
 # --- Survivors of a failed colony (1.5.2) ---------------------------------------------------------------------------
-# When a Claw's tax ship docks and the colony holds at least one Letter of Recommendation, that Claw offers the
-# survivors of a failed colony: hand over 1 Letter (ResourceTurnIn, as the vanilla quest.radient.claw.1 does with fine
+# When a Claw's tax ship docks and the colony holds at least three Letters of Recommendation, that Claw offers the
+# survivors of a failed colony: hand over 3 Letters (ResourceTurnIn, as the vanilla quest.radient.claw.1 does with fine
 # tea) for 3 whiskers of the Claw's guild and education (AgentReward with both overridden). BP_MapLoad
 # (RcMissionPoll_<c>) starts quest.rc.s<c>.<n> with dev_startQuest once per visit; a refused or ignored offer comes
 # back at the next visit, and once the whiskers are delivered the offer can be made again. Keys rotate 1..10 by
 # offers made so far. The letter plays the Claw's general Mission recording (no new voice-over).
 SURVIVOR_LETTER = "claw_letterofrecomendation"
 SURVIVOR_COUNT = 3
+SURVIVOR_PRICE = 3  # Letters of Recommendation: one per whisker. BP_MapLoad offers only while the colony holds this many.
 # (guild, education): the education names are the game's EAgentEducation values.
 SURVIVOR_GUILDS = {0: ("guild_farmers", "EducatedMaster"), 1: ("guild_explorers", "MasterSailor"), 2: ("guild_miners", "Master")}
 SURVIVOR_KEYS = 10
@@ -457,7 +458,9 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
     _g, _edu = SURVIVOR_GUILDS[_c]
     startup_lines += _copied_row("ActionResults", f"reward_rc_s{_c}", _ACT["reward_agent_master_generic"], {
         "asCount": str(SURVIVOR_COUNT),
-        "agentSpawnParams": f'((bOverrideEducation=True,education={_edu},bOverrideGuild=True,guild="{_g}",bOverrideName=False,Name=""))'})
+        # One spawn-params entry per whisker: with a single entry only the first whisker took the education and guild
+        # (1.5.2 test: Birman's reward gave one Master Sailor explorer and two random whiskers).
+        "agentSpawnParams": "(" + ",".join([f'(bOverrideEducation=True,education={_edu},bOverrideGuild=True,guild="{_g}",bOverrideName=False,Name="")'] * SURVIVOR_COUNT) + ")"})
     _asset = f"VO_{CLAW_VO_NAMES[_c]}_Mission"
     startup_lines += _copied_row("MailManLetters", f"letter.rc.s{_c}", _LET["radient.claw.3"], {
         "ID": f"letter.rc.s{_c}", "sender": _sender, "voiceover": f"/Game/Mods/RoyalClaws/Audio/{_asset}.{_asset}", "voiceover_extra": "None",
@@ -465,7 +468,7 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
     for _n in range(1, SURVIVOR_KEYS + 1):
         startup_lines += _copied_row("Quests_Lookup", f"quest.rc.s{_c}.{_n}", _QST["quest.radient.claw.1"], {
             **_M_QUEST, "demoLocked": "false", "questTitle": f"rc.s{_c}.title", "questDesc": f"letter.rc.s{_c}",
-            "goal1_type": "ResourceTurnIn", "goal1_key": SURVIVOR_LETTER, "goal1_count": "1",
+            "goal1_type": "ResourceTurnIn", "goal1_key": SURVIVOR_LETTER, "goal1_count": str(SURVIVOR_PRICE),
             "successAction1": f"reward_rc_s{_c}", "successAction2": "None", "successAction3": "None"})
 
 (DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
@@ -654,11 +657,11 @@ STATIC_STRINGS = {
     "rc.w2.body": "Not one portrait of me in this whole colony. Workers forget who they work for. Mine are under Decorations, in the Royal Claw Murals folder: 8 Stone, 4 Planks and 2 Coal each. Build two and I will be Cordial: each portrait adds 1 to my Regard and each poster 2, and while I am Cordial your goods are worth 5% more to me. I will pay 2 Gold Bars, no more.\nBaron Maine",
     # Survivors of a failed colony (1.5.2, see SURVIVOR_GUILDS)
     "rc.s0.title": "A Sad Little Colony",
-    "rc.s0.body": "Darlings, a dear little colony up the coast has failed, and its farmers came to me with nothing but their skills. Three of them are educated Master farmers, and they would be wasted anywhere but a colony as charming as yours. Send me one Letter of Recommendation and they are yours.\nLady Persiana",
+    "rc.s0.body": "Darlings, a dear little colony up the coast has failed, and its farmers came to me with nothing but their skills. Three of them are educated Master farmers, and they would be wasted anywhere but a colony as charming as yours. Send me three Letters of Recommendation, one for each, and they are yours.\nLady Persiana",
     "rc.s1.title": "Survivors at Sea",
-    "rc.s1.body": "A colony on the outer reefs has been abandoned, and the Navy picked up its survivors. Three of them are master sailors of the Explorers' Guild who know these waters. One Letter of Recommendation and I will see them landed at your docks.\nAdmiral Birman",
+    "rc.s1.body": "A colony on the outer reefs has been abandoned, and the Navy picked up its survivors. Three of them are master sailors of the Explorers' Guild who know these waters. Three Letters of Recommendation, one per sailor, and I will see them landed at your docks.\nAdmiral Birman",
     "rc.s2.title": "Miners for Hire",
-    "rc.s2.body": "Another colony has gone bust, and its miners are sitting on my deck eating my rations. Three Masters, good with a pick. Hand over one Letter of Recommendation and take them off my hands.\nBaron Maine",
+    "rc.s2.body": "Another colony has gone bust, and its miners are sitting on my deck eating my rations. Three Masters, good with a pick. Hand over three Letters of Recommendation, one a head, and take them off my hands.\nBaron Maine",
     "rc.m2.portname": "{island} (Maine)",
     "rc.res.m2token": "Baron Maine's foundry",
     "rc.res.m2report": "Baron Maine's report",
