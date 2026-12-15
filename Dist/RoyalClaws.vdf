@@ -8,7 +8,7 @@
 
 [h3]New[/h3]
 [list]
-[*]Survivors of a failed colony. When a Claw's tax ship docks and you hold at least three Letters of Recommendation, they offer three skilled whiskers, one Letter each: educated Master farmers from Lady Persiana, Master Sailors of the Explorers' Guild from Admiral Birman and Master miners from Baron Maine. Turn it down and they ask again next visit. Traits are still the luck of the draw.
+[*]Survivors of a failed colony. When a Claw's tax ship docks and you hold a Letter of Recommendation, they offer three skilled whiskers for one Letter: educated Master farmers from Lady Persiana, Master Sailors of the Explorers' Guild from Admiral Birman and Master miners from Baron Maine. Turn it down and they ask again next visit. Traits are still the luck of the draw.
 [/list]
 
 [h3]Changed[/h3]
@@ -16,6 +16,7 @@
 [*]Clearing a pirate island for a Claw pays 20 Gold Bars instead of 100. The port is the main prize.
 [*]Admiral Birman no longer gives cannons and cannonballs before you can use them. His ordnance gifts are now Steel and Stone Cannonballs and Admiralty Sailcloth, and his rigging gifts include a few Nails.
 [*]Baron Maine gives Steel instead of Coal, and less Machinery and fewer Nails.
+[*]Admiral Birman's tax gifts no longer include Letters of Recommendation; they scaled with population into dozens. His Commendation card is now Navigator's Instruments (Precision Scales and Fishing Nets).
 [*]The Royal Claw Murals folder and each Claw's portrait quest now wait until you have researched Fabric. Murals and posters already standing stay up.
 [/list]"
 }

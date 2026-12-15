@@ -2082,7 +2082,7 @@ WRITE	Quests_Lookup	quest.rc.s0.1|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s0.1|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s0.1|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s0.1|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s0.1|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s0.1|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s0.1|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s0.1|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s0.1|goal2_count	0
@@ -2111,7 +2111,7 @@ WRITE	Quests_Lookup	quest.rc.s0.2|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s0.2|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s0.2|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s0.2|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s0.2|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s0.2|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s0.2|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s0.2|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s0.2|goal2_count	0
@@ -2140,7 +2140,7 @@ WRITE	Quests_Lookup	quest.rc.s0.3|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s0.3|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s0.3|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s0.3|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s0.3|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s0.3|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s0.3|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s0.3|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s0.3|goal2_count	0
@@ -2169,7 +2169,7 @@ WRITE	Quests_Lookup	quest.rc.s0.4|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s0.4|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s0.4|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s0.4|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s0.4|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s0.4|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s0.4|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s0.4|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s0.4|goal2_count	0
@@ -2198,7 +2198,7 @@ WRITE	Quests_Lookup	quest.rc.s0.5|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s0.5|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s0.5|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s0.5|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s0.5|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s0.5|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s0.5|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s0.5|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s0.5|goal2_count	0
@@ -2227,7 +2227,7 @@ WRITE	Quests_Lookup	quest.rc.s0.6|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s0.6|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s0.6|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s0.6|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s0.6|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s0.6|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s0.6|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s0.6|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s0.6|goal2_count	0
@@ -2256,7 +2256,7 @@ WRITE	Quests_Lookup	quest.rc.s0.7|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s0.7|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s0.7|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s0.7|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s0.7|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s0.7|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s0.7|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s0.7|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s0.7|goal2_count	0
@@ -2285,7 +2285,7 @@ WRITE	Quests_Lookup	quest.rc.s0.8|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s0.8|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s0.8|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s0.8|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s0.8|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s0.8|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s0.8|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s0.8|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s0.8|goal2_count	0
@@ -2314,7 +2314,7 @@ WRITE	Quests_Lookup	quest.rc.s0.9|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s0.9|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s0.9|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s0.9|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s0.9|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s0.9|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s0.9|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s0.9|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s0.9|goal2_count	0
@@ -2343,7 +2343,7 @@ WRITE	Quests_Lookup	quest.rc.s0.10|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s0.10|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s0.10|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s0.10|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s0.10|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s0.10|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s0.10|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s0.10|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s0.10|goal2_count	0
@@ -2399,7 +2399,7 @@ WRITE	Quests_Lookup	quest.rc.s1.1|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s1.1|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s1.1|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s1.1|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s1.1|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s1.1|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s1.1|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s1.1|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s1.1|goal2_count	0
@@ -2428,7 +2428,7 @@ WRITE	Quests_Lookup	quest.rc.s1.2|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s1.2|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s1.2|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s1.2|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s1.2|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s1.2|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s1.2|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s1.2|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s1.2|goal2_count	0
@@ -2457,7 +2457,7 @@ WRITE	Quests_Lookup	quest.rc.s1.3|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s1.3|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s1.3|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s1.3|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s1.3|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s1.3|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s1.3|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s1.3|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s1.3|goal2_count	0
@@ -2486,7 +2486,7 @@ WRITE	Quests_Lookup	quest.rc.s1.4|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s1.4|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s1.4|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s1.4|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s1.4|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s1.4|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s1.4|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s1.4|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s1.4|goal2_count	0
@@ -2515,7 +2515,7 @@ WRITE	Quests_Lookup	quest.rc.s1.5|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s1.5|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s1.5|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s1.5|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s1.5|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s1.5|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s1.5|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s1.5|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s1.5|goal2_count	0
@@ -2544,7 +2544,7 @@ WRITE	Quests_Lookup	quest.rc.s1.6|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s1.6|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s1.6|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s1.6|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s1.6|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s1.6|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s1.6|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s1.6|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s1.6|goal2_count	0
@@ -2573,7 +2573,7 @@ WRITE	Quests_Lookup	quest.rc.s1.7|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s1.7|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s1.7|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s1.7|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s1.7|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s1.7|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s1.7|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s1.7|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s1.7|goal2_count	0
@@ -2602,7 +2602,7 @@ WRITE	Quests_Lookup	quest.rc.s1.8|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s1.8|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s1.8|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s1.8|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s1.8|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s1.8|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s1.8|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s1.8|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s1.8|goal2_count	0
@@ -2631,7 +2631,7 @@ WRITE	Quests_Lookup	quest.rc.s1.9|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s1.9|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s1.9|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s1.9|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s1.9|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s1.9|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s1.9|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s1.9|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s1.9|goal2_count	0
@@ -2660,7 +2660,7 @@ WRITE	Quests_Lookup	quest.rc.s1.10|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s1.10|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s1.10|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s1.10|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s1.10|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s1.10|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s1.10|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s1.10|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s1.10|goal2_count	0
@@ -2716,7 +2716,7 @@ WRITE	Quests_Lookup	quest.rc.s2.1|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s2.1|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s2.1|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s2.1|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s2.1|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s2.1|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s2.1|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s2.1|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s2.1|goal2_count	0
@@ -2745,7 +2745,7 @@ WRITE	Quests_Lookup	quest.rc.s2.2|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s2.2|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s2.2|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s2.2|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s2.2|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s2.2|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s2.2|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s2.2|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s2.2|goal2_count	0
@@ -2774,7 +2774,7 @@ WRITE	Quests_Lookup	quest.rc.s2.3|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s2.3|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s2.3|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s2.3|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s2.3|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s2.3|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s2.3|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s2.3|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s2.3|goal2_count	0
@@ -2803,7 +2803,7 @@ WRITE	Quests_Lookup	quest.rc.s2.4|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s2.4|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s2.4|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s2.4|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s2.4|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s2.4|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s2.4|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s2.4|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s2.4|goal2_count	0
@@ -2832,7 +2832,7 @@ WRITE	Quests_Lookup	quest.rc.s2.5|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s2.5|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s2.5|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s2.5|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s2.5|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s2.5|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s2.5|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s2.5|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s2.5|goal2_count	0
@@ -2861,7 +2861,7 @@ WRITE	Quests_Lookup	quest.rc.s2.6|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s2.6|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s2.6|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s2.6|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s2.6|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s2.6|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s2.6|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s2.6|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s2.6|goal2_count	0
@@ -2890,7 +2890,7 @@ WRITE	Quests_Lookup	quest.rc.s2.7|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s2.7|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s2.7|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s2.7|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s2.7|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s2.7|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s2.7|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s2.7|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s2.7|goal2_count	0
@@ -2919,7 +2919,7 @@ WRITE	Quests_Lookup	quest.rc.s2.8|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s2.8|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s2.8|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s2.8|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s2.8|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s2.8|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s2.8|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s2.8|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s2.8|goal2_count	0
@@ -2948,7 +2948,7 @@ WRITE	Quests_Lookup	quest.rc.s2.9|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s2.9|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s2.9|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s2.9|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s2.9|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s2.9|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s2.9|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s2.9|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s2.9|goal2_count	0
@@ -2977,7 +2977,7 @@ WRITE	Quests_Lookup	quest.rc.s2.10|useLocalTracking	false
 WRITE	Quests_Lookup	quest.rc.s2.10|issuingFaction	claws
 WRITE	Quests_Lookup	quest.rc.s2.10|goal1_type	ResourceTurnIn
 WRITE	Quests_Lookup	quest.rc.s2.10|goal1_key	claw_letterofrecomendation
-WRITE	Quests_Lookup	quest.rc.s2.10|goal1_count	3
+WRITE	Quests_Lookup	quest.rc.s2.10|goal1_count	1
 WRITE	Quests_Lookup	quest.rc.s2.10|goal2_type	None
 WRITE	Quests_Lookup	quest.rc.s2.10|goal2_key	None
 WRITE	Quests_Lookup	quest.rc.s2.10|goal2_count	0

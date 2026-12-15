@@ -3,13 +3,14 @@
 ## 1.5.2 (2026-12-15)
 
 ### Added
-- Survivors of a failed colony. When a Claw's tax ship docks and you hold at least three Letters of Recommendation, the Claw offers three skilled whiskers for three Letters, one per whisker: educated Master farmers from Lady Persiana, Master Sailors of the Explorers' Guild from Admiral Birman and Master miners from Baron Maine. Refuse or ignore the offer and it comes again at their next visit; once the whiskers arrive, the Claw can offer more. Their traits are the usual luck of the draw. The letters are in all five languages.
+- Survivors of a failed colony. When a Claw's tax ship docks and you hold a Letter of Recommendation, the Claw offers three skilled whiskers for one Letter: educated Master farmers from Lady Persiana, Master Sailors of the Explorers' Guild from Admiral Birman and Master miners from Baron Maine. Refuse or ignore the offer and it comes again at their next visit; once the whiskers arrive, the Claw can offer more. Their traits are the usual luck of the draw. The letters are in all five languages.
 
 ### Changed
 - Clearing a pirate island for a Claw now pays 20 Gold Bars instead of 100. The port itself is the main prize; 100 bars was worth more than a mid-game tax bill.
 - Admiral Birman no longer gives Bronze Cannons or Iron Cannonballs, which arrived before you could build anything to fire them. His top-tier ordnance gift is now Steel and Stone Cannonballs, and his basic ordnance gift is replaced by Admiralty Sailcloth (Sail and Rope).
 - Admiral Birman's rigging gifts are smaller but now include a few Nails, so they still help repair your first ship without covering your nail needs for good.
 - Baron Maine's foundry gifts give Steel instead of Coal, since Coal is one of his own tribute goods. His workshop gifts carry less Machinery (6 and 10, down from 15 and 21) and fewer Nails (10, down from 25).
+- Admiral Birman's tax gifts no longer include Letters of Recommendation. The game scales gift goods with your population, so his single Letter grew into six or more. His "Admiralty Commendation" card is now "Navigator's Instruments": Precision Scales and Fishing Nets.
 - The Royal Claw Murals folder, its murals and posters, and each Claw's portrait quest now wait until your colony has researched Fabric, since most of the portraits are made with it. Baron Maine's are built from Stone, Planks and Coal but unlock with the rest. Murals and posters already standing stay where they are.
 
 ## 1.5.1 (2026-12-14)

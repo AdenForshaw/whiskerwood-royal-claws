@@ -13,7 +13,7 @@ reward.birman.rigging	Ausgemusterte Takelage
 reward.birman.armory	Überschüssige Marinegeschütze
 reward.birman.sailcloth	Segeltuch der Admiralität
 reward.birman.rations	Seevorräte des Zahlmeisters
-reward.birman.commendation	Belobigung der Admiralität
+reward.birman.commendation	Navigationsinstrumente
 reward.tama.foundry	Gießereibarren & Stahl
 reward.tama.hardware	Schwere Werkstattkisten
 reward.tama.masonry	Steinbruch- & Kesselballast
@@ -215,8 +215,8 @@ rc.w1.body	Ich habe deine Kolonie inspiziert und nirgends ein Bildnis der Admira
 rc.w2.title	Ein Porträt für Baron Maine
 rc.w2.body	Kein einziges Porträt von mir in der ganzen Kolonie. Arbeiter vergessen, für wen sie arbeiten. Meine findest du unter Dekorationen im Ordner Royal-Claws-Wandbilder: je 8 Stein, 4 Planken und 2 Kohle. Bau zwei, und ich bin dir Freundlich gesinnt: Jedes Porträt erhöht mein Ansehen um 1, jedes Plakat um 2, und solange ich Freundlich bin, sind mir deine Waren 5 % mehr wert. Ich zahle 2 Goldbarren, keinen mehr.\nBaron Maine
 rc.s0.title	Eine traurige kleine Kolonie
-rc.s0.body	Ihr Lieben, eine reizende kleine Kolonie weiter oben an der Küste ist gescheitert, und ihre Bauern kamen zu mir mit nichts als ihrem Können. Drei von ihnen sind gebildete Meisterbauern, und überall außer in einer so bezaubernden Kolonie wie eurer wären sie verschwendet. Schickt mir drei Empfehlungsschreiben, eines für jeden, und sie gehören euch.\nLady Persiana
+rc.s0.body	Ihr Lieben, eine reizende kleine Kolonie weiter oben an der Küste ist gescheitert, und ihre Bauern kamen zu mir mit nichts als ihrem Können. Drei von ihnen sind gebildete Meisterbauern, und überall außer in einer so bezaubernden Kolonie wie eurer wären sie verschwendet. Schickt mir ein Empfehlungsschreiben, und sie gehören euch.\nLady Persiana
 rc.s1.title	Überlebende auf See
-rc.s1.body	Eine Kolonie an den äußeren Riffen wurde aufgegeben, und die Marine hat ihre Überlebenden aufgenommen. Drei von ihnen sind Meistersegler der Forschergilde, die diese Gewässer kennen. Drei Empfehlungsschreiben, eines pro Segler, und ich lasse sie an deinen Docks an Land gehen.\nAdmiral Birman
+rc.s1.body	Eine Kolonie an den äußeren Riffen wurde aufgegeben, und die Marine hat ihre Überlebenden aufgenommen. Drei von ihnen sind Meistersegler der Forschergilde, die diese Gewässer kennen. Ein Empfehlungsschreiben, und ich lasse sie an deinen Docks an Land gehen.\nAdmiral Birman
 rc.s2.title	Bergleute zu vermieten
-rc.s2.body	Wieder ist eine Kolonie pleitegegangen, und ihre Bergleute sitzen auf meinem Deck und essen meine Rationen. Drei Meister, gut mit der Spitzhacke. Gib mir drei Empfehlungsschreiben, eines pro Kopf, und nimm sie mir ab.\nBaron Maine
+rc.s2.body	Wieder ist eine Kolonie pleitegegangen, und ihre Bergleute sitzen auf meinem Deck und essen meine Rationen. Drei Meister, gut mit der Spitzhacke. Gib mir ein Empfehlungsschreiben und nimm sie mir ab.\nBaron Maine
