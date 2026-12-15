@@ -21,6 +21,9 @@ personalityId at +216).
 And it makes ANauticalShip.owningIsland Blueprint readable (BlueprintVisible, BlueprintReadOnly): the mission tells the
 player's ships from others by their home island's faction.
 
+Last, it opens APrototype_Agent.m_characteristics and FAgentCharacteristics.traits for Blueprint writing: the survivor
+trait probe edits the trait set of a whisker that has just arrived. Editor flags only again.
+
   python3 patch_jmap_island.py <in.jmap[.gz]> <out.jmap.gz>
 """
 from __future__ import annotations
@@ -33,6 +36,8 @@ CLS = "/Script/NauticalKit.NauticalIsland"
 PERSONALITY = "/Script/NauticalKit.NauticalIslandTradePersonality"
 STATE = "/Script/NauticalKit.NauticalIslandState"
 SHIP = "/Script/NauticalKit.NauticalShip"
+AGENT = "/Script/ProjectArco.Prototype_Agent"
+CHARACTERISTICS = "/Script/ProjectArco.AgentCharacteristics"
 NAME_PARM = "CPF_Parm | CPF_ZeroConstructor | CPF_IsPlainOldData | CPF_NoDestructor | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic"
 RET_BOOL = "CPF_Parm | CPF_OutParm | CPF_ZeroConstructor | CPF_ReturnParm | CPF_IsPlainOldData | CPF_NoDestructor | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic"
 CONST_REF = "CPF_ConstParm | CPF_Parm | CPF_OutParm | CPF_ReferenceParm | CPF_NativeAccessSpecifierPublic"
@@ -102,6 +107,11 @@ def main() -> None:
         if p["name"] == "owningIsland":
             p["flags"] = reflag(p["flags"], ["CPF_BlueprintVisible", "CPF_BlueprintReadOnly"], [])
             opened.append("NauticalShip.owningIsland (read)")
+    for owner, name in ((AGENT, "m_characteristics"), (CHARACTERISTICS, "traits")):
+        for p in objs[owner]["properties"]:
+            if p["name"] == name:
+                p["flags"] = reflag(p["flags"], ["CPF_BlueprintVisible"], ["CPF_EditConst", "CPF_BlueprintReadOnly"])
+                opened.append(f"{owner.rsplit('.', 1)[1]}.{name}")
     with gzip.open(dst, "wb") as out:
         out.write(json.dumps(root).encode("utf-8"))
     have = sorted(k.split(":", 1)[1] for k in objs if k.startswith(CLS + ":"))
