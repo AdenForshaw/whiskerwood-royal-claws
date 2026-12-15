@@ -7,6 +7,7 @@
 - Admiral Birman no longer gives Bronze Cannons or Iron Cannonballs, which arrived before you could build anything to fire them. His top-tier ordnance gift is now Steel and Stone Cannonballs, and his basic ordnance gift is replaced by Admiralty Sailcloth (Sail and Rope).
 - Admiral Birman's rigging gifts are smaller but now include a few Nails, so they still help repair your first ship without covering your nail needs for good.
 - Baron Maine's foundry gifts give Steel instead of Coal, since Coal is one of his own tribute goods. His workshop gifts carry less Machinery (6 and 10, down from 15 and 21) and fewer Nails (10, down from 25).
+- The Royal Claw Murals folder, its murals and posters, and each Claw's portrait quest now wait until your colony has researched Fabric, since most of the portraits are made with it. Baron Maine's are built from Stone, Planks and Coal but unlock with the rest. Murals and posters already standing stay where they are.
 
 ## 1.5.1 (2026-12-14)
 

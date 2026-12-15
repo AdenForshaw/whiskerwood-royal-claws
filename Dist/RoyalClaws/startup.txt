@@ -48,7 +48,7 @@ WRITE	CommonIcons	portrait_SUPPLY_SHIP_TRADE|iconTexture	/Script/Engine.Texture2
 WRITE	CommonIcons	portrait_SUPPLY_SHIP_TRADE|defaultColor	(B=0,G=0,R=0,A=0)
 ADD_ROW	ToolbarDefinitions	toolbar_rc_murals
 WRITE	ToolbarDefinitions	toolbar_rc_murals|toolbarItems	((ItemType=GRIDACTOR_GROUP,itemKey="",LocKey="",Icon=None,HudAction=(action="",paramString="",paramName="",paramInt=0,paramFloat=0.000000,paramGrid=(X=0,Y=0,Z=0),paramBool=False,paramVector=(X=0.000000,Y=0.000000,Z=0.000000)),categoryToOpen="",gridActorGroup="royal_claws_murals",gridActorName="",RequiredUnlock="",hideIfLocked=False,shouldTintIcon=True,hotkeyStr="",showInWheel=True,customTooltip="",associatedShortcutVerb=INVALID))
-APPEND_ITEM	ToolbarDefinitions	toolbar_decor|toolbarItems	(ItemType=FOLDER,itemKey="",LocKey="rc.toolbar.murals",Icon="/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Persiana.T_Portrait_Persiana'",HudAction=(action="",paramString="",paramName="",paramInt=0,paramFloat=0.000000,paramGrid=(X=0,Y=0,Z=0),paramBool=False,paramVector=(X=0.000000,Y=0.000000,Z=0.000000)),categoryToOpen="toolbar_rc_murals",gridActorGroup="",gridActorName="",RequiredUnlock="",hideIfLocked=False,shouldTintIcon=False,hotkeyStr="",showInWheel=True,customTooltip="",associatedShortcutVerb=INVALID)
+APPEND_ITEM	ToolbarDefinitions	toolbar_decor|toolbarItems	(ItemType=FOLDER,itemKey="",LocKey="rc.toolbar.murals",Icon="/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Portrait_Persiana.T_Portrait_Persiana'",HudAction=(action="",paramString="",paramName="",paramInt=0,paramFloat=0.000000,paramGrid=(X=0,Y=0,Z=0),paramBool=False,paramVector=(X=0.000000,Y=0.000000,Z=0.000000)),categoryToOpen="toolbar_rc_murals",gridActorGroup="",gridActorName="",RequiredUnlock="unlock.fabric",hideIfLocked=True,shouldTintIcon=False,hotkeyStr="",showInWheel=True,customTooltip="",associatedShortcutVerb=INVALID)
 ADD_ROW	GridActors	rc_mural_persiana
 WRITE	GridActors	rc_mural_persiana|GridActor	/Script/Engine.BlueprintGeneratedClass'/Game/Mods/RoyalClaws/Murals/BP_RCMural_Persiana.BP_RCMural_Persiana_C'
 WRITE	GridActors	rc_mural_persiana|stringKey	rc.mural.p.name
@@ -61,7 +61,7 @@ WRITE	GridActors	rc_mural_persiana|cost3	None
 WRITE	GridActors	rc_mural_persiana|ct3	0
 WRITE	GridActors	rc_mural_persiana|cost4	None
 WRITE	GridActors	rc_mural_persiana|ct4	0
-WRITE	GridActors	rc_mural_persiana|unlockPrerequisite	None
+WRITE	GridActors	rc_mural_persiana|unlockPrerequisite	unlock.fabric
 WRITE	GridActors	rc_mural_persiana|toolbarGroup	royal_claws_murals
 WRITE	GridActors	rc_mural_persiana|toolbarGroupSort	26
 WRITE	GridActors	rc_mural_persiana|useCustomIcon	true
@@ -103,7 +103,7 @@ WRITE	GridActors	rc_mural_birman|cost3	Fabric
 WRITE	GridActors	rc_mural_birman|ct3	2
 WRITE	GridActors	rc_mural_birman|cost4	None
 WRITE	GridActors	rc_mural_birman|ct4	0
-WRITE	GridActors	rc_mural_birman|unlockPrerequisite	None
+WRITE	GridActors	rc_mural_birman|unlockPrerequisite	unlock.fabric
 WRITE	GridActors	rc_mural_birman|toolbarGroup	royal_claws_murals
 WRITE	GridActors	rc_mural_birman|toolbarGroupSort	27
 WRITE	GridActors	rc_mural_birman|useCustomIcon	true
@@ -145,7 +145,7 @@ WRITE	GridActors	rc_mural_maine|cost3	coal
 WRITE	GridActors	rc_mural_maine|ct3	2
 WRITE	GridActors	rc_mural_maine|cost4	None
 WRITE	GridActors	rc_mural_maine|ct4	0
-WRITE	GridActors	rc_mural_maine|unlockPrerequisite	None
+WRITE	GridActors	rc_mural_maine|unlockPrerequisite	unlock.fabric
 WRITE	GridActors	rc_mural_maine|toolbarGroup	royal_claws_murals
 WRITE	GridActors	rc_mural_maine|toolbarGroupSort	28
 WRITE	GridActors	rc_mural_maine|useCustomIcon	true
@@ -187,7 +187,7 @@ WRITE	GridActors	rc_poster_persiana|cost3	None
 WRITE	GridActors	rc_poster_persiana|ct3	0
 WRITE	GridActors	rc_poster_persiana|cost4	None
 WRITE	GridActors	rc_poster_persiana|ct4	0
-WRITE	GridActors	rc_poster_persiana|unlockPrerequisite	None
+WRITE	GridActors	rc_poster_persiana|unlockPrerequisite	unlock.fabric
 WRITE	GridActors	rc_poster_persiana|toolbarGroup	royal_claws_murals
 WRITE	GridActors	rc_poster_persiana|toolbarGroupSort	29
 WRITE	GridActors	rc_poster_persiana|useCustomIcon	true
@@ -229,7 +229,7 @@ WRITE	GridActors	rc_poster_birman|cost3	Fabric
 WRITE	GridActors	rc_poster_birman|ct3	3
 WRITE	GridActors	rc_poster_birman|cost4	None
 WRITE	GridActors	rc_poster_birman|ct4	0
-WRITE	GridActors	rc_poster_birman|unlockPrerequisite	None
+WRITE	GridActors	rc_poster_birman|unlockPrerequisite	unlock.fabric
 WRITE	GridActors	rc_poster_birman|toolbarGroup	royal_claws_murals
 WRITE	GridActors	rc_poster_birman|toolbarGroupSort	30
 WRITE	GridActors	rc_poster_birman|useCustomIcon	true
@@ -271,7 +271,7 @@ WRITE	GridActors	rc_poster_maine|cost3	coal
 WRITE	GridActors	rc_poster_maine|ct3	3
 WRITE	GridActors	rc_poster_maine|cost4	None
 WRITE	GridActors	rc_poster_maine|ct4	0
-WRITE	GridActors	rc_poster_maine|unlockPrerequisite	None
+WRITE	GridActors	rc_poster_maine|unlockPrerequisite	unlock.fabric
 WRITE	GridActors	rc_poster_maine|toolbarGroup	royal_claws_murals
 WRITE	GridActors	rc_poster_maine|toolbarGroupSort	31
 WRITE	GridActors	rc_poster_maine|useCustomIcon	true
