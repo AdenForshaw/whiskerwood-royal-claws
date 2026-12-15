@@ -332,7 +332,7 @@ for _row, _asset, _key, _house, _icon, _decor, _sort, _costs in _MURAL_ITEMS:
 # leaves no usable row), then our values are written over them. BP_MapLoad (RcMissionStart_<c> / RcMissionPoll_<c>)
 # starts the quests with the game's dev_startQuest HUD action and writes the letter text into rc.m<c>.letter at runtime.
 # c is the house index: 0 Lady Persiana, 1 Admiral Birman, 2 Baron Maine.
-#   quest.rc.m<c>.pirate.1..5  clear a pirate island: 20 gold bars (reward_rc_m<c>_gold)
+#   quest.rc.m<c>.pirate.1..5  clear a pirate island: 20 gold bars and 1 Letter of Recommendation (reward_rc_m<c>_gold)
 #   quest.rc.m<c>.empty.1..5   claim an empty island: no gold
 #   Keys rotate so a refused offer can be made again. Both are completed by the hidden token rc_m<c>_token, which the
 #   OK-only notice quest.rc.m<c>.report gives when the mod sees the island taken. The +5 Regard is written by the mod.
@@ -372,6 +372,10 @@ MISSION_CLAWS = (
     (2, "claw.captaintama", "T_Poster_Tama", ("bronze", "steel", "ironbar", "steelplates", "ironore", "copperore", "tinore", "coal", "goldbar")),
 )
 MISSION_GOLD_BARS = 20
+# With the gold, a cleared pirate island pays a Letter of Recommendation (a quest reward, so a fixed count: the game
+# scales only gift-card goods with population). Claiming an empty island pays neither.
+MISSION_LETTER = "claw_letterofrecomendation"
+MISSION_LETTERS = 1
 VO_LANG_FALLBACK: dict[str, str] = {}  # English-only recording -> the recording other languages play instead
 _M_QUEST = {"demoLocked": "false", "issuingFaction": "claws", "daysToComplete": "0", "useLocalTracking": "false",
             "goal2_type": "None", "goal2_key": "None", "goal2_count": "0",
@@ -382,7 +386,7 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
         startup_lines += _copied_row("ResourceLookup", _key, _RES["pirate_favor"], {"stringKey": _name, "descriptionKey": _name, "Icon": _icon})
     startup_lines += _copied_row("ActionResults", f"reward_rc_m{_c}_gold", _ACT["reward_protection_8"], {
         "EffectType": "ResourceReward", "resource1": "goldbar", "resourceCt1": str(MISSION_GOLD_BARS),
-        "resource2": "None", "resourceCt2": "0", "resource3": "None", "resourceCt3": "0"})
+        "resource2": MISSION_LETTER, "resourceCt2": str(MISSION_LETTERS), "resource3": "None", "resourceCt3": "0"})
     startup_lines += _copied_row("ActionResults", f"reward_rc_m{_c}_token", _ACT["reward_protection_8"], {
         "EffectType": "ResourceReward", "resource1": f"rc_m{_c}_token", "resourceCt1": "1",
         "resource2": "None", "resourceCt2": "0", "resource3": "None", "resourceCt3": "0"})
@@ -625,7 +629,7 @@ STATIC_STRINGS = {
     "rc.m1.title.empty": "Claim an Island",
     "rc.m1.report.title": "A Dockyard for the Fleet",
     "rc.m1.letter": "Admiral Birman's orders will name an island here once your sea charts have been read.",
-    "rc.m1.body.pirate": "Your bronze cannons have caught the Admiralty's eye. Pirates hold {island}, square {square} on your sea map. Clear them out and the island becomes my dockyard, trading cannonballs, sail and rope with your colony. The Admiralty will pay you 20 Gold Bars when it is done.\nAdmiral Birman",
+    "rc.m1.body.pirate": "Your bronze cannons have caught the Admiralty's eye. Pirates hold {island}, square {square} on your sea map. Clear them out and the island becomes my dockyard, trading cannonballs, sail and rope with your colony. The Admiralty will pay you 20 Gold Bars and a Letter of Recommendation when it is done.\nAdmiral Birman",
     "rc.m1.body.empty": "Your bronze cannons have caught the Admiralty's eye. {island}, square {square} on your sea map, has no master. Bring a ship within one square of it to claim it, and the island becomes my dockyard, trading cannonballs, sail and rope with your colony.\nAdmiral Birman",
     "rc.m1.report.body": "The island flies the Admiralty's colours and my dockyard is open for trade. Close the mission to have your service entered in the Admiralty's books.\nAdmiral Birman",
     "rc.m1.portname": "{island} (Birman)",
@@ -635,7 +639,7 @@ STATIC_STRINGS = {
     "rc.m0.title.empty": "Claim an Island",
     "rc.m0.report.title": "The Atelier Opens",
     "rc.m0.letter": "Lady Persiana's request will name an island here once your sea charts have been read.",
-    "rc.m0.body.pirate": "Darlings, those dreadful pirates have taken {island}, square {square} on your sea map, and it is far too pretty for them. Clear them out and I shall open my atelier there, trading fine bedding, furniture and tea with your colony. You will have 20 Gold Bars for your trouble.\nLady Persiana",
+    "rc.m0.body.pirate": "Darlings, those dreadful pirates have taken {island}, square {square} on your sea map, and it is far too pretty for them. Clear them out and I shall open my atelier there, trading fine bedding, furniture and tea with your colony. You will have 20 Gold Bars and a Letter of Recommendation for your trouble.\nLady Persiana",
     "rc.m0.body.empty": "Darlings, {island}, square {square} on your sea map, has nobody at all, which is simply a waste of a view. Bring a ship within one square of it to claim it, and I shall open my atelier there, trading fine bedding, furniture and tea with your colony.\nLady Persiana",
     "rc.m0.report.body": "My atelier is open and my colours fly over the island. Close the mission and I shall tell the whole salon what a treasure your colony is.\nLady Persiana",
     "rc.m0.portname": "{island} (Persiana)",
@@ -645,7 +649,7 @@ STATIC_STRINGS = {
     "rc.m2.title.empty": "Claim an Island",
     "rc.m2.report.title": "The Foundry Is Lit",
     "rc.m2.letter": "Baron Maine's orders will name an island here once your sea charts have been read.",
-    "rc.m2.body.pirate": "Pirates are squatting on {island}, square {square} on your sea map, and they are sitting on good ore. Clear them out and I will build a foundry there, trading bronze, steel and iron bars with your colony. Do it and you get 20 Gold Bars.\nBaron Maine",
+    "rc.m2.body.pirate": "Pirates are squatting on {island}, square {square} on your sea map, and they are sitting on good ore. Clear them out and I will build a foundry there, trading bronze, steel and iron bars with your colony. Do it and you get 20 Gold Bars and a Letter of Recommendation.\nBaron Maine",
     "rc.m2.body.empty": "Nobody holds {island}, square {square} on your sea map, and empty ground makes me no money. Bring a ship within one square of it to claim it, and I will build a foundry there, trading bronze, steel and iron bars with your colony.\nBaron Maine",
     "rc.m2.report.body": "My furnaces are lit and my colours fly over the island. Close the mission and the foundry is open for business.\nBaron Maine",
     # Portrait quests (1.5.1): see PORTRAIT_QUEST_COUNT. Each names its Claw, so the card painter gives it their face.

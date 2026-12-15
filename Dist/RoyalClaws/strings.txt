@@ -105,7 +105,7 @@ rc.m1.title.pirate	Take the Pirate Nest
 rc.m1.title.empty	Claim an Island
 rc.m1.report.title	A Dockyard for the Fleet
 rc.m1.letter	Admiral Birman's orders will name an island here once your sea charts have been read.
-rc.m1.body.pirate	Your bronze cannons have caught the Admiralty's eye. Pirates hold {island}, square {square} on your sea map. Clear them out and the island becomes my dockyard, trading cannonballs, sail and rope with your colony. The Admiralty will pay you 20 Gold Bars when it is done.\nAdmiral Birman
+rc.m1.body.pirate	Your bronze cannons have caught the Admiralty's eye. Pirates hold {island}, square {square} on your sea map. Clear them out and the island becomes my dockyard, trading cannonballs, sail and rope with your colony. The Admiralty will pay you 20 Gold Bars and a Letter of Recommendation when it is done.\nAdmiral Birman
 rc.m1.body.empty	Your bronze cannons have caught the Admiralty's eye. {island}, square {square} on your sea map, has no master. Bring a ship within one square of it to claim it, and the island becomes my dockyard, trading cannonballs, sail and rope with your colony.\nAdmiral Birman
 rc.m1.report.body	The island flies the Admiralty's colours and my dockyard is open for trade. Close the mission to have your service entered in the Admiralty's books.\nAdmiral Birman
 rc.m1.portname	{island} (Birman)
@@ -115,7 +115,7 @@ rc.m0.title.pirate	Rid an Island of Pirates
 rc.m0.title.empty	Claim an Island
 rc.m0.report.title	The Atelier Opens
 rc.m0.letter	Lady Persiana's request will name an island here once your sea charts have been read.
-rc.m0.body.pirate	Darlings, those dreadful pirates have taken {island}, square {square} on your sea map, and it is far too pretty for them. Clear them out and I shall open my atelier there, trading fine bedding, furniture and tea with your colony. You will have 20 Gold Bars for your trouble.\nLady Persiana
+rc.m0.body.pirate	Darlings, those dreadful pirates have taken {island}, square {square} on your sea map, and it is far too pretty for them. Clear them out and I shall open my atelier there, trading fine bedding, furniture and tea with your colony. You will have 20 Gold Bars and a Letter of Recommendation for your trouble.\nLady Persiana
 rc.m0.body.empty	Darlings, {island}, square {square} on your sea map, has nobody at all, which is simply a waste of a view. Bring a ship within one square of it to claim it, and I shall open my atelier there, trading fine bedding, furniture and tea with your colony.\nLady Persiana
 rc.m0.report.body	My atelier is open and my colours fly over the island. Close the mission and I shall tell the whole salon what a treasure your colony is.\nLady Persiana
 rc.m0.portname	{island} (Persiana)
@@ -125,7 +125,7 @@ rc.m2.title.pirate	Smoke Out the Pirates
 rc.m2.title.empty	Claim an Island
 rc.m2.report.title	The Foundry Is Lit
 rc.m2.letter	Baron Maine's orders will name an island here once your sea charts have been read.
-rc.m2.body.pirate	Pirates are squatting on {island}, square {square} on your sea map, and they are sitting on good ore. Clear them out and I will build a foundry there, trading bronze, steel and iron bars with your colony. Do it and you get 20 Gold Bars.\nBaron Maine
+rc.m2.body.pirate	Pirates are squatting on {island}, square {square} on your sea map, and they are sitting on good ore. Clear them out and I will build a foundry there, trading bronze, steel and iron bars with your colony. Do it and you get 20 Gold Bars and a Letter of Recommendation.\nBaron Maine
 rc.m2.body.empty	Nobody holds {island}, square {square} on your sea map, and empty ground makes me no money. Bring a ship within one square of it to claim it, and I will build a foundry there, trading bronze, steel and iron bars with your colony.\nBaron Maine
 rc.m2.report.body	My furnaces are lit and my colours fly over the island. Close the mission and the foundry is open for business.\nBaron Maine
 rc.w0.title	A Portrait for Lady Persiana
