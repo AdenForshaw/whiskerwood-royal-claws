@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.5.3 (unreleased)
+## 1.5.3 (2026-12-16)
 
 ### Added
 - Survivors of a failed colony now bring traits chosen by their Claw: Lady Persiana's farmers are Diligent, Admiral Birman's sailors are Swift and Baron Maine's miners have Strong Shoulders. None of them can smell, so pollution does not upset them, and the bad traits that can be taken off (Rude, Greedy, Sickly, Weak Knees and the like) are gone. Weak, Slow and My Pace stay if a survivor came with them. The bonuses of Diligent, Swift and Strong Shoulders start once you save and load the game. Survivors who arrived before this version are unchanged.
