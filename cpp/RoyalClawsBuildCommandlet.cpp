@@ -56,6 +56,7 @@
 #include "K2Node_VariableSet.h"
 #include "Kismet/BlueprintMapLibrary.h"
 #include "Kismet/BlueprintSetLibrary.h"
+#include "Kismet/KismetNodeHelperLibrary.h"
 #include "Components/PanelWidget.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetArrayLibrary.h"
@@ -89,11 +90,19 @@ namespace
 	// Text the quest-card portrait matchers look for, per Claw (0 Persiana, 1 Birman, 2 Maine): the English name
 	// plus the form each translation uses in loc/<code>.tsv (de keeps the English names). Japanese and Korean use the
 	// title too, as their bare "Maine" also means "main". Keep in step with the name table in TRANSLATING.md.
+	// A survivors quest row names its Claw nowhere (its title leaves the name out and its goal is a Letter of
+	// Recommendation), so before 1.5.3 it could keep another Claw's face. Its titles are matched as well;
+	// generate_mod_data.py stops if one of them is missing here.
 	const TCHAR* const ClawMatchNames0[] = {
 		TEXT("Persiana"),
 		TEXT("\u30DA\u30EB\u30B7\u30A2\u30CA"), // ja ペルシアナ
 		TEXT("\uD398\uB974\uC2DC\uC544\uB098"), // ko 페르시아나
 		TEXT("\u4F69\u5C14\u897F\u5B89\u5A1C"), // zh 佩尔西安娜
+		TEXT("A Sad Little Colony"), // rc.s0.title en
+		TEXT("Eine traurige kleine Kolonie"), // rc.s0.title de Eine traurige kleine Kolonie
+		TEXT("\u54C0\u308C\u306A\u5C0F\u3055\u306A\u690D\u6C11\u5730"), // rc.s0.title ja 哀れな小さな植民地
+		TEXT("\uAC00\uC5FE\uC740 \uC791\uC740 \uC2DD\uBBFC\uC9C0"), // rc.s0.title ko 가엾은 작은 식민지
+		TEXT("\u53EF\u601C\u7684\u5C0F\u6B96\u6C11\u5730"), // rc.s0.title zh 可怜的小殖民地
 	};
 	const TCHAR* const ClawMatchNames1[] = {
 		TEXT("Birman"),
@@ -101,12 +110,22 @@ namespace
 		TEXT("\u30D0\u30FC\u30DE\u30F3"), // ja バーマン
 		TEXT("\uBC84\uB9CC"), // ko 버만
 		TEXT("\u4F2F\u66FC"), // zh 伯曼
+		TEXT("Survivors at Sea"), // rc.s1.title en
+		TEXT("\u00DCberlebende auf See"), // rc.s1.title de Überlebende auf See
+		TEXT("\u6D77\u4E0A\u306E\u751F\u5B58\u8005"), // rc.s1.title ja 海上の生存者
+		TEXT("\uBC14\uB2E4\uC758 \uC0DD\uC874\uC790\uB4E4"), // rc.s1.title ko 바다의 생존자들
+		TEXT("\u6D77\u4E0A\u7684\u5E78\u5B58\u8005"), // rc.s1.title zh 海上的幸存者
 	};
 	const TCHAR* const ClawMatchNames2[] = {
 		TEXT("Maine"),
 		TEXT("\u30E1\u30A4\u30F3\u7537\u7235"), // ja メイン男爵
 		TEXT("\uBA54\uC778 \uB0A8\uC791"), // ko 메인 남작
 		TEXT("\u7F05\u56E0"), // zh 缅因
+		TEXT("Miners for Hire"), // rc.s2.title en
+		TEXT("Bergleute zu vermieten"), // rc.s2.title de Bergleute zu vermieten
+		TEXT("\u96C7\u308F\u308C\u9271\u592B"), // rc.s2.title ja 雇われ鉱夫
+		TEXT("\uACE0\uC6A9\uD560 \uAD11\uBD80\uB4E4"), // rc.s2.title ko 고용할 광부들
+		TEXT("\u5F85\u96C7\u7684\u77FF\u5DE5"), // rc.s2.title zh 待雇的矿工
 	};
 
 	// ORs Has(name) over one Claw's match names, so a translated title finds the same portrait as the English one.
@@ -3024,6 +3043,23 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			if (ChoiceStruct)
 				FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcWChoices"), FEdGraphPinType(UEdGraphSchema_K2::PC_Struct, NAME_None, ChoiceStruct, EPinContainerType::Array, false, FEdGraphTerminalType()));
 		}
+		// Survivor traits (1.5.3), see RcTraitInit.
+		{
+			for (const TCHAR* V : { TEXT("RcTP"), TEXT("RcTT"), TEXT("RcTK"), TEXT("RcTClaw") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
+			for (const TCHAR* V : { TEXT("RcTStr"), TEXT("RcTTag") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType, TEXT(""));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bRcTActive"), BoolType, TEXT("false"));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcTTraits"), FEdGraphPinType(UEdGraphSchema_K2::PC_Name, NAME_None, nullptr, EPinContainerType::Array, false, FEdGraphTerminalType()));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcTPend"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, AActor::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType()));
+			// When each Claw's survivors quest was last seen to end, in real seconds (set in RcMissionPoll_<c>).
+			for (const TCHAR* V : { TEXT("RcTEndedAt_0"), TEXT("RcTEndedAt_1"), TEXT("RcTEndedAt_2") })
+				FBlueprintEditorUtils::AddMemberVariable(BP, V, FEdGraphPinType(UEdGraphSchema_K2::PC_Real, UEdGraphSchema_K2::PC_Double, nullptr, EPinContainerType::None, false, FEdGraphTerminalType()), TEXT("-1000.0"));
+			for (TObjectIterator<UScriptStruct> It; It; ++It)
+			{
+				if (It->GetName() != TEXT("QuestBatchState")) continue;
+				FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcTQ"), FEdGraphPinType(UEdGraphSchema_K2::PC_Struct, NAME_None, *It, EPinContainerType::Array, false, FEdGraphTerminalType()));
+				break;
+			}
+		}
 		// ApplyMuralDiscount
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("MuralCount"), IntType, TEXT("0"));
 		// ListLanguageIds' result type is read from the stand-in: a string array is used as is, any other array is
@@ -3201,6 +3237,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// The supply weasel's crates (1.5): the crate swap and the offers log are two optional parts.
 		TArray<UEdGraphNode*> WeaselNodes;
 		TArray<UEdGraphNode*> WeaselLogNodes;
+		// The survivor traits (test build only): one optional part, dropped first if it breaks the compile.
+		TArray<UEdGraphNode*> TraitNodes;
 		UK2Node_CustomEvent* MissionStartEvts[3];
 		UK2Node_CustomEvent* MissionPollEvts[3];
 		UK2Node_CustomEvent* MissionRenameEvts[3];
@@ -6685,6 +6723,29 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				WeaselNodes.Add(WTimer);
 			}
 
+			// The survivor traits: RcTraitInit 7 s after the load, on its own branch.
+			{
+				UK2Node_ExecutionSequence* BSeq = NewObject<UK2Node_ExecutionSequence>(Graph);
+				Graph->AddNode(BSeq, false, false);
+				BSeq->CreateNewGuid();
+				BSeq->PostPlacedNewNode();
+				BSeq->AllocateDefaultPins();
+				LExec->MakeLinkTo(BSeq->GetExecPin());
+				LExec = BSeq->GetThenPinGivenIndex(0);
+				UEdGraphPin* BExec = BSeq->GetThenPinGivenIndex(1);
+				for (const TPair<const TCHAR*, const TCHAR*>& T : { TPair<const TCHAR*, const TCHAR*>(TEXT("RcTraitInit"), TEXT("7.0")) })
+				{
+					UK2Node_CallFunction* BTimer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
+					Schema->TryCreateConnection(SelfPin, FindPinCI(BTimer, TEXT("Object"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(BTimer, TEXT("FunctionName"), EGPD_Input), T.Key);
+					Schema->TrySetDefaultValue(*FindPinCI(BTimer, TEXT("Time"), EGPD_Input), T.Value);
+					Schema->TrySetDefaultValue(*FindPinCI(BTimer, TEXT("bLooping"), EGPD_Input), TEXT("false"));
+					LinkExec(BExec, BTimer);
+					TraitNodes.Add(BTimer);
+				}
+				TraitNodes.Add(BSeq);
+			}
+
 			// The Claws' island missions: RcMissionStart_<c> 8 to 9 s after the save has loaded. Last in this chain, so if the
 			// safety net drops the mission part, nothing after it is cut off.
 			for (int32 MC = 0; MC < 3; ++MC)
@@ -7916,6 +7977,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							IfThen(AExec, MakeVarGet(*VN(TEXT("bRcSActive"))), NoOp, [&](UEdGraphPin*& DExec) {
 								SetVarLit(DExec, *VN(TEXT("RcSState")), TEXT(""));
 								SaveS(DExec);
+								UK2Node_CallFunction* Now = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetRealTimeSeconds")));
+								Schema->TryCreateConnection(SelfPin, FindPinCI(Now, TEXT("WorldContextObject"), EGPD_Input));
+								SetVarPin(DExec, *VN(TEXT("RcTEndedAt")), Out(Now));
 								SLog(DExec, TEXT("quest ended (letter handed over and whiskers sent, or dropped): "), MakeVarGet(*VN(TEXT("RcSKey"))));
 							});
 						}
@@ -8618,8 +8682,368 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			}
 		}();
 
+		// --- Survivor traits (1.5.3) ---
+		// The 3 whiskers a survivors quest pays (quest.rc.s<c>.<n>) all get the game's "nosmell" trait (can't smell) and
+		// their Claw's own trait (Kinds below), and lose the negative traits that carry no stat modifier. This edits the
+		// live set on the whisker (Prototype_Agent.m_characteristics.traits), which the game saves with it.
+		//   RcTraitInit (7 s after a load): binds ModAPI.onWhiskerSpawned.
+		//   RcTraitSpawned: a whisker whose guild and education match a Claw's survivors, while that Claw's offer is open
+		//     (or within 30 s of its quest ending), is held for RcTraitApply, 2 s after the last one.
+		//   RcTraitApply: only if 3 or more are held and that quest is no longer active: edits them, and logs one
+		//     "[RoyalClaws] Survivors traits" line per whisker, read back from the whisker.
+		// slow, weak and mypace stay: their stat penalty is a separate modifier a Blueprint cannot remove. For the same
+		// reason the stat bonus of diligent, swift and strongshoulders only starts once the whisker is next loaded from a
+		// save, when the game adds the modifiers of the traits it finds.
+		// Built inside a lambda, which compiles as its own function, so Main stays under the compiler's size limit (C4883).
+		[&]()
+		{
+			UClass* AgentClass = nullptr;
+			UClass* TrackerCls = nullptr;
+			for (TObjectIterator<UClass> It; It; ++It)
+			{
+				if (It->GetName() == TEXT("Prototype_Agent")) AgentClass = *It;
+				else if (It->GetName() == TEXT("QuestTracker")) TrackerCls = *It;
+			}
+			UScriptStruct* CharStruct = nullptr;
+			UScriptStruct* QuestStruct = nullptr;
+			for (TObjectIterator<UScriptStruct> It; It; ++It)
+			{
+				if (It->GetName() == TEXT("AgentCharacteristics")) CharStruct = *It;
+				else if (It->GetName() == TEXT("QuestBatchState")) QuestStruct = *It;
+			}
+			UEnum* EduEnum = nullptr;
+			for (TObjectIterator<UEnum> It; It; ++It) { if (It->GetName() == TEXT("EAgentEducation")) { EduEnum = *It; break; } }
+			FObjectProperty* TrackProp = nullptr;
+			if (TrackerCls) for (TFieldIterator<FObjectProperty> P(ArcoSystemsClass); P; ++P) { if (P->PropertyClass && P->PropertyClass->IsChildOf(TrackerCls)) { TrackProp = *P; break; } }
+			FProperty* QuestsProp = TrackerCls ? FindFProperty<FProperty>(TrackerCls, TEXT("m_activeQuests")) : nullptr;
+			FProperty* CharProp = AgentClass ? FindFProperty<FProperty>(AgentClass, TEXT("m_characteristics")) : nullptr;
+			FMulticastDelegateProperty* SpawnProp = FindFProperty<FMulticastDelegateProperty>(ModApiClass, TEXT("onWhiskerSpawned"));
+			UFunction* FnEnumName = UKismetNodeHelperLibrary::StaticClass()->FindFunctionByName(TEXT("GetEnumeratorUserFriendlyName"));
+			UFunction* FnToArray = UBlueprintSetLibrary::StaticClass()->FindFunctionByName(TEXT("Set_ToArray"));
+			const FSetProperty* TraitsSet = CharStruct ? CastField<FSetProperty>(CharStruct->FindPropertyByName(TEXT("traits"))) : nullptr;
+			const bool bTraitNames = TraitsSet && CastField<FNameProperty>(TraitsSet->ElementProp) != nullptr;
+			// Both must be writable in the class dump (scripts/patch_jmap_island.py), here and in the cook.
+			const bool bWritable = CharProp && TraitsSet && !CharProp->HasAnyPropertyFlags(CPF_BlueprintReadOnly) && !TraitsSet->HasAnyPropertyFlags(CPF_BlueprintReadOnly);
+			const bool bReady = bTraitNames && bWritable && QuestStruct && EduEnum && TrackProp && QuestsProp && SpawnProp && SpawnProp->SignatureFunction && FnEnumName && FnToArray;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Trait] agent=%d characteristics=%d traitNames=%d writable=%d quests=%d/%d/%d eduEnum=%d spawned=%d -> %s"), AgentClass != nullptr, CharProp != nullptr,
+				bTraitNames, bWritable, QuestStruct != nullptr, TrackProp != nullptr, QuestsProp != nullptr, EduEnum != nullptr, SpawnProp != nullptr, bReady ? TEXT("built") : TEXT("SKIPPED"));
+			if (!bReady) return;
+			CharStruct->SetMetaData(TEXT("BlueprintType"), TEXT("true"));
+
+			// What each Claw's survivors are (reward_rc_s<c> in scripts/generate_mod_data.py), and the trait they bring
+			// (named in the rc.s<c>.body letters).
+			struct FSurvivors { const TCHAR* Claw; const TCHAR* Guild; const TCHAR* Education; const TCHAR* Trait; };
+			const FSurvivors Kinds[3] = { { TEXT("Persiana"), TEXT("guild_farmers"), TEXT("EducatedMaster"), TEXT("diligent") }, { TEXT("Birman"), TEXT("guild_explorers"), TEXT("MasterSailor"), TEXT("swift") }, { TEXT("Maine"), TEXT("guild_miners"), TEXT("Master"), TEXT("strongshoulders") } };
+
+			const int32 NB = Graph->Nodes.Num();
+			auto Out = [&](UK2Node* N) -> UEdGraphPin* { return FindPinCI(N, TEXT("ReturnValue"), EGPD_Output); };
+			auto Lit = [&](const FString& S) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+				Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("A"), EGPD_Input), S);
+				return Out(C);
+			};
+			auto Cat = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				return Out(C);
+			};
+			auto Conv = [&](UClass* Lib, const TCHAR* FnName, const TCHAR* Arg, UEdGraphPin* In) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, Lib->FindFunctionByName(FnName));
+				if (!Schema->TryCreateConnection(In, FindPinCI(C, Arg, EGPD_Input))) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Trait] could not wire %s.%s"), FnName, Arg);
+				return Out(C);
+			};
+			auto NameS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_NameToString"), TEXT("InName"), P); };
+			auto IntS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_IntToString"), TEXT("InInt"), P); };
+			auto Valid = [&](UEdGraphPin* Obj) { return Conv(UKismetSystemLibrary::StaticClass(), TEXT("IsValid"), TEXT("Object"), Obj); };
+			auto Line = [&](std::initializer_list<TPair<const TCHAR*, UEdGraphPin*>> Parts) -> UEdGraphPin* {
+				UEdGraphPin* Res = nullptr;
+				for (const TPair<const TCHAR*, UEdGraphPin*>& Part : Parts)
+				{
+					UEdGraphPin* Piece = Cat(Lit(Part.Key), Part.Value);
+					Res = Res ? Cat(Res, Piece) : Piece;
+				}
+				return Res;
+			};
+			auto StrEqI = [&](UEdGraphPin* A, UEdGraphPin* B, const TCHAR* BLit) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StriStri")));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				if (B) Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				else Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), BLit);
+				return Out(C);
+			};
+			auto NotB = [&](UEdGraphPin* B) { return Conv(UKismetMathLibrary::StaticClass(), TEXT("Not_PreBool"), TEXT("A"), B); };
+			auto BoolOp = [&](const TCHAR* FnName, UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(FnName));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				return Out(C);
+			};
+			auto SetVarPin = [&](UEdGraphPin*& Exec, const TCHAR* Var, UEdGraphPin* Val) {
+				UK2Node_VariableSet* S = MakeVarSet(Var);
+				if (!Schema->TryCreateConnection(Val, FindPinCI(S, Var, EGPD_Input))) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Trait] could not set %s"), Var);
+				LinkExec(Exec, S);
+			};
+			auto SetVarLit = [&](UEdGraphPin*& Exec, const TCHAR* Var, const TCHAR* Val) {
+				UK2Node_VariableSet* S = MakeVarSet(Var);
+				Schema->TrySetDefaultValue(*FindPinCI(S, Var, EGPD_Input), Val);
+				LinkExec(Exec, S);
+			};
+			auto IfThen = [&](UEdGraphPin*& Exec, UEdGraphPin* Cond, TFunctionRef<void(UEdGraphPin*&)> Yes, TFunctionRef<void(UEdGraphPin*&)> No) {
+				UK2Node_IfThenElse* Br = MakeBranch();
+				Schema->TryCreateConnection(Cond, Br->GetConditionPin());
+				Exec->MakeLinkTo(Br->GetExecPin());
+				UEdGraphPin* T = Br->GetThenPin();
+				UEdGraphPin* E = Br->GetElsePin();
+				Yes(T);
+				No(E);
+				UK2Node_VariableSet* M = MakeMergeSink();
+				UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				T->MakeLinkTo(MIn);
+				E->MakeLinkTo(MIn);
+				Exec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			};
+			auto NoOp = [](UEdGraphPin*&) {};
+			auto CastPure = [&](UEdGraphPin* Obj, UClass* Cls) -> UEdGraphPin* {
+				UK2Node_DynamicCast* C = NewObject<UK2Node_DynamicCast>(Graph);
+				C->TargetType = Cls;
+				Graph->AddNode(C, false, false);
+				C->CreateNewGuid();
+				C->PostPlacedNewNode();
+				C->SetPurity(true);
+				C->AllocateDefaultPins();
+				Schema->TryCreateConnection(Obj, FindPinCI(C, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+				for (UEdGraphPin* P : C->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) return P; }
+				check(false);
+				return nullptr;
+			};
+			auto GetMember = [&](UEdGraphPin* Obj, FProperty* Prop, UClass* Owner) -> UEdGraphPin* {
+				UK2Node_VariableGet* N = NewObject<UK2Node_VariableGet>(Graph);
+				N->VariableReference.SetExternalMember(Prop->GetFName(), Owner);
+				Graph->AddNode(N, false, false);
+				N->CreateNewGuid();
+				N->PostPlacedNewNode();
+				N->AllocateDefaultPins();
+				if (UEdGraphPin* Self = N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input)) Schema->TryCreateConnection(Obj, Self);
+				return N->FindPin(Prop->GetFName(), EGPD_Output);
+			};
+			auto BreakOf = [&](UScriptStruct* St, UEdGraphPin* In) -> UK2Node_BreakStruct* {
+				UK2Node_BreakStruct* B = NewObject<UK2Node_BreakStruct>(Graph);
+				B->StructType = St;
+				B->bMadeAfterOverridePinRemoval = true;
+				Graph->AddNode(B, false, false);
+				B->CreateNewGuid();
+				B->PostPlacedNewNode();
+				B->AllocateDefaultPins();
+				bool bWired = false;
+				for (UEdGraphPin* P : B->Pins) { if (P && P->Direction == EGPD_Input) { bWired = Schema->TryCreateConnection(In, P); break; } }
+				if (!bWired) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Trait] could not break %s"), *St->GetName());
+				return B;
+			};
+			auto F = [&](UK2Node* N, const TCHAR* Name) -> UEdGraphPin* {
+				UEdGraphPin* P = FindPinCI(N, Name, EGPD_Output);
+				if (!P) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Trait] no field %s"), Name);
+				return P;
+			};
+			// An enum value as its display name (GetEnumeratorUserFriendlyName), or "?" if the pin will not wire.
+			auto EnumS = [&](UEnum* En, UEdGraphPin* Val) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, FnEnumName);
+				FindPinCI(C, TEXT("Enum"), EGPD_Input)->DefaultObject = En;
+				if (!Val || !Schema->TryCreateConnection(Val, FindPinCI(C, TEXT("EnumeratorValue"), EGPD_Input)))
+				{
+					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Trait] %s value does not wire to GetEnumeratorUserFriendlyName"), En ? *En->GetName() : TEXT("?"));
+					return Lit(TEXT("?"));
+				}
+				return Out(C);
+			};
+			auto Math2 = [&](UClass* Lib, const TCHAR* FnName, UEdGraphPin* A, UEdGraphPin* B, const TCHAR* BLit) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, Lib->FindFunctionByName(FnName));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				if (B) Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				else Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), BLit);
+				return Out(C);
+			};
+			auto Timer = [&](UEdGraphPin*& Exec, UEdGraphPin* SelfPin, const TCHAR* Fn, const TCHAR* Secs) {
+				UK2Node_CallFunction* T = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
+				Schema->TryCreateConnection(SelfPin, FindPinCI(T, TEXT("Object"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(T, TEXT("FunctionName"), EGPD_Input), Fn);
+				Schema->TrySetDefaultValue(*FindPinCI(T, TEXT("Time"), EGPD_Input), Secs);
+				LinkExec(Exec, T);
+			};
+			// A fresh read of the whisker's own characteristics each time, never a stored copy.
+			auto CharOf = [&](UEdGraphPin* Actor) { return BreakOf(CharStruct, GetMember(CastPure(Actor, AgentClass), CharProp, AgentClass)); };
+			// Set_Add / Set_Remove / Set_Contains on the live trait set of a whisker.
+			auto TraitOp = [&](UEdGraphPin*& Exec, const TCHAR* FnName, const TCHAR* ItemPin, UEdGraphPin* Actor, const TCHAR* Trait) -> UK2Node_CallFunction* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UBlueprintSetLibrary::StaticClass()->FindFunctionByName(FnName));
+				UEdGraphPin* SetIn = FindPinCI(C, TEXT("TargetSet"), EGPD_Input);
+				const bool bSet = Schema->TryCreateConnection(F(CharOf(Actor), TEXT("traits")), SetIn);
+				C->PinConnectionListChanged(SetIn);
+				UEdGraphPin* Item = FindPinCI(C, ItemPin, EGPD_Input);
+				const bool bItem = Item && Schema->TryCreateConnection(Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_StringToName"), TEXT("InString"), Lit(Trait)), Item);
+				if (!bSet || !bItem) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Trait] SKIPPED %s %s: set=%d item=%d"), FnName, Trait, bSet, bItem);
+				if (C->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, C);
+				return C;
+			};
+			// One whisker as text. Loops over its trait set, so it takes the exec chain; store the result before the next call.
+			auto Describe = [&](UEdGraphPin*& Exec, UEdGraphPin* Actor) -> UEdGraphPin* {
+				UK2Node_BreakStruct* Ch = CharOf(Actor);
+				UK2Node_CallFunction* ToArr = MakeCall(Graph, FnToArray);
+				UEdGraphPin* SetIn = FindPinCI(ToArr, TEXT("A"), EGPD_Input);
+				Schema->TryCreateConnection(F(Ch, TEXT("traits")), SetIn);
+				ToArr->PinConnectionListChanged(SetIn);
+				if (ToArr->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, ToArr);
+				SetVarPin(Exec, TEXT("RcTTraits"), FindPinCI(ToArr, TEXT("Result"), EGPD_Output));
+				SetVarLit(Exec, TEXT("RcTStr"), TEXT(""));
+				EmitForEachVarArray(Exec, TEXT("RcTTraits"), TEXT("RcTT"), [&](UEdGraphPin*& TExec, UEdGraphPin* Trait) {
+					SetVarPin(TExec, TEXT("RcTStr"), Cat(MakeVarGet(TEXT("RcTStr")), Cat(NameS(Trait), Lit(TEXT(" ")))));
+				});
+				return Line({ { TEXT(""), F(Ch, TEXT("agentName")) }, { TEXT(" id="), IntS(F(Ch, TEXT("ID"))) }, { TEXT(" guild="), NameS(F(Ch, TEXT("guild"))) },
+					{ TEXT(" education="), EnumS(EduEnum, F(Ch, TEXT("education"))) }, { TEXT(" traits=[ "), MakeVarGet(TEXT("RcTStr")) }, { TEXT("]"), Lit(TEXT("")) } });
+			};
+			auto ArrLen = [&](const TCHAR* Var) -> UEdGraphPin* {
+				UK2Node_CallArrayFunction* N = MakeArrayFn(TEXT("Array_Length"));
+				Schema->TryCreateConnection(MakeVarGet(Var), FindPinCI(N, TEXT("TargetArray"), EGPD_Input));
+				return Out(N);
+			};
+
+			UK2Node_CustomEvent* InitEvt = MakeCustomEvt(TEXT("RcTraitInit"));
+			UK2Node_CustomEvent* ApplyEvt = MakeCustomEvt(TEXT("RcTraitApply"));
+			UK2Node_CustomEvent* SpawnEvt = UK2Node_CustomEvent::CreateFromFunction(FVector2D(0.f, 0.f), Graph, TEXT("RcTraitSpawned"), SpawnProp->SignatureFunction, false);
+			check(SpawnEvt);
+			// The spawn handler must be in the skeleton before a delegate can name it.
+			FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+			FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::RegenerateSkeletonOnly | EBlueprintCompileOptions::SkipGarbageCollection);
+
+			// --- RcTraitInit ---
+			{
+				UEdGraphPin* Exec = FindPinCI(InitEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				UEdGraphPin* SelfPin = nullptr;
+				UEdGraphPin* ApiPin = nullptr;
+				EmitGetModApi(Graph, ModApiClass, Exec, SelfPin, ApiPin);
+				UK2Node_AddDelegate* AddDel = NewObject<UK2Node_AddDelegate>(Graph);
+				AddDel->SetFromProperty(SpawnProp, false, ModApiClass);
+				Graph->AddNode(AddDel, false, false);
+				AddDel->CreateNewGuid();
+				AddDel->PostPlacedNewNode();
+				AddDel->AllocateDefaultPins();
+				Schema->TryCreateConnection(ApiPin, FindPinCI(AddDel, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				LinkExec(Exec, AddDel);
+				UK2Node_CreateDelegate* CreateDel = NewObject<UK2Node_CreateDelegate>(Graph);
+				Graph->AddNode(CreateDel, false, false);
+				CreateDel->CreateNewGuid();
+				CreateDel->PostPlacedNewNode();
+				CreateDel->AllocateDefaultPins();
+				Schema->TryCreateConnection(SelfPin, CreateDel->GetObjectInPin());
+				Schema->TryCreateConnection(CreateDel->GetDelegateOutPin(), AddDel->GetDelegatePin());
+				CreateDel->SetFunction(TEXT("RcTraitSpawned"));
+				CreateDel->HandleAnyChange(true);
+			}
+
+			// --- RcTraitSpawned ---
+			{
+				UEdGraphPin* Exec = FindPinCI(SpawnEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				UEdGraphPin* WhiskerPin = nullptr;
+				for (UEdGraphPin* P : SpawnEvt->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { WhiskerPin = P; break; } }
+				check(WhiskerPin);
+				UEdGraphPin* SelfPin = nullptr;
+				UEdGraphPin* ApiPin = nullptr;
+				EmitGetModApi(Graph, ModApiClass, Exec, SelfPin, ApiPin);
+				IfThen(Exec, Valid(CastPure(WhiskerPin, AgentClass)), [&](UEdGraphPin*& AExec) {
+					for (int32 C = 0; C < 3; ++C)
+					{
+						const FString StateVar = FString::Printf(TEXT("RcSState_%d"), C);
+						UK2Node_CallFunction* Now = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetRealTimeSeconds")));
+						Schema->TryCreateConnection(SelfPin, FindPinCI(Now, TEXT("WorldContextObject"), EGPD_Input));
+						UEdGraphPin* Since = Math2(UKismetMathLibrary::StaticClass(), TEXT("Subtract_DoubleDouble"), Out(Now), MakeVarGet(*FString::Printf(TEXT("RcTEndedAt_%d"), C)), nullptr);
+						UEdGraphPin* Open = BoolOp(TEXT("BooleanOR"), BoolOp(TEXT("BooleanOR"), StrEqI(MakeVarGet(*StateVar), nullptr, TEXT("offered")), StrEqI(MakeVarGet(*StateVar), nullptr, TEXT("accepted"))),
+							Math2(UKismetMathLibrary::StaticClass(), TEXT("Less_DoubleDouble"), Since, nullptr, TEXT("30.0")));
+						UK2Node_BreakStruct* Ch = CharOf(WhiskerPin);
+						UK2Node_EnumEquality* Edu = NewObject<UK2Node_EnumEquality>(Graph);
+						Graph->AddNode(Edu, false, false);
+						Edu->CreateNewGuid();
+						Edu->PostPlacedNewNode();
+						Edu->AllocateDefaultPins();
+						UEdGraphPin* EduOut = nullptr;
+						TArray<UEdGraphPin*> InPins;
+						for (UEdGraphPin* P : Edu->Pins) { if (!P) continue; if (P->Direction == EGPD_Input) InPins.Add(P); else EduOut = P; }
+						check(InPins.Num() >= 2 && EduOut);
+						const bool bEdu = Schema->TryCreateConnection(F(Ch, TEXT("education")), InPins[0]);
+						Schema->TrySetDefaultValue(*InPins[1], Kinds[C].Education);
+						if (!bEdu || EduEnum->GetValueByNameString(Kinds[C].Education) == INDEX_NONE) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Trait] SKIPPED %s: education check not wired (%s)"), Kinds[C].Claw, *InPins[1]->DefaultValue);
+						UEdGraphPin* Match = BoolOp(TEXT("BooleanAND"), EduOut, StrEqI(NameS(F(Ch, TEXT("guild"))), nullptr, Kinds[C].Guild));
+						IfThen(AExec, BoolOp(TEXT("BooleanAND"), Open, Match), [&](UEdGraphPin*& MExec) {
+							UK2Node_CallArrayFunction* Add = MakeArrayFn(TEXT("Array_Add"));
+							Schema->TryCreateConnection(MakeVarGet(TEXT("RcTPend")), FindPinCI(Add, TEXT("TargetArray"), EGPD_Input));
+							if (!Schema->TryCreateConnection(WhiskerPin, FindPinCI(Add, TEXT("NewItem"), EGPD_Input))) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Trait] SKIPPED: whisker does not wire to the held list"));
+							LinkExec(MExec, Add);
+							SetVarLit(MExec, TEXT("RcTClaw"), *FString::FromInt(C));
+							Timer(MExec, SelfPin, TEXT("RcTraitApply"), TEXT("2.0"));
+						}, NoOp);
+					}
+				}, NoOp);
+			}
+
+			// --- RcTraitApply ---
+			{
+				UEdGraphPin* Exec = FindPinCI(ApplyEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				UEdGraphPin* SelfPin = nullptr;
+				UEdGraphPin* ApiPin = nullptr;
+				EmitGetModApi(Graph, ModApiClass, Exec, SelfPin, ApiPin);
+				// Is that Claw's survivors quest still active? (The same read as CheckActive in RcMissionPoll_<c>.)
+				SetVarLit(Exec, TEXT("bRcTActive"), TEXT("false"));
+				SetVarLit(Exec, TEXT("RcTTag"), TEXT(""));
+				for (int32 C = 0; C < 3; ++C)
+				{
+					IfThen(Exec, Math2(UKismetMathLibrary::StaticClass(), TEXT("EqualEqual_IntInt"), MakeVarGet(TEXT("RcTClaw")), nullptr, *FString::FromInt(C)), [&](UEdGraphPin*& KExec) {
+						SetVarPin(KExec, TEXT("RcTTag"), MakeVarGet(*FString::Printf(TEXT("RcSKey_%d"), C)));
+					}, NoOp);
+				}
+				UK2Node_CallFunction* GetSysN = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetActorOfClass")));
+				Schema->TryCreateConnection(SelfPin, FindPinCI(GetSysN, TEXT("WorldContextObject"), EGPD_Input));
+				FindPinCI(GetSysN, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
+				if (GetSysN->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, GetSysN);
+				UK2Node_CallFunction* Vals = MakeCall(Graph, UBlueprintMapLibrary::StaticClass()->FindFunctionByName(TEXT("Map_Values")));
+				UEdGraphPin* MapIn = FindPinCI(Vals, TEXT("TargetMap"), EGPD_Input);
+				Schema->TryCreateConnection(GetMember(GetMember(CastPure(Out(GetSysN), ArcoSystemsClass), TrackProp, ArcoSystemsClass), QuestsProp, TrackerCls), MapIn);
+				Vals->PinConnectionListChanged(MapIn);
+				if (Vals->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, Vals);
+				SetVarPin(Exec, TEXT("RcTQ"), FindPinCI(Vals, TEXT("Values"), EGPD_Output));
+				EmitForEachVarArray(Exec, TEXT("RcTQ"), TEXT("RcTK"), [&](UEdGraphPin*& QExec, UEdGraphPin* Q) {
+					IfThen(QExec, StrEqI(NameS(F(BreakOf(QuestStruct, Q), TEXT("questDefKey"))), MakeVarGet(TEXT("RcTTag")), nullptr), [&](UEdGraphPin*& YExec) {
+						SetVarLit(YExec, TEXT("bRcTActive"), TEXT("true"));
+					}, NoOp);
+				});
+				UEdGraphPin* Enough = Math2(UKismetMathLibrary::StaticClass(), TEXT("GreaterEqual_IntInt"), ArrLen(TEXT("RcTPend")), nullptr, TEXT("3"));
+				IfThen(Exec, BoolOp(TEXT("BooleanAND"), Enough, NotB(MakeVarGet(TEXT("bRcTActive")))), [&](UEdGraphPin*& YExec) {
+					EmitForEachVarArray(YExec, TEXT("RcTPend"), TEXT("RcTP"), [&](UEdGraphPin*& WExec, UEdGraphPin* Whisker) {
+						IfThen(WExec, Valid(Whisker), [&](UEdGraphPin*& VExec) {
+							for (const TCHAR* Bad : { TEXT("Rude"), TEXT("greedy"), TEXT("sickly"), TEXT("loner"), TEXT("nosey"), TEXT("pessimest"), TEXT("heavyeater"), TEXT("unsafeworker"), TEXT("monarchist"), TEXT("weakknees") })
+								TraitOp(VExec, TEXT("Set_Remove"), TEXT("Item"), Whisker, Bad);
+							TraitOp(VExec, TEXT("Set_Add"), TEXT("NewItem"), Whisker, TEXT("nosmell"));
+							// A set holds each trait once, so a whisker that came with the trait keeps just the one.
+							for (int32 C = 0; C < 3; ++C)
+							{
+								IfThen(VExec, Math2(UKismetMathLibrary::StaticClass(), TEXT("EqualEqual_IntInt"), MakeVarGet(TEXT("RcTClaw")), nullptr, *FString::FromInt(C)), [&](UEdGraphPin*& TExec) {
+									TraitOp(TExec, TEXT("Set_Add"), TEXT("NewItem"), Whisker, Kinds[C].Trait);
+								}, NoOp);
+							}
+							UEdGraphPin* Now = Describe(VExec, Whisker);
+							EmitLogPin(Graph, Schema, ModApiClass, VExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Survivors traits: "), Now);
+						}, NoOp);
+					});
+				}, NoOp);
+				UK2Node_CallArrayFunction* Clear = MakeArrayFn(TEXT("Array_Clear"));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("RcTPend")), FindPinCI(Clear, TEXT("TargetArray"), EGPD_Input));
+				LinkExec(Exec, Clear);
+			}
+
+			for (int32 i = NB; i < Graph->Nodes.Num(); ++i) TraitNodes.Add(Graph->Nodes[i]);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Trait] survivor traits wired %d nodes"), TraitNodes.Num());
+		}();
+
 		// Safety net for the optional parts: trial compile; if BP_MapLoad has errors, log them and drop that part's nodes.
-		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("weasel offers log"), &WeaselLogNodes),
+		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("survivor traits"), &TraitNodes),
+			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("weasel offers log"), &WeaselLogNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("weasel crates"), &WeaselNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Claw port renames"), &MissionNameNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Claw missions"), &MissionNodes),
@@ -8639,7 +9063,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				if (N && N->bHasCompilerMessage && N->ErrorType <= 1 /* EMessageSeverity::Error */)
 				{
 					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("BP_MapLoad compile error on %s (%s): %s"), *N->GetName(),
-						WeaselLogNodes.Contains(N) ? TEXT("weasel offers log") : WeaselNodes.Contains(N) ? TEXT("weasel crates") : MissionNameNodes.Contains(N) ? TEXT("Claw port renames") : MissionNodes.Contains(N) ? TEXT("Claw missions") : TitheLogNodes.Contains(N) ? TEXT("Blood Tithe Regard") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
+						TraitNodes.Contains(N) ? TEXT("survivor traits") : WeaselLogNodes.Contains(N) ? TEXT("weasel offers log") : WeaselNodes.Contains(N) ? TEXT("weasel crates") : MissionNameNodes.Contains(N) ? TEXT("Claw port renames") : MissionNodes.Contains(N) ? TEXT("Claw missions") : TitheLogNodes.Contains(N) ? TEXT("Blood Tithe Regard") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
 				}
 			}
 			int32 Removed = 0;
@@ -8678,6 +9102,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		IFileManager::Get().Copy(*DstUPlugin, *SrcUPlugin, true, true);
 	}
 
-	UE_LOG(LogRoyalClawsBuild, Display, TEXT("=== RoyalClaws v1.5.2 Asset, Widget & Blueprint Generation SUCCEEDED! ==="));
+	UE_LOG(LogRoyalClawsBuild, Display, TEXT("=== RoyalClaws v1.5.3 Asset, Widget & Blueprint Generation SUCCEEDED! ==="));
 	return 0;
 }

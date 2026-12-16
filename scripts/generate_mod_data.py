@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates all data payloads for RoyalClaws v1.5.2:
+"""Generates all data payloads for RoyalClaws v1.5.3:
 Instead of AddDataTableRow on ClawsGiftPools (which UModAPI rejects on FClawsGiftPool),
 each House directly mutates the 3 existing rows in ClawsGiftPools:
   - Persiana: pool_basic (Full 1.0x), pool_medium (Bonus1 1.15x), pool_advanced (Bonus3 1.50x)
@@ -449,7 +449,9 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
 # tea) for 3 whiskers of the Claw's guild and education (AgentReward with both overridden). BP_MapLoad
 # (RcMissionPoll_<c>) starts quest.rc.s<c>.<n> with dev_startQuest once per visit; a refused or ignored offer comes
 # back at the next visit, and once the whiskers are delivered the offer can be made again. Keys rotate 1..10 by
-# offers made so far. The letter plays the Claw's general Mission recording (no new voice-over).
+# offers made so far. Each letter has its own recording, VO_<Claw>_Survivors (1.5.3), which leaves out the sign-off.
+# Once the whiskers arrive, BP_MapLoad (RcTraitApply) gives them nosmell and the Claw's own trait (Persiana diligent,
+# Birman swift, Maine strongshoulders) and takes off the bad traits it can: the letters say so.
 SURVIVOR_LETTER = "claw_letterofrecomendation"
 SURVIVOR_COUNT = 3
 SURVIVOR_PRICE = 1  # Letters of Recommendation for the three whiskers. BP_MapLoad offers only while the colony holds this many.
@@ -465,7 +467,7 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
         # One spawn-params entry per whisker: with a single entry only the first whisker took the education and guild
         # (1.5.2 test: Birman's reward gave one Master Sailor explorer and two random whiskers).
         "agentSpawnParams": "(" + ",".join([f'(bOverrideEducation=True,education={_edu},bOverrideGuild=True,guild="{_g}",bOverrideName=False,Name="")'] * SURVIVOR_COUNT) + ")"})
-    _asset = f"VO_{CLAW_VO_NAMES[_c]}_Mission"
+    _asset = f"VO_{CLAW_VO_NAMES[_c]}_Survivors"
     startup_lines += _copied_row("MailManLetters", f"letter.rc.s{_c}", _LET["radient.claw.3"], {
         "ID": f"letter.rc.s{_c}", "sender": _sender, "voiceover": f"/Game/Mods/RoyalClaws/Audio/{_asset}.{_asset}", "voiceover_extra": "None",
         "p1_key": "story.common.intro1", "p2_key": f"rc.s{_c}.body", "p3_key": "None", "p4_key": "None"})
@@ -661,11 +663,11 @@ STATIC_STRINGS = {
     "rc.w2.body": "Not one portrait of me in this whole colony. Workers forget who they work for. Mine are under Decorations, in the Royal Claw Murals folder: 8 Stone, 4 Planks and 2 Coal each. Build two and I will be Cordial: each portrait adds 1 to my Regard and each poster 2, and while I am Cordial your goods are worth 5% more to me. I will pay 2 Gold Bars, no more.\nBaron Maine",
     # Survivors of a failed colony (1.5.2, see SURVIVOR_GUILDS)
     "rc.s0.title": "A Sad Little Colony",
-    "rc.s0.body": "Darlings, a dear little colony up the coast has failed, and its farmers came to me with nothing but their skills. Three of them are educated Master farmers, and they would be wasted anywhere but a colony as charming as yours. Send me one Letter of Recommendation and they are yours.\nLady Persiana",
+    "rc.s0.body": "Darlings, a dear little colony up the coast has failed, and its farmers came to me with nothing but their skills. Three of them are educated Master farmers, and they would be wasted anywhere but a colony as charming as yours. They are diligent little things, and none of them can smell, so your chimneys will not trouble them. Send me one Letter of Recommendation and they are yours.\nLady Persiana",
     "rc.s1.title": "Survivors at Sea",
-    "rc.s1.body": "A colony on the outer reefs has been abandoned, and the Navy picked up its survivors. Three of them are master sailors of the Explorers' Guild who know these waters. One Letter of Recommendation and I will see them landed at your docks.\nAdmiral Birman",
+    "rc.s1.body": "A colony on the outer reefs has been abandoned, and the Navy picked up its survivors. Three of them are master sailors of the Explorers' Guild who know these waters. They are swift on their feet, and none of them can smell, so your colony's smoke will not trouble them. One Letter of Recommendation and I will see them landed at your docks.\nAdmiral Birman",
     "rc.s2.title": "Miners for Hire",
-    "rc.s2.body": "Another colony has gone bust, and its miners are sitting on my deck eating my rations. Three Masters, good with a pick. Hand over one Letter of Recommendation and take them off my hands.\nBaron Maine",
+    "rc.s2.body": "Another colony has gone bust, and its miners are sitting on my deck eating my rations. Three Masters, good with a pick. Strong shoulders, the lot of them, and no sense of smell, so they will not whine about the smoke. Hand over one Letter of Recommendation and take them off my hands.\nBaron Maine",
     "rc.m2.portname": "{island} (Maine)",
     "rc.res.m2token": "Baron Maine's foundry",
     "rc.res.m2report": "Baron Maine's report",
@@ -765,6 +767,14 @@ def localised(lang: str, key: str, english: str) -> str | None:
 strings_lines = ["[[Key,English Value]]"]
 for k, v in STATIC_STRINGS.items():
     strings_lines.append(f"{k}\t{escape_loc(v)}")
+# The card painter knows a survivors quest by its title (ClawMatchNames0..2 in the commandlet), in every language.
+_CPP = (MOD_ROOT / "cpp" / "RoyalClawsBuildCommandlet.cpp").read_text(encoding="utf-8")
+for _c in range(3):
+    _key = f"rc.s{_c}.title"
+    for _title in [STATIC_STRINGS[_key]] + [TRANSLATIONS[_l][_key] for _l in LOC_LANGS if _key in TRANSLATIONS[_l]]:
+        _lit = "".join(ch if ord(ch) < 128 else f"\\u{ord(ch):04X}" for ch in _title)
+        assert f'TEXT("{_lit}"), // {_key}' in _CPP, f"{_key} {_title!r} is not in ClawMatchNames{_c}: add it and cook again"
+
 (DIST_DIR / "strings.txt").write_text("\n".join(strings_lines) + "\n", encoding="utf-8")
 
 for _lang in LOC_LANGS:
@@ -1193,4 +1203,4 @@ _tmpl = [
 _tmpl += [f"{k}\t{escape_loc(v)}" for k, v in LOC_TEMPLATE.items()]
 (LOC_DIR / "en.tsv").write_text("\n".join(_tmpl) + "\n", encoding="utf-8")
 
-print("Generated and validated RoyalClaws v1.5.2 data files (direct pool_basic/medium/advanced mutation)!")
+print("Generated and validated RoyalClaws v1.5.3 data files (direct pool_basic/medium/advanced mutation)!")

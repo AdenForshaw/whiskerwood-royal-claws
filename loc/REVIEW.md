@@ -22,4 +22,4 @@ The German, Japanese, Korean and Simplified Chinese files in this folder are fir
 
 ## Names
 
-The Claws' names are fixed per language in `TRANSLATING.md`. Every quest title must keep its Claw's name, because the quest-card portrait is found by that name.
+The Claws' names are fixed per language in `TRANSLATING.md`. Every quest title must keep its Claw's name, because the quest-card portrait is found by that name. The survivors quests (`rc.s*.title`) are found by their whole title instead.

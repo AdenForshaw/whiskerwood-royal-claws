@@ -14,7 +14,7 @@ Each language has one file, `loc/<code>.tsv`, for example `loc/de.tsv`. To start
 - Lines starting with `#` and empty lines are ignored.
 - A line break inside the text is written as `\n`. Do not use a real tab inside the text.
 - Keep placeholders such as `<0>` (a number the game fills in) exactly as they are.
-- Write each Claw's name exactly as in the table below, and keep it in the quest titles (`rc.quest.<p|b|t>.title`): the mod finds the Claw's portrait for a quest card by looking for that name in the title.
+- Write each Claw's name exactly as in the table below, and keep it in the quest titles (`rc.quest.<p|b|t>.title`): the mod finds the Claw's portrait for a quest card by looking for that name in the title. The survivors quests (`rc.s<0|1|2>.title`) leave the name out and are found by the whole title, so a change to one of those also needs `ClawMatchNames0..2` (below) changed; the data script stops if they differ.
 - Save as UTF-8.
 
 Example:

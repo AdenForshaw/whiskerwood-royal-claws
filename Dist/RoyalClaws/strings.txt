@@ -135,11 +135,11 @@ rc.w1.body	I have inspected your colony and found no likeness of the Admiralty a
 rc.w2.title	A Portrait for Baron Maine
 rc.w2.body	Not one portrait of me in this whole colony. Workers forget who they work for. Mine are under Decorations, in the Royal Claw Murals folder: 8 Stone, 4 Planks and 2 Coal each. Build two and I will be Cordial: each portrait adds 1 to my Regard and each poster 2, and while I am Cordial your goods are worth 5% more to me. I will pay 2 Gold Bars, no more.\nBaron Maine
 rc.s0.title	A Sad Little Colony
-rc.s0.body	Darlings, a dear little colony up the coast has failed, and its farmers came to me with nothing but their skills. Three of them are educated Master farmers, and they would be wasted anywhere but a colony as charming as yours. Send me one Letter of Recommendation and they are yours.\nLady Persiana
+rc.s0.body	Darlings, a dear little colony up the coast has failed, and its farmers came to me with nothing but their skills. Three of them are educated Master farmers, and they would be wasted anywhere but a colony as charming as yours. They are diligent little things, and none of them can smell, so your chimneys will not trouble them. Send me one Letter of Recommendation and they are yours.\nLady Persiana
 rc.s1.title	Survivors at Sea
-rc.s1.body	A colony on the outer reefs has been abandoned, and the Navy picked up its survivors. Three of them are master sailors of the Explorers' Guild who know these waters. One Letter of Recommendation and I will see them landed at your docks.\nAdmiral Birman
+rc.s1.body	A colony on the outer reefs has been abandoned, and the Navy picked up its survivors. Three of them are master sailors of the Explorers' Guild who know these waters. They are swift on their feet, and none of them can smell, so your colony's smoke will not trouble them. One Letter of Recommendation and I will see them landed at your docks.\nAdmiral Birman
 rc.s2.title	Miners for Hire
-rc.s2.body	Another colony has gone bust, and its miners are sitting on my deck eating my rations. Three Masters, good with a pick. Hand over one Letter of Recommendation and take them off my hands.\nBaron Maine
+rc.s2.body	Another colony has gone bust, and its miners are sitting on my deck eating my rations. Three Masters, good with a pick. Strong shoulders, the lot of them, and no sense of smell, so they will not whine about the smoke. Hand over one Letter of Recommendation and take them off my hands.\nBaron Maine
 rc.m2.portname	{island} (Maine)
 rc.res.m2token	Baron Maine's foundry
 rc.res.m2report	Baron Maine's report

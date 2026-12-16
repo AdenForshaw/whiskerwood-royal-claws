@@ -35,6 +35,7 @@ What each line says is in `loc/vo_lines.tsv`:
 
 - `VO_<Claw>_Slot<N>`: the slot letter, read word for word from `rc.quest.{p,b,t}.N.body` in `loc/<code>.tsv`.
 - `VO_Birman_Q1` to `Q5`: the game's own translation of the vanilla letter they play on (`story.quest.40.quest` to `44`, from its `Loc_<Code>` tables), so the recording matches the letter on screen. `Q4` reads the first three sentences, as the English does.
+- `VO_<Claw>_Survivors`: the survivors letter (`rc.s<0|1|2>.body`) without its sign-off. Added in 1.5.3.
 - `VO_<Claw>_Mission`: the mod's own line, translated from the English recording. The letters these play on show unrelated vanilla text, in English too.
 
 `scripts/generate_vo.py` records them. It passes a language hint (`de-DE`, `ja-JP`, `ko-KR`, `cmn-CN`), matches loudness as below, and waits and retries when the model's rate limit (10 requests a minute) refuses a take:
