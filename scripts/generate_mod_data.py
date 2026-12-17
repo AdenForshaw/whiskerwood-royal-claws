@@ -513,7 +513,8 @@ _CAT = _dump_rows("ResourceCategoryInfo.json")
 _BLD = _dump_rows("GridActors.json")
 startup_lines += _copied_row("ResourceCategoryInfo", DRINK_SUBCAT, _CAT["subcat.tea"], {"SortPriority": "278"})
 for _i, (_res, _house, _icon, _bld, _ins, _out, _time, _rtpl, _pre, _tier, _cost, _value, _quality, _approval) in enumerate(DRINKS):
-    assert _res not in _RES and _res not in VALID_RESOURCES, f"{_res} is already a game resource"
+    # The game's dumps list our own rows once a build with them has loaded, so only the rc_ prefix is checked here.
+    assert _res.startswith("rc_"), f"{_res}: drink keys start rc_ (Whisker Church already uses berrywine)"
     assert len(_ins) <= 4 and all(r in _RES for r, _ct in _ins), f"{_res}: unknown recipe input"
     assert all(u in _UNL for u in _pre), f"{_res}: unknown unlock prerequisite"
     assert _bld in _BLD and _BLD[_bld]["structureType"] == "Industry", f"{_res}: {_bld} is not an industry building"
