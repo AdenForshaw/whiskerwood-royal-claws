@@ -2733,11 +2733,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				// too) gives the game two shortages to rank, and ranking one of ours crashes (tavern8). Initialize only
 				// puts a category into m_requestsPerCategory if the building stocks something in it, yet
 				// GetSupplyDeficits reads the "food" entry unchecked (tavern9 crash), so it is added here.
-				const bool bRemoved = ContainerOp(CatsP, SetLib, TEXT("Set_Clear"), TEXT("TargetSet"), {})
-					& ContainerOp(CatsP, SetLib, TEXT("Set_Add"), TEXT("TargetSet"), { { TEXT("NewItem"), TEXT("drink") } })
-					& ContainerOp(SubCatsP, SetLib, TEXT("Set_Clear"), TEXT("TargetSet"), {});
-				const bool bAdded = ContainerOp(SubCatsP, SetLib, TEXT("Set_Add"), TEXT("TargetSet"), { { TEXT("NewItem"), Tv.SubCat } })
-					& ContainerOp(ReqP, UBlueprintMapLibrary::StaticClass(), TEXT("Map_Add"), TEXT("TargetMap"), { { TEXT("Key"), TEXT("food") }, { TEXT("Value"), TEXT("0") } });
+				// One statement per step: the order of the edits matters (clear before add), and operands of & are unsequenced.
+				bool bRemoved = ContainerOp(CatsP, SetLib, TEXT("Set_Clear"), TEXT("TargetSet"), {});
+				bRemoved = ContainerOp(CatsP, SetLib, TEXT("Set_Add"), TEXT("TargetSet"), { { TEXT("NewItem"), TEXT("drink") } }) && bRemoved;
+				bRemoved = ContainerOp(SubCatsP, SetLib, TEXT("Set_Clear"), TEXT("TargetSet"), {}) && bRemoved;
+				bool bAdded = ContainerOp(SubCatsP, SetLib, TEXT("Set_Add"), TEXT("TargetSet"), { { TEXT("NewItem"), Tv.SubCat } });
+				bAdded = ContainerOp(ReqP, UBlueprintMapLibrary::StaticClass(), TEXT("Map_Add"), TEXT("TargetMap"), { { TEXT("Key"), TEXT("food") }, { TEXT("Value"), TEXT("0") } }) && bAdded;
 				bWired = bRemoved && bAdded;
 			}
 			if (TvBP && bWired)
