@@ -2636,15 +2636,21 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		EnglishByKey.FindRef(TEXT("rc.claw.t.name")), TEXT("rc.claw.t.name"));
 	if (!DockMedallions[0] || !DockMedallions[1] || !DockMedallions[2]) return 1;
 
-	// 2c3. The Tavern's own Blueprint (tavern step 3), the way Whisker Church makes its church: a child of the vanilla
-	// fancy eatery (fancyVending_C) whose construction script adds subcat.rc.clawdrinks to its FoodDistributor's
+	// 2c3. The Claws' taverns' own Blueprints (tavern step 3), the way Whisker Church makes its church: children of the
+	// vanilla fancy eatery (fancyVending_C) whose construction script edits its FoodDistributor's
 	// m_supportedResourceSubCategories. The game builds an eatery's stock slots from that set in
 	// UFoodDistributor::Initialize, which AArcoSystems::CreateGridActor calls after the spawn (construction script
-	// included), for a new building and on save load alike; so only the Tavern stocks the Claw drinks, beside the
-	// eatery's food and tea. Needs the game's own Blueprints, which the builder only has when the game pak is mounted
-	// (C:/WW/EmptyGame/Whiskerwood/Content/Paks). Without them nothing fails: rc_tavern stays on the vanilla class
-	// (no Claw drinks there) and the log says so.
-	FString TavernClassPath;
+	// included), for a new building and on save load alike. Each tavern drops the tea subcategory and adds its own Claw
+	// drink's, so it stocks the eatery's food and exactly one drink: UFoodDistributor::GetSupplyDeficits ranks shortages
+	// with a fixed list of vanilla items and crashes on two unknown drinks (tavern8, 17 Dec). Needs the game's own
+	// Blueprints, which the builder only has when the game pak is mounted (C:/WW/EmptyGame/Whiskerwood/Content/Paks).
+	// Without them nothing fails: the taverns stay on the vanilla class (no Claw drinks there) and the log says so.
+	struct FTavernBp { const TCHAR* Row; const TCHAR* Bp; const TCHAR* SubCat; FString ClassPath; };
+	FTavernBp TavernBps[3] = {
+		{ TEXT("rc_tavern"), TEXT("BP_RCTavern_Maine"), TEXT("subcat.rc_mainerbeer"), FString() },
+		{ TEXT("rc_tavern_persiana"), TEXT("BP_RCTavern_Persiana"), TEXT("subcat.rc_persianawine"), FString() },
+		{ TEXT("rc_tavern_birman"), TEXT("BP_RCTavern_Birman"), TEXT("subcat.rc_admiraltygin"), FString() },
+	};
 	// Built inside a lambda, which compiles as its own function, so Main stays under the compiler's size limit (C4883).
 	[&]()
 	{
@@ -2654,11 +2660,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		const bool bCanChild = EateryCls && FKismetEditorUtilities::CanCreateBlueprintOfClass(EateryCls);
 		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] vanilla eatery class %s (can subclass=%d), FoodDistributor=%d, subcategory set=%d"),
 			EateryCls ? *EateryCls->GetPathName() : TEXT("NOT LOADED"), bCanChild, FoodDistCls != nullptr, SubCatsP != nullptr);
-		if (bCanChild && FoodDistCls && SubCatsP)
+		if (!bCanChild || !FoodDistCls || !SubCatsP) return;
+		// BlueprintReadOnly on the class: an editor-time rule only, as with m_pendingMailNotifs.
+		SubCatsP->ClearPropertyFlags(CPF_BlueprintReadOnly);
+		for (FTavernBp& Tv : TavernBps)
 		{
-			// BlueprintReadOnly on the class: an editor-time rule only, as with m_pendingMailNotifs.
-			SubCatsP->ClearPropertyFlags(CPF_BlueprintReadOnly);
-			const FString TvName = TEXT("BP_RCTavern");
+			const FString TvName = Tv.Bp;
 			UPackage* TvPkg = CreatePackage(*(TEXT("/Game/Mods/RoyalClaws/Tavern/") + TvName));
 			UBlueprint* TvBP = FKismetEditorUtilities::CreateBlueprint(EateryCls, TvPkg, FName(*TvName), BPTYPE_Normal,
 				UBlueprint::StaticClass(), UBlueprintGeneratedClass::StaticClass(), FName("RoyalClawsCommandlet"));
@@ -2691,21 +2698,30 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				CastFD->SetPurity(true);
 				CastFD->AllocateDefaultPins();
 				Schema->TryCreateConnection(FindPinCI(GetComp, TEXT("ReturnValue"), EGPD_Output), CastFD->GetCastSourcePin());
-				UK2Node_VariableGet* GetSet = NewObject<UK2Node_VariableGet>(Ucs);
-				GetSet->VariableReference.SetExternalMember(SubCatsP->GetFName(), FoodDistCls);
-				Ucs->AddNode(GetSet, false, false);
-				GetSet->CreateNewGuid();
-				GetSet->PostPlacedNewNode();
-				GetSet->AllocateDefaultPins();
-				if (UEdGraphPin* GSelf = GetSet->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input)) Schema->TryCreateConnection(CastFD->GetCastResultPin(), GSelf);
-				UK2Node_CallFunction* Add = MakeCall(Ucs, UBlueprintSetLibrary::StaticClass()->FindFunctionByName(TEXT("Set_Add")));
-				UEdGraphPin* SetIn = FindPinCI(Add, TEXT("TargetSet"), EGPD_Input);
-				const bool bSet = Schema->TryCreateConnection(GetSet->FindPin(SubCatsP->GetFName(), EGPD_Output), SetIn);
-				Add->PinConnectionListChanged(SetIn);
-				UEdGraphPin* Item = FindPinCI(Add, TEXT("NewItem"), EGPD_Input);
-				if (Item) Schema->TrySetDefaultValue(*Item, TEXT("subcat.rc.clawdrinks"));
-				LinkExec(E, Add);
-				bWired = bSet && Item;
+				// Set_Remove "tea", then Set_Add the Claw's drink, each on its own getter of the component's set.
+				auto SetOp = [&](const TCHAR* Fn, const TCHAR* ItemPin, const TCHAR* Value) -> bool {
+					UK2Node_VariableGet* GetSet = NewObject<UK2Node_VariableGet>(Ucs);
+					GetSet->VariableReference.SetExternalMember(SubCatsP->GetFName(), FoodDistCls);
+					Ucs->AddNode(GetSet, false, false);
+					GetSet->CreateNewGuid();
+					GetSet->PostPlacedNewNode();
+					GetSet->AllocateDefaultPins();
+					if (UEdGraphPin* GSelf = GetSet->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input)) Schema->TryCreateConnection(CastFD->GetCastResultPin(), GSelf);
+					UK2Node_CallFunction* Op = MakeCall(Ucs, UBlueprintSetLibrary::StaticClass()->FindFunctionByName(Fn));
+					UEdGraphPin* SetIn = FindPinCI(Op, TEXT("TargetSet"), EGPD_Input);
+					const bool bSet = Schema->TryCreateConnection(GetSet->FindPin(SubCatsP->GetFName(), EGPD_Output), SetIn);
+					Op->PinConnectionListChanged(SetIn);
+					UEdGraphPin* Item = FindPinCI(Op, ItemPin, EGPD_Input);
+					if (Item) Schema->TrySetDefaultValue(*Item, Value);
+					LinkExec(E, Op);
+					return bSet && Item;
+				};
+				// The tea subcategory's key carries the subcat. prefix like every other (ResourceCategoryInfo row
+				// subcat.tea, Whisker Church adds subcat.wine); the bare name is removed too in case the set uses it.
+				const bool bRemoved = SetOp(TEXT("Set_Remove"), TEXT("Item"), TEXT("subcat.tea")) & SetOp(TEXT("Set_Remove"), TEXT("Item"), TEXT("tea"));
+				const bool bAdded = SetOp(TEXT("Set_Add"), TEXT("NewItem"), Tv.SubCat);
+				bWired = bRemoved && bAdded;
+				if (!bRemoved) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] %s: Set_Remove subcat.tea not wired"), Tv.Bp);
 			}
 			if (TvBP && bWired)
 			{
@@ -2715,27 +2731,29 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			if (TvBP && bWired && TvBP->Status != BS_Error && TvBP->GeneratedClass && SaveAssetPackage(TvPkg, TvBP))
 			{
 				MuralAssets.Add(TvBP);
-				TavernClassPath = FString::Printf(TEXT("/Script/Engine.BlueprintGeneratedClass'%s'"), *TvBP->GeneratedClass->GetPathName());
-				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] %s built: its construction script adds subcat.rc.clawdrinks to the FoodDistributor"), *TavernClassPath);
+				Tv.ClassPath = FString::Printf(TEXT("/Script/Engine.BlueprintGeneratedClass'%s'"), *TvBP->GeneratedClass->GetPathName());
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] %s built: its construction script swaps tea for %s"), *Tv.ClassPath, Tv.SubCat);
 			}
 			else
 			{
-				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] BP_RCTavern not built (blueprint=%d graph=%d wired=%d status=%d): the Tavern stays on the vanilla class"),
-					TvBP != nullptr, Entry != nullptr, bWired, TvBP ? (int32)TvBP->Status : -1);
+				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] %s not built (blueprint=%d graph=%d wired=%d status=%d): %s stays on the vanilla class"),
+					Tv.Bp, TvBP != nullptr, Entry != nullptr, bWired, TvBP ? (int32)TvBP->Status : -1, Tv.Row);
 			}
 		}
 	}();
 
 	TArray<FTsvCommand> StartupCmds, StringCmds, HouseCmds[3], QuestSlotCmds;
 	if (!ParseTsvFile(DistDir / TEXT("startup.txt"), StartupCmds)) return 1;
-	if (!TavernClassPath.IsEmpty())
+	for (const FTavernBp& Tv : TavernBps)
 	{
+		if (Tv.ClassPath.IsEmpty()) continue;
+		const FString Target = FString(Tv.Row) + TEXT("|GridActor");
 		for (FTsvCommand& Cmd : StartupCmds)
 		{
-			if (Cmd.Op == TEXT("WRITE") && Cmd.TableOrLang == TEXT("GridActors") && Cmd.Target == TEXT("rc_tavern|GridActor"))
+			if (Cmd.Op == TEXT("WRITE") && Cmd.TableOrLang == TEXT("GridActors") && Cmd.Target == Target)
 			{
-				Cmd.Value = TavernClassPath;
-				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] GridActors rc_tavern now points at %s"), *TavernClassPath);
+				Cmd.Value = Tv.ClassPath;
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] GridActors %s now points at %s"), Tv.Row, *Tv.ClassPath);
 			}
 		}
 	}
@@ -9565,7 +9583,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					SetVarPin(AExec, TEXT("RcTvA"), Item);
 					SetVarPin(AExec, TEXT("RcTvStr"), PrefabKeyOf(MakeVarGet(TEXT("RcTvA"))));
 					SetVarPin(AExec, TEXT("RcTvSig"), Cat(MakeVarGet(TEXT("RcTvSig")), Cat(MakeVarGet(TEXT("RcTvStr")), Lit(TEXT(" ")))));
-					IfThen(AExec, StrEq(MakeVarGet(TEXT("RcTvStr")), nullptr, TEXT("rc_tavern")), [&](UEdGraphPin*& TExec) {
+					// Every Claw's tavern: rc_tavern, rc_tavern_persiana, rc_tavern_birman.
+					UK2Node_CallFunction* IsTavern = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("StartsWith")));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("RcTvStr")), FindPinCI(IsTavern, TEXT("SourceString"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(IsTavern, TEXT("InPrefix"), EGPD_Input), TEXT("rc_tavern"));
+					IfThen(AExec, Out(IsTavern), [&](UEdGraphPin*& TExec) {
 						SetVarPin(TExec, TEXT("RcTvN"), Math2(TEXT("Add_IntInt"), MakeVarGet(TEXT("RcTvN")), nullptr, TEXT("1")));
 						// --- First sight of this tavern: measure, log, add the tavern mesh. ---
 						IfThen(TExec, NotB(HasTag(MakeVarGet(TEXT("RcTvA")), AActor::StaticClass(), TEXT("ActorHasTag"), TEXT("RcTavern"))), [&](UEdGraphPin*& SExec) {

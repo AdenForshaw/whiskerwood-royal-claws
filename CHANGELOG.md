@@ -3,9 +3,9 @@
 ## Unreleased (tavern test builds)
 
 ### Added
-- Each Claw has a drink, brewed at the Soup Kitchen from crops you already grow: Baron Maine's Mainer Beer (wheat), Lady Persiana's Berry Wine (berries) and Admiral Birman's Admiralty Gin (flax and spice). Each one is a research of its own and appears at the Soup Kitchen once researched. Whiskers drink them as they drink tea, and each lifts their mood: the wine as much as Fine Tea, the beer and gin a little less. A pint of beer also lets a Whisker carry 1 more for a while, and gin makes them 15% faster for a while. The drinks have their own "Claw Drinks" group and placeholder icons, and their text is in all five languages.
+- Each Claw has a drink, brewed at the Soup Kitchen from crops you already grow: Baron Maine's Mainer Beer (wheat), Lady Persiana's Berry Wine (berries) and Admiral Birman's Admiralty Gin (flax and spice). Each one is a research of its own and appears at the Soup Kitchen once researched. Whiskers drink them as they drink tea, and each lifts their mood: the wine as much as Fine Tea, the beer and gin a little less. A pint of beer also lets a Whisker carry 1 more for a while, and gin makes them 15% faster for a while. The drinks have placeholder icons, and their text is in all five languages.
 - The drinks have their own keys, so they sit alongside Whisker Church's Berry Wine.
-- A Tavern building, next to the eateries in the build menu. For now it works exactly like the vanilla fancy eatery and uses that eatery's research, but shows a placeholder timber-framed tavern instead of the eatery model. Its text is in all five languages.
+- A tavern for each Claw, next to the eateries in the build menu: Maine's Alehouse, Persiana's Wine Salon and the Admiral's Gin House. Each serves the eatery's food and only its own Claw's drink, and only these taverns stock the Claw drinks. They use the vanilla fancy eatery's research and show a placeholder tavern model for now. Their text is in all five languages.
 
 ## 1.5.3 (2026-12-16)
 

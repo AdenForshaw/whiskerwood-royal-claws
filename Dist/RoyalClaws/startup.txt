@@ -2993,13 +2993,13 @@ WRITE	Quests_Lookup	quest.rc.s2.10|questStartWorldEffect	None
 WRITE	Quests_Lookup	quest.rc.s2.10|failureMessage	None
 WRITE	Quests_Lookup	quest.rc.s2.10|successMessage	None
 WRITE	Quests_Lookup	quest.rc.s2.10|permenantUnlocksOnStart	()
-ADD_ROW	ResourceCategoryInfo	subcat.rc.clawdrinks
-WRITE	ResourceCategoryInfo	subcat.rc.clawdrinks|SortPriority	278
+ADD_ROW	ResourceCategoryInfo	subcat.rc_mainerbeer
+WRITE	ResourceCategoryInfo	subcat.rc_mainerbeer|SortPriority	278
 ADD_ROW	ResourceLookup	rc_mainerbeer
 WRITE	ResourceLookup	rc_mainerbeer|stringKey	resource.rc_mainerbeer
 WRITE	ResourceLookup	rc_mainerbeer|descriptionKey	resource.desc.rc_mainerbeer
 WRITE	ResourceLookup	rc_mainerbeer|Category	drink
-WRITE	ResourceLookup	rc_mainerbeer|subCategory	subcat.rc.clawdrinks
+WRITE	ResourceLookup	rc_mainerbeer|subCategory	subcat.rc_mainerbeer
 WRITE	ResourceLookup	rc_mainerbeer|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_MainerBeer.T_Drink_MainerBeer'
 WRITE	ResourceLookup	rc_mainerbeer|haulMesh	/Script/Engine.StaticMesh'/Game/Assets/Meshes/Kitbash_new/SM_Barrel/SM_Barrel.SM_Barrel'
 WRITE	ResourceLookup	rc_mainerbeer|stackingHeight	16
@@ -3089,11 +3089,13 @@ WRITE	Drinks_Lookup	drink_rc_mainerbeer|associatedModifier	mod.drink.rc_mainerbe
 WRITE	Drinks_Lookup	drink_rc_mainerbeer|associatedThought	thought.drink.rc_mainerbeer
 APPEND_ITEM	GridActors	stewery|supportedIndustryRecipes	"recipe.rc.mainerbeer"
 APPEND_ITEM	GridDefsSync	stewery|supportedIndustryRecipes	"recipe.rc.mainerbeer"
+ADD_ROW	ResourceCategoryInfo	subcat.rc_persianawine
+WRITE	ResourceCategoryInfo	subcat.rc_persianawine|SortPriority	279
 ADD_ROW	ResourceLookup	rc_persianawine
 WRITE	ResourceLookup	rc_persianawine|stringKey	resource.rc_persianawine
 WRITE	ResourceLookup	rc_persianawine|descriptionKey	resource.desc.rc_persianawine
 WRITE	ResourceLookup	rc_persianawine|Category	drink
-WRITE	ResourceLookup	rc_persianawine|subCategory	subcat.rc.clawdrinks
+WRITE	ResourceLookup	rc_persianawine|subCategory	subcat.rc_persianawine
 WRITE	ResourceLookup	rc_persianawine|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_PersianaWine.T_Drink_PersianaWine'
 WRITE	ResourceLookup	rc_persianawine|haulMesh	/Script/Engine.StaticMesh'/Game/Assets/Meshes/Kitbash_new/SM_Barrel/SM_Barrel.SM_Barrel'
 WRITE	ResourceLookup	rc_persianawine|stackingHeight	16
@@ -3169,11 +3171,13 @@ WRITE	Drinks_Lookup	drink_rc_persianawine|associatedModifier	None
 WRITE	Drinks_Lookup	drink_rc_persianawine|associatedThought	thought.drink.rc_persianawine
 APPEND_ITEM	GridActors	stewery|supportedIndustryRecipes	"recipe.rc.persianawine"
 APPEND_ITEM	GridDefsSync	stewery|supportedIndustryRecipes	"recipe.rc.persianawine"
+ADD_ROW	ResourceCategoryInfo	subcat.rc_admiraltygin
+WRITE	ResourceCategoryInfo	subcat.rc_admiraltygin|SortPriority	280
 ADD_ROW	ResourceLookup	rc_admiraltygin
 WRITE	ResourceLookup	rc_admiraltygin|stringKey	resource.rc_admiraltygin
 WRITE	ResourceLookup	rc_admiraltygin|descriptionKey	resource.desc.rc_admiraltygin
 WRITE	ResourceLookup	rc_admiraltygin|Category	drink
-WRITE	ResourceLookup	rc_admiraltygin|subCategory	subcat.rc.clawdrinks
+WRITE	ResourceLookup	rc_admiraltygin|subCategory	subcat.rc_admiraltygin
 WRITE	ResourceLookup	rc_admiraltygin|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_AdmiraltyGin.T_Drink_AdmiraltyGin'
 WRITE	ResourceLookup	rc_admiraltygin|haulMesh	/Script/Engine.StaticMesh'/Game/Assets/Meshes/Kitbash_new/SM_Barrel/SM_Barrel.SM_Barrel'
 WRITE	ResourceLookup	rc_admiraltygin|stackingHeight	16
@@ -3308,3 +3312,93 @@ WRITE	GridActors	rc_tavern|Variants	()
 WRITE	GridActors	rc_tavern|isDraggableWall	false
 ADD_ROW	BuildingIcons	rc_tavern
 WRITE	BuildingIcons	rc_tavern|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_MainerBeer.T_Drink_MainerBeer'
+ADD_ROW	GridActors	rc_tavern_persiana
+WRITE	GridActors	rc_tavern_persiana|GridActor	/Script/Engine.BlueprintGeneratedClass'/Game/GridActors/fancyVending.fancyVending_C'
+WRITE	GridActors	rc_tavern_persiana|stringKey	rc.tavern_persiana.name
+WRITE	GridActors	rc_tavern_persiana|Description	rc.tavern_persiana.desc
+WRITE	GridActors	rc_tavern_persiana|cost1	planks
+WRITE	GridActors	rc_tavern_persiana|ct1	13
+WRITE	GridActors	rc_tavern_persiana|cost2	bricks
+WRITE	GridActors	rc_tavern_persiana|ct2	34
+WRITE	GridActors	rc_tavern_persiana|cost3	None
+WRITE	GridActors	rc_tavern_persiana|ct3	0
+WRITE	GridActors	rc_tavern_persiana|cost4	None
+WRITE	GridActors	rc_tavern_persiana|ct4	0
+WRITE	GridActors	rc_tavern_persiana|unlockPrerequisite	unlock.fancyeatery
+WRITE	GridActors	rc_tavern_persiana|toolbarGroup	service_food
+WRITE	GridActors	rc_tavern_persiana|toolbarGroupSort	56
+WRITE	GridActors	rc_tavern_persiana|useCustomIcon	true
+WRITE	GridActors	rc_tavern_persiana|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_PersianaWine.T_Drink_PersianaWine'
+WRITE	GridActors	rc_tavern_persiana|detailCue	None
+WRITE	GridActors	rc_tavern_persiana|SupportedImprovements	()
+WRITE	GridActors	rc_tavern_persiana|structureType	vending
+WRITE	GridActors	rc_tavern_persiana|maxAgents_contextual	3
+WRITE	GridActors	rc_tavern_persiana|asHouseTier	0
+WRITE	GridActors	rc_tavern_persiana|asIndustryDef	None
+WRITE	GridActors	rc_tavern_persiana|supportedIndustryRecipes	()
+WRITE	GridActors	rc_tavern_persiana|maxHealth	1
+WRITE	GridActors	rc_tavern_persiana|minMaintenanceInterval	0
+WRITE	GridActors	rc_tavern_persiana|workerColor	(B=255,G=255,R=255,A=255)
+WRITE	GridActors	rc_tavern_persiana|limitOne	false
+WRITE	GridActors	rc_tavern_persiana|customBuildCue	None
+WRITE	GridActors	rc_tavern_persiana|requiresConstruction	true
+WRITE	GridActors	rc_tavern_persiana|decorType	None
+WRITE	GridActors	rc_tavern_persiana|guildSpecialty	None
+WRITE	GridActors	rc_tavern_persiana|hardLabor	false
+WRITE	GridActors	rc_tavern_persiana|industrialLabor	false
+WRITE	GridActors	rc_tavern_persiana|TooltipTags	("tag.approvalsource")
+WRITE	GridActors	rc_tavern_persiana|constructionTime	233
+WRITE	GridActors	rc_tavern_persiana|catalyst	None
+WRITE	GridActors	rc_tavern_persiana|norefund	false
+WRITE	GridActors	rc_tavern_persiana|randomlyRotate	false
+WRITE	GridActors	rc_tavern_persiana|refundRule	Standard
+WRITE	GridActors	rc_tavern_persiana|quality	4
+WRITE	GridActors	rc_tavern_persiana|Variants	()
+WRITE	GridActors	rc_tavern_persiana|isDraggableWall	false
+ADD_ROW	BuildingIcons	rc_tavern_persiana
+WRITE	BuildingIcons	rc_tavern_persiana|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_PersianaWine.T_Drink_PersianaWine'
+ADD_ROW	GridActors	rc_tavern_birman
+WRITE	GridActors	rc_tavern_birman|GridActor	/Script/Engine.BlueprintGeneratedClass'/Game/GridActors/fancyVending.fancyVending_C'
+WRITE	GridActors	rc_tavern_birman|stringKey	rc.tavern_birman.name
+WRITE	GridActors	rc_tavern_birman|Description	rc.tavern_birman.desc
+WRITE	GridActors	rc_tavern_birman|cost1	planks
+WRITE	GridActors	rc_tavern_birman|ct1	13
+WRITE	GridActors	rc_tavern_birman|cost2	bricks
+WRITE	GridActors	rc_tavern_birman|ct2	34
+WRITE	GridActors	rc_tavern_birman|cost3	None
+WRITE	GridActors	rc_tavern_birman|ct3	0
+WRITE	GridActors	rc_tavern_birman|cost4	None
+WRITE	GridActors	rc_tavern_birman|ct4	0
+WRITE	GridActors	rc_tavern_birman|unlockPrerequisite	unlock.fancyeatery
+WRITE	GridActors	rc_tavern_birman|toolbarGroup	service_food
+WRITE	GridActors	rc_tavern_birman|toolbarGroupSort	57
+WRITE	GridActors	rc_tavern_birman|useCustomIcon	true
+WRITE	GridActors	rc_tavern_birman|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_AdmiraltyGin.T_Drink_AdmiraltyGin'
+WRITE	GridActors	rc_tavern_birman|detailCue	None
+WRITE	GridActors	rc_tavern_birman|SupportedImprovements	()
+WRITE	GridActors	rc_tavern_birman|structureType	vending
+WRITE	GridActors	rc_tavern_birman|maxAgents_contextual	3
+WRITE	GridActors	rc_tavern_birman|asHouseTier	0
+WRITE	GridActors	rc_tavern_birman|asIndustryDef	None
+WRITE	GridActors	rc_tavern_birman|supportedIndustryRecipes	()
+WRITE	GridActors	rc_tavern_birman|maxHealth	1
+WRITE	GridActors	rc_tavern_birman|minMaintenanceInterval	0
+WRITE	GridActors	rc_tavern_birman|workerColor	(B=255,G=255,R=255,A=255)
+WRITE	GridActors	rc_tavern_birman|limitOne	false
+WRITE	GridActors	rc_tavern_birman|customBuildCue	None
+WRITE	GridActors	rc_tavern_birman|requiresConstruction	true
+WRITE	GridActors	rc_tavern_birman|decorType	None
+WRITE	GridActors	rc_tavern_birman|guildSpecialty	None
+WRITE	GridActors	rc_tavern_birman|hardLabor	false
+WRITE	GridActors	rc_tavern_birman|industrialLabor	false
+WRITE	GridActors	rc_tavern_birman|TooltipTags	("tag.approvalsource")
+WRITE	GridActors	rc_tavern_birman|constructionTime	233
+WRITE	GridActors	rc_tavern_birman|catalyst	None
+WRITE	GridActors	rc_tavern_birman|norefund	false
+WRITE	GridActors	rc_tavern_birman|randomlyRotate	false
+WRITE	GridActors	rc_tavern_birman|refundRule	Standard
+WRITE	GridActors	rc_tavern_birman|quality	4
+WRITE	GridActors	rc_tavern_birman|Variants	()
+WRITE	GridActors	rc_tavern_birman|isDraggableWall	false
+ADD_ROW	BuildingIcons	rc_tavern_birman
+WRITE	BuildingIcons	rc_tavern_birman|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_AdmiraltyGin.T_Drink_AdmiraltyGin'

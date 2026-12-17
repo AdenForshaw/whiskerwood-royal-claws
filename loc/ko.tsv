@@ -220,12 +220,18 @@ rc.s1.title	바다의 생존자들
 rc.s1.body	외곽 암초의 식민지가 버려졌고, 해군이 그 생존자들을 구조했다. 그중 세 명은 이 해역을 잘 아는 탐험가 길드의 숙련 선원이다. 모두 날쌔고 냄새를 맡지 못하니, 그대 식민지의 연기에도 개의치 않을 것이다. 추천서 한 장이면 그대의 부두에 상륙시켜 주겠다.\n버만 제독
 rc.s2.title	고용할 광부들
 rc.s2.body	또 식민지 하나가 망했다. 그곳 광부들이 내 갑판에 눌러앉아 내 식량을 축내고 있지. 숙련공 세 명, 곡괭이 솜씨는 확실하다. 다들 어깨가 튼튼하고 냄새를 못 맡으니, 연기가 난다고 징징대지도 않는다. 추천서 한 장을 내놓고 이놈들을 데려가라.\n메인 남작
-subcat.rc.clawdrinks	발톱 일족의 술
+subcat.rc_mainerbeer	메인 남작의 술
+subcat.rc_persianawine	레이디 페르시아나의 술
+subcat.rc_admiraltygin	버만 제독의 술
 resource.rc_mainerbeer	메인 맥주
 resource.desc.rc_mainerbeer	메인 남작의 주조소 맥주. 국밥집에서 밀로 빚는다. 한 잔이면 위스커의 기분이 좋아지고 한동안 1개 더 나를 수 있다.
 resource.rc_persianawine	페르시아나의 열매 와인
 resource.desc.rc_persianawine	레이디 페르시아나가 가장 아끼는 술. 국밥집에서 열매로 담가 그녀의 살롱에서 내놓는다. 고급 차만큼 위스커의 기분을 좋게 한다.
 resource.rc_admiraltygin	제독의 진
 resource.desc.rc_admiraltygin	버만 제독의 해군 진. 국밥집에서 린넨과 향신료로 증류한다. 위스커의 기분이 좋아지고 한동안 15% 빨라진다.
-rc.tavern.name	선술집
-rc.tavern.desc	위스커들이 이곳에서 먹고 마신다. 발톱 일족의 술도 나온다. 선술집 모델은 지금은 임시 모델이다.
+rc.tavern.name	메인의 에일하우스
+rc.tavern.desc	메인 남작의 에일하우스. 위스커들이 이곳에서 식사한다. 메인 맥주는 이곳에서만 나온다. 모델은 지금은 임시 모델이다.
+rc.tavern_persiana.name	페르시아나의 와인 살롱
+rc.tavern_persiana.desc	레이디 페르시아나의 와인 살롱. 위스커들이 이곳에서 식사한다. 페르시아나의 열매 와인은 이곳에서만 나온다. 모델은 지금은 임시 모델이다.
+rc.tavern_birman.name	제독의 진 하우스
+rc.tavern_birman.desc	버만 제독의 진 하우스. 위스커들이 이곳에서 식사한다. 제독의 진은 이곳에서만 나온다. 모델은 지금은 임시 모델이다.

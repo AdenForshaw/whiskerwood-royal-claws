@@ -488,7 +488,7 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
 # meal buffs do and shows the drink's name and icon), named in its Drinks_Lookup row. Aden 17 Dec: beer +1 carry, gin
 # +15% speed, wine none (it gives the most mood).
 # Approval per difficulty is (Cozy, Default, Hard, Dire); tea is (3, 3, 2, 1), Fine tea (6, 5, 3, 2).
-DRINK_SUBCAT = "subcat.rc.clawdrinks"
+# Each drink has its own subcategory (subcat.<resource>), and each Claw's tavern stocks only its own (see the taverns below).
 DRINKS = [
     # (resource, claw house, icon, building, recipe inputs, output count, recipe time, recipe template,
     #  unlock prerequisites, research tier, science cost, trade value, drink quality order, approval,
@@ -501,7 +501,9 @@ DRINKS = [
      "recipe.stewery", ["unlock.stewery", "unlock.spice", "unlock.flaxspinner"], 3, 144, 34, 30, (5, 4, 3, 1), (0, 15, 0)),
 ]
 DRINK_STRINGS = {
-    DRINK_SUBCAT: "Claw Drinks",
+    "subcat.rc_mainerbeer": "Baron Maine's Drink",
+    "subcat.rc_persianawine": "Lady Persiana's Drink",
+    "subcat.rc_admiraltygin": "Admiral Birman's Drink",
     "resource.rc_mainerbeer": "Mainer Beer",
     "resource.desc.rc_mainerbeer": "Baron Maine's foundry beer, brewed from wheat at the Soup Kitchen. A pint lifts a Whisker's mood and lets them carry 1 more for a while.",
     "resource.rc_persianawine": "Persiana's Berry Wine",
@@ -515,7 +517,6 @@ _REC = _dump_rows("IndustryRecipes.json")
 _UNL = _dump_rows("unlocks.json")
 _CAT = _dump_rows("ResourceCategoryInfo.json")
 _BLD = _dump_rows("GridActors.json")
-startup_lines += _copied_row("ResourceCategoryInfo", DRINK_SUBCAT, _CAT["subcat.tea"], {"SortPriority": "278"})
 _MOD = _dump_rows("AgentModifiers.json")
 for _i, (_res, _house, _icon, _bld, _ins, _out, _time, _rtpl, _pre, _tier, _cost, _value, _quality, _approval, _buff) in enumerate(DRINKS):
     # The game's dumps list our own rows once a build with them has loaded, so only the rc_ prefix is checked here.
@@ -524,10 +525,11 @@ for _i, (_res, _house, _icon, _bld, _ins, _out, _time, _rtpl, _pre, _tier, _cost
     assert all(u in _UNL for u in _pre), f"{_res}: unknown unlock prerequisite"
     assert _bld in _BLD and _BLD[_bld]["structureType"] == "Industry", f"{_res}: {_bld} is not an industry building"
     _recipe, _unlock, _thought = f"recipe.rc.{_res[3:]}", f"unlock.rc.{_res[3:]}", f"thought.drink.{_res}"
+    startup_lines += _copied_row("ResourceCategoryInfo", f"subcat.{_res}", _CAT["subcat.tea"], {"SortPriority": str(278 + _i)})
     startup_lines += _copied_row("ResourceLookup", _res, _RES["finetea"], {
         "stringKey": f"resource.{_res}", "descriptionKey": f"resource.desc.{_res}",
         "Icon": f"/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/{_icon}.{_icon}'",
-        "subCategory": DRINK_SUBCAT, "baseTradeValue": str(_value), "SortOrder": str(30 + _i)})
+        "subCategory": f"subcat.{_res}", "baseTradeValue": str(_value), "SortOrder": str(30 + _i)})
     _in_cols: dict[str, str] = {}
     for _n in range(4):
         _r, _ct = _ins[_n] if _n < len(_ins) else ("None", 0)
@@ -553,24 +555,40 @@ for _i, (_res, _house, _icon, _bld, _ins, _out, _time, _rtpl, _pre, _tier, _cost
     for _table in ("GridActors", "GridDefsSync"):
         startup_lines.append(f'APPEND_ITEM\t{_table}\t{_bld}|supportedIndustryRecipes\t"{_recipe}"')
 
-# --- The Tavern (tavern step 3, placeholder) ---------------------------------------------------------------------------
-# Aden 17 Dec: no separate brewery (the drinks stay at the Soup Kitchen); the tavern is the one new building. For now its
-# GridActors row copies the vanilla fancyEatery row and points at the same Blueprint class, so whiskers eat and drink
-# there exactly as at that eatery, under the vanilla eatery research. BP_MapLoad's RcTavernPass finds placed taverns by
-# their prefab key, hides the eatery's meshes and shows the imported placeholder model instead (the route a Meshy model
-# will take), and logs the building's size. Costs, research and the real model come later.
-TAVERN_ROW = "rc_tavern"
-TAVERN_ICON = "/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_MainerBeer.T_Drink_MainerBeer'"
+# --- The Claws' taverns (tavern step 3, placeholder model) ------------------------------------------------------------
+# Aden 17 Dec: no separate brewery (the drinks stay at the Soup Kitchen). Each Claw has a tavern that pours only that
+# Claw's drink. The game cannot stock two drinks it does not know: UFoodDistributor::GetSupplyDeficits ranks an eatery's
+# shortages with a fixed list of the vanilla foods, tea and fine tea, and crashes on any other resource once two drinks
+# are short (tavern8, 17 Dec). With one drink there is nothing to rank. So each tavern row copies the vanilla fancyEatery
+# row (same research, same food), and the commandlet's BP_RCTavern_<house> construction script takes the tea
+# subcategory out of its FoodDistributor and puts that Claw's drink subcategory in (Whisker Church's method).
+# rc_tavern stays Maine's, so saves holding a tavern8 Tavern load into the alehouse. BP_MapLoad's RcTavernPass swaps in
+# the placeholder model on every building whose prefab key starts rc_tavern.
+TAVERN_ICON = "/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/{icon}.{icon}'"
+TAVERNS = [
+    # (GridActors row, drink resource, icon, toolbar sort)
+    ("rc_tavern", "rc_mainerbeer", "T_Drink_MainerBeer", 55),
+    ("rc_tavern_persiana", "rc_persianawine", "T_Drink_PersianaWine", 56),
+    ("rc_tavern_birman", "rc_admiraltygin", "T_Drink_AdmiraltyGin", 57),
+]
 TAVERN_STRINGS = {
-    "rc.tavern.name": "Tavern",
-    "rc.tavern.desc": "Whiskers come here to eat and drink, the Claws' drinks included. The tavern model is a stand-in for now.",
+    "rc.tavern.name": "Maine's Alehouse",
+    "rc.tavern.desc": "Baron Maine's alehouse. Whiskers eat here, and it is the only place that pours Mainer Beer. The model is a stand-in for now.",
+    "rc.tavern_persiana.name": "Persiana's Wine Salon",
+    "rc.tavern_persiana.desc": "Lady Persiana's wine salon. Whiskers eat here, and it is the only place that serves Persiana's Berry Wine. The model is a stand-in for now.",
+    "rc.tavern_birman.name": "Admiral's Gin House",
+    "rc.tavern_birman.desc": "Admiral Birman's gin house. Whiskers eat here, and it is the only place that pours Admiralty Gin. The model is a stand-in for now.",
 }
 assert _BLD["fancyEatery"]["structureType"] == "vending", "fancyEatery is no longer an eatery"
-startup_lines += _copied_row("GridActors", TAVERN_ROW, _BLD["fancyEatery"], {
-    "stringKey": "rc.tavern.name", "Description": "rc.tavern.desc", "toolbarGroupSort": "55",
-    "useCustomIcon": "true", "Icon": TAVERN_ICON})
-startup_lines.append(f"ADD_ROW\tBuildingIcons\t{TAVERN_ROW}")
-startup_lines.append(f"WRITE\tBuildingIcons\t{TAVERN_ROW}|Icon\t{TAVERN_ICON}")
+assert {d[0] for d in DRINKS} == {t[1] for t in TAVERNS}, "one tavern per Claw drink"
+for _row, _drink, _icon, _sort in TAVERNS:
+    _key = "rc.tavern" if _row == "rc_tavern" else f"rc.{_row[3:]}"
+    _ico = TAVERN_ICON.format(icon=_icon)
+    startup_lines += _copied_row("GridActors", _row, _BLD["fancyEatery"], {
+        "stringKey": f"{_key}.name", "Description": f"{_key}.desc", "toolbarGroupSort": str(_sort),
+        "useCustomIcon": "true", "Icon": _ico})
+    startup_lines.append(f"ADD_ROW\tBuildingIcons\t{_row}")
+    startup_lines.append(f"WRITE\tBuildingIcons\t{_row}|Icon\t{_ico}")
 
 (DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
 
