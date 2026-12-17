@@ -298,7 +298,8 @@ namespace
 		UEdGraphPin* ModApiPin,
 		UEdGraphPin* SelfPin,
 		const FString& TableAlias,
-		const FString& AssetObjectPath)
+		const FString& AssetObjectPath,
+		bool bContinueIfMissing = false)
 	{
 		UK2Node_CallFunction* MakePath = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("MakeSoftObjectPath")));
 		Schema->TrySetDefaultValue(*FindPinCI(MakePath, TEXT("PathString"), EGPD_Input), AssetObjectPath);
@@ -338,6 +339,19 @@ namespace
 		Schema->TrySetDefaultValue(*FindPinCI(AddDT, TEXT("datatableName"), EGPD_Input), TableAlias);
 		Schema->TryCreateConnection(CastOut, FindPinCI(AddDT, TEXT("Table"), EGPD_Input));
 		LinkExec(TailExec, AddDT);
+		if (bContinueIfMissing)
+		{
+			// A table that fails to load must not stop the rest of startup: the cast's failure pin rejoins the chain.
+			UK2Node_ExecutionSequence* Join = NewObject<UK2Node_ExecutionSequence>(Graph);
+			Graph->AddNode(Join, false, false);
+			Join->CreateNewGuid();
+			Join->PostPlacedNewNode();
+			Join->AllocateDefaultPins();
+			UEdGraphPin* JoinIn = Join->GetExecPin();
+			TailExec->MakeLinkTo(JoinIn);
+			FindPinCI(CastDT, UEdGraphSchema_K2::PN_CastFailed.ToString(), EGPD_Output)->MakeLinkTo(JoinIn);
+			TailExec = Join->GetThenPinGivenIndex(0);
+		}
 	}
 
 	void EmitRegisterAllFourTables(
@@ -372,6 +386,16 @@ namespace
 		// The supply weasel's crates (1.5): BP_MapLoad's RcWeaselCheck rewrites the second and third crate's goods.
 		EmitRegisterDataTable(Graph, Schema, ModApiClass, TailExec, ModApiPin, SelfPin,
 			TEXT("SupplyShipOffers"), TEXT("/Game/Data/SupplyShipOffers.SupplyShipOffers"));
+		// The Claws' drinks (tavern step 1): the drink table, the resource groups and the building table the game syncs
+		// from, under the names Whisker Church and the Apartments mod register them with. None of the three is in the
+		// lookup by default, so without these the drink rows, the Claw Drinks group and the GridDefsSync recipe append
+		// are refused. If one fails to load, startup carries on without it.
+		EmitRegisterDataTable(Graph, Schema, ModApiClass, TailExec, ModApiPin, SelfPin,
+			TEXT("Drinks_Lookup"), TEXT("/Game/Data/AssetLookups/Drinks_Lookup.Drinks_Lookup"), true);
+		EmitRegisterDataTable(Graph, Schema, ModApiClass, TailExec, ModApiPin, SelfPin,
+			TEXT("ResourceCategoryInfo"), TEXT("/Game/Data/ResourceCategoryInfo.ResourceCategoryInfo"), true);
+		EmitRegisterDataTable(Graph, Schema, ModApiClass, TailExec, ModApiPin, SelfPin,
+			TEXT("GridDefsSync"), TEXT("/Game/Data/GridactorDefs_Sync.GridactorDefs_Sync"), true);
 	}
 
 	// One AddNewStrings call per language. "en" also goes to "dev", as before. The game rebuilds its word map only when
