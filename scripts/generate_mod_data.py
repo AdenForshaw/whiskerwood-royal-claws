@@ -489,6 +489,11 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
 # +15% speed, wine none (it gives the most mood).
 # Approval per difficulty is (Cozy, Default, Hard, Dire); tea is (3, 3, 2, 1), Fine tea (6, 5, 3, 2).
 DRINK_SUBCAT = "subcat.rc.clawdrinks"
+# Eateries stock only the subcategories in their FoodDistributor's m_supportedResourceSubCategories (fancyVending_C and
+# FoodVending_C: rawFood, foodTier1, preparedFood, mealFood, tea; UFoodDistributor::Initialize builds the stock slots
+# from it), so in subcat.rc.clawdrinks the drinks could only be drunk at warehouses. They sit under Tea for now; the
+# Claw Drinks group stays registered for a Tavern-only list later.
+DRINK_EATERY_SUBCAT = "subcat.tea"
 DRINKS = [
     # (resource, claw house, icon, building, recipe inputs, output count, recipe time, recipe template,
     #  unlock prerequisites, research tier, science cost, trade value, drink quality order, approval,
@@ -527,7 +532,7 @@ for _i, (_res, _house, _icon, _bld, _ins, _out, _time, _rtpl, _pre, _tier, _cost
     startup_lines += _copied_row("ResourceLookup", _res, _RES["finetea"], {
         "stringKey": f"resource.{_res}", "descriptionKey": f"resource.desc.{_res}",
         "Icon": f"/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/{_icon}.{_icon}'",
-        "subCategory": DRINK_SUBCAT, "baseTradeValue": str(_value), "SortOrder": str(30 + _i)})
+        "subCategory": DRINK_EATERY_SUBCAT, "baseTradeValue": str(_value), "SortOrder": str(30 + _i)})
     _in_cols: dict[str, str] = {}
     for _n in range(4):
         _r, _ct = _ins[_n] if _n < len(_ins) else ("None", 0)
