@@ -486,7 +486,8 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
 # Keys start rc_ so they never meet Whisker Church's "berrywine".
 # Step 2: a drink with a work buff gets its own AgentModifiers row (copied from the bread meal's, so it expires the way
 # meal buffs do and shows the drink's name and icon), named in its Drinks_Lookup row. Aden 17 Dec: beer +1 carry, gin
-# +15% speed, wine none (it gives the most mood).
+# +15% speed, wine none (it gives the most mood). Wine still gets a modifier row, all zeros and hidden (tavern11): the
+# class favour below finds who has drunk a Claw's drink by that drink's active modifier.
 # Approval per difficulty is (Cozy, Default, Hard, Dire); tea is (3, 3, 2, 1), Fine tea (6, 5, 3, 2).
 # Each drink has its own subcategory (subcat.<resource>), and each Claw's tavern stocks only its own (see the taverns below).
 DRINKS = [
@@ -496,7 +497,7 @@ DRINKS = [
     ("rc_mainerbeer", 2, "T_Drink_MainerBeer", "stewery", [("wheat", 2), ("fuel", 1), ("fluid_water", 5)], 8, 144,
      "recipe.stewery", ["unlock.stewery", "unlock.mill"], 2, 55, 13, 28, (4, 4, 2, 1), (0, 0, 1)),
     ("rc_persianawine", 0, "T_Drink_PersianaWine", "stewery", [("berries", 3), ("fuel", 1)], 8, 144,
-     "recipe.stewery", ["unlock.stewery"], 2, 89, 21, 33, (6, 5, 3, 2), None),
+     "recipe.stewery", ["unlock.stewery"], 2, 89, 21, 33, (6, 5, 3, 2), (0, 0, 0)),
     ("rc_admiraltygin", 1, "T_Drink_AdmiraltyGin", "stewery", [("flax", 2), ("spice", 1), ("fuel", 1)], 8, 144,
      "recipe.stewery", ["unlock.stewery", "unlock.spice", "unlock.flaxspinner"], 3, 144, 34, 30, (5, 4, 3, 1), (0, 15, 0)),
 ]
@@ -545,15 +546,38 @@ for _i, (_res, _house, _icon, _bld, _ins, _out, _time, _rtpl, _pre, _tier, _cost
         "associatedRecipe": _recipe})
     startup_lines += _copied_row("AgentThoughts", _thought, _THO["thought.drink.finetea"], dict(zip(
         ("approvalCozy", "approvalDefault", "approvalHard", "approvalDire"), map(str, _approval))))
-    _modifier = "None"
-    if _buff:
-        _modifier = f"mod.drink.{_res}"
-        startup_lines += _copied_row("AgentModifiers", _modifier, _MOD["mod.meal.bread"], dict(zip(
-            ("productivityMod", "speedMod", "carryMod"), map(str, _buff))))
+    # Every drink has a modifier (the class favour needs one to see who drank it); one with no work buff is hidden.
+    _modifier = f"mod.drink.{_res}"
+    startup_lines += _copied_row("AgentModifiers", _modifier, _MOD["mod.meal.bread"], {
+        **dict(zip(("productivityMod", "speedMod", "carryMod"), map(str, _buff))), "hiddenMod": "false" if any(_buff) else "true"})
     startup_lines += _copied_row("Drinks_Lookup", f"drink_{_res}", _DRK["drink_finetea"], {
         "qualityOrder": str(_quality), "associatedResource": _res, "associatedModifier": _modifier, "associatedThought": _thought})
     for _table in ("GridActors", "GridDefsSync"):
         startup_lines.append(f'APPEND_ITEM\t{_table}\t{_bld}|supportedIndustryRecipes\t"{_recipe}"')
+
+# --- The Claws' favour (tavern11) ------------------------------------------------------------------------------------
+# Aden 18 Dec: each Claw's drink pleases one kind of Whisker more. BP_MapLoad's RcFavourPass (about once an in-game
+# hour) walks every whisker and, for one who has that drink's modifier active and is of the Claw's kind, adds the
+# Claw's favour thought (AddThoughtToWhisker, no stacking). The kinds, as the game stores them (guild name, or an
+# education bit read from the education's name), are wired in the commandlet (FavourKinds); keep the two in step.
+#   beer: Miners Guild, Apprentice, Craftsmaster;  wine: Farmers Guild, Educated;  gin: Explorers Guild, Sailor (and Officer).
+# Each thought copies the vanilla thought.favFood row (+2 on every difficulty) with the drink's icon.
+FAVOUR_APPROVAL = 2
+FAVOUR_STRINGS = {
+    "thought.rc.tavernfavour.rc_mainerbeer": "Baron Maine's Favourite",
+    "thought.desc.rc.tavernfavour.rc_mainerbeer": "A pint of Mainer Beer suits a miner, an apprentice or a craftsmaster down to the ground.",
+    "thought.rc.tavernfavour.rc_persianawine": "Lady Persiana's Favourite",
+    "thought.desc.rc.tavernfavour.rc_persianawine": "Persiana's Berry Wine is wasted on most, but a farmer or an educated Whisker can taste the berries.",
+    "thought.rc.tavernfavour.rc_admiraltygin": "The Admiral's Favourite",
+    "thought.desc.rc.tavernfavour.rc_admiraltygin": "Admiralty Gin is the explorer's and the sailor's drink, and it tastes of the sea.",
+}
+for _res, _house, _icon, *_rest in DRINKS:
+    _key = f"thought.rc.tavernfavour.{_res}"
+    assert _key in FAVOUR_STRINGS and f"thought.desc.rc.tavernfavour.{_res}" in FAVOUR_STRINGS, f"{_res}: favour strings missing"
+    startup_lines += _copied_row("AgentThoughts", _key, _THO["thought.favFood"], {
+        "Icon": f"/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/{_icon}.{_icon}'", "tintIcon": "false",
+        "DisplayName": _key, "Description": f"thought.desc.rc.tavernfavour.{_res}", "useResourceData": "false",
+        **{c: str(FAVOUR_APPROVAL) for c in ("approvalCozy", "approvalDefault", "approvalHard", "approvalDire")}})
 
 # --- The Claws' taverns (tavern step 3, placeholder model) ------------------------------------------------------------
 # Aden 17 Dec: no separate brewery (the drinks stay at the Soup Kitchen). Each Claw has a tavern that pours only that
@@ -823,7 +847,7 @@ STATIC_STRINGS = {
     "rc.dossier.t.rewards": "• Iron & Copper Bars, Steel, Machinery & Workshop Tools\n• Heavy Foundry Blueprints & Industrial Workforce\n• High-yield industrial shipments when quotas are exceeded",
     "rc.dossier.t.special": "• BLOOD TITHE: Paying <100% forces a Colony Whisker Sacrifice!\n• Soot-Black Obsidian Sails & Scorched Blood-Crimson Hulls.",
 }
-STATIC_STRINGS |= DRINK_STRINGS | TAVERN_STRINGS
+STATIC_STRINGS |= DRINK_STRINGS | TAVERN_STRINGS | FAVOUR_STRINGS
 
 # --- Localisation ---------------------------------------------------------------------------------------------------
 # The commandlet bakes strings.txt into AddNewStrings for "dev" and "en", and each strings_<code>.txt into AddNewStrings

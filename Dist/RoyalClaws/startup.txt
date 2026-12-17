@@ -3163,11 +3163,25 @@ WRITE	AgentThoughts	thought.drink.rc_persianawine|approvalHard	3
 WRITE	AgentThoughts	thought.drink.rc_persianawine|approvalDire	2
 WRITE	AgentThoughts	thought.drink.rc_persianawine|nStacks	0
 WRITE	AgentThoughts	thought.drink.rc_persianawine|approvalActive	0
+ADD_ROW	AgentModifiers	mod.drink.rc_persianawine
+WRITE	AgentModifiers	mod.drink.rc_persianawine|Icon	None
+WRITE	AgentModifiers	mod.drink.rc_persianawine|DisplayName	None
+WRITE	AgentModifiers	mod.drink.rc_persianawine|Description	None
+WRITE	AgentModifiers	mod.drink.rc_persianawine|productivityMod	0
+WRITE	AgentModifiers	mod.drink.rc_persianawine|speedMod	0
+WRITE	AgentModifiers	mod.drink.rc_persianawine|carryMod	0
+WRITE	AgentModifiers	mod.drink.rc_persianawine|additionalStacks	0
+WRITE	AgentModifiers	mod.drink.rc_persianawine|canStack	false
+WRITE	AgentModifiers	mod.drink.rc_persianawine|expires	true
+WRITE	AgentModifiers	mod.drink.rc_persianawine|Category	Health
+WRITE	AgentModifiers	mod.drink.rc_persianawine|severity_mastersync	None
+WRITE	AgentModifiers	mod.drink.rc_persianawine|useResourceData	true
+WRITE	AgentModifiers	mod.drink.rc_persianawine|hiddenMod	true
 ADD_ROW	Drinks_Lookup	drink_rc_persianawine
 WRITE	Drinks_Lookup	drink_rc_persianawine|mealTierGroup	0
 WRITE	Drinks_Lookup	drink_rc_persianawine|qualityOrder	33
 WRITE	Drinks_Lookup	drink_rc_persianawine|associatedResource	rc_persianawine
-WRITE	Drinks_Lookup	drink_rc_persianawine|associatedModifier	None
+WRITE	Drinks_Lookup	drink_rc_persianawine|associatedModifier	mod.drink.rc_persianawine
 WRITE	Drinks_Lookup	drink_rc_persianawine|associatedThought	thought.drink.rc_persianawine
 APPEND_ITEM	GridActors	stewery|supportedIndustryRecipes	"recipe.rc.persianawine"
 APPEND_ITEM	GridDefsSync	stewery|supportedIndustryRecipes	"recipe.rc.persianawine"
@@ -3267,6 +3281,42 @@ WRITE	Drinks_Lookup	drink_rc_admiraltygin|associatedModifier	mod.drink.rc_admira
 WRITE	Drinks_Lookup	drink_rc_admiraltygin|associatedThought	thought.drink.rc_admiraltygin
 APPEND_ITEM	GridActors	stewery|supportedIndustryRecipes	"recipe.rc.admiraltygin"
 APPEND_ITEM	GridDefsSync	stewery|supportedIndustryRecipes	"recipe.rc.admiraltygin"
+ADD_ROW	AgentThoughts	thought.rc.tavernfavour.rc_mainerbeer
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_mainerbeer|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_MainerBeer.T_Drink_MainerBeer'
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_mainerbeer|tintIcon	false
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_mainerbeer|DisplayName	thought.rc.tavernfavour.rc_mainerbeer
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_mainerbeer|Description	thought.desc.rc.tavernfavour.rc_mainerbeer
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_mainerbeer|useResourceData	false
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_mainerbeer|approvalCozy	2
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_mainerbeer|approvalDefault	2
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_mainerbeer|approvalHard	2
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_mainerbeer|approvalDire	2
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_mainerbeer|nStacks	0
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_mainerbeer|approvalActive	0
+ADD_ROW	AgentThoughts	thought.rc.tavernfavour.rc_persianawine
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_persianawine|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_PersianaWine.T_Drink_PersianaWine'
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_persianawine|tintIcon	false
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_persianawine|DisplayName	thought.rc.tavernfavour.rc_persianawine
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_persianawine|Description	thought.desc.rc.tavernfavour.rc_persianawine
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_persianawine|useResourceData	false
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_persianawine|approvalCozy	2
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_persianawine|approvalDefault	2
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_persianawine|approvalHard	2
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_persianawine|approvalDire	2
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_persianawine|nStacks	0
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_persianawine|approvalActive	0
+ADD_ROW	AgentThoughts	thought.rc.tavernfavour.rc_admiraltygin
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_admiraltygin|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_AdmiraltyGin.T_Drink_AdmiraltyGin'
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_admiraltygin|tintIcon	false
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_admiraltygin|DisplayName	thought.rc.tavernfavour.rc_admiraltygin
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_admiraltygin|Description	thought.desc.rc.tavernfavour.rc_admiraltygin
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_admiraltygin|useResourceData	false
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_admiraltygin|approvalCozy	2
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_admiraltygin|approvalDefault	2
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_admiraltygin|approvalHard	2
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_admiraltygin|approvalDire	2
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_admiraltygin|nStacks	0
+WRITE	AgentThoughts	thought.rc.tavernfavour.rc_admiraltygin|approvalActive	0
 ADD_ROW	GridActors	rc_tavern
 WRITE	GridActors	rc_tavern|GridActor	/Script/Engine.BlueprintGeneratedClass'/Game/GridActors/fancyVending.fancyVending_C'
 WRITE	GridActors	rc_tavern|stringKey	rc.tavern.name

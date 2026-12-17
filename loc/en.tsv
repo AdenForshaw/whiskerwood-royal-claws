@@ -196,6 +196,12 @@ rc.tavern_persiana.name	Persiana's Wine Salon
 rc.tavern_persiana.desc	Lady Persiana's wine salon. It serves no food, only Persiana's Berry Wine, and it is the one place that pours it. The model is a stand-in for now.
 rc.tavern_birman.name	Admiral's Gin House
 rc.tavern_birman.desc	Admiral Birman's gin house. It serves no food, only Admiralty Gin, and it is the one place that pours it. The model is a stand-in for now.
+thought.rc.tavernfavour.rc_mainerbeer	Baron Maine's Favourite
+thought.desc.rc.tavernfavour.rc_mainerbeer	A pint of Mainer Beer suits a miner, an apprentice or a craftsmaster down to the ground.
+thought.rc.tavernfavour.rc_persianawine	Lady Persiana's Favourite
+thought.desc.rc.tavernfavour.rc_persianawine	Persiana's Berry Wine is wasted on most, but a farmer or an educated Whisker can taste the berries.
+thought.rc.tavernfavour.rc_admiraltygin	The Admiral's Favourite
+thought.desc.rc.tavernfavour.rc_admiraltygin	Admiralty Gin is the explorer's and the sailor's drink, and it tastes of the sea.
 rc.house.p.dockedship.tax.shipname	Lady Persiana
 rc.house.p.dockedship.tax.flavorquote	Ah, how lovely your little colony grows...
 rc.house.p.value.tax.shiparriveToday	Lady Persiana arrives Today!

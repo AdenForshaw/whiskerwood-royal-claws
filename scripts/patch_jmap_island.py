@@ -21,6 +21,11 @@ personalityId at +216).
 And it makes ANauticalShip.owningIsland Blueprint readable (BlueprintVisible, BlueprintReadOnly): the mission tells the
 player's ships from others by their home island's faction.
 
+It adds UModAPI::AddThoughtToWhisker (Patch 34, read from the Mac executable 18 Dec 2026), which the Claws' favour
+(tavern11, BP_MapLoad's RcFavourPass) calls:
+
+  bool AddThoughtToWhisker(UObject* WorldContext, AActor* whisker, FName thoughtId, bool allowStacking)   BlueprintCallable
+
 Last, it opens APrototype_Agent.m_characteristics and FAgentCharacteristics.traits for Blueprint writing: the survivor
 traits (RcTraitApply) edit the trait set of a whisker that has just arrived. Editor flags only again.
 
@@ -50,10 +55,10 @@ def prop(name, offset, size, ptype, flags, **extra):
     return p
 
 
-def func(flags, props, size):
+def func(flags, props, size, outer=CLS):
     return {
         "type": "Function", "address": "0x0", "vtable": "0x0", "object_flags": "RF_Public | RF_Transient",
-        "outer": CLS, "class": "/Script/CoreUObject.Function", "children": [],
+        "outer": outer, "class": "/Script/CoreUObject.Function", "children": [],
         "property_values": {"SuperStruct": None, "Children": None, "ScriptAndPropertyObjectReferences": [], "Next": None},
         "super_struct": None, "properties": props, "properties_size": size, "min_alignment": 8, "script": "",
         "function_flags": flags, "func": "0x0",
@@ -69,6 +74,18 @@ FUNCS = {
     "SetTradePersonalityDefinition": func(CALLABLE + " | FUNC_HasOutParms", [
         prop("personality", 0, 72, "StructProperty", CONST_REF, struct=PERSONALITY),
     ], 72),
+}
+
+MODAPI = "/Script/SystemCore.ModAPI"
+OBJ_PARM = "CPF_Parm | CPF_ZeroConstructor | CPF_NoDestructor | CPF_HasGetValueTypeHash | CPF_NativeAccessSpecifierPublic"
+MODAPI_FUNCS = {
+    "AddThoughtToWhisker": func(CALLABLE, [
+        prop("WorldContext", 0, 8, "ObjectProperty", OBJ_PARM, property_class="/Script/CoreUObject.Object"),
+        prop("whisker", 8, 8, "ObjectProperty", OBJ_PARM, property_class="/Script/Engine.Actor"),
+        prop("thoughtId", 16, 8, "NameProperty", NAME_PARM),
+        prop("allowStacking", 24, 1, "BoolProperty", NAME_PARM, field_size=1, byte_offset=0, byte_mask=1, field_mask=255),
+        prop("ReturnValue", 25, 1, "BoolProperty", RET_BOOL, field_size=1, byte_offset=0, byte_mask=1, field_mask=255),
+    ], 32, outer=MODAPI),
 }
 
 
@@ -90,6 +107,13 @@ def main() -> None:
         objs[path] = f
         cls["children"].append(path)
         added.append(name)
+    for name, f in MODAPI_FUNCS.items():
+        path = f"{MODAPI}:{name}"
+        if path in objs:
+            continue
+        objs[path] = f
+        objs[MODAPI]["children"].append(path)
+        added.append(f"ModAPI.{name}")
     def reflag(flags: str, add: list[str], drop: list[str]) -> str:
         parts = [f.strip() for f in flags.split("|") if f.strip() and f.strip() not in drop]
         parts += [f for f in add if f not in parts]

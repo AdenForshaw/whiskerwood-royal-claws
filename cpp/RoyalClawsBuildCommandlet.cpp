@@ -68,6 +68,7 @@
 #include "Engine/CollisionProfile.h"
 #include "Engine/SCS_Node.h"
 #include "Engine/SimpleConstructionScript.h"
+#include "Engine/InheritableComponentHandler.h"
 #include "Engine/StaticMesh.h"
 #include "Kismet/KismetTextLibrary.h"
 #include "Materials/Material.h"
@@ -2645,11 +2646,13 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	// of vanilla items and crashes on any other once two items are short (tavern8, 17 Dec). Needs the game's own
 	// Blueprints, which the builder only has when the game pak is mounted (C:/WW/EmptyGame/Whiskerwood/Content/Paks).
 	// Without them nothing fails: the taverns stay on the vanilla class (no Claw drinks there) and the log says so.
-	struct FTavernBp { const TCHAR* Row; const TCHAR* Bp; const TCHAR* SubCat; FString ClassPath; };
+	// Edu (tavern11, Aden 18 Dec): the education every worker slot of the tavern asks for (EAgentEducation), set on the
+	// tavern's FoodDistributor template: the game refuses a hire that lacks it, in the slot UI and in AssignWorkerToSlot.
+	struct FTavernBp { const TCHAR* Row; const TCHAR* Bp; const TCHAR* SubCat; const TCHAR* Edu; FString ClassPath; };
 	FTavernBp TavernBps[3] = {
-		{ TEXT("rc_tavern"), TEXT("BP_RCTavern_Maine"), TEXT("subcat.rc_mainerbeer"), FString() },
-		{ TEXT("rc_tavern_persiana"), TEXT("BP_RCTavern_Persiana"), TEXT("subcat.rc_persianawine"), FString() },
-		{ TEXT("rc_tavern_birman"), TEXT("BP_RCTavern_Birman"), TEXT("subcat.rc_admiraltygin"), FString() },
+		{ TEXT("rc_tavern"), TEXT("BP_RCTavern_Maine"), TEXT("subcat.rc_mainerbeer"), TEXT("Apprentice"), FString() },
+		{ TEXT("rc_tavern_persiana"), TEXT("BP_RCTavern_Persiana"), TEXT("subcat.rc_persianawine"), TEXT("Educated"), FString() },
+		{ TEXT("rc_tavern_birman"), TEXT("BP_RCTavern_Birman"), TEXT("subcat.rc_admiraltygin"), TEXT("Sailor"), FString() },
 	};
 	// Built inside a lambda, which compiles as its own function, so Main stays under the compiler's size limit (C4883).
 	[&]()
@@ -2664,6 +2667,30 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FMapProperty* ReqP = FoodDistCls ? CastField<FMapProperty>(FoodDistCls->FindPropertyByName(TEXT("m_requestsPerCategory"))) : nullptr;
 		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] category set=%d, requests map=%d"), CatsP != nullptr, ReqP != nullptr);
 		if (!bCanChild || !FoodDistCls || !SubCatsP || !CatsP || !ReqP) return;
+		// The worker slots: FoodDistributor.m_workers (FWorkerAssignment).m_workerSlots[].educationRequirement.
+		FStructProperty* WorkersP = CastField<FStructProperty>(FoodDistCls->FindPropertyByName(TEXT("m_workers")));
+		FArrayProperty* SlotsP = WorkersP ? CastField<FArrayProperty>(WorkersP->Struct->FindPropertyByName(TEXT("m_workerSlots"))) : nullptr;
+		FStructProperty* SlotP = SlotsP ? CastField<FStructProperty>(SlotsP->Inner) : nullptr;
+		FProperty* SlotEduP = SlotP ? SlotP->Struct->FindPropertyByName(TEXT("educationRequirement")) : nullptr;
+		FNumericProperty* SlotEduNum = nullptr;
+		if (FEnumProperty* EP = CastField<FEnumProperty>(SlotEduP)) SlotEduNum = EP->GetUnderlyingProperty();
+		else SlotEduNum = CastField<FNumericProperty>(SlotEduP);
+		UEnum* EduEnum = nullptr;
+		for (TObjectIterator<UEnum> It; It; ++It) { if (It->GetName() == TEXT("EAgentEducation")) { EduEnum = *It; break; } }
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] worker slots: workers=%d slots=%d education=%d enum=%d"), WorkersP != nullptr, SlotsP != nullptr, SlotEduNum != nullptr, EduEnum != nullptr);
+		// Sets every slot of one FoodDistributor (a template) to Edu. Returns the slot count, -1 if it cannot.
+		auto SetSlotEdu = [&](UObject* Comp, int64 Edu, FString& Was) -> int32 {
+			if (!Comp || !WorkersP || !SlotsP || !SlotP || !SlotEduP || !SlotEduNum) return -1;
+			void* W = WorkersP->ContainerPtrToValuePtr<void>(Comp);
+			FScriptArrayHelper Arr(SlotsP, SlotsP->ContainerPtrToValuePtr<void>(W));
+			for (int32 i = 0; i < Arr.Num(); ++i)
+			{
+				void* V = SlotEduP->ContainerPtrToValuePtr<void>(Arr.GetRawPtr(i));
+				Was += FString::Printf(TEXT("%lld "), SlotEduNum->GetSignedIntPropertyValue(V));
+				SlotEduNum->SetIntPropertyValue(V, Edu);
+			}
+			return Arr.Num();
+		};
 		// BlueprintReadOnly on the class: an editor-time rule only, as with m_pendingMailNotifs.
 		SubCatsP->ClearPropertyFlags(CPF_BlueprintReadOnly);
 		CatsP->ClearPropertyFlags(CPF_BlueprintReadOnly);
@@ -2741,10 +2768,50 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				bAdded = ContainerOp(ReqP, UBlueprintMapLibrary::StaticClass(), TEXT("Map_Add"), TEXT("TargetMap"), { { TEXT("Key"), TEXT("food") }, { TEXT("Value"), TEXT("0") } }) && bAdded;
 				bWired = bRemoved && bAdded;
 			}
+			// Worker education. The eatery's FoodDistributor is a component of the vanilla Blueprint (an SCS node of
+			// fancyVending_C or a parent): the tavern gets its own copy of that template (inherited component override)
+			// and every slot in it asks for Tv.Edu. If it is a native subobject instead, the tavern's class default is
+			// edited after the compile. A failure here leaves the slots as the vanilla eatery's and the tavern still builds.
+			const int64 EduVal = EduEnum ? EduEnum->GetValueByNameString(Tv.Edu) : INDEX_NONE;
+			FString EduWas, EduWhere;
+			int32 EduSlots = -1;
+			if (TvBP && bWired && EduVal != INDEX_NONE)
+			{
+				for (UBlueprintGeneratedClass* C = Cast<UBlueprintGeneratedClass>(EateryCls); C && EduSlots < 0; C = Cast<UBlueprintGeneratedClass>(C->GetSuperClass()))
+				{
+					if (!C->SimpleConstructionScript) continue;
+					for (USCS_Node* N : C->SimpleConstructionScript->GetAllNodes())
+					{
+						if (!N || !N->ComponentTemplate || !N->ComponentTemplate->IsA(FoodDistCls)) continue;
+						UInheritableComponentHandler* Ich = TvBP->GetInheritableComponentHandler(true);
+						UActorComponent* Tpl = Ich ? Ich->CreateOverridenComponentTemplate(FComponentKey(N)) : nullptr;
+						EduSlots = SetSlotEdu(Tpl, EduVal, EduWas);
+						EduWhere = FString::Printf(TEXT("override of %s.%s"), *C->GetName(), *N->GetVariableName().ToString());
+						break;
+					}
+				}
+			}
 			if (TvBP && bWired)
 			{
 				FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(TvBP);
 				FKismetEditorUtilities::CompileBlueprint(TvBP, EBlueprintCompileOptions::SkipGarbageCollection);
+			}
+			if (TvBP && bWired && EduVal != INDEX_NONE && EduSlots < 0 && TvBP->GeneratedClass)
+			{
+				TArray<UObject*> Subs;
+				TvBP->GeneratedClass->GetDefaultObject()->GetDefaultSubobjects(Subs);
+				for (UObject* Sub : Subs)
+				{
+					if (Sub && Sub->IsA(FoodDistCls)) { EduSlots = SetSlotEdu(Sub, EduVal, EduWas); EduWhere = FString::Printf(TEXT("class default subobject %s"), *Sub->GetName()); break; }
+				}
+			}
+			if (EduSlots > 0)
+			{
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] %s: %d worker slot(s) now ask for %s (%lld), were [ %s] (%s)"), Tv.Bp, EduSlots, Tv.Edu, EduVal, *EduWas, *EduWhere);
+			}
+			else
+			{
+				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] %s: worker education NOT set (slots=%d, value=%lld, where=%s): the slots stay as the vanilla eatery's"), Tv.Bp, EduSlots, EduVal, EduWhere.IsEmpty() ? TEXT("no FoodDistributor template found") : *EduWhere);
 			}
 			if (TvBP && bWired && TvBP->Status != BS_Error && TvBP->GeneratedClass && SaveAssetPackage(TvPkg, TvBP))
 			{
@@ -3261,6 +3328,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TitheChosenCount"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bTitheStaleAtOpen"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcNewBand"), IntType, TEXT("0"));
+		// Variables of the 1.5 missions, weasel crates, taverns, favour and survivor traits, declared in a lambda so Main
+		// stays under the compiler's size limit (C4883).
+		[&]()
+		{
 		// The Claws' island missions (1.5), see RcMissionStart_<c> / RcMissionPoll_<c> / RcMissionRename_<c>. Every
 		// variable is kept per Claw (suffix _0 Persiana, _1 Birman, _2 Maine), so their timers never share state.
 		for (int32 MC = 0; MC < 3; ++MC)
@@ -3322,6 +3393,21 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcTvAll"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, AActor::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType()));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcTvComps"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, UActorComponent::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType()));
 		}
+		// The Claws' favour (tavern11), see RcFavourPass. In a lambda, so Main stays under the compiler's size limit (C4883).
+		[&]()
+		{
+			for (const TCHAR* V : { TEXT("RcFvI"), TEXT("RcFvJ"), TEXT("RcFvBeer"), TEXT("RcFvWine"), TEXT("RcFvGin") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
+			for (const TCHAR* V : { TEXT("RcFvMods"), TEXT("RcFvEdu"), TEXT("RcFvGuild"), TEXT("RcFvSig"), TEXT("RcFvLast") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType, TEXT(""));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcFvA"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, AActor::StaticClass(), EPinContainerType::None, false, FEdGraphTerminalType()));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcFvAll"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, AActor::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType()));
+			UScriptStruct* PairStruct = nullptr;
+			for (TObjectIterator<UScriptStruct> It; It; ++It) { if (It->GetName() == TEXT("ModifierPair")) { PairStruct = *It; break; } }
+			if (PairStruct)
+			{
+				PairStruct->SetMetaData(TEXT("BlueprintType"), TEXT("true"));
+				FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcFvModArr"), FEdGraphPinType(UEdGraphSchema_K2::PC_Struct, NAME_None, PairStruct, EPinContainerType::Array, false, FEdGraphTerminalType()));
+			}
+		}();
 		// Survivor traits (1.5.3), see RcTraitInit.
 		{
 			for (const TCHAR* V : { TEXT("RcTP"), TEXT("RcTT"), TEXT("RcTK"), TEXT("RcTClaw") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
@@ -3339,6 +3425,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				break;
 			}
 		}
+		}();
 		// ApplyMuralDiscount
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("MuralCount"), IntType, TEXT("0"));
 		// ListLanguageIds' result type is read from the stand-in: a string array is used as is, any other array is
@@ -3520,6 +3607,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		TArray<UEdGraphNode*> TraitNodes;
 		// The placeholder tavern (tavern step 3): one optional part, dropped first if it breaks the compile.
 		TArray<UEdGraphNode*> TavernNodes;
+		TArray<UEdGraphNode*> FavourNodes;
 		UK2Node_CustomEvent* MissionStartEvts[3];
 		UK2Node_CustomEvent* MissionPollEvts[3];
 		UK2Node_CustomEvent* MissionRenameEvts[3];
@@ -7046,6 +7134,26 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				TavernNodes.Add(TTimer);
 				TavernNodes.Add(TSeq);
 			}
+			// The Claws' favour: RcFavourPass every 30 s from 30 s after the load, on its own branch. In a lambda (C4883).
+			[&]()
+			{
+				UK2Node_ExecutionSequence* FSeq = NewObject<UK2Node_ExecutionSequence>(Graph);
+				Graph->AddNode(FSeq, false, false);
+				FSeq->CreateNewGuid();
+				FSeq->PostPlacedNewNode();
+				FSeq->AllocateDefaultPins();
+				LExec->MakeLinkTo(FSeq->GetExecPin());
+				LExec = FSeq->GetThenPinGivenIndex(0);
+				UEdGraphPin* FExec = FSeq->GetThenPinGivenIndex(1);
+				UK2Node_CallFunction* FTimer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
+				Schema->TryCreateConnection(SelfPin, FindPinCI(FTimer, TEXT("Object"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(FTimer, TEXT("FunctionName"), EGPD_Input), TEXT("RcFavourPass"));
+				Schema->TrySetDefaultValue(*FindPinCI(FTimer, TEXT("Time"), EGPD_Input), TEXT("30.0"));
+				Schema->TrySetDefaultValue(*FindPinCI(FTimer, TEXT("bLooping"), EGPD_Input), TEXT("true"));
+				LinkExec(FExec, FTimer);
+				FavourNodes.Add(FTimer);
+				FavourNodes.Add(FSeq);
+			}();
 
 			// The Claws' island missions: RcMissionStart_<c> 8 to 9 s after the save has loaded. Last in this chain, so if the
 			// safety net drops the mission part, nothing after it is cut off.
@@ -9739,8 +9847,238 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] placeholder tavern wired %d nodes (mesh %s)"), TavernNodes.Num(), *MeshInfo);
 		}();
 
+		// --- The Claws' favour (tavern11) ---
+		// Aden 18 Dec: each Claw's drink pleases one kind of Whisker more. RcFavourPass (every 30 s after a load) walks
+		// every whisker (GetAllActorsOfClass Prototype_Agent). A whisker's active modifiers (UAgentDetails::GetAgentModifiers,
+		// minor and hidden ones included) show which Claw drinks they have had lately: each has its own modifier
+		// mod.drink.<drink>, wine's hidden and all zeros. One who has a drink's modifier and is of that Claw's kind
+		// (FavourKinds: guild name, or a word in the education's name) gets the Claw's favour thought
+		// thought.rc.tavernfavour.<drink> (UModAPI::AddThoughtToWhisker, no stacking: a whisker who has it keeps the one).
+		// A line "[RoyalClaws] Tavern favour:" gives the whisker count and how many of each kind had their drink, whenever
+		// that changes. Keep FavourKinds in step with the comment in scripts/generate_mod_data.py.
+		// Built inside a lambda, which compiles as its own function, so Main stays under the compiler's size limit (C4883).
+		[&]()
+		{
+			UClass* AgentClass = nullptr;
+			for (TObjectIterator<UClass> It; It; ++It) { if (It->GetName() == TEXT("Prototype_Agent")) { AgentClass = *It; break; } }
+			UClass* DetailsCls = FindObject<UClass>(nullptr, TEXT("/Script/ProjectArco.AgentDetails"));
+			UFunction* FnMods = DetailsCls ? DetailsCls->FindFunctionByName(TEXT("GetAgentModifiers")) : nullptr;
+			UScriptStruct* CharStruct = nullptr;
+			UScriptStruct* PairStruct = nullptr;
+			for (TObjectIterator<UScriptStruct> It; It; ++It)
+			{
+				if (It->GetName() == TEXT("AgentCharacteristics")) CharStruct = *It;
+				else if (It->GetName() == TEXT("ModifierPair")) PairStruct = *It;
+			}
+			UEnum* EduEnum = nullptr;
+			for (TObjectIterator<UEnum> It; It; ++It) { if (It->GetName() == TEXT("EAgentEducation")) { EduEnum = *It; break; } }
+			FProperty* CharProp = AgentClass ? FindFProperty<FProperty>(AgentClass, TEXT("m_characteristics")) : nullptr;
+			UFunction* FnEnumName = UKismetNodeHelperLibrary::StaticClass()->FindFunctionByName(TEXT("GetEnumeratorUserFriendlyName"));
+			UFunction* FnThought = nullptr;
+			for (TFieldIterator<UFunction> It(ModApiClass); It; ++It) { if (It->GetName() == TEXT("AddThoughtToWhisker")) { FnThought = *It; break; } }
+			// PairStruct also decides whether the RcFvModArr variable was added (see the variables above).
+			const bool bReady = AgentClass && FnMods && CharStruct && PairStruct && EduEnum && CharProp && FnEnumName && FnThought;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] favour: agent=%d modifiers=%d characteristics=%d pair=%d eduEnum=%d thought=%d -> %s"), AgentClass != nullptr, FnMods != nullptr,
+				CharProp != nullptr, PairStruct != nullptr, EduEnum != nullptr, FnThought != nullptr, bReady ? TEXT("built") : TEXT("SKIPPED"));
+			if (!bReady) return;
+			CharStruct->SetMetaData(TEXT("BlueprintType"), TEXT("true"));
+			PairStruct->SetMetaData(TEXT("BlueprintType"), TEXT("true"));
+
+			struct FFavourKind { const TCHAR* Drink; const TCHAR* Counter; const TCHAR* Guild; const TCHAR* EduWords[2]; };
+			// Apprentice and Craftsmaster (EAgentEducation Master = Apprentice + 2) both name "Apprentice" or "Master";
+			// Educated (and SchoolEducated) name "Educated"; Officer is Sailor + 32.
+			const FFavourKind FavourKinds[3] = {
+				{ TEXT("rc_mainerbeer"), TEXT("RcFvBeer"), TEXT("guild_miners"), { TEXT("Apprentice"), TEXT("Master") } },
+				{ TEXT("rc_persianawine"), TEXT("RcFvWine"), TEXT("guild_farmers"), { TEXT("Educated"), nullptr } },
+				{ TEXT("rc_admiraltygin"), TEXT("RcFvGin"), TEXT("guild_explorers"), { TEXT("Sailor"), TEXT("Officer") } },
+			};
+
+			const int32 NB = Graph->Nodes.Num();
+			auto Out = [&](UK2Node* N) -> UEdGraphPin* { return FindPinCI(N, TEXT("ReturnValue"), EGPD_Output); };
+			auto Lit = [&](const FString& S) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+				Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("A"), EGPD_Input), S);
+				return Out(C);
+			};
+			auto Cat = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				return Out(C);
+			};
+			auto Conv = [&](UClass* Lib, const TCHAR* FnName, const TCHAR* Arg, UEdGraphPin* In) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, Lib->FindFunctionByName(FnName));
+				if (!In || !Schema->TryCreateConnection(In, FindPinCI(C, Arg, EGPD_Input))) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] favour: could not wire %s.%s"), FnName, Arg);
+				return Out(C);
+			};
+			auto NameS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_NameToString"), TEXT("InName"), P); };
+			auto IntS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_IntToString"), TEXT("InInt"), P); };
+			auto Valid = [&](UEdGraphPin* Obj) { return Conv(UKismetSystemLibrary::StaticClass(), TEXT("IsValid"), TEXT("Object"), Obj); };
+			auto BoolOp = [&](const TCHAR* FnName, UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(FnName));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				return Out(C);
+			};
+			auto Has = [&](UEdGraphPin* In, const FString& Sub) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Contains")));
+				Schema->TryCreateConnection(In, FindPinCI(C, TEXT("SearchIn"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("Substring"), EGPD_Input), Sub);
+				return Out(C);
+			};
+			auto StrEqI = [&](UEdGraphPin* A, const TCHAR* BLit) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StriStri")));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), BLit);
+				return Out(C);
+			};
+			auto AddInt = [&](UEdGraphPin* A) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Add_IntInt")));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), TEXT("1"));
+				return Out(C);
+			};
+			auto SetVarPin = [&](UEdGraphPin*& Exec, const TCHAR* Var, UEdGraphPin* Val) {
+				UK2Node_VariableSet* S = MakeVarSet(Var);
+				if (!Val || !Schema->TryCreateConnection(Val, FindPinCI(S, Var, EGPD_Input))) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] favour: could not set %s"), Var);
+				LinkExec(Exec, S);
+			};
+			auto SetVarLit = [&](UEdGraphPin*& Exec, const TCHAR* Var, const TCHAR* Val) {
+				UK2Node_VariableSet* S = MakeVarSet(Var);
+				Schema->TrySetDefaultValue(*FindPinCI(S, Var, EGPD_Input), Val);
+				LinkExec(Exec, S);
+			};
+			auto IfThen = [&](UEdGraphPin*& Exec, UEdGraphPin* Cond, TFunctionRef<void(UEdGraphPin*&)> Yes) {
+				UK2Node_IfThenElse* Br = MakeBranch();
+				Schema->TryCreateConnection(Cond, Br->GetConditionPin());
+				Exec->MakeLinkTo(Br->GetExecPin());
+				UEdGraphPin* T = Br->GetThenPin();
+				UEdGraphPin* E = Br->GetElsePin();
+				Yes(T);
+				UK2Node_VariableSet* M = MakeMergeSink();
+				UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				T->MakeLinkTo(MIn);
+				E->MakeLinkTo(MIn);
+				Exec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			};
+			auto CastPure = [&](UEdGraphPin* Obj, UClass* Cls) -> UEdGraphPin* {
+				UK2Node_DynamicCast* C = NewObject<UK2Node_DynamicCast>(Graph);
+				C->TargetType = Cls;
+				Graph->AddNode(C, false, false);
+				C->CreateNewGuid();
+				C->PostPlacedNewNode();
+				C->SetPurity(true);
+				C->AllocateDefaultPins();
+				Schema->TryCreateConnection(Obj, FindPinCI(C, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+				for (UEdGraphPin* P : C->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) return P; }
+				check(false);
+				return nullptr;
+			};
+			auto BreakOf = [&](UScriptStruct* St, UEdGraphPin* In) -> UK2Node_BreakStruct* {
+				UK2Node_BreakStruct* B = NewObject<UK2Node_BreakStruct>(Graph);
+				B->StructType = St;
+				B->bMadeAfterOverridePinRemoval = true;
+				Graph->AddNode(B, false, false);
+				B->CreateNewGuid();
+				B->PostPlacedNewNode();
+				B->AllocateDefaultPins();
+				bool bWired = false;
+				for (UEdGraphPin* P : B->Pins) { if (P && P->Direction == EGPD_Input) { bWired = Schema->TryCreateConnection(In, P); break; } }
+				if (!bWired) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] favour: could not break %s"), *St->GetName());
+				return B;
+			};
+			auto F = [&](UK2Node* N, const TCHAR* Name) -> UEdGraphPin* {
+				UEdGraphPin* P = FindPinCI(N, Name, EGPD_Output);
+				if (!P) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] favour: no field %s"), Name);
+				return P;
+			};
+			auto GetMember = [&](UEdGraphPin* Obj, FProperty* Prop, UClass* Owner) -> UEdGraphPin* {
+				UK2Node_VariableGet* N = NewObject<UK2Node_VariableGet>(Graph);
+				N->VariableReference.SetExternalMember(Prop->GetFName(), Owner);
+				Graph->AddNode(N, false, false);
+				N->CreateNewGuid();
+				N->PostPlacedNewNode();
+				N->AllocateDefaultPins();
+				if (UEdGraphPin* Self = N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input)) Schema->TryCreateConnection(Obj, Self);
+				return N->FindPin(Prop->GetFName(), EGPD_Output);
+			};
+
+			UK2Node_CustomEvent* PassEvt = MakeCustomEvt(TEXT("RcFavourPass"));
+			UEdGraphPin* Exec = FindPinCI(PassEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UEdGraphPin* SelfPin = nullptr;
+			UEdGraphPin* ApiPin = nullptr;
+			EmitGetModApi(Graph, ModApiClass, Exec, SelfPin, ApiPin);
+
+			UK2Node_CallFunction* All = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetAllActorsOfClass")));
+			Schema->TryCreateConnection(SelfPin, FindPinCI(All, TEXT("WorldContextObject"), EGPD_Input));
+			FindPinCI(All, TEXT("ActorClass"), EGPD_Input)->DefaultObject = AgentClass;
+			LinkExec(Exec, All);
+			SetVarPin(Exec, TEXT("RcFvAll"), FindPinCI(All, TEXT("OutActors"), EGPD_Output));
+			for (const FFavourKind& K : FavourKinds) SetVarLit(Exec, K.Counter, TEXT("0"));
+			EmitForEachVarArray(Exec, TEXT("RcFvAll"), TEXT("RcFvI"), [&](UEdGraphPin*& AExec, UEdGraphPin* Item) {
+				SetVarPin(AExec, TEXT("RcFvA"), Item);
+				IfThen(AExec, Valid(CastPure(MakeVarGet(TEXT("RcFvA")), AgentClass)), [&](UEdGraphPin*& VExec) {
+					// The whisker's modifiers as one string of keys.
+					UK2Node_CallFunction* Mods = MakeCall(Graph, FnMods);
+					if (!Schema->TryCreateConnection(CastPure(MakeVarGet(TEXT("RcFvA")), AgentClass), FindPinCI(Mods, TEXT("Agent"), EGPD_Input)))
+						UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] favour: GetAgentModifiers agent not wired"));
+					Schema->TrySetDefaultValue(*FindPinCI(Mods, TEXT("hideMinorMods"), EGPD_Input), TEXT("false"));
+					if (Mods->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(VExec, Mods);
+					SetVarPin(VExec, TEXT("RcFvModArr"), Out(Mods));
+					SetVarLit(VExec, TEXT("RcFvMods"), TEXT(" "));
+					EmitForEachVarArray(VExec, TEXT("RcFvModArr"), TEXT("RcFvJ"), [&](UEdGraphPin*& MExec, UEdGraphPin* Pair) {
+						SetVarPin(MExec, TEXT("RcFvMods"), Cat(MakeVarGet(TEXT("RcFvMods")), Cat(NameS(F(BreakOf(PairStruct, Pair), TEXT("Key"))), Lit(TEXT(" ")))));
+					});
+					// Only a whisker who has had a Claw drink is read further.
+					IfThen(VExec, Has(MakeVarGet(TEXT("RcFvMods")), TEXT(" mod.drink.rc_")), [&](UEdGraphPin*& DExec) {
+						UK2Node_BreakStruct* Ch = BreakOf(CharStruct, GetMember(CastPure(MakeVarGet(TEXT("RcFvA")), AgentClass), CharProp, AgentClass));
+						SetVarPin(DExec, TEXT("RcFvGuild"), NameS(F(Ch, TEXT("guild"))));
+						UK2Node_CallFunction* En = MakeCall(Graph, FnEnumName);
+						FindPinCI(En, TEXT("Enum"), EGPD_Input)->DefaultObject = EduEnum;
+						if (!Schema->TryCreateConnection(F(Ch, TEXT("education")), FindPinCI(En, TEXT("EnumeratorValue"), EGPD_Input)))
+							UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] favour: education does not wire to GetEnumeratorUserFriendlyName"));
+						SetVarPin(DExec, TEXT("RcFvEdu"), Out(En));
+						for (const FFavourKind& K : FavourKinds)
+						{
+							UEdGraphPin* Kind = StrEqI(MakeVarGet(TEXT("RcFvGuild")), K.Guild);
+							for (const TCHAR* W : K.EduWords) if (W) Kind = BoolOp(TEXT("BooleanOR"), Kind, Has(MakeVarGet(TEXT("RcFvEdu")), W));
+							UEdGraphPin* Drank = Has(MakeVarGet(TEXT("RcFvMods")), FString::Printf(TEXT(" mod.drink.%s "), K.Drink));
+							IfThen(DExec, BoolOp(TEXT("BooleanAND"), Drank, Kind), [&](UEdGraphPin*& GExec) {
+								UK2Node_CallFunction* Th = MakeModApiCall(Graph, ModApiClass, TEXT("AddThoughtToWhisker"), ApiPin, SelfPin);
+								if (!Schema->TryCreateConnection(MakeVarGet(TEXT("RcFvA")), FindPinCI(Th, TEXT("whisker"), EGPD_Input)))
+									UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] favour: AddThoughtToWhisker whisker not wired"));
+								Schema->TrySetDefaultValue(*FindPinCI(Th, TEXT("thoughtId"), EGPD_Input), FString::Printf(TEXT("thought.rc.tavernfavour.%s"), K.Drink));
+								Schema->TrySetDefaultValue(*FindPinCI(Th, TEXT("allowStacking"), EGPD_Input), TEXT("false"));
+								LinkExec(GExec, Th);
+								IfThen(GExec, Out(Th), [&](UEdGraphPin*& OkExec) {
+									SetVarPin(OkExec, K.Counter, AddInt(MakeVarGet(K.Counter)));
+								});
+							});
+						}
+					});
+				});
+			});
+			// "whiskers=N beer=a wine=b gin=c": whiskers of a Claw's kind who have its drink (and so its favour) right now.
+			UK2Node_CallArrayFunction* Len = MakeArrayFn(TEXT("Array_Length"));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("RcFvAll")), FindPinCI(Len, TEXT("TargetArray"), EGPD_Input));
+			Len->PinConnectionListChanged(FindPinCI(Len, TEXT("TargetArray"), EGPD_Input));
+			SetVarPin(Exec, TEXT("RcFvSig"), Cat(Cat(Cat(Lit(TEXT("whiskers=")), IntS(Out(Len))), Cat(Lit(TEXT(" beer (miners, apprentices, craftsmasters)=")), IntS(MakeVarGet(TEXT("RcFvBeer"))))),
+				Cat(Cat(Lit(TEXT(" wine (farmers, educated)=")), IntS(MakeVarGet(TEXT("RcFvWine")))), Cat(Lit(TEXT(" gin (explorers, sailors)=")), IntS(MakeVarGet(TEXT("RcFvGin")))))));
+			UK2Node_CallFunction* Same = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("RcFvSig")), FindPinCI(Same, TEXT("A"), EGPD_Input));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("RcFvLast")), FindPinCI(Same, TEXT("B"), EGPD_Input));
+			IfThen(Exec, Conv(UKismetMathLibrary::StaticClass(), TEXT("Not_PreBool"), TEXT("A"), Out(Same)), [&](UEdGraphPin*& LExec) {
+				EmitLogPin(Graph, Schema, ModApiClass, LExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Tavern favour: "), MakeVarGet(TEXT("RcFvSig")));
+				SetVarPin(LExec, TEXT("RcFvLast"), MakeVarGet(TEXT("RcFvSig")));
+			});
+
+			for (int32 i = NB; i < Graph->Nodes.Num(); ++i) FavourNodes.Add(Graph->Nodes[i]);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] favour pass wired %d nodes"), FavourNodes.Num());
+		}();
+
 		// Safety net for the optional parts: trial compile; if BP_MapLoad has errors, log them and drop that part's nodes.
-		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("placeholder tavern"), &TavernNodes),
+		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Claws' favour"), &FavourNodes),
+			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("placeholder tavern"), &TavernNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("survivor traits"), &TraitNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("weasel offers log"), &WeaselLogNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("weasel crates"), &WeaselNodes),
@@ -9762,7 +10100,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				if (N && N->bHasCompilerMessage && N->ErrorType <= 1 /* EMessageSeverity::Error */)
 				{
 					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("BP_MapLoad compile error on %s (%s): %s"), *N->GetName(),
-						TavernNodes.Contains(N) ? TEXT("placeholder tavern") : TraitNodes.Contains(N) ? TEXT("survivor traits") : WeaselLogNodes.Contains(N) ? TEXT("weasel offers log") : WeaselNodes.Contains(N) ? TEXT("weasel crates") : MissionNameNodes.Contains(N) ? TEXT("Claw port renames") : MissionNodes.Contains(N) ? TEXT("Claw missions") : TitheLogNodes.Contains(N) ? TEXT("Blood Tithe Regard") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
+						FavourNodes.Contains(N) ? TEXT("Claws' favour") : TavernNodes.Contains(N) ? TEXT("placeholder tavern") : TraitNodes.Contains(N) ? TEXT("survivor traits") : WeaselLogNodes.Contains(N) ? TEXT("weasel offers log") : WeaselNodes.Contains(N) ? TEXT("weasel crates") : MissionNameNodes.Contains(N) ? TEXT("Claw port renames") : MissionNodes.Contains(N) ? TEXT("Claw missions") : TitheLogNodes.Contains(N) ? TEXT("Blood Tithe Regard") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
 				}
 			}
 			int32 Removed = 0;

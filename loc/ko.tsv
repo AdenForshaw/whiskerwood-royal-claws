@@ -235,3 +235,9 @@ rc.tavern_persiana.name	페르시아나의 와인 살롱
 rc.tavern_persiana.desc	레이디 페르시아나의 와인 살롱. 음식은 없고 페르시아나의 열매 와인만 나오며, 이 와인은 이곳에서만 마실 수 있다. 모델은 지금은 임시 모델이다.
 rc.tavern_birman.name	제독의 진 하우스
 rc.tavern_birman.desc	버만 제독의 진 하우스. 음식은 없고 제독의 진만 나오며, 이 진은 이곳에서만 마실 수 있다. 모델은 지금은 임시 모델이다.
+thought.rc.tavernfavour.rc_mainerbeer	메인 남작의 총애
+thought.desc.rc.tavernfavour.rc_mainerbeer	메인 맥주 한 잔은 광부, 견습생, 장인에게 딱 맞는다.
+thought.rc.tavernfavour.rc_persianawine	페르시아나 부인의 총애
+thought.desc.rc.tavernfavour.rc_persianawine	페르시아나의 열매 와인은 대부분에게는 아깝지만, 농부나 교육받은 위스커는 열매 맛을 알아본다.
+thought.rc.tavernfavour.rc_admiraltygin	제독의 총애
+thought.desc.rc.tavernfavour.rc_admiraltygin	제독의 진은 탐험가와 선원의 술이며, 바다 맛이 난다.

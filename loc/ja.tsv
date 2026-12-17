@@ -235,3 +235,9 @@ rc.tavern_persiana.name	ペルシアナのワインサロン
 rc.tavern_persiana.desc	レディ・ペルシアナのワインサロン。食事は出さず、ペルシアナの野苺ワインだけを出す。このワインを飲めるのはここだけ。モデルは今のところ仮のもの。
 rc.tavern_birman.name	提督のジン酒場
 rc.tavern_birman.desc	バーマン提督のジン酒場。食事は出さず、提督のジンだけを出す。このジンを飲めるのはここだけ。モデルは今のところ仮のもの。
+thought.rc.tavernfavour.rc_mainerbeer	メイン男爵のお気に入り
+thought.desc.rc.tavernfavour.rc_mainerbeer	メイン・ビールは、鉱夫や見習い、名工にこそぴったりの一杯だ。
+thought.rc.tavernfavour.rc_persianawine	ペルシアナ夫人のお気に入り
+thought.desc.rc.tavernfavour.rc_persianawine	ペルシアナの野苺ワインの味は誰にでもわかるものではないが、農夫や教養ある髭の民には野苺の風味がわかる。
+thought.rc.tavernfavour.rc_admiraltygin	提督のお気に入り
+thought.desc.rc.tavernfavour.rc_admiraltygin	提督のジンは探検家と船乗りの酒。海の味がする。

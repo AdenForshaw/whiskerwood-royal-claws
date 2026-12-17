@@ -195,3 +195,9 @@ rc.tavern_persiana.name	佩尔西安娜葡萄酒沙龙
 rc.tavern_persiana.desc	佩尔西安娜夫人的葡萄酒沙龙。这里不供应食物，只卖佩尔西安娜浆果酒，也只有这里喝得到。模型目前是临时的。
 rc.tavern_birman.name	上将金酒馆
 rc.tavern_birman.desc	伯曼上将的金酒馆。这里不供应食物，只卖海军部金酒，也只有这里喝得到。模型目前是临时的。
+thought.rc.tavernfavour.rc_mainerbeer	缅因男爵的偏爱
+thought.desc.rc.tavernfavour.rc_mainerbeer	一杯缅因啤酒，最合矿工、学徒和工匠大师的口味。
+thought.rc.tavernfavour.rc_persianawine	佩尔西安娜夫人的偏爱
+thought.desc.rc.tavernfavour.rc_persianawine	佩尔西安娜浆果酒大多数人品不出好坏，但农夫和受过教育的鼠鼠能尝出浆果的味道。
+thought.rc.tavernfavour.rc_admiraltygin	上将的偏爱
+thought.desc.rc.tavernfavour.rc_admiraltygin	海军部金酒是探险者和水手的酒，带着大海的味道。
