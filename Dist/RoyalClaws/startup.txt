@@ -2999,7 +2999,7 @@ ADD_ROW	ResourceLookup	rc_mainerbeer
 WRITE	ResourceLookup	rc_mainerbeer|stringKey	resource.rc_mainerbeer
 WRITE	ResourceLookup	rc_mainerbeer|descriptionKey	resource.desc.rc_mainerbeer
 WRITE	ResourceLookup	rc_mainerbeer|Category	drink
-WRITE	ResourceLookup	rc_mainerbeer|subCategory	subcat.tea
+WRITE	ResourceLookup	rc_mainerbeer|subCategory	subcat.rc.clawdrinks
 WRITE	ResourceLookup	rc_mainerbeer|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_MainerBeer.T_Drink_MainerBeer'
 WRITE	ResourceLookup	rc_mainerbeer|haulMesh	/Script/Engine.StaticMesh'/Game/Assets/Meshes/Kitbash_new/SM_Barrel/SM_Barrel.SM_Barrel'
 WRITE	ResourceLookup	rc_mainerbeer|stackingHeight	16
@@ -3093,7 +3093,7 @@ ADD_ROW	ResourceLookup	rc_persianawine
 WRITE	ResourceLookup	rc_persianawine|stringKey	resource.rc_persianawine
 WRITE	ResourceLookup	rc_persianawine|descriptionKey	resource.desc.rc_persianawine
 WRITE	ResourceLookup	rc_persianawine|Category	drink
-WRITE	ResourceLookup	rc_persianawine|subCategory	subcat.tea
+WRITE	ResourceLookup	rc_persianawine|subCategory	subcat.rc.clawdrinks
 WRITE	ResourceLookup	rc_persianawine|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_PersianaWine.T_Drink_PersianaWine'
 WRITE	ResourceLookup	rc_persianawine|haulMesh	/Script/Engine.StaticMesh'/Game/Assets/Meshes/Kitbash_new/SM_Barrel/SM_Barrel.SM_Barrel'
 WRITE	ResourceLookup	rc_persianawine|stackingHeight	16
@@ -3173,7 +3173,7 @@ ADD_ROW	ResourceLookup	rc_admiraltygin
 WRITE	ResourceLookup	rc_admiraltygin|stringKey	resource.rc_admiraltygin
 WRITE	ResourceLookup	rc_admiraltygin|descriptionKey	resource.desc.rc_admiraltygin
 WRITE	ResourceLookup	rc_admiraltygin|Category	drink
-WRITE	ResourceLookup	rc_admiraltygin|subCategory	subcat.tea
+WRITE	ResourceLookup	rc_admiraltygin|subCategory	subcat.rc.clawdrinks
 WRITE	ResourceLookup	rc_admiraltygin|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_AdmiraltyGin.T_Drink_AdmiraltyGin'
 WRITE	ResourceLookup	rc_admiraltygin|haulMesh	/Script/Engine.StaticMesh'/Game/Assets/Meshes/Kitbash_new/SM_Barrel/SM_Barrel.SM_Barrel'
 WRITE	ResourceLookup	rc_admiraltygin|stackingHeight	16
