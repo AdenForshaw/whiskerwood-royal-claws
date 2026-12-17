@@ -222,8 +222,10 @@ rc.s2.title	雇われ鉱夫
 rc.s2.body	また植民地がひとつ潰れやがった。そこの鉱夫どもが俺の甲板に居座って、俺の食料を食ってやがる。熟練が3人、つるはしの腕は確かだ。どいつも屈強で、鼻が利かねえから、煙に文句も言わねえ。推薦状を1通よこして、こいつらを引き取れ。\nメイン男爵
 subcat.rc.clawdrinks	爪の主の酒
 resource.rc_mainerbeer	メイン・ビール
-resource.desc.rc_mainerbeer	メイン男爵の鋳造所ビール。炊き出し所で小麦から醸造される。一杯で髭の民の気分が上がり、しばらく運べる量が1増える。
+resource.desc.rc_mainerbeer	メイン男爵の鋳造所ビール。王立醸造所で小麦から醸造される。一杯で髭の民の気分が上がり、しばらく運べる量が1増える。
 resource.rc_persianawine	ペルシアナの野苺ワイン
-resource.desc.rc_persianawine	レディ・ペルシアナのお気に入り。炊き出し所で野苺から造られ、彼女のサロンで供される。高級茶と同じくらい髭の民の気分を上げる。
+resource.desc.rc_persianawine	レディ・ペルシアナのお気に入り。王立醸造所で野苺から造られ、彼女のサロンで供される。高級茶と同じくらい髭の民の気分を上げる。
 resource.rc_admiraltygin	提督のジン
-resource.desc.rc_admiraltygin	バーマン提督の海軍ジン。炊き出し所で亜麻と香辛料から蒸留される。髭の民の気分が上がり、しばらく15%速くなる。
+resource.desc.rc_admiraltygin	バーマン提督の海軍ジン。王立醸造所で亜麻と香辛料から蒸留される。髭の民の気分が上がり、しばらく15%速くなる。
+rc.brewery.name	王立醸造所
+rc.brewery.desc	爪の主の酒を造る。メイン男爵のメイン・ビール、レディ・ペルシアナの野苺ワイン、バーマン提督の提督のジン。酒ごとに研究が必要。
