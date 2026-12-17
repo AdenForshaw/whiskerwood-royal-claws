@@ -227,3 +227,5 @@ resource.rc_persianawine	ペルシアナの野苺ワイン
 resource.desc.rc_persianawine	レディ・ペルシアナのお気に入り。炊き出し所で野苺から造られ、彼女のサロンで供される。高級茶と同じくらい髭の民の気分を上げる。
 resource.rc_admiraltygin	提督のジン
 resource.desc.rc_admiraltygin	バーマン提督の海軍ジン。炊き出し所で亜麻と香辛料から蒸留される。髭の民の気分が上がり、しばらく15%速くなる。
+rc.tavern.name	酒場
+rc.tavern.desc	髭の民がここで食事と酒を楽しむ。爪の主の酒も出す。酒場のモデルは今のところ仮のもの。

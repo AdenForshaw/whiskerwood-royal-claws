@@ -40,6 +40,7 @@
 #include "K2Node_BreakStruct.h"
 #include "K2Node_CallArrayFunction.h"
 #include "K2Node_CallFunction.h"
+#include "K2Node_ClassDynamicCast.h"
 #include "K2Node_ComponentBoundEvent.h"
 #include "K2Node_CreateDelegate.h"
 #include "K2Node_CustomEvent.h"
@@ -68,6 +69,7 @@
 #include "Engine/SimpleConstructionScript.h"
 #include "Engine/StaticMesh.h"
 #include "Kismet/KismetTextLibrary.h"
+#include "Materials/Material.h"
 #include "Materials/MaterialInstanceConstant.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -2386,6 +2388,13 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 	// 2c. Wall murals: one per Claw in the Decor menu, on the native GridActor (GridActors rows rc_mural_*).
 	TArray<UObject*> MuralAssets;
+	// The placeholder tavern (tavern step 3), imported in 2c2 and shown by BP_MapLoad's RcTavernPass: its mesh (null if
+	// the OBJ import failed, then the engine cube stands in), its colour texture, the murals' neutral lit maps, and the
+	// mesh's bounding box as imported.
+	UStaticMesh* TavernMesh = nullptr;
+	UTexture2D* TavernTex = nullptr;
+	TArray<TPair<FString, UTexture2D*>> TavernMaps;
+	FBox TavernBox(ForceInit);
 	UClass* MuralClasses[3] = { nullptr, nullptr, nullptr };
 	UClass* PosterClasses[3] = { nullptr, nullptr, nullptr };
 	// Claw flags (1.5 island missions): one class per Claw (Persiana, Birman, Maine), indexed like the murals.
@@ -2450,6 +2459,71 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			{ TEXT("Diffuse/Alpha") },
 			{ { TEXT("Normal"), FlatNormalTex }, { TEXT("Ambient_Occlusion"), WhiteAOTex }, { TEXT("MetallicSmoothness"), MatteMSTex } },
 		};
+
+		// 2c2. The placeholder tavern (tavern step 3): Portraits/SM_RCTavern_Placeholder.obj and its colour texture
+		// (scripts/make_tavern_placeholder.py), imported the way a Meshy export will be. Nothing here fails the build: a
+		// failed mesh import leaves TavernMesh null and RcTavernPass uses the engine cube instead. The mesh's own
+		// material slots get the engine default material (an OBJ import may make materials of its own); the lit banner
+		// shader goes on at runtime, as on the murals.
+		{
+			UAutomatedAssetImportData* TexData = NewObject<UAutomatedAssetImportData>();
+			TexData->bReplaceExisting = true;
+			TexData->DestinationPath = TEXT("/Game/Mods/RoyalClaws/Tavern");
+			TexData->Filenames = { PortraitsDir / TEXT("T_RCTavern_Placeholder.png") };
+			for (UObject* Obj : AssetToolsModule.Get().ImportAssetsAutomated(TexData))
+			{
+				UTexture2D* Tex = Cast<UTexture2D>(Obj);
+				if (Tex && Tex->GetName() == TEXT("T_RCTavern_Placeholder")) { TavernTex = Tex; break; }
+			}
+			if (TavernTex)
+			{
+				TavernTex->LODGroup = TEXTUREGROUP_World;
+				TavernTex->SRGB = true;
+				TavernTex->PostEditChange();
+				if (SaveAssetPackage(TavernTex->GetOutermost(), TavernTex)) MuralAssets.Add(TavernTex);
+				else TavernTex = nullptr;
+			}
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] texture T_RCTavern_Placeholder: %s"), TavernTex ? TEXT("imported") : TEXT("FAILED"));
+
+			UAutomatedAssetImportData* MeshData = NewObject<UAutomatedAssetImportData>();
+			MeshData->bReplaceExisting = true;
+			MeshData->DestinationPath = TEXT("/Game/Mods/RoyalClaws/Tavern");
+			MeshData->Filenames = { PortraitsDir / TEXT("SM_RCTavern_Placeholder.obj") };
+			TArray<UObject*> MeshOut = AssetToolsModule.Get().ImportAssetsAutomated(MeshData);
+			for (UObject* Obj : MeshOut)
+			{
+				if (!Obj) continue;
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] OBJ import made %s (%s)"), *Obj->GetPathName(), *Obj->GetClass()->GetName());
+				if (UStaticMesh* M = Cast<UStaticMesh>(Obj)) { if (!TavernMesh) TavernMesh = M; }
+			}
+			if (!TavernMesh)
+			{
+				for (TObjectIterator<UStaticMesh> It; It; ++It)
+				{
+					if (It->GetPathName().StartsWith(TEXT("/Game/Mods/RoyalClaws/Tavern/"))) { TavernMesh = *It; break; }
+				}
+			}
+			if (TavernMesh)
+			{
+				for (FStaticMaterial& Slot : TavernMesh->GetStaticMaterials()) Slot.MaterialInterface = UMaterial::GetDefaultMaterial(MD_Surface);
+				// No Nanite: the game's own building meshes are plain meshes, and the Mac renderer is the one that matters.
+				if (FStructProperty* NaniteP = CastField<FStructProperty>(UStaticMesh::StaticClass()->FindPropertyByName(TEXT("NaniteSettings"))))
+				{
+					if (FBoolProperty* EnabledP = CastField<FBoolProperty>(NaniteP->Struct->FindPropertyByName(TEXT("bEnabled"))))
+						EnabledP->SetPropertyValue_InContainer(NaniteP->ContainerPtrToValuePtr<void>(TavernMesh), false);
+				}
+				TavernMesh->PostEditChange();
+				TavernBox = TavernMesh->GetBoundingBox();
+				if (SaveAssetPackage(TavernMesh->GetOutermost(), TavernMesh)) MuralAssets.Add(TavernMesh);
+				else TavernMesh = nullptr;
+			}
+			if (TavernMesh)
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] mesh %s: %d material slot(s), bounds min %s max %s"), *TavernMesh->GetPathName(),
+					TavernMesh->GetStaticMaterials().Num(), *TavernBox.Min.ToString(), *TavernBox.Max.ToString());
+			else
+				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] the placeholder OBJ did not import: taverns will show the engine cube"));
+			TavernMaps = Lit.Extra;
+		}
 		struct FMuralDef { const TCHAR* Claw; UTexture2D* Portrait; FLinearColor Frame; const TCHAR* RowKey; const TCHAR* PosterRowKey; const TCHAR* Decor; };
 		const FMuralDef Defs[] = {
 			{ TEXT("Persiana"), PersianaMuralTex, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), TEXT("rc_mural_persiana"), TEXT("rc_poster_persiana"), TEXT("Beauty") },
@@ -3092,6 +3166,20 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			if (ChoiceStruct)
 				FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcWChoices"), FEdGraphPinType(UEdGraphSchema_K2::PC_Struct, NAME_None, ChoiceStruct, EPinContainerType::Array, false, FEdGraphTerminalType()));
 		}
+		// The placeholder tavern (tavern step 3), see RcTavernPass.
+		{
+			for (const TCHAR* V : { TEXT("RcTvI"), TEXT("RcTvJ"), TEXT("RcTvN"), TEXT("RcTvHid") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
+			for (const TCHAR* V : { TEXT("RcTvSig"), TEXT("RcTvLast"), TEXT("RcTvStr") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType, TEXT(""));
+			const FEdGraphPinType DblType(UEdGraphSchema_K2::PC_Real, UEdGraphSchema_K2::PC_Double, nullptr, EPinContainerType::None, false, FEdGraphTerminalType());
+			for (const TCHAR* V : { TEXT("RcTvLX"), TEXT("RcTvLY"), TEXT("RcTvSX"), TEXT("RcTvSY"), TEXT("RcTvSZ") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, DblType, TEXT("1.0"));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcTvO"), FEdGraphPinType(UEdGraphSchema_K2::PC_Struct, NAME_None, TBaseStructure<FVector>::Get(), EPinContainerType::None, false, FEdGraphTerminalType()));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcTvClass"), FEdGraphPinType(UEdGraphSchema_K2::PC_Class, NAME_None, AActor::StaticClass(), EPinContainerType::None, false, FEdGraphTerminalType()));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcTvMat"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, UMaterialInterface::StaticClass(), EPinContainerType::None, false, FEdGraphTerminalType()));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcTvA"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, AActor::StaticClass(), EPinContainerType::None, false, FEdGraphTerminalType()));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcTvSkin"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, UStaticMeshComponent::StaticClass(), EPinContainerType::None, false, FEdGraphTerminalType()));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcTvAll"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, AActor::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType()));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcTvComps"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, UActorComponent::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType()));
+		}
 		// Survivor traits (1.5.3), see RcTraitInit.
 		{
 			for (const TCHAR* V : { TEXT("RcTP"), TEXT("RcTT"), TEXT("RcTK"), TEXT("RcTClaw") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
@@ -3288,6 +3376,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		TArray<UEdGraphNode*> WeaselLogNodes;
 		// The survivor traits (test build only): one optional part, dropped first if it breaks the compile.
 		TArray<UEdGraphNode*> TraitNodes;
+		// The placeholder tavern (tavern step 3): one optional part, dropped first if it breaks the compile.
+		TArray<UEdGraphNode*> TavernNodes;
 		UK2Node_CustomEvent* MissionStartEvts[3];
 		UK2Node_CustomEvent* MissionPollEvts[3];
 		UK2Node_CustomEvent* MissionRenameEvts[3];
@@ -6795,6 +6885,26 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				TraitNodes.Add(BSeq);
 			}
 
+			// The placeholder tavern: RcTavernPass every 5 s from 5 s after the load, on its own branch.
+			{
+				UK2Node_ExecutionSequence* TSeq = NewObject<UK2Node_ExecutionSequence>(Graph);
+				Graph->AddNode(TSeq, false, false);
+				TSeq->CreateNewGuid();
+				TSeq->PostPlacedNewNode();
+				TSeq->AllocateDefaultPins();
+				LExec->MakeLinkTo(TSeq->GetExecPin());
+				LExec = TSeq->GetThenPinGivenIndex(0);
+				UEdGraphPin* TExec = TSeq->GetThenPinGivenIndex(1);
+				UK2Node_CallFunction* TTimer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
+				Schema->TryCreateConnection(SelfPin, FindPinCI(TTimer, TEXT("Object"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(TTimer, TEXT("FunctionName"), EGPD_Input), TEXT("RcTavernPass"));
+				Schema->TrySetDefaultValue(*FindPinCI(TTimer, TEXT("Time"), EGPD_Input), TEXT("5.0"));
+				Schema->TrySetDefaultValue(*FindPinCI(TTimer, TEXT("bLooping"), EGPD_Input), TEXT("true"));
+				LinkExec(TExec, TTimer);
+				TavernNodes.Add(TTimer);
+				TavernNodes.Add(TSeq);
+			}
+
 			// The Claws' island missions: RcMissionStart_<c> 8 to 9 s after the save has loaded. Last in this chain, so if the
 			// safety net drops the mission part, nothing after it is cut off.
 			for (int32 MC = 0; MC < 3; ++MC)
@@ -9090,8 +9200,401 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Trait] survivor traits wired %d nodes"), TraitNodes.Num());
 		}();
 
+		// --- The placeholder tavern (tavern step 3) ---
+		// GridActors row rc_tavern copies the vanilla fancyEatery row onto the same Blueprint class (fancyVending_C), so a
+		// tavern works exactly like that eatery. RcTavernPass (every 5 s after a load) finds the placed eateries whose
+		// PrefabInfo.prefabKey is rc_tavern, and on each one, once:
+		//   logs its size (actor bounds, rotation, scale) and its components, which is what the Meshy model is sized from;
+		//   adds a StaticMeshComponent with the placeholder tavern mesh (TavernMesh, or the engine cube if the import
+		//   failed), fitted to the eatery's footprint, base on the ground, no collision, with the murals' lit banner shader
+		//   carrying the tavern texture; and tags the actor and the component "RcTavern".
+		// Every pass it hides the eatery's own static meshes again (the game may show them again, e.g. when construction
+		// ends) and keeps the tavern mesh visible. The added component is not saved: the next load adds it again. Hidden
+		// meshes keep their collision, so the building is still picked and bulldozed as before. A line
+		// "[RoyalClaws] Tavern pass:" lists the eateries' prefab keys whenever that list changes.
+		// Built inside a lambda, which compiles as its own function, so Main stays under the compiler's size limit (C4883).
+		[&]()
+		{
+			UClass* GridActorCls = FindObject<UClass>(nullptr, TEXT("/Script/ProjectArco.GridActor"));
+			FStructProperty* PrefabP = GridActorCls ? CastField<FStructProperty>(GridActorCls->FindPropertyByName(TEXT("PrefabInfo"))) : nullptr;
+			FNameProperty* KeyP = PrefabP ? CastField<FNameProperty>(PrefabP->Struct->FindPropertyByName(TEXT("prefabKey"))) : nullptr;
+			FProperty* TagsP = FindFProperty<FProperty>(AActor::StaticClass(), TEXT("Tags"));
+			FProperty* CompTagsP = FindFProperty<FProperty>(UActorComponent::StaticClass(), TEXT("ComponentTags"));
+			UFunction* FnAddComp = AActor::StaticClass()->FindFunctionByName(TEXT("AddComponentByClass"));
+			const bool bReady = PrefabP && KeyP && TagsP && CompTagsP && FnAddComp;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] gridActor=%d prefabInfo=%d (visible=%d) prefabKey=%d (visible=%d) tags=%d addComponent=%d mesh=%s texture=%d -> %s"),
+				GridActorCls != nullptr, PrefabP != nullptr, PrefabP && PrefabP->HasAnyPropertyFlags(CPF_BlueprintVisible), KeyP != nullptr, KeyP && KeyP->HasAnyPropertyFlags(CPF_BlueprintVisible),
+				TagsP && CompTagsP, FnAddComp != nullptr, TavernMesh ? *TavernMesh->GetName() : TEXT("engine cube"), TavernTex != nullptr, bReady ? TEXT("built") : TEXT("SKIPPED"));
+			if (!bReady) return;
+			// Reading the prefab key needs PrefabInfo and its prefabKey visible to Blueprints on the builder's stand-in. As
+			// with m_pendingMailNotifs, the flags are an editor-time rule: the cooked graph reads the property by name.
+			PrefabP->SetPropertyFlags(CPF_BlueprintVisible);
+			KeyP->SetPropertyFlags(CPF_BlueprintVisible);
+			PrefabP->Struct->SetMetaData(TEXT("BlueprintType"), TEXT("true"));
+			UStaticMesh* SkinMesh = TavernMesh ? TavernMesh : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+			// How to fit the mesh: its half size across and its centre, from the imported bounds (the cube: 100 cm, centred).
+			FBox Box = TavernMesh ? TavernBox : FBox(FVector(-50.0, -50.0, -50.0), FVector(50.0, 50.0, 50.0));
+			const double HalfX = FMath::Max(1.0, Box.GetExtent().X), HalfY = FMath::Max(1.0, Box.GetExtent().Y);
+			const FVector MeshCentre = Box.GetCenter();
+			const FString MeshInfo = FString::Printf(TEXT("%s, bounds min %s max %s"), *SkinMesh->GetName(), *Box.Min.ToString(), *Box.Max.ToString());
+
+			const int32 NB = Graph->Nodes.Num();
+			UK2Node_CustomEvent* PassEvt = MakeCustomEvt(TEXT("RcTavernPass"));
+			auto Out = [&](UK2Node* N) -> UEdGraphPin* { return FindPinCI(N, TEXT("ReturnValue"), EGPD_Output); };
+			auto Lit = [&](const FString& S) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+				Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("A"), EGPD_Input), S);
+				return Out(C);
+			};
+			auto Cat = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				return Out(C);
+			};
+			// A call whose first named input takes In (pure or not: an exec call is linked into Exec).
+			auto Call1 = [&](UEdGraphPin*& Exec, UClass* Lib, const TCHAR* FnName, const TCHAR* Arg, UEdGraphPin* In) -> UK2Node_CallFunction* {
+				UFunction* Fn = Lib->FindFunctionByName(FnName);
+				if (!Fn) { UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] no function %s"), FnName); return nullptr; }
+				UK2Node_CallFunction* C = MakeCall(Graph, Fn);
+				UEdGraphPin* P = FindPinCI(C, Arg, EGPD_Input);
+				if (!P || !In || !Schema->TryCreateConnection(In, P)) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] could not wire %s.%s"), FnName, Arg);
+				if (C->FindPin(UEdGraphSchema_K2::PN_Execute))
+				{
+					if (Exec) LinkExec(Exec, C);
+					else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] %s is not pure and has no exec chain here"), FnName);
+				}
+				return C;
+			};
+			UEdGraphPin* NoExec = nullptr;
+			auto Conv = [&](UClass* Lib, const TCHAR* FnName, const TCHAR* Arg, UEdGraphPin* In) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = Call1(NoExec, Lib, FnName, Arg, In);
+				return C ? Out(C) : nullptr;
+			};
+			auto NameS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_NameToString"), TEXT("InName"), P); };
+			auto IntS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_IntToString"), TEXT("InInt"), P); };
+			auto DblS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_DoubleToString"), TEXT("InDouble"), P); };
+			auto VecS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_VectorToString"), TEXT("InVec"), P); };
+			auto ObjName = [&](UEdGraphPin* P) { return Conv(UKismetSystemLibrary::StaticClass(), TEXT("GetObjectName"), TEXT("Object"), P); };
+			auto Valid = [&](UEdGraphPin* Obj) { return Conv(UKismetSystemLibrary::StaticClass(), TEXT("IsValid"), TEXT("Object"), Obj); };
+			auto Line = [&](std::initializer_list<TPair<const TCHAR*, UEdGraphPin*>> Parts) -> UEdGraphPin* {
+				UEdGraphPin* Res = nullptr;
+				for (const TPair<const TCHAR*, UEdGraphPin*>& Part : Parts)
+				{
+					UEdGraphPin* Piece = Part.Value ? Cat(Lit(Part.Key), Part.Value) : Lit(Part.Key);
+					Res = Res ? Cat(Res, Piece) : Piece;
+				}
+				return Res;
+			};
+			auto Math2 = [&](const TCHAR* FnName, UEdGraphPin* A, UEdGraphPin* B, const TCHAR* BLit) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(FnName));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				if (B) Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				else Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), BLit);
+				return Out(C);
+			};
+			auto NotB = [&](UEdGraphPin* B) { return Conv(UKismetMathLibrary::StaticClass(), TEXT("Not_PreBool"), TEXT("A"), B); };
+			auto StrEq = [&](UEdGraphPin* A, UEdGraphPin* B, const TCHAR* BLit) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				if (B) Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				else Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), BLit);
+				return Out(C);
+			};
+			auto SetVarPin = [&](UEdGraphPin*& Exec, const TCHAR* Var, UEdGraphPin* Val) {
+				UK2Node_VariableSet* S = MakeVarSet(Var);
+				if (!Val || !Schema->TryCreateConnection(Val, FindPinCI(S, Var, EGPD_Input))) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] could not set %s"), Var);
+				LinkExec(Exec, S);
+			};
+			auto SetVarLit = [&](UEdGraphPin*& Exec, const TCHAR* Var, const TCHAR* Val) {
+				UK2Node_VariableSet* S = MakeVarSet(Var);
+				Schema->TrySetDefaultValue(*FindPinCI(S, Var, EGPD_Input), Val);
+				LinkExec(Exec, S);
+			};
+			auto IfThen = [&](UEdGraphPin*& Exec, UEdGraphPin* Cond, TFunctionRef<void(UEdGraphPin*&)> Yes, TFunctionRef<void(UEdGraphPin*&)> No) {
+				UK2Node_IfThenElse* Br = MakeBranch();
+				Schema->TryCreateConnection(Cond, Br->GetConditionPin());
+				Exec->MakeLinkTo(Br->GetExecPin());
+				UEdGraphPin* T = Br->GetThenPin();
+				UEdGraphPin* E = Br->GetElsePin();
+				Yes(T);
+				No(E);
+				UK2Node_VariableSet* M = MakeMergeSink();
+				UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				T->MakeLinkTo(MIn);
+				E->MakeLinkTo(MIn);
+				Exec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			};
+			auto NoOp = [](UEdGraphPin*&) {};
+			auto CastPure = [&](UEdGraphPin* Obj, UClass* Cls) -> UEdGraphPin* {
+				UK2Node_DynamicCast* C = NewObject<UK2Node_DynamicCast>(Graph);
+				C->TargetType = Cls;
+				Graph->AddNode(C, false, false);
+				C->CreateNewGuid();
+				C->PostPlacedNewNode();
+				C->SetPurity(true);
+				C->AllocateDefaultPins();
+				Schema->TryCreateConnection(Obj, FindPinCI(C, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+				for (UEdGraphPin* P : C->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) return P; }
+				check(false);
+				return nullptr;
+			};
+			auto GetMember = [&](UEdGraphPin* Obj, FProperty* Prop, UClass* Owner) -> UEdGraphPin* {
+				UK2Node_VariableGet* N = NewObject<UK2Node_VariableGet>(Graph);
+				N->VariableReference.SetExternalMember(Prop->GetFName(), Owner);
+				Graph->AddNode(N, false, false);
+				N->CreateNewGuid();
+				N->PostPlacedNewNode();
+				N->AllocateDefaultPins();
+				if (UEdGraphPin* Self = N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input)) Schema->TryCreateConnection(Obj, Self);
+				return N->FindPin(Prop->GetFName(), EGPD_Output);
+			};
+			auto PrefabKeyOf = [&](UEdGraphPin* Actor) -> UEdGraphPin* {
+				UK2Node_BreakStruct* B = NewObject<UK2Node_BreakStruct>(Graph);
+				B->StructType = PrefabP->Struct;
+				B->bMadeAfterOverridePinRemoval = true;
+				Graph->AddNode(B, false, false);
+				B->CreateNewGuid();
+				B->PostPlacedNewNode();
+				B->AllocateDefaultPins();
+				UEdGraphPin* In = GetMember(CastPure(Actor, GridActorCls), PrefabP, GridActorCls);
+				bool bWired = false;
+				for (UEdGraphPin* P : B->Pins) { if (P && P->Direction == EGPD_Input) { bWired = Schema->TryCreateConnection(In, P); break; } }
+				UEdGraphPin* Key = FindPinCI(B, TEXT("prefabKey"), EGPD_Output);
+				if (!bWired || !Key) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] prefab key read not wired (struct=%d key=%d)"), bWired, Key != nullptr);
+				return NameS(Key);
+			};
+			auto HasTag = [&](UEdGraphPin* Target, UClass* Owner, const TCHAR* FnName, const TCHAR* Tag) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, Owner->FindFunctionByName(FnName));
+				Schema->TryCreateConnection(Target, FindPinCI(C, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("Tag"), EGPD_Input), Tag);
+				return Out(C);
+			};
+			auto AddTag = [&](UEdGraphPin*& Exec, UEdGraphPin* Target, FProperty* Prop, UClass* Owner, const TCHAR* Tag) {
+				UK2Node_CallArrayFunction* Add = MakeArrayFn(TEXT("Array_Add"));
+				UEdGraphPin* Arr = FindPinCI(Add, TEXT("TargetArray"), EGPD_Input);
+				const bool bArr = Schema->TryCreateConnection(GetMember(Target, Prop, Owner), Arr);
+				Add->PinConnectionListChanged(Arr);
+				UEdGraphPin* Item = FindPinCI(Add, TEXT("NewItem"), EGPD_Input);
+				if (Item) Schema->TrySetDefaultValue(*Item, Tag);
+				if (!bArr || !Item) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] tag %s not wired (array=%d item=%d)"), Tag, bArr, Item != nullptr);
+				LinkExec(Exec, Add);
+			};
+			auto CallOn = [&](UEdGraphPin*& Exec, UClass* Owner, const TCHAR* FnName, UEdGraphPin* Target) -> UK2Node_CallFunction* {
+				UFunction* Fn = Owner->FindFunctionByName(FnName);
+				if (!Fn) { UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] no function %s.%s"), *Owner->GetName(), FnName); return nullptr; }
+				UK2Node_CallFunction* C = MakeCall(Graph, Fn);
+				if (!Schema->TryCreateConnection(Target, FindPinCI(C, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input)))
+					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] %s target not wired"), FnName);
+				if (C->FindPin(UEdGraphSchema_K2::PN_Execute))
+				{
+					if (Exec) LinkExec(Exec, C);
+					else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] %s is not pure and has no exec chain here"), FnName);
+				}
+				return C;
+			};
+			auto SetPin = [&](UK2Node* N, const TCHAR* PinName, const FString& Val) {
+				UEdGraphPin* P = N ? FindPinCI(N, PinName, EGPD_Input) : nullptr;
+				if (P) Schema->TrySetDefaultValue(*P, Val);
+				else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] no pin %s"), PinName);
+			};
+			auto Wire = [&](UEdGraphPin* From, UK2Node* N, const TCHAR* PinName) {
+				UEdGraphPin* P = N ? FindPinCI(N, PinName, EGPD_Input) : nullptr;
+				if (!P || !From || !Schema->TryCreateConnection(From, P)) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] could not wire %s"), PinName);
+			};
+			auto ArrLen = [&](const TCHAR* Var) -> UEdGraphPin* {
+				UK2Node_CallArrayFunction* N = MakeArrayFn(TEXT("Array_Length"));
+				Schema->TryCreateConnection(MakeVarGet(Var), FindPinCI(N, TEXT("TargetArray"), EGPD_Input));
+				N->PinConnectionListChanged(FindPinCI(N, TEXT("TargetArray"), EGPD_Input));
+				return Out(N);
+			};
+			auto Load = [&](UEdGraphPin*& Exec, const TCHAR* MakeFn, const TCHAR* ConvFn, const TCHAR* ConvArg, const TCHAR* LoadFn, const TCHAR* LoadArg, const TCHAR* Path) -> UEdGraphPin* {
+				UK2Node_CallFunction* MakeP = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(MakeFn));
+				SetPin(MakeP, TEXT("PathString"), Path);
+				UK2Node_CallFunction* ToSoft = Call1(Exec, UKismetSystemLibrary::StaticClass(), ConvFn, ConvArg, Out(MakeP));
+				UK2Node_CallFunction* L = Call1(Exec, UKismetSystemLibrary::StaticClass(), LoadFn, LoadArg, ToSoft ? Out(ToSoft) : nullptr);
+				return L ? Out(L) : nullptr;
+			};
+
+			UEdGraphPin* Exec = FindPinCI(PassEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UEdGraphPin* SelfPin = nullptr;
+			UEdGraphPin* ApiPin = nullptr;
+			EmitGetModApi(Graph, ModApiClass, Exec, SelfPin, ApiPin);
+			auto TLog = [&](UEdGraphPin*& E, const TCHAR* Prefix, UEdGraphPin* Val) {
+				EmitLogPin(Graph, Schema, ModApiClass, E, ApiPin, SelfPin, FString(TEXT("[RoyalClaws] Tavern ")) + Prefix, Val);
+			};
+
+			// Once per load: the eatery class and the banner shader.
+			IfThen(Exec, NotB(Valid(MakeVarGet(TEXT("RcTvClass")))), [&](UEdGraphPin*& LExec) {
+				UEdGraphPin* Cls = Load(LExec, TEXT("MakeSoftClassPath"), TEXT("Conv_SoftClassPathToSoftClassRef"), TEXT("SoftClassPath"),
+					TEXT("LoadClassAsset_Blocking"), TEXT("AssetClass"), TEXT("/Game/GridActors/fancyVending.fancyVending_C"));
+				UK2Node_ClassDynamicCast* CC = NewObject<UK2Node_ClassDynamicCast>(Graph);
+				CC->TargetType = AActor::StaticClass();
+				Graph->AddNode(CC, false, false);
+				CC->CreateNewGuid();
+				CC->PostPlacedNewNode();
+				CC->SetPurity(true);
+				CC->AllocateDefaultPins();
+				if (!Cls || !Schema->TryCreateConnection(Cls, CC->GetCastSourcePin())) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] eatery class cast not wired"));
+				SetVarPin(LExec, TEXT("RcTvClass"), CC->GetCastResultPin());
+				UEdGraphPin* Mat = Load(LExec, TEXT("MakeSoftObjectPath"), TEXT("Conv_SoftObjPathToSoftObjRef"), TEXT("SoftObjectPath"),
+					TEXT("LoadAsset_Blocking"), TEXT("Asset"), TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"));
+				SetVarPin(LExec, TEXT("RcTvMat"), CastPure(Mat, UMaterialInterface::StaticClass()));
+				TLog(LExec, TEXT("start: eatery class loaded="), Line({ { TEXT(""), Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"), Valid(MakeVarGet(TEXT("RcTvClass")))) },
+					{ TEXT(" banner shader loaded="), Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"), Valid(MakeVarGet(TEXT("RcTvMat")))) },
+					{ *FString::Printf(TEXT(" mesh %s"), *MeshInfo), static_cast<UEdGraphPin*>(nullptr) } }));
+			}, NoOp);
+
+			IfThen(Exec, Valid(MakeVarGet(TEXT("RcTvClass"))), [&](UEdGraphPin*& PExec) {
+				UK2Node_CallFunction* All = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetAllActorsOfClass")));
+				Schema->TryCreateConnection(SelfPin, FindPinCI(All, TEXT("WorldContextObject"), EGPD_Input));
+				Wire(MakeVarGet(TEXT("RcTvClass")), All, TEXT("ActorClass"));
+				LinkExec(PExec, All);
+				SetVarPin(PExec, TEXT("RcTvAll"), FindPinCI(All, TEXT("OutActors"), EGPD_Output));
+				SetVarLit(PExec, TEXT("RcTvSig"), TEXT(""));
+				SetVarLit(PExec, TEXT("RcTvN"), TEXT("0"));
+				SetVarLit(PExec, TEXT("RcTvHid"), TEXT("0"));
+				EmitForEachVarArray(PExec, TEXT("RcTvAll"), TEXT("RcTvI"), [&](UEdGraphPin*& AExec, UEdGraphPin* Item) {
+					SetVarPin(AExec, TEXT("RcTvA"), Item);
+					SetVarPin(AExec, TEXT("RcTvStr"), PrefabKeyOf(MakeVarGet(TEXT("RcTvA"))));
+					SetVarPin(AExec, TEXT("RcTvSig"), Cat(MakeVarGet(TEXT("RcTvSig")), Cat(MakeVarGet(TEXT("RcTvStr")), Lit(TEXT(" ")))));
+					IfThen(AExec, StrEq(MakeVarGet(TEXT("RcTvStr")), nullptr, TEXT("rc_tavern")), [&](UEdGraphPin*& TExec) {
+						SetVarPin(TExec, TEXT("RcTvN"), Math2(TEXT("Add_IntInt"), MakeVarGet(TEXT("RcTvN")), nullptr, TEXT("1")));
+						// --- First sight of this tavern: measure, log, add the tavern mesh. ---
+						IfThen(TExec, NotB(HasTag(MakeVarGet(TEXT("RcTvA")), AActor::StaticClass(), TEXT("ActorHasTag"), TEXT("RcTavern"))), [&](UEdGraphPin*& SExec) {
+							UEdGraphPin* A = MakeVarGet(TEXT("RcTvA"));
+							UK2Node_CallFunction* Bounds = CallOn(SExec, AActor::StaticClass(), TEXT("GetActorBounds"), A);
+							SetPin(Bounds, TEXT("bOnlyCollidingComponents"), TEXT("false"));
+							UEdGraphPin* Origin = FindPinCI(Bounds, TEXT("Origin"), EGPD_Output);
+							UEdGraphPin* Extent = FindPinCI(Bounds, TEXT("BoxExtent"), EGPD_Output);
+							// Kept now: a pure bounds read after the tavern mesh is added would include it.
+							SetVarPin(SExec, TEXT("RcTvO"), Origin);
+							UK2Node_CallFunction* Rot = CallOn(SExec, AActor::StaticClass(), TEXT("K2_GetActorRotation"), MakeVarGet(TEXT("RcTvA")));
+							UK2Node_CallFunction* BrkR = Call1(SExec, UKismetMathLibrary::StaticClass(), TEXT("BreakRotator"), TEXT("InRot"), Out(Rot));
+							UEdGraphPin* Yaw = FindPinCI(BrkR, TEXT("Yaw"), EGPD_Output);
+							UK2Node_CallFunction* BrkE = Call1(SExec, UKismetMathLibrary::StaticClass(), TEXT("BreakVector"), TEXT("InVec"), Extent);
+							UEdGraphPin* EX = FindPinCI(BrkE, TEXT("X"), EGPD_Output);
+							UEdGraphPin* EY = FindPinCI(BrkE, TEXT("Y"), EGPD_Output);
+							auto AbsTrig = [&](const TCHAR* Fn) { return Conv(UKismetMathLibrary::StaticClass(), TEXT("Abs"), TEXT("A"), Conv(UKismetMathLibrary::StaticClass(), Fn, TEXT("A"), Yaw)); };
+							// The footprint's half sizes in the building's own axes (it turns in quarter turns).
+							SetVarPin(SExec, TEXT("RcTvLX"), Math2(TEXT("Add_DoubleDouble"), Math2(TEXT("Multiply_DoubleDouble"), AbsTrig(TEXT("DegCos")), EX, nullptr), Math2(TEXT("Multiply_DoubleDouble"), AbsTrig(TEXT("DegSin")), EY, nullptr), nullptr));
+							SetVarPin(SExec, TEXT("RcTvLY"), Math2(TEXT("Add_DoubleDouble"), Math2(TEXT("Multiply_DoubleDouble"), AbsTrig(TEXT("DegSin")), EX, nullptr), Math2(TEXT("Multiply_DoubleDouble"), AbsTrig(TEXT("DegCos")), EY, nullptr), nullptr));
+							SetVarPin(SExec, TEXT("RcTvSX"), Math2(TEXT("Divide_DoubleDouble"), MakeVarGet(TEXT("RcTvLX")), nullptr, *FString::SanitizeFloat(HalfX)));
+							SetVarPin(SExec, TEXT("RcTvSY"), Math2(TEXT("Divide_DoubleDouble"), MakeVarGet(TEXT("RcTvLY")), nullptr, *FString::SanitizeFloat(HalfY)));
+							SetVarPin(SExec, TEXT("RcTvSZ"), Math2(TEXT("Multiply_DoubleDouble"), Math2(TEXT("Add_DoubleDouble"), MakeVarGet(TEXT("RcTvSX")), MakeVarGet(TEXT("RcTvSY")), nullptr), nullptr, TEXT("0.5")));
+							UK2Node_CallFunction* Scale = CallOn(SExec, AActor::StaticClass(), TEXT("GetActorScale3D"), MakeVarGet(TEXT("RcTvA")));
+							TLog(SExec, TEXT("found: "), Line({ { TEXT(""), ObjName(MakeVarGet(TEXT("RcTvA"))) },
+								{ TEXT(" at "), VecS(Out(CallOn(SExec, AActor::StaticClass(), TEXT("K2_GetActorLocation"), MakeVarGet(TEXT("RcTvA"))))) },
+								{ TEXT(" yaw "), DblS(Yaw) }, { TEXT(" scale "), VecS(Out(Scale)) },
+								{ TEXT(" bounds centre "), VecS(Origin) }, { TEXT(" half size "), VecS(Extent) },
+								{ TEXT(" footprint half size in its own axes X "), DblS(MakeVarGet(TEXT("RcTvLX"))) }, { TEXT(" Y "), DblS(MakeVarGet(TEXT("RcTvLY"))) } }));
+							// Its components, for the model brief.
+							UK2Node_CallFunction* Comps = CallOn(SExec, AActor::StaticClass(), TEXT("K2_GetComponentsByClass"), MakeVarGet(TEXT("RcTvA")));
+							if (UEdGraphPin* CP = FindPinCI(Comps, TEXT("ComponentClass"), EGPD_Input)) CP->DefaultObject = UActorComponent::StaticClass();
+							SetVarPin(SExec, TEXT("RcTvComps"), Out(Comps));
+							SetVarLit(SExec, TEXT("RcTvStr"), TEXT(""));
+							EmitForEachVarArray(SExec, TEXT("RcTvComps"), TEXT("RcTvJ"), [&](UEdGraphPin*& CExec, UEdGraphPin* Comp) {
+								UEdGraphPin* ClsName = ObjName(Conv(UGameplayStatics::StaticClass(), TEXT("GetObjectClass"), TEXT("Object"), Comp));
+								SetVarPin(CExec, TEXT("RcTvStr"), Cat(MakeVarGet(TEXT("RcTvStr")), Line({ { TEXT(""), ObjName(Comp) }, { TEXT(" ("), ClsName }, { TEXT("); "), static_cast<UEdGraphPin*>(nullptr) } })));
+							});
+							TLog(SExec, TEXT("components: "), MakeVarGet(TEXT("RcTvStr")));
+
+							// The tavern mesh.
+							AddTag(SExec, MakeVarGet(TEXT("RcTvA")), TagsP, AActor::StaticClass(), TEXT("RcTavern"));
+							UK2Node_CallFunction* AddC = MakeCall(Graph, FnAddComp);
+							Wire(MakeVarGet(TEXT("RcTvA")), AddC, *UEdGraphSchema_K2::PN_Self.ToString());
+							if (UEdGraphPin* CP = FindPinCI(AddC, TEXT("Class"), EGPD_Input)) CP->DefaultObject = UStaticMeshComponent::StaticClass();
+							SetPin(AddC, TEXT("bManualAttachment"), TEXT("false"));
+							SetPin(AddC, TEXT("bDeferredFinish"), TEXT("false"));
+							UK2Node_CallFunction* Ident = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeTransform")));
+							SetPin(Ident, TEXT("Scale"), TEXT("1.000000,1.000000,1.000000"));
+							Wire(Out(Ident), AddC, TEXT("RelativeTransform"));
+							LinkExec(SExec, AddC);
+							SetVarPin(SExec, TEXT("RcTvSkin"), CastPure(Out(AddC), UStaticMeshComponent::StaticClass()));
+							IfThen(SExec, Valid(MakeVarGet(TEXT("RcTvSkin"))), [&](UEdGraphPin*& KExec) {
+								auto Skin = [&]() { return MakeVarGet(TEXT("RcTvSkin")); };
+								AddTag(KExec, Skin(), CompTagsP, UActorComponent::StaticClass(), TEXT("RcTavern"));
+								SetPin(CallOn(KExec, USceneComponent::StaticClass(), TEXT("SetMobility"), Skin()), TEXT("NewMobility"), TEXT("Movable"));
+								UK2Node_CallFunction* SetMesh = CallOn(KExec, UStaticMeshComponent::StaticClass(), TEXT("SetStaticMesh"), Skin());
+								if (UEdGraphPin* MP = SetMesh ? FindPinCI(SetMesh, TEXT("NewMesh"), EGPD_Input) : nullptr) MP->DefaultObject = SkinMesh;
+								SetPin(CallOn(KExec, UPrimitiveComponent::StaticClass(), TEXT("SetCollisionEnabled"), Skin()), TEXT("NewType"), TEXT("NoCollision"));
+								// Centre on the footprint (bounds centre in the building's own space), base on the ground.
+								UK2Node_CallFunction* Xf = CallOn(KExec, AActor::StaticClass(), TEXT("GetTransform"), MakeVarGet(TEXT("RcTvA")));
+								UK2Node_CallFunction* Inv = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("InverseTransformLocation")));
+								Wire(Out(Xf), Inv, TEXT("T"));
+								Wire(MakeVarGet(TEXT("RcTvO")), Inv, TEXT("Location"));
+								UK2Node_CallFunction* BrkL = Call1(KExec, UKismetMathLibrary::StaticClass(), TEXT("BreakVector"), TEXT("InVec"), Out(Inv));
+								UK2Node_CallFunction* RelLoc = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeVector")));
+								Wire(Math2(TEXT("Subtract_DoubleDouble"), FindPinCI(BrkL, TEXT("X"), EGPD_Output), Math2(TEXT("Multiply_DoubleDouble"), MakeVarGet(TEXT("RcTvSX")), nullptr, *FString::SanitizeFloat(MeshCentre.X)), nullptr), RelLoc, TEXT("X"));
+								Wire(Math2(TEXT("Subtract_DoubleDouble"), FindPinCI(BrkL, TEXT("Y"), EGPD_Output), Math2(TEXT("Multiply_DoubleDouble"), MakeVarGet(TEXT("RcTvSY")), nullptr, *FString::SanitizeFloat(MeshCentre.Y)), nullptr), RelLoc, TEXT("Y"));
+								Wire(Math2(TEXT("Multiply_DoubleDouble"), MakeVarGet(TEXT("RcTvSZ")), nullptr, *FString::SanitizeFloat(-Box.Min.Z)), RelLoc, TEXT("Z"));
+								UK2Node_CallFunction* SetLoc = CallOn(KExec, USceneComponent::StaticClass(), TEXT("K2_SetRelativeLocation"), Skin());
+								Wire(Out(RelLoc), SetLoc, TEXT("NewLocation"));
+								SetPin(SetLoc, TEXT("bSweep"), TEXT("false"));
+								SetPin(SetLoc, TEXT("bTeleport"), TEXT("true"));
+								UK2Node_CallFunction* MkS = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeVector")));
+								Wire(MakeVarGet(TEXT("RcTvSX")), MkS, TEXT("X"));
+								Wire(MakeVarGet(TEXT("RcTvSY")), MkS, TEXT("Y"));
+								Wire(MakeVarGet(TEXT("RcTvSZ")), MkS, TEXT("Z"));
+								UK2Node_CallFunction* SetS = CallOn(KExec, USceneComponent::StaticClass(), TEXT("SetRelativeScale3D"), Skin());
+								Wire(Out(MkS), SetS, TEXT("NewScale3D"));
+								// The lit banner shader with the tavern texture (as on the murals); without it the mesh keeps the
+								// engine's default material.
+								IfThen(KExec, Valid(MakeVarGet(TEXT("RcTvMat"))), [&](UEdGraphPin*& MExec) {
+									UK2Node_CallFunction* Dmi = CallOn(MExec, UPrimitiveComponent::StaticClass(), TEXT("CreateDynamicMaterialInstance"), Skin());
+									SetPin(Dmi, TEXT("ElementIndex"), TEXT("0"));
+									Wire(MakeVarGet(TEXT("RcTvMat")), Dmi, TEXT("SourceMaterial"));
+									TArray<TPair<FString, UTexture2D*>> Textures = { { TEXT("Diffuse/Alpha"), TavernTex } };
+									Textures.Append(TavernMaps);
+									for (const TPair<FString, UTexture2D*>& X : Textures)
+									{
+										if (!X.Value) continue;
+										UK2Node_CallFunction* SetX = CallOn(MExec, UMaterialInstanceDynamic::StaticClass(), TEXT("SetTextureParameterValue"), Out(Dmi));
+										SetPin(SetX, TEXT("ParameterName"), X.Key);
+										if (UEdGraphPin* VP = FindPinCI(SetX, TEXT("Value"), EGPD_Input)) VP->DefaultObject = X.Value;
+									}
+								}, NoOp);
+								TLog(KExec, TEXT("skinned: "), Line({ { TEXT(""), ObjName(MakeVarGet(TEXT("RcTvA"))) },
+									{ TEXT(" tavern mesh scale X "), DblS(MakeVarGet(TEXT("RcTvSX"))) }, { TEXT(" Y "), DblS(MakeVarGet(TEXT("RcTvSY"))) }, { TEXT(" Z "), DblS(MakeVarGet(TEXT("RcTvSZ"))) },
+									{ TEXT(" at "), VecS(Out(RelLoc)) } }));
+							}, [&](UEdGraphPin*& FExec) {
+								TLog(FExec, TEXT("could not add the tavern mesh to "), ObjName(MakeVarGet(TEXT("RcTvA"))));
+							});
+						}, NoOp);
+						// --- Every pass: the eatery's meshes hidden, the tavern mesh shown. ---
+						UK2Node_CallFunction* Meshes = CallOn(TExec, AActor::StaticClass(), TEXT("K2_GetComponentsByClass"), MakeVarGet(TEXT("RcTvA")));
+						if (UEdGraphPin* CP = FindPinCI(Meshes, TEXT("ComponentClass"), EGPD_Input)) CP->DefaultObject = UStaticMeshComponent::StaticClass();
+						SetVarPin(TExec, TEXT("RcTvComps"), Out(Meshes));
+						EmitForEachVarArray(TExec, TEXT("RcTvComps"), TEXT("RcTvJ"), [&](UEdGraphPin*& CExec, UEdGraphPin* Comp) {
+							UEdGraphPin* Mine = HasTag(Comp, UActorComponent::StaticClass(), TEXT("ComponentHasTag"), TEXT("RcTavern"));
+							UK2Node_CallFunction* Vis = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("IsVisible"), CastPure(Comp, USceneComponent::StaticClass()));
+							UK2Node_CallFunction* Ne = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_BoolBool")));
+							Wire(Mine, Ne, TEXT("A"));
+							Wire(Out(Vis), Ne, TEXT("B"));
+							// Visible and not ours, or ours and hidden: set it right.
+							IfThen(CExec, Out(Ne), [&](UEdGraphPin*& VExec) {
+								UK2Node_CallFunction* SetV = CallOn(VExec, USceneComponent::StaticClass(), TEXT("SetVisibility"), CastPure(Comp, USceneComponent::StaticClass()));
+								Wire(Mine, SetV, TEXT("bNewVisibility"));
+								SetPin(SetV, TEXT("bPropagateToChildren"), TEXT("false"));
+								SetVarPin(VExec, TEXT("RcTvHid"), Math2(TEXT("Add_IntInt"), MakeVarGet(TEXT("RcTvHid")), nullptr, TEXT("1")));
+							}, NoOp);
+						});
+					}, NoOp);
+				});
+				IfThen(PExec, StrEq(MakeVarGet(TEXT("RcTvSig")), MakeVarGet(TEXT("RcTvLast")), nullptr), NoOp, [&](UEdGraphPin*& CExec) {
+					TLog(CExec, TEXT("pass: eateries="), Line({ { TEXT(""), IntS(ArrLen(TEXT("RcTvAll"))) }, { TEXT(" taverns="), IntS(MakeVarGet(TEXT("RcTvN"))) },
+						{ TEXT(" meshes switched this pass="), IntS(MakeVarGet(TEXT("RcTvHid"))) }, { TEXT(" prefab keys: "), MakeVarGet(TEXT("RcTvSig")) } }));
+					SetVarPin(CExec, TEXT("RcTvLast"), MakeVarGet(TEXT("RcTvSig")));
+				});
+			}, NoOp);
+
+			for (int32 i = NB; i < Graph->Nodes.Num(); ++i) TavernNodes.Add(Graph->Nodes[i]);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] placeholder tavern wired %d nodes (mesh %s)"), TavernNodes.Num(), *MeshInfo);
+		}();
+
 		// Safety net for the optional parts: trial compile; if BP_MapLoad has errors, log them and drop that part's nodes.
-		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("survivor traits"), &TraitNodes),
+		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("placeholder tavern"), &TavernNodes),
+			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("survivor traits"), &TraitNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("weasel offers log"), &WeaselLogNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("weasel crates"), &WeaselNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Claw port renames"), &MissionNameNodes),
@@ -9112,7 +9615,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				if (N && N->bHasCompilerMessage && N->ErrorType <= 1 /* EMessageSeverity::Error */)
 				{
 					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("BP_MapLoad compile error on %s (%s): %s"), *N->GetName(),
-						TraitNodes.Contains(N) ? TEXT("survivor traits") : WeaselLogNodes.Contains(N) ? TEXT("weasel offers log") : WeaselNodes.Contains(N) ? TEXT("weasel crates") : MissionNameNodes.Contains(N) ? TEXT("Claw port renames") : MissionNodes.Contains(N) ? TEXT("Claw missions") : TitheLogNodes.Contains(N) ? TEXT("Blood Tithe Regard") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
+						TavernNodes.Contains(N) ? TEXT("placeholder tavern") : TraitNodes.Contains(N) ? TEXT("survivor traits") : WeaselLogNodes.Contains(N) ? TEXT("weasel offers log") : WeaselNodes.Contains(N) ? TEXT("weasel crates") : MissionNameNodes.Contains(N) ? TEXT("Claw port renames") : MissionNodes.Contains(N) ? TEXT("Claw missions") : TitheLogNodes.Contains(N) ? TEXT("Blood Tithe Regard") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
 				}
 			}
 			int32 Removed = 0;

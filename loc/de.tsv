@@ -227,3 +227,5 @@ resource.rc_persianawine	Persianas Beerenwein
 resource.desc.rc_persianawine	Lady Persianas Liebling, in der Suppenküche aus Beeren gekeltert und in ihrem Salon serviert. Hebt die Stimmung eines Fiepsers so sehr wie Feiner Tee.
 resource.rc_admiraltygin	Admiralitäts-Gin
 resource.desc.rc_admiraltygin	Admiral Birmans Marine-Gin, in der Suppenküche aus Flachs und Gewürzen gebrannt. Hebt die Stimmung eines Fiepsers und macht ihn eine Weile 15 % schneller.
+rc.tavern.name	Taverne
+rc.tavern.desc	Hier essen und trinken die Fiepser, auch die Getränke der Krallen. Das Tavernenmodell ist vorerst ein Platzhalter.

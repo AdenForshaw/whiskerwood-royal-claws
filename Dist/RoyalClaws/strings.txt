@@ -187,3 +187,5 @@ resource.rc_persianawine	Persiana's Berry Wine
 resource.desc.rc_persianawine	Lady Persiana's favourite, pressed from berries at the Soup Kitchen and served in her salon. Lifts a Whisker's mood as much as Fine Tea.
 resource.rc_admiraltygin	Admiralty Gin
 resource.desc.rc_admiraltygin	Admiral Birman's navy gin, distilled from flax and spice at the Soup Kitchen. Lifts a Whisker's mood and makes them 15% faster for a while.
+rc.tavern.name	Tavern
+rc.tavern.desc	Whiskers come here to eat and drink, the Claws' drinks included. The tavern model is a stand-in for now.

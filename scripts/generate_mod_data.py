@@ -553,6 +553,25 @@ for _i, (_res, _house, _icon, _bld, _ins, _out, _time, _rtpl, _pre, _tier, _cost
     for _table in ("GridActors", "GridDefsSync"):
         startup_lines.append(f'APPEND_ITEM\t{_table}\t{_bld}|supportedIndustryRecipes\t"{_recipe}"')
 
+# --- The Tavern (tavern step 3, placeholder) ---------------------------------------------------------------------------
+# Aden 17 Dec: no separate brewery (the drinks stay at the Soup Kitchen); the tavern is the one new building. For now its
+# GridActors row copies the vanilla fancyEatery row and points at the same Blueprint class, so whiskers eat and drink
+# there exactly as at that eatery, under the vanilla eatery research. BP_MapLoad's RcTavernPass finds placed taverns by
+# their prefab key, hides the eatery's meshes and shows the imported placeholder model instead (the route a Meshy model
+# will take), and logs the building's size. Costs, research and the real model come later.
+TAVERN_ROW = "rc_tavern"
+TAVERN_ICON = "/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_MainerBeer.T_Drink_MainerBeer'"
+TAVERN_STRINGS = {
+    "rc.tavern.name": "Tavern",
+    "rc.tavern.desc": "Whiskers come here to eat and drink, the Claws' drinks included. The tavern model is a stand-in for now.",
+}
+assert _BLD["fancyEatery"]["structureType"] == "vending", "fancyEatery is no longer an eatery"
+startup_lines += _copied_row("GridActors", TAVERN_ROW, _BLD["fancyEatery"], {
+    "stringKey": "rc.tavern.name", "Description": "rc.tavern.desc", "toolbarGroupSort": "55",
+    "useCustomIcon": "true", "Icon": TAVERN_ICON})
+startup_lines.append(f"ADD_ROW\tBuildingIcons\t{TAVERN_ROW}")
+startup_lines.append(f"WRITE\tBuildingIcons\t{TAVERN_ROW}|Icon\t{TAVERN_ICON}")
+
 (DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
 
 # --- Voice-over per language -----------------------------------------------------------------------------------------
@@ -786,7 +805,7 @@ STATIC_STRINGS = {
     "rc.dossier.t.rewards": "• Iron & Copper Bars, Steel, Machinery & Workshop Tools\n• Heavy Foundry Blueprints & Industrial Workforce\n• High-yield industrial shipments when quotas are exceeded",
     "rc.dossier.t.special": "• BLOOD TITHE: Paying <100% forces a Colony Whisker Sacrifice!\n• Soot-Black Obsidian Sails & Scorched Blood-Crimson Hulls.",
 }
-STATIC_STRINGS |= DRINK_STRINGS
+STATIC_STRINGS |= DRINK_STRINGS | TAVERN_STRINGS
 
 # --- Localisation ---------------------------------------------------------------------------------------------------
 # The commandlet bakes strings.txt into AddNewStrings for "dev" and "en", and each strings_<code>.txt into AddNewStrings

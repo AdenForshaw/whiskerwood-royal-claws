@@ -227,3 +227,5 @@ resource.rc_persianawine	佩尔西安娜浆果酒
 resource.desc.rc_persianawine	佩尔西安娜夫人的最爱，在炖汤坊用浆果酿成，在她的沙龙中供应。能像精品茶一样提升鼠鼠的心情。
 resource.rc_admiraltygin	海军部金酒
 resource.desc.rc_admiraltygin	伯曼上将的海军金酒，在炖汤坊用亚麻和香料蒸馏而成。能提升鼠鼠的心情，并在一段时间内快15%。
+rc.tavern.name	酒馆
+rc.tavern.desc	鼠鼠们在这里吃喝，也供应猫大人的酒。酒馆模型目前是临时的。
