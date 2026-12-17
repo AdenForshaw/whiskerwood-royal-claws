@@ -46,6 +46,7 @@
 #include "K2Node_CustomEvent.h"
 #include "K2Node_DynamicCast.h"
 #include "K2Node_EnumEquality.h"
+#include "K2Node_FunctionEntry.h"
 #include "K2Node_Event.h"
 #include "K2Node_ExecutionSequence.h"
 #include "K2Node_IfThenElse.h"
@@ -2635,8 +2636,98 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		EnglishByKey.FindRef(TEXT("rc.claw.t.name")), TEXT("rc.claw.t.name"));
 	if (!DockMedallions[0] || !DockMedallions[1] || !DockMedallions[2]) return 1;
 
+	// 2c3. The Tavern's own Blueprint (tavern step 3), the way Whisker Church makes its church: a child of the vanilla
+	// fancy eatery (fancyVending_C) whose construction script adds subcat.rc.clawdrinks to its FoodDistributor's
+	// m_supportedResourceSubCategories. The game builds an eatery's stock slots from that set in
+	// UFoodDistributor::Initialize, which AArcoSystems::CreateGridActor calls after the spawn (construction script
+	// included), for a new building and on save load alike; so only the Tavern stocks the Claw drinks, beside the
+	// eatery's food and tea. Needs the game's own Blueprints, which the builder only has when the game pak is mounted
+	// (C:/WW/EmptyGame/Whiskerwood/Content/Paks). Without them nothing fails: rc_tavern stays on the vanilla class
+	// (no Claw drinks there) and the log says so.
+	FString TavernClassPath;
+	{
+		UClass* EateryCls = LoadObject<UClass>(nullptr, TEXT("/Game/GridActors/fancyVending.fancyVending_C"));
+		UClass* FoodDistCls = FindObject<UClass>(nullptr, TEXT("/Script/ProjectArco.FoodDistributor"));
+		FSetProperty* SubCatsP = FoodDistCls ? CastField<FSetProperty>(FoodDistCls->FindPropertyByName(TEXT("m_supportedResourceSubCategories"))) : nullptr;
+		const bool bCanChild = EateryCls && FKismetEditorUtilities::CanCreateBlueprintOfClass(EateryCls);
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] vanilla eatery class %s (can subclass=%d), FoodDistributor=%d, subcategory set=%d"),
+			EateryCls ? *EateryCls->GetPathName() : TEXT("NOT LOADED"), bCanChild, FoodDistCls != nullptr, SubCatsP != nullptr);
+		if (bCanChild && FoodDistCls && SubCatsP)
+		{
+			// BlueprintReadOnly on the class: an editor-time rule only, as with m_pendingMailNotifs.
+			SubCatsP->ClearPropertyFlags(CPF_BlueprintReadOnly);
+			const FString TvName = TEXT("BP_RCTavern");
+			UPackage* TvPkg = CreatePackage(*(TEXT("/Game/Mods/RoyalClaws/Tavern/") + TvName));
+			UBlueprint* TvBP = FKismetEditorUtilities::CreateBlueprint(EateryCls, TvPkg, FName(*TvName), BPTYPE_Normal,
+				UBlueprint::StaticClass(), UBlueprintGeneratedClass::StaticClass(), FName("RoyalClawsCommandlet"));
+			UEdGraph* Ucs = TvBP ? FBlueprintEditorUtils::FindUserConstructionScript(TvBP) : nullptr;
+			UK2Node_FunctionEntry* Entry = nullptr;
+			if (Ucs) for (UEdGraphNode* N : Ucs->Nodes) { if (UK2Node_FunctionEntry* E = Cast<UK2Node_FunctionEntry>(N)) { Entry = E; break; } }
+			bool bWired = false;
+			if (Entry)
+			{
+				UEdGraphPin* E = FindPinCI(Entry, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				UEdGraphPin* SelfOut = FindPinCI(MakeSelf(Ucs), UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Output);
+				UK2Node_CallFunction* GetComp = MakeCall(Ucs, AActor::StaticClass()->FindFunctionByName(TEXT("GetComponentByClass")));
+				Schema->TryCreateConnection(SelfOut, FindPinCI(GetComp, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				FindPinCI(GetComp, TEXT("ComponentClass"), EGPD_Input)->DefaultObject = FoodDistCls;
+				if (GetComp->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(E, GetComp);
+				UK2Node_DynamicCast* CastFD = NewObject<UK2Node_DynamicCast>(Ucs);
+				CastFD->TargetType = FoodDistCls;
+				Ucs->AddNode(CastFD, false, false);
+				CastFD->CreateNewGuid();
+				CastFD->PostPlacedNewNode();
+				CastFD->SetPurity(true);
+				CastFD->AllocateDefaultPins();
+				Schema->TryCreateConnection(FindPinCI(GetComp, TEXT("ReturnValue"), EGPD_Output), CastFD->GetCastSourcePin());
+				UK2Node_VariableGet* GetSet = NewObject<UK2Node_VariableGet>(Ucs);
+				GetSet->VariableReference.SetExternalMember(SubCatsP->GetFName(), FoodDistCls);
+				Ucs->AddNode(GetSet, false, false);
+				GetSet->CreateNewGuid();
+				GetSet->PostPlacedNewNode();
+				GetSet->AllocateDefaultPins();
+				if (UEdGraphPin* GSelf = GetSet->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input)) Schema->TryCreateConnection(CastFD->GetCastResultPin(), GSelf);
+				UK2Node_CallFunction* Add = MakeCall(Ucs, UBlueprintSetLibrary::StaticClass()->FindFunctionByName(TEXT("Set_Add")));
+				UEdGraphPin* SetIn = FindPinCI(Add, TEXT("TargetSet"), EGPD_Input);
+				const bool bSet = Schema->TryCreateConnection(GetSet->FindPin(SubCatsP->GetFName(), EGPD_Output), SetIn);
+				Add->PinConnectionListChanged(SetIn);
+				UEdGraphPin* Item = FindPinCI(Add, TEXT("NewItem"), EGPD_Input);
+				if (Item) Schema->TrySetDefaultValue(*Item, TEXT("subcat.rc.clawdrinks"));
+				LinkExec(E, Add);
+				bWired = bSet && Item;
+			}
+			if (TvBP && bWired)
+			{
+				FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(TvBP);
+				FKismetEditorUtilities::CompileBlueprint(TvBP, EBlueprintCompileOptions::SkipGarbageCollection);
+			}
+			if (TvBP && bWired && TvBP->Status != BS_Error && TvBP->GeneratedClass && SaveAssetPackage(TvPkg, TvBP))
+			{
+				MuralAssets.Add(TvBP);
+				TavernClassPath = FString::Printf(TEXT("/Script/Engine.BlueprintGeneratedClass'%s'"), *TvBP->GeneratedClass->GetPathName());
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] %s built: its construction script adds subcat.rc.clawdrinks to the FoodDistributor"), *TavernClassPath);
+			}
+			else
+			{
+				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] BP_RCTavern not built (blueprint=%d graph=%d wired=%d status=%d): the Tavern stays on the vanilla class"),
+					TvBP != nullptr, Entry != nullptr, bWired, TvBP ? (int32)TvBP->Status : -1);
+			}
+		}
+	}
+
 	TArray<FTsvCommand> StartupCmds, StringCmds, HouseCmds[3], QuestSlotCmds;
 	if (!ParseTsvFile(DistDir / TEXT("startup.txt"), StartupCmds)) return 1;
+	if (!TavernClassPath.IsEmpty())
+	{
+		for (FTsvCommand& Cmd : StartupCmds)
+		{
+			if (Cmd.Op == TEXT("WRITE") && Cmd.TableOrLang == TEXT("GridActors") && Cmd.Target == TEXT("rc_tavern|GridActor"))
+			{
+				Cmd.Value = TavernClassPath;
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] GridActors rc_tavern now points at %s"), *TavernClassPath);
+			}
+		}
+	}
 	if (!ParseTsvFile(DistDir / TEXT("strings.txt"), StringCmds)) return 1;
 	if (!ParseTsvFile(DistDir / TEXT("house0.txt"), HouseCmds[0])) return 1;
 	if (!ParseTsvFile(DistDir / TEXT("house1.txt"), HouseCmds[1])) return 1;
