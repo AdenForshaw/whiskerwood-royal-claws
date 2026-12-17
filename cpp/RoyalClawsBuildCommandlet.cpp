@@ -2640,9 +2640,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	// vanilla fancy eatery (fancyVending_C) whose construction script edits its FoodDistributor's
 	// m_supportedResourceSubCategories. The game builds an eatery's stock slots from that set in
 	// UFoodDistributor::Initialize, which AArcoSystems::CreateGridActor calls after the spawn (construction script
-	// included), for a new building and on save load alike. Each tavern drops the tea subcategory and adds its own Claw
-	// drink's, so it stocks the eatery's food and exactly one drink: UFoodDistributor::GetSupplyDeficits ranks shortages
-	// with a fixed list of vanilla items and crashes on two unknown drinks (tavern8, 17 Dec). Needs the game's own
+	// included), for a new building and on save load alike. Each tavern clears the set and adds only its own Claw drink's
+	// subcategory, so it stocks exactly one item: UFoodDistributor::GetSupplyDeficits ranks shortages with a fixed list
+	// of vanilla items and crashes on any other once two items are short (tavern8, 17 Dec). Needs the game's own
 	// Blueprints, which the builder only has when the game pak is mounted (C:/WW/EmptyGame/Whiskerwood/Content/Paks).
 	// Without them nothing fails: the taverns stay on the vanilla class (no Claw drinks there) and the log says so.
 	struct FTavernBp { const TCHAR* Row; const TCHAR* Bp; const TCHAR* SubCat; FString ClassPath; };
@@ -2698,7 +2698,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				CastFD->SetPurity(true);
 				CastFD->AllocateDefaultPins();
 				Schema->TryCreateConnection(FindPinCI(GetComp, TEXT("ReturnValue"), EGPD_Output), CastFD->GetCastSourcePin());
-				// Set_Remove "tea", then Set_Add the Claw's drink, each on its own getter of the component's set.
+				// Set_Clear, then Set_Add the Claw's drink, each on its own getter of the component's set.
 				auto SetOp = [&](const TCHAR* Fn, const TCHAR* ItemPin, const TCHAR* Value) -> bool {
 					UK2Node_VariableGet* GetSet = NewObject<UK2Node_VariableGet>(Ucs);
 					GetSet->VariableReference.SetExternalMember(SubCatsP->GetFName(), FoodDistCls);
@@ -2711,17 +2711,17 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UEdGraphPin* SetIn = FindPinCI(Op, TEXT("TargetSet"), EGPD_Input);
 					const bool bSet = Schema->TryCreateConnection(GetSet->FindPin(SubCatsP->GetFName(), EGPD_Output), SetIn);
 					Op->PinConnectionListChanged(SetIn);
-					UEdGraphPin* Item = FindPinCI(Op, ItemPin, EGPD_Input);
+					UEdGraphPin* Item = ItemPin ? FindPinCI(Op, ItemPin, EGPD_Input) : nullptr;
 					if (Item) Schema->TrySetDefaultValue(*Item, Value);
 					LinkExec(E, Op);
-					return bSet && Item;
+					return bSet && (!ItemPin || Item);
 				};
-				// The tea subcategory's key carries the subcat. prefix like every other (ResourceCategoryInfo row
-				// subcat.tea, Whisker Church adds subcat.wine); the bare name is removed too in case the set uses it.
-				const bool bRemoved = SetOp(TEXT("Set_Remove"), TEXT("Item"), TEXT("subcat.tea")) & SetOp(TEXT("Set_Remove"), TEXT("Item"), TEXT("tea"));
+				// Clear the set, then add the Claw's drink: the tavern stocks that one drink and nothing else. Any second
+				// item (a food too) gives the game two shortages to rank, and ranking one of ours crashes.
+				const bool bRemoved = SetOp(TEXT("Set_Clear"), nullptr, nullptr);
 				const bool bAdded = SetOp(TEXT("Set_Add"), TEXT("NewItem"), Tv.SubCat);
 				bWired = bRemoved && bAdded;
-				if (!bRemoved) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] %s: Set_Remove subcat.tea not wired"), Tv.Bp);
+				if (!bRemoved) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] %s: Set_Clear not wired"), Tv.Bp);
 			}
 			if (TvBP && bWired)
 			{
@@ -2732,7 +2732,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			{
 				MuralAssets.Add(TvBP);
 				Tv.ClassPath = FString::Printf(TEXT("/Script/Engine.BlueprintGeneratedClass'%s'"), *TvBP->GeneratedClass->GetPathName());
-				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] %s built: its construction script swaps tea for %s"), *Tv.ClassPath, Tv.SubCat);
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] %s built: its construction script stocks only %s"), *Tv.ClassPath, Tv.SubCat);
 			}
 			else
 			{

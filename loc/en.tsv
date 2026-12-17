@@ -191,11 +191,11 @@ resource.desc.rc_persianawine	Lady Persiana's favourite, pressed from berries at
 resource.rc_admiraltygin	Admiralty Gin
 resource.desc.rc_admiraltygin	Admiral Birman's navy gin, distilled from flax and spice at the Soup Kitchen. Lifts a Whisker's mood and makes them 15% faster for a while.
 rc.tavern.name	Maine's Alehouse
-rc.tavern.desc	Baron Maine's alehouse. Whiskers eat here, and it is the only place that pours Mainer Beer. The model is a stand-in for now.
+rc.tavern.desc	Baron Maine's alehouse. It serves no food, only Mainer Beer, and it is the one place that pours it. The model is a stand-in for now.
 rc.tavern_persiana.name	Persiana's Wine Salon
-rc.tavern_persiana.desc	Lady Persiana's wine salon. Whiskers eat here, and it is the only place that serves Persiana's Berry Wine. The model is a stand-in for now.
+rc.tavern_persiana.desc	Lady Persiana's wine salon. It serves no food, only Persiana's Berry Wine, and it is the one place that pours it. The model is a stand-in for now.
 rc.tavern_birman.name	Admiral's Gin House
-rc.tavern_birman.desc	Admiral Birman's gin house. Whiskers eat here, and it is the only place that pours Admiralty Gin. The model is a stand-in for now.
+rc.tavern_birman.desc	Admiral Birman's gin house. It serves no food, only Admiralty Gin, and it is the one place that pours it. The model is a stand-in for now.
 rc.house.p.dockedship.tax.shipname	Lady Persiana
 rc.house.p.dockedship.tax.flavorquote	Ah, how lovely your little colony grows...
 rc.house.p.value.tax.shiparriveToday	Lady Persiana arrives Today!

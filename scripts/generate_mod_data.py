@@ -559,9 +559,9 @@ for _i, (_res, _house, _icon, _bld, _ins, _out, _time, _rtpl, _pre, _tier, _cost
 # Aden 17 Dec: no separate brewery (the drinks stay at the Soup Kitchen). Each Claw has a tavern that pours only that
 # Claw's drink. The game cannot stock two drinks it does not know: UFoodDistributor::GetSupplyDeficits ranks an eatery's
 # shortages with a fixed list of the vanilla foods, tea and fine tea, and crashes on any other resource once two drinks
-# are short (tavern8, 17 Dec). With one drink there is nothing to rank. So each tavern row copies the vanilla fancyEatery
-# row (same research, same food), and the commandlet's BP_RCTavern_<house> construction script takes the tea
-# subcategory out of its FoodDistributor and puts that Claw's drink subcategory in (Whisker Church's method).
+# are short (tavern8, 17 Dec), and food shortages are ranked with them. With one item there is nothing to rank. So each
+# tavern row copies the vanilla fancyEatery row (same research), and the commandlet's BP_RCTavern_<house> construction
+# script empties its FoodDistributor's subcategories and adds only that Claw's drink (Whisker Church's method).
 # rc_tavern stays Maine's, so saves holding a tavern8 Tavern load into the alehouse. BP_MapLoad's RcTavernPass swaps in
 # the placeholder model on every building whose prefab key starts rc_tavern.
 TAVERN_ICON = "/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/{icon}.{icon}'"
@@ -573,11 +573,11 @@ TAVERNS = [
 ]
 TAVERN_STRINGS = {
     "rc.tavern.name": "Maine's Alehouse",
-    "rc.tavern.desc": "Baron Maine's alehouse. Whiskers eat here, and it is the only place that pours Mainer Beer. The model is a stand-in for now.",
+    "rc.tavern.desc": "Baron Maine's alehouse. It serves no food, only Mainer Beer, and it is the one place that pours it. The model is a stand-in for now.",
     "rc.tavern_persiana.name": "Persiana's Wine Salon",
-    "rc.tavern_persiana.desc": "Lady Persiana's wine salon. Whiskers eat here, and it is the only place that serves Persiana's Berry Wine. The model is a stand-in for now.",
+    "rc.tavern_persiana.desc": "Lady Persiana's wine salon. It serves no food, only Persiana's Berry Wine, and it is the one place that pours it. The model is a stand-in for now.",
     "rc.tavern_birman.name": "Admiral's Gin House",
-    "rc.tavern_birman.desc": "Admiral Birman's gin house. Whiskers eat here, and it is the only place that pours Admiralty Gin. The model is a stand-in for now.",
+    "rc.tavern_birman.desc": "Admiral Birman's gin house. It serves no food, only Admiralty Gin, and it is the one place that pours it. The model is a stand-in for now.",
 }
 assert _BLD["fancyEatery"]["structureType"] == "vending", "fancyEatery is no longer an eatery"
 assert {d[0] for d in DRINKS} == {t[1] for t in TAVERNS}, "one tavern per Claw drink"

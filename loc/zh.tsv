@@ -230,8 +230,8 @@ resource.desc.rc_persianawine	佩尔西安娜夫人的最爱，在炖汤坊用�
 resource.rc_admiraltygin	海军部金酒
 resource.desc.rc_admiraltygin	伯曼上将的海军金酒，在炖汤坊用亚麻和香料蒸馏而成。能提升鼠鼠的心情，并在一段时间内快15%。
 rc.tavern.name	缅因麦酒馆
-rc.tavern.desc	缅因男爵的麦酒馆。鼠鼠们在这里用餐，只有这里供应缅因啤酒。模型目前是临时的。
+rc.tavern.desc	缅因男爵的麦酒馆。这里不供应食物，只卖缅因啤酒，也只有这里喝得到。模型目前是临时的。
 rc.tavern_persiana.name	佩尔西安娜葡萄酒沙龙
-rc.tavern_persiana.desc	佩尔西安娜夫人的葡萄酒沙龙。鼠鼠们在这里用餐，只有这里供应佩尔西安娜浆果酒。模型目前是临时的。
+rc.tavern_persiana.desc	佩尔西安娜夫人的葡萄酒沙龙。这里不供应食物，只卖佩尔西安娜浆果酒，也只有这里喝得到。模型目前是临时的。
 rc.tavern_birman.name	上将金酒馆
-rc.tavern_birman.desc	伯曼上将的金酒馆。鼠鼠们在这里用餐，只有这里供应海军部金酒。模型目前是临时的。
+rc.tavern_birman.desc	伯曼上将的金酒馆。这里不供应食物，只卖海军部金酒，也只有这里喝得到。模型目前是临时的。

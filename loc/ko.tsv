@@ -230,8 +230,8 @@ resource.desc.rc_persianawine	레이디 페르시아나가 가장 아끼는 술.
 resource.rc_admiraltygin	제독의 진
 resource.desc.rc_admiraltygin	버만 제독의 해군 진. 국밥집에서 린넨과 향신료로 증류한다. 위스커의 기분이 좋아지고 한동안 15% 빨라진다.
 rc.tavern.name	메인의 에일하우스
-rc.tavern.desc	메인 남작의 에일하우스. 위스커들이 이곳에서 식사한다. 메인 맥주는 이곳에서만 나온다. 모델은 지금은 임시 모델이다.
+rc.tavern.desc	메인 남작의 에일하우스. 음식은 없고 메인 맥주만 나오며, 메인 맥주는 이곳에서만 마실 수 있다. 모델은 지금은 임시 모델이다.
 rc.tavern_persiana.name	페르시아나의 와인 살롱
-rc.tavern_persiana.desc	레이디 페르시아나의 와인 살롱. 위스커들이 이곳에서 식사한다. 페르시아나의 열매 와인은 이곳에서만 나온다. 모델은 지금은 임시 모델이다.
+rc.tavern_persiana.desc	레이디 페르시아나의 와인 살롱. 음식은 없고 페르시아나의 열매 와인만 나오며, 이 와인은 이곳에서만 마실 수 있다. 모델은 지금은 임시 모델이다.
 rc.tavern_birman.name	제독의 진 하우스
-rc.tavern_birman.desc	버만 제독의 진 하우스. 위스커들이 이곳에서 식사한다. 제독의 진은 이곳에서만 나온다. 모델은 지금은 임시 모델이다.
+rc.tavern_birman.desc	버만 제독의 진 하우스. 음식은 없고 제독의 진만 나오며, 이 진은 이곳에서만 마실 수 있다. 모델은 지금은 임시 모델이다.
