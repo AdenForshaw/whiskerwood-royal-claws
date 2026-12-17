@@ -478,47 +478,36 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
             "successAction1": f"reward_rc_s{_c}", "successAction2": "None", "successAction3": "None"})
 
 # --- The Claws' drinks (tavern step 1) --------------------------------------------------------------------------------
-# One drink per Claw, brewed from a crop the colony already grows, at the Royal Brewery (step 3; step 1 used the vanilla
-# Stewery), and drunk the way tea is: each has a ResourceLookup row (category drink, copied from finetea), a recipe
-# (IndustryRecipes), its own research (unlocks), a Drinks_Lookup row (copied from drink_finetea) and a mood thought
-# (AgentThoughts, copied from thought.drink.finetea; useResourceData shows the drink's own name and icon).
-# Drinks_Lookup, ResourceCategoryInfo and GridDefsSync are not in the mod table lookup by default: the commandlet
-# registers them first (EmitRegisterAllFourTables).
+# One drink per Claw, brewed from a crop the colony already grows, at the vanilla Stewery (Aden's pick), and drunk the way tea is: each
+# has a ResourceLookup row (category drink, copied from finetea), a recipe (IndustryRecipes), its own research
+# (unlocks), a Drinks_Lookup row (copied from drink_finetea) and a mood thought (AgentThoughts, copied from
+# thought.drink.finetea; useResourceData shows the drink's own name and icon). The recipes are appended to the
+# buildings' supportedIndustryRecipes in both building tables (Whisker Church appends its wine to GridDefsSync).
 # Keys start rc_ so they never meet Whisker Church's "berrywine".
 # Step 2: a drink with a work buff gets its own AgentModifiers row (copied from the bread meal's, so it expires the way
 # meal buffs do and shows the drink's name and icon), named in its Drinks_Lookup row. Aden 17 Dec: beer +1 carry, gin
 # +15% speed, wine none (it gives the most mood).
 # Approval per difficulty is (Cozy, Default, Hard, Dire); tea is (3, 3, 2, 1), Fine tea (6, 5, 3, 2).
 DRINK_SUBCAT = "subcat.rc.clawdrinks"
-# Step 3: the Royal Brewery, a building of its own that brews only the three drinks (they leave the Soup Kitchen). Its
-# GridActors row copies the vanilla Soup Kitchen (stewery) row and points at the same Blueprint class, so it looks like
-# a Soup Kitchen (water adapter included) until the Claw banners are added; it has its own name, costs, research and
-# toolbar slot. Research: unlock.rc.brewery after the Soup Kitchen; each drink's research comes after it.
-BREWERY_ROW = "rc_royalbrewery"
-BREWERY_UNLOCK = "unlock.rc.brewery"
-BREWERY_COSTS = [("planks", 21), ("stone", 13), ("copperbar", 5), ("Tools", 1)]
-BREWERY_ICON = "T_Drink_MainerBeer"
 DRINKS = [
     # (resource, claw house, icon, building, recipe inputs, output count, recipe time, recipe template,
     #  unlock prerequisites, research tier, science cost, trade value, drink quality order, approval,
     #  work buff as (productivity %, speed %, carry) or None)
-    ("rc_mainerbeer", 2, "T_Drink_MainerBeer", BREWERY_ROW, [("wheat", 2), ("fuel", 1), ("fluid_water", 5)], 8, 144,
-     "recipe.stewery", [BREWERY_UNLOCK, "unlock.mill"], 2, 55, 13, 28, (4, 4, 2, 1), (0, 0, 1)),
-    ("rc_persianawine", 0, "T_Drink_PersianaWine", BREWERY_ROW, [("berries", 3), ("fuel", 1)], 8, 144,
-     "recipe.stewery", [BREWERY_UNLOCK], 2, 89, 21, 33, (6, 5, 3, 2), None),
-    ("rc_admiraltygin", 1, "T_Drink_AdmiraltyGin", BREWERY_ROW, [("flax", 2), ("spice", 1), ("fuel", 1)], 8, 144,
-     "recipe.stewery", [BREWERY_UNLOCK, "unlock.spice", "unlock.flaxspinner"], 3, 144, 34, 30, (5, 4, 3, 1), (0, 15, 0)),
+    ("rc_mainerbeer", 2, "T_Drink_MainerBeer", "stewery", [("wheat", 2), ("fuel", 1), ("fluid_water", 5)], 8, 144,
+     "recipe.stewery", ["unlock.stewery", "unlock.mill"], 2, 55, 13, 28, (4, 4, 2, 1), (0, 0, 1)),
+    ("rc_persianawine", 0, "T_Drink_PersianaWine", "stewery", [("berries", 3), ("fuel", 1)], 8, 144,
+     "recipe.stewery", ["unlock.stewery"], 2, 89, 21, 33, (6, 5, 3, 2), None),
+    ("rc_admiraltygin", 1, "T_Drink_AdmiraltyGin", "stewery", [("flax", 2), ("spice", 1), ("fuel", 1)], 8, 144,
+     "recipe.stewery", ["unlock.stewery", "unlock.spice", "unlock.flaxspinner"], 3, 144, 34, 30, (5, 4, 3, 1), (0, 15, 0)),
 ]
 DRINK_STRINGS = {
-    "rc.brewery.name": "Royal Brewery",
-    "rc.brewery.desc": "Brews the Claws' own drinks: Baron Maine's Mainer Beer, Lady Persiana's Berry Wine and Admiral Birman's Admiralty Gin. Each drink needs its own research.",
     DRINK_SUBCAT: "Claw Drinks",
     "resource.rc_mainerbeer": "Mainer Beer",
-    "resource.desc.rc_mainerbeer": "Baron Maine's foundry beer, brewed from wheat at the Royal Brewery. A pint lifts a Whisker's mood and lets them carry 1 more for a while.",
+    "resource.desc.rc_mainerbeer": "Baron Maine's foundry beer, brewed from wheat at the Soup Kitchen. A pint lifts a Whisker's mood and lets them carry 1 more for a while.",
     "resource.rc_persianawine": "Persiana's Berry Wine",
-    "resource.desc.rc_persianawine": "Lady Persiana's favourite, pressed from berries at the Royal Brewery and served in her salon. Lifts a Whisker's mood as much as Fine Tea.",
+    "resource.desc.rc_persianawine": "Lady Persiana's favourite, pressed from berries at the Soup Kitchen and served in her salon. Lifts a Whisker's mood as much as Fine Tea.",
     "resource.rc_admiraltygin": "Admiralty Gin",
-    "resource.desc.rc_admiraltygin": "Admiral Birman's navy gin, distilled from flax and spice at the Royal Brewery. Lifts a Whisker's mood and makes them 15% faster for a while.",
+    "resource.desc.rc_admiraltygin": "Admiral Birman's navy gin, distilled from flax and spice at the Soup Kitchen. Lifts a Whisker's mood and makes them 15% faster for a while.",
 }
 _THO = _dump_rows("AgentThoughts.json")
 _DRK = _dump_rows("Drinks_Lookup.json")
@@ -526,33 +515,14 @@ _REC = _dump_rows("IndustryRecipes.json")
 _UNL = _dump_rows("unlocks.json")
 _CAT = _dump_rows("ResourceCategoryInfo.json")
 _BLD = _dump_rows("GridActors.json")
-for _r, _ct in BREWERY_COSTS:
-    assert _r in VALID_RESOURCES, f"The Royal Brewery costs {_r}, which is not a live resource"
-_brewery_icon = f"/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/{BREWERY_ICON}.{BREWERY_ICON}'"
-_brewery_costs: dict[str, str] = {}
-for _n in range(4):
-    _r, _ct = BREWERY_COSTS[_n] if _n < len(BREWERY_COSTS) else ("None", 0)
-    _brewery_costs |= {f"cost{_n + 1}": _r, f"ct{_n + 1}": str(_ct)}
-startup_lines += _copied_row("GridActors", BREWERY_ROW, _BLD["stewery"], {
-    "stringKey": "rc.brewery.name", "Description": "rc.brewery.desc", **_brewery_costs,
-    "unlockPrerequisite": BREWERY_UNLOCK, "toolbarGroupSort": "45", "useCustomIcon": "true", "Icon": _brewery_icon,
-    "asIndustryDef": f"recipe.rc.{DRINKS[0][0][3:]}",
-    "supportedIndustryRecipes": _cell([f"recipe.rc.{d[0][3:]}" for d in DRINKS])})
-startup_lines.append(f"ADD_ROW\tBuildingIcons\t{BREWERY_ROW}")
-startup_lines.append(f"WRITE\tBuildingIcons\t{BREWERY_ROW}|Icon\t{_brewery_icon}")
-startup_lines += _copied_row("unlocks", BREWERY_UNLOCK, _UNL["unlock.stewery"], {
-    "useGridActorForLoc": "true", "demoLocked": "false", "giftable": "false", "giftPool": "0", "researchable": "true",
-    "scienceCost": "55", "researchTier": "2", "subCategory": "techCategory.foodProduction",
-    "associatedGridActor": BREWERY_ROW, "prerequisiteUnlocks": _cell(["unlock.stewery"]), "tierSortOrder": "68",
-    "associatedRecipe": "None"})
 startup_lines += _copied_row("ResourceCategoryInfo", DRINK_SUBCAT, _CAT["subcat.tea"], {"SortPriority": "278"})
 _MOD = _dump_rows("AgentModifiers.json")
 for _i, (_res, _house, _icon, _bld, _ins, _out, _time, _rtpl, _pre, _tier, _cost, _value, _quality, _approval, _buff) in enumerate(DRINKS):
     # The game's dumps list our own rows once a build with them has loaded, so only the rc_ prefix is checked here.
     assert _res.startswith("rc_"), f"{_res}: drink keys start rc_ (Whisker Church already uses berrywine)"
     assert len(_ins) <= 4 and all(r in _RES for r, _ct in _ins), f"{_res}: unknown recipe input"
-    assert all(u in _UNL or u == BREWERY_UNLOCK for u in _pre), f"{_res}: unknown unlock prerequisite"
-    assert _bld == BREWERY_ROW, f"{_res}: the drinks are brewed at the Royal Brewery"
+    assert all(u in _UNL for u in _pre), f"{_res}: unknown unlock prerequisite"
+    assert _bld in _BLD and _BLD[_bld]["structureType"] == "Industry", f"{_res}: {_bld} is not an industry building"
     _recipe, _unlock, _thought = f"recipe.rc.{_res[3:]}", f"unlock.rc.{_res[3:]}", f"thought.drink.{_res}"
     startup_lines += _copied_row("ResourceLookup", _res, _RES["finetea"], {
         "stringKey": f"resource.{_res}", "descriptionKey": f"resource.desc.{_res}",
@@ -580,6 +550,8 @@ for _i, (_res, _house, _icon, _bld, _ins, _out, _time, _rtpl, _pre, _tier, _cost
             ("productivityMod", "speedMod", "carryMod"), map(str, _buff))))
     startup_lines += _copied_row("Drinks_Lookup", f"drink_{_res}", _DRK["drink_finetea"], {
         "qualityOrder": str(_quality), "associatedResource": _res, "associatedModifier": _modifier, "associatedThought": _thought})
+    for _table in ("GridActors", "GridDefsSync"):
+        startup_lines.append(f'APPEND_ITEM\t{_table}\t{_bld}|supportedIndustryRecipes\t"{_recipe}"')
 
 (DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
 

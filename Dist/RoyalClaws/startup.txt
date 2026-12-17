@@ -2993,73 +2993,6 @@ WRITE	Quests_Lookup	quest.rc.s2.10|questStartWorldEffect	None
 WRITE	Quests_Lookup	quest.rc.s2.10|failureMessage	None
 WRITE	Quests_Lookup	quest.rc.s2.10|successMessage	None
 WRITE	Quests_Lookup	quest.rc.s2.10|permenantUnlocksOnStart	()
-ADD_ROW	GridActors	rc_royalbrewery
-WRITE	GridActors	rc_royalbrewery|GridActor	/Script/Engine.BlueprintGeneratedClass'/Game/GridActors/industries/stewery.stewery_C'
-WRITE	GridActors	rc_royalbrewery|stringKey	rc.brewery.name
-WRITE	GridActors	rc_royalbrewery|Description	rc.brewery.desc
-WRITE	GridActors	rc_royalbrewery|cost1	planks
-WRITE	GridActors	rc_royalbrewery|ct1	21
-WRITE	GridActors	rc_royalbrewery|cost2	stone
-WRITE	GridActors	rc_royalbrewery|ct2	13
-WRITE	GridActors	rc_royalbrewery|cost3	copperbar
-WRITE	GridActors	rc_royalbrewery|ct3	5
-WRITE	GridActors	rc_royalbrewery|cost4	Tools
-WRITE	GridActors	rc_royalbrewery|ct4	1
-WRITE	GridActors	rc_royalbrewery|unlockPrerequisite	unlock.rc.brewery
-WRITE	GridActors	rc_royalbrewery|toolbarGroup	food_process
-WRITE	GridActors	rc_royalbrewery|toolbarGroupSort	45
-WRITE	GridActors	rc_royalbrewery|useCustomIcon	true
-WRITE	GridActors	rc_royalbrewery|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_MainerBeer.T_Drink_MainerBeer'
-WRITE	GridActors	rc_royalbrewery|detailCue	/Script/Engine.SoundCue'/Game/Audio/misc/wavs/kitchensfx_Cue.kitchensfx_Cue'
-WRITE	GridActors	rc_royalbrewery|SupportedImprovements	()
-WRITE	GridActors	rc_royalbrewery|structureType	Industry
-WRITE	GridActors	rc_royalbrewery|maxAgents_contextual	3
-WRITE	GridActors	rc_royalbrewery|asHouseTier	0
-WRITE	GridActors	rc_royalbrewery|asIndustryDef	recipe.rc.mainerbeer
-WRITE	GridActors	rc_royalbrewery|supportedIndustryRecipes	("recipe.rc.mainerbeer","recipe.rc.persianawine","recipe.rc.admiraltygin")
-WRITE	GridActors	rc_royalbrewery|maxHealth	1
-WRITE	GridActors	rc_royalbrewery|minMaintenanceInterval	7200
-WRITE	GridActors	rc_royalbrewery|workerColor	(B=20,G=87,R=135,A=255)
-WRITE	GridActors	rc_royalbrewery|limitOne	false
-WRITE	GridActors	rc_royalbrewery|customBuildCue	None
-WRITE	GridActors	rc_royalbrewery|requiresConstruction	true
-WRITE	GridActors	rc_royalbrewery|decorType	None
-WRITE	GridActors	rc_royalbrewery|guildSpecialty	guild_farmers
-WRITE	GridActors	rc_royalbrewery|hardLabor	false
-WRITE	GridActors	rc_royalbrewery|industrialLabor	false
-WRITE	GridActors	rc_royalbrewery|TooltipTags	("tag.hasWaterAdapter")
-WRITE	GridActors	rc_royalbrewery|constructionTime	144
-WRITE	GridActors	rc_royalbrewery|catalyst	ironpots
-WRITE	GridActors	rc_royalbrewery|norefund	false
-WRITE	GridActors	rc_royalbrewery|randomlyRotate	false
-WRITE	GridActors	rc_royalbrewery|refundRule	Standard
-WRITE	GridActors	rc_royalbrewery|quality	0
-WRITE	GridActors	rc_royalbrewery|Variants	()
-WRITE	GridActors	rc_royalbrewery|isDraggableWall	false
-ADD_ROW	BuildingIcons	rc_royalbrewery
-WRITE	BuildingIcons	rc_royalbrewery|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/T_Drink_MainerBeer.T_Drink_MainerBeer'
-ADD_ROW	unlocks	unlock.rc.brewery
-WRITE	unlocks	unlock.rc.brewery|useGridActorForLoc	true
-WRITE	unlocks	unlock.rc.brewery|Title	
-WRITE	unlocks	unlock.rc.brewery|Description	
-WRITE	unlocks	unlock.rc.brewery|demoLocked	false
-WRITE	unlocks	unlock.rc.brewery|IsHidden	false
-WRITE	unlocks	unlock.rc.brewery|subCategory	techCategory.foodProduction
-WRITE	unlocks	unlock.rc.brewery|giftableInDemo	false
-WRITE	unlocks	unlock.rc.brewery|giftable	false
-WRITE	unlocks	unlock.rc.brewery|giftPool	0
-WRITE	unlocks	unlock.rc.brewery|researchable	true
-WRITE	unlocks	unlock.rc.brewery|scienceCost	55
-WRITE	unlocks	unlock.rc.brewery|researchTier	2
-WRITE	unlocks	unlock.rc.brewery|unlockedByDefault	false
-WRITE	unlocks	unlock.rc.brewery|childUnlocks	()
-WRITE	unlocks	unlock.rc.brewery|associatedGridActor	rc_royalbrewery
-WRITE	unlocks	unlock.rc.brewery|prerequisiteUnlocks	("unlock.stewery")
-WRITE	unlocks	unlock.rc.brewery|tierSortOrder	68
-WRITE	unlocks	unlock.rc.brewery|associatedRecipe	None
-WRITE	unlocks	unlock.rc.brewery|isQuestRelated	false
-WRITE	unlocks	unlock.rc.brewery|showMailEvenAsChildUnlock	false
-WRITE	unlocks	unlock.rc.brewery|secretPrerequisite	None
 ADD_ROW	ResourceCategoryInfo	subcat.rc.clawdrinks
 WRITE	ResourceCategoryInfo	subcat.rc.clawdrinks|SortPriority	278
 ADD_ROW	ResourceLookup	rc_mainerbeer
@@ -3115,8 +3048,8 @@ WRITE	unlocks	unlock.rc.mainerbeer|scienceCost	55
 WRITE	unlocks	unlock.rc.mainerbeer|researchTier	2
 WRITE	unlocks	unlock.rc.mainerbeer|unlockedByDefault	false
 WRITE	unlocks	unlock.rc.mainerbeer|childUnlocks	()
-WRITE	unlocks	unlock.rc.mainerbeer|associatedGridActor	rc_royalbrewery
-WRITE	unlocks	unlock.rc.mainerbeer|prerequisiteUnlocks	("unlock.rc.brewery","unlock.mill")
+WRITE	unlocks	unlock.rc.mainerbeer|associatedGridActor	stewery
+WRITE	unlocks	unlock.rc.mainerbeer|prerequisiteUnlocks	("unlock.stewery","unlock.mill")
 WRITE	unlocks	unlock.rc.mainerbeer|tierSortOrder	70
 WRITE	unlocks	unlock.rc.mainerbeer|associatedRecipe	recipe.rc.mainerbeer
 WRITE	unlocks	unlock.rc.mainerbeer|isQuestRelated	false
@@ -3154,6 +3087,8 @@ WRITE	Drinks_Lookup	drink_rc_mainerbeer|qualityOrder	28
 WRITE	Drinks_Lookup	drink_rc_mainerbeer|associatedResource	rc_mainerbeer
 WRITE	Drinks_Lookup	drink_rc_mainerbeer|associatedModifier	mod.drink.rc_mainerbeer
 WRITE	Drinks_Lookup	drink_rc_mainerbeer|associatedThought	thought.drink.rc_mainerbeer
+APPEND_ITEM	GridActors	stewery|supportedIndustryRecipes	"recipe.rc.mainerbeer"
+APPEND_ITEM	GridDefsSync	stewery|supportedIndustryRecipes	"recipe.rc.mainerbeer"
 ADD_ROW	ResourceLookup	rc_persianawine
 WRITE	ResourceLookup	rc_persianawine|stringKey	resource.rc_persianawine
 WRITE	ResourceLookup	rc_persianawine|descriptionKey	resource.desc.rc_persianawine
@@ -3207,8 +3142,8 @@ WRITE	unlocks	unlock.rc.persianawine|scienceCost	89
 WRITE	unlocks	unlock.rc.persianawine|researchTier	2
 WRITE	unlocks	unlock.rc.persianawine|unlockedByDefault	false
 WRITE	unlocks	unlock.rc.persianawine|childUnlocks	()
-WRITE	unlocks	unlock.rc.persianawine|associatedGridActor	rc_royalbrewery
-WRITE	unlocks	unlock.rc.persianawine|prerequisiteUnlocks	("unlock.rc.brewery")
+WRITE	unlocks	unlock.rc.persianawine|associatedGridActor	stewery
+WRITE	unlocks	unlock.rc.persianawine|prerequisiteUnlocks	("unlock.stewery")
 WRITE	unlocks	unlock.rc.persianawine|tierSortOrder	72
 WRITE	unlocks	unlock.rc.persianawine|associatedRecipe	recipe.rc.persianawine
 WRITE	unlocks	unlock.rc.persianawine|isQuestRelated	false
@@ -3232,6 +3167,8 @@ WRITE	Drinks_Lookup	drink_rc_persianawine|qualityOrder	33
 WRITE	Drinks_Lookup	drink_rc_persianawine|associatedResource	rc_persianawine
 WRITE	Drinks_Lookup	drink_rc_persianawine|associatedModifier	None
 WRITE	Drinks_Lookup	drink_rc_persianawine|associatedThought	thought.drink.rc_persianawine
+APPEND_ITEM	GridActors	stewery|supportedIndustryRecipes	"recipe.rc.persianawine"
+APPEND_ITEM	GridDefsSync	stewery|supportedIndustryRecipes	"recipe.rc.persianawine"
 ADD_ROW	ResourceLookup	rc_admiraltygin
 WRITE	ResourceLookup	rc_admiraltygin|stringKey	resource.rc_admiraltygin
 WRITE	ResourceLookup	rc_admiraltygin|descriptionKey	resource.desc.rc_admiraltygin
@@ -3285,8 +3222,8 @@ WRITE	unlocks	unlock.rc.admiraltygin|scienceCost	144
 WRITE	unlocks	unlock.rc.admiraltygin|researchTier	3
 WRITE	unlocks	unlock.rc.admiraltygin|unlockedByDefault	false
 WRITE	unlocks	unlock.rc.admiraltygin|childUnlocks	()
-WRITE	unlocks	unlock.rc.admiraltygin|associatedGridActor	rc_royalbrewery
-WRITE	unlocks	unlock.rc.admiraltygin|prerequisiteUnlocks	("unlock.rc.brewery","unlock.spice","unlock.flaxspinner")
+WRITE	unlocks	unlock.rc.admiraltygin|associatedGridActor	stewery
+WRITE	unlocks	unlock.rc.admiraltygin|prerequisiteUnlocks	("unlock.stewery","unlock.spice","unlock.flaxspinner")
 WRITE	unlocks	unlock.rc.admiraltygin|tierSortOrder	74
 WRITE	unlocks	unlock.rc.admiraltygin|associatedRecipe	recipe.rc.admiraltygin
 WRITE	unlocks	unlock.rc.admiraltygin|isQuestRelated	false
@@ -3324,3 +3261,5 @@ WRITE	Drinks_Lookup	drink_rc_admiraltygin|qualityOrder	30
 WRITE	Drinks_Lookup	drink_rc_admiraltygin|associatedResource	rc_admiraltygin
 WRITE	Drinks_Lookup	drink_rc_admiraltygin|associatedModifier	mod.drink.rc_admiraltygin
 WRITE	Drinks_Lookup	drink_rc_admiraltygin|associatedThought	thought.drink.rc_admiraltygin
+APPEND_ITEM	GridActors	stewery|supportedIndustryRecipes	"recipe.rc.admiraltygin"
+APPEND_ITEM	GridDefsSync	stewery|supportedIndustryRecipes	"recipe.rc.admiraltygin"

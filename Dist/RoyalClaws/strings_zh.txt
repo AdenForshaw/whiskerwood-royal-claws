@@ -180,12 +180,10 @@ rc.dossier.t.motto	残酷的工业暴君：从他的铁铸造厂榨取沉重贡�
 rc.dossier.t.thresholds	• 110% 标准贡品：必须达到才能免受惩罚！\n• 140%+ 铸造厂奖励：中级奖池（可选 2 份！）\n• 185%+ 超负荷：高级重型铸造厂奖池\n• <100% 短缺 / 延迟：触发血税！
 rc.dossier.t.rewards	• 铁锭与铜锭、钢材、机械与工具\n• 重型铸造厂蓝图与工业劳力\n• 超额完成配额时的高产工业货运
 rc.dossier.t.special	• 血税：缴纳不足 100% 将强制献祭聚居地鼠鼠！\n• 煤黑黑曜石船帆与焦灼血红船体。
-rc.brewery.name	皇家酿酒坊
-rc.brewery.desc	酿造猫大人的专属酒饮：缅因男爵的缅因啤酒、佩尔西安娜夫人的浆果酒和伯曼上将的海军部金酒。每种酒都需要单独研究。
 subcat.rc.clawdrinks	猫大人之饮
 resource.rc_mainerbeer	缅因啤酒
-resource.desc.rc_mainerbeer	缅因男爵的铸造厂啤酒，在皇家酿酒坊用小麦酿造。一杯下肚，鼠鼠的心情就会变好，一段时间内还能多搬1份。
+resource.desc.rc_mainerbeer	缅因男爵的铸造厂啤酒，在炖汤坊用小麦酿造。一杯下肚，鼠鼠的心情就会变好，一段时间内还能多搬1份。
 resource.rc_persianawine	佩尔西安娜浆果酒
-resource.desc.rc_persianawine	佩尔西安娜夫人的最爱，在皇家酿酒坊用浆果酿成，在她的沙龙中供应。能像精品茶一样提升鼠鼠的心情。
+resource.desc.rc_persianawine	佩尔西安娜夫人的最爱，在炖汤坊用浆果酿成，在她的沙龙中供应。能像精品茶一样提升鼠鼠的心情。
 resource.rc_admiraltygin	海军部金酒
-resource.desc.rc_admiraltygin	伯曼上将的海军金酒，在皇家酿酒坊用亚麻和香料蒸馏而成。能提升鼠鼠的心情，并在一段时间内快15%。
+resource.desc.rc_admiraltygin	伯曼上将的海军金酒，在炖汤坊用亚麻和香料蒸馏而成。能提升鼠鼠的心情，并在一段时间内快15%。
