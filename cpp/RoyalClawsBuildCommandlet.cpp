@@ -2660,9 +2660,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		const bool bCanChild = EateryCls && FKismetEditorUtilities::CanCreateBlueprintOfClass(EateryCls);
 		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] vanilla eatery class %s (can subclass=%d), FoodDistributor=%d, subcategory set=%d"),
 			EateryCls ? *EateryCls->GetPathName() : TEXT("NOT LOADED"), bCanChild, FoodDistCls != nullptr, SubCatsP != nullptr);
-		if (!bCanChild || !FoodDistCls || !SubCatsP) return;
+		FSetProperty* CatsP = FoodDistCls ? CastField<FSetProperty>(FoodDistCls->FindPropertyByName(TEXT("m_supportedResourceCategories"))) : nullptr;
+		FMapProperty* ReqP = FoodDistCls ? CastField<FMapProperty>(FoodDistCls->FindPropertyByName(TEXT("m_requestsPerCategory"))) : nullptr;
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] category set=%d, requests map=%d"), CatsP != nullptr, ReqP != nullptr);
+		if (!bCanChild || !FoodDistCls || !SubCatsP || !CatsP || !ReqP) return;
 		// BlueprintReadOnly on the class: an editor-time rule only, as with m_pendingMailNotifs.
 		SubCatsP->ClearPropertyFlags(CPF_BlueprintReadOnly);
+		CatsP->ClearPropertyFlags(CPF_BlueprintReadOnly);
+		ReqP->ClearPropertyFlags(CPF_BlueprintReadOnly);
 		for (FTavernBp& Tv : TavernBps)
 		{
 			const FString TvName = Tv.Bp;
@@ -2698,30 +2703,42 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				CastFD->SetPurity(true);
 				CastFD->AllocateDefaultPins();
 				Schema->TryCreateConnection(FindPinCI(GetComp, TEXT("ReturnValue"), EGPD_Output), CastFD->GetCastSourcePin());
-				// Set_Clear, then Set_Add the Claw's drink, each on its own getter of the component's set.
-				auto SetOp = [&](const TCHAR* Fn, const TCHAR* ItemPin, const TCHAR* Value) -> bool {
+				// Each container edit reads the component's property through its own getter.
+				auto ContainerOp = [&](FProperty* Prop, UClass* Lib, const TCHAR* Fn, const TCHAR* TargetPin,
+					std::initializer_list<TPair<const TCHAR*, const TCHAR*>> Args) -> bool {
 					UK2Node_VariableGet* GetSet = NewObject<UK2Node_VariableGet>(Ucs);
-					GetSet->VariableReference.SetExternalMember(SubCatsP->GetFName(), FoodDistCls);
+					GetSet->VariableReference.SetExternalMember(Prop->GetFName(), FoodDistCls);
 					Ucs->AddNode(GetSet, false, false);
 					GetSet->CreateNewGuid();
 					GetSet->PostPlacedNewNode();
 					GetSet->AllocateDefaultPins();
 					if (UEdGraphPin* GSelf = GetSet->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input)) Schema->TryCreateConnection(CastFD->GetCastResultPin(), GSelf);
-					UK2Node_CallFunction* Op = MakeCall(Ucs, UBlueprintSetLibrary::StaticClass()->FindFunctionByName(Fn));
-					UEdGraphPin* SetIn = FindPinCI(Op, TEXT("TargetSet"), EGPD_Input);
-					const bool bSet = Schema->TryCreateConnection(GetSet->FindPin(SubCatsP->GetFName(), EGPD_Output), SetIn);
+					UK2Node_CallFunction* Op = MakeCall(Ucs, Lib->FindFunctionByName(Fn));
+					UEdGraphPin* SetIn = FindPinCI(Op, TargetPin, EGPD_Input);
+					bool bOk = Schema->TryCreateConnection(GetSet->FindPin(Prop->GetFName(), EGPD_Output), SetIn);
 					Op->PinConnectionListChanged(SetIn);
-					UEdGraphPin* Item = ItemPin ? FindPinCI(Op, ItemPin, EGPD_Input) : nullptr;
-					if (Item) Schema->TrySetDefaultValue(*Item, Value);
+					for (const TPair<const TCHAR*, const TCHAR*>& Arg : Args)
+					{
+						UEdGraphPin* Pin = FindPinCI(Op, Arg.Key, EGPD_Input);
+						if (Pin) Schema->TrySetDefaultValue(*Pin, Arg.Value);
+						bOk = bOk && Pin;
+					}
 					LinkExec(E, Op);
-					return bSet && (!ItemPin || Item);
+					if (!bOk) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] %s: %s on %s not wired"), Tv.Bp, Fn, *Prop->GetName());
+					return bOk;
 				};
-				// Clear the set, then add the Claw's drink: the tavern stocks that one drink and nothing else. Any second
-				// item (a food too) gives the game two shortages to rank, and ranking one of ours crashes.
-				const bool bRemoved = SetOp(TEXT("Set_Clear"), nullptr, nullptr);
-				const bool bAdded = SetOp(TEXT("Set_Add"), TEXT("NewItem"), Tv.SubCat);
+				UClass* SetLib = UBlueprintSetLibrary::StaticClass();
+				// As Whisker Church's chapel does: categories = drink only, subcategories = the Claw's drink only, and a
+				// "food" entry of 0 in m_requestsPerCategory. The tavern then stocks one item: any second item (a food
+				// too) gives the game two shortages to rank, and ranking one of ours crashes (tavern8). Initialize only
+				// puts a category into m_requestsPerCategory if the building stocks something in it, yet
+				// GetSupplyDeficits reads the "food" entry unchecked (tavern9 crash), so it is added here.
+				const bool bRemoved = ContainerOp(CatsP, SetLib, TEXT("Set_Clear"), TEXT("TargetSet"), {})
+					& ContainerOp(CatsP, SetLib, TEXT("Set_Add"), TEXT("TargetSet"), { { TEXT("NewItem"), TEXT("drink") } })
+					& ContainerOp(SubCatsP, SetLib, TEXT("Set_Clear"), TEXT("TargetSet"), {});
+				const bool bAdded = ContainerOp(SubCatsP, SetLib, TEXT("Set_Add"), TEXT("TargetSet"), { { TEXT("NewItem"), Tv.SubCat } })
+					& ContainerOp(ReqP, UBlueprintMapLibrary::StaticClass(), TEXT("Map_Add"), TEXT("TargetMap"), { { TEXT("Key"), TEXT("food") }, { TEXT("Value"), TEXT("0") } });
 				bWired = bRemoved && bAdded;
-				if (!bRemoved) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] %s: Set_Clear not wired"), Tv.Bp);
 			}
 			if (TvBP && bWired)
 			{
