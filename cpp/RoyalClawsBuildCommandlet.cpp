@@ -2645,6 +2645,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	// (C:/WW/EmptyGame/Whiskerwood/Content/Paks). Without them nothing fails: rc_tavern stays on the vanilla class
 	// (no Claw drinks there) and the log says so.
 	FString TavernClassPath;
+	// Built inside a lambda, which compiles as its own function, so Main stays under the compiler's size limit (C4883).
+	[&]()
 	{
 		UClass* EateryCls = LoadObject<UClass>(nullptr, TEXT("/Game/GridActors/fancyVending.fancyVending_C"));
 		UClass* FoodDistCls = FindObject<UClass>(nullptr, TEXT("/Script/ProjectArco.FoodDistributor"));
@@ -2666,7 +2668,16 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			bool bWired = false;
 			if (Entry)
 			{
+				// A new child's construction script already calls the parent's: go to the end of that chain.
 				UEdGraphPin* E = FindPinCI(Entry, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				for (int32 Guard = 0; E && E->LinkedTo.Num() > 0 && Guard < 32; ++Guard)
+				{
+					UEdGraphNode* Next = E->LinkedTo[0]->GetOwningNode();
+					UEdGraphPin* NextThen = nullptr;
+					for (UEdGraphPin* P : Next->Pins)
+						if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Exec) { NextThen = P; break; }
+					E = NextThen;
+				}
 				UEdGraphPin* SelfOut = FindPinCI(MakeSelf(Ucs), UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Output);
 				UK2Node_CallFunction* GetComp = MakeCall(Ucs, AActor::StaticClass()->FindFunctionByName(TEXT("GetComponentByClass")));
 				Schema->TryCreateConnection(SelfOut, FindPinCI(GetComp, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
@@ -2713,7 +2724,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					TvBP != nullptr, Entry != nullptr, bWired, TvBP ? (int32)TvBP->Status : -1);
 			}
 		}
-	}
+	}();
 
 	TArray<FTsvCommand> StartupCmds, StringCmds, HouseCmds[3], QuestSlotCmds;
 	if (!ParseTsvFile(DistDir / TEXT("startup.txt"), StartupCmds)) return 1;
