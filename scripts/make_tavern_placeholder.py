@@ -5,8 +5,10 @@ import, the in-game swap and the scale can all be tested before any money is spe
 
   Portraits/SM_RCTavern_Placeholder.obj  a timber-framed inn: plaster walls, a door, windows, a thatched gable roof
                                          and a stone chimney. 200 x 200 cm footprint centred on the origin, base at
-                                         0, ridge at 200 cm, chimney to 235 cm. Written Y-up, as Meshy and most
-                                         tools write OBJ; the importer turns it Z-up.
+                                         0, ridge at 200 cm, chimney to 235 cm. Written Z-up: the builder's OBJ
+                                         import (Interchange, UE 5.8) does not turn a Y-up file upright, it only
+                                         mirrors Y (the 17 Dec cook put the height along -Y). A Y-up Meshy
+                                         export must be turned Z-up before it goes in Portraits/.
   Portraits/T_RCTavern_Placeholder.png   1024 x 1024 atlas: wall (top left), front wall with door (top right),
                                          thatch (bottom left), stone (bottom right).
 
@@ -122,12 +124,12 @@ class Obj:
             n = (-n[0], -n[1], -n[2])
         ln = math.sqrt(dot(n, n))
         n = (n[0] / ln, n[1] / ln, n[2] / ln)
-        # Design (X, Y, Z-up) -> OBJ (x, y-up, z) with the same handedness: x = X, y = Z, z = -Y.
-        self.vn.append((n[0], n[2], -n[1]))
+        # Written as designed (Z-up); the importer mirrors Y into Unreal's left-handed axes.
+        self.vn.append(n)
         ni = len(self.vn)
         idx = []
         for p, uv in zip(pts, uvs):
-            self.v.append((p[0], p[2], -p[1]))
+            self.v.append((p[0], p[1], p[2]))
             self.vt.append(uv)
             idx.append(f"{len(self.v)}/{len(self.vt)}/{ni}")
         self.f.append("f " + " ".join(idx))
@@ -141,7 +143,7 @@ class Obj:
         lines += [f"v {x:.3f} {y:.3f} {z:.3f}" for x, y, z in self.v]
         lines += [f"vt {u:.4f} {v:.4f}" for u, v in self.vt]
         lines += [f"vn {x:.4f} {y:.4f} {z:.4f}" for x, y, z in self.vn]
-        lines += ["s off"] + self.f
+        lines += self.f
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

@@ -9281,6 +9281,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			auto VecS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_VectorToString"), TEXT("InVec"), P); };
 			auto ObjName = [&](UEdGraphPin* P) { return Conv(UKismetSystemLibrary::StaticClass(), TEXT("GetObjectName"), TEXT("Object"), P); };
 			auto Valid = [&](UEdGraphPin* Obj) { return Conv(UKismetSystemLibrary::StaticClass(), TEXT("IsValid"), TEXT("Object"), Obj); };
+			auto ValidCls = [&](UEdGraphPin* Cls) { return Conv(UKismetSystemLibrary::StaticClass(), TEXT("IsValidClass"), TEXT("Class"), Cls); };
 			auto Line = [&](std::initializer_list<TPair<const TCHAR*, UEdGraphPin*>> Parts) -> UEdGraphPin* {
 				UEdGraphPin* Res = nullptr;
 				for (const TPair<const TCHAR*, UEdGraphPin*>& Part : Parts)
@@ -9429,7 +9430,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			};
 
 			// Once per load: the eatery class and the banner shader.
-			IfThen(Exec, NotB(Valid(MakeVarGet(TEXT("RcTvClass")))), [&](UEdGraphPin*& LExec) {
+			IfThen(Exec, NotB(ValidCls(MakeVarGet(TEXT("RcTvClass")))), [&](UEdGraphPin*& LExec) {
 				UEdGraphPin* Cls = Load(LExec, TEXT("MakeSoftClassPath"), TEXT("Conv_SoftClassPathToSoftClassRef"), TEXT("SoftClassPath"),
 					TEXT("LoadClassAsset_Blocking"), TEXT("AssetClass"), TEXT("/Game/GridActors/fancyVending.fancyVending_C"));
 				UK2Node_ClassDynamicCast* CC = NewObject<UK2Node_ClassDynamicCast>(Graph);
@@ -9444,12 +9445,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				UEdGraphPin* Mat = Load(LExec, TEXT("MakeSoftObjectPath"), TEXT("Conv_SoftObjPathToSoftObjRef"), TEXT("SoftObjectPath"),
 					TEXT("LoadAsset_Blocking"), TEXT("Asset"), TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"));
 				SetVarPin(LExec, TEXT("RcTvMat"), CastPure(Mat, UMaterialInterface::StaticClass()));
-				TLog(LExec, TEXT("start: eatery class loaded="), Line({ { TEXT(""), Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"), Valid(MakeVarGet(TEXT("RcTvClass")))) },
+				TLog(LExec, TEXT("start: eatery class loaded="), Line({ { TEXT(""), Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"), ValidCls(MakeVarGet(TEXT("RcTvClass")))) },
 					{ TEXT(" banner shader loaded="), Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"), Valid(MakeVarGet(TEXT("RcTvMat")))) },
 					{ *FString::Printf(TEXT(" mesh %s"), *MeshInfo), static_cast<UEdGraphPin*>(nullptr) } }));
 			}, NoOp);
 
-			IfThen(Exec, Valid(MakeVarGet(TEXT("RcTvClass"))), [&](UEdGraphPin*& PExec) {
+			IfThen(Exec, ValidCls(MakeVarGet(TEXT("RcTvClass"))), [&](UEdGraphPin*& PExec) {
 				UK2Node_CallFunction* All = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetAllActorsOfClass")));
 				Schema->TryCreateConnection(SelfPin, FindPinCI(All, TEXT("WorldContextObject"), EGPD_Input));
 				Wire(MakeVarGet(TEXT("RcTvClass")), All, TEXT("ActorClass"));
@@ -9498,7 +9499,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							SetVarPin(SExec, TEXT("RcTvComps"), Out(Comps));
 							SetVarLit(SExec, TEXT("RcTvStr"), TEXT(""));
 							EmitForEachVarArray(SExec, TEXT("RcTvComps"), TEXT("RcTvJ"), [&](UEdGraphPin*& CExec, UEdGraphPin* Comp) {
-								UEdGraphPin* ClsName = ObjName(Conv(UGameplayStatics::StaticClass(), TEXT("GetObjectClass"), TEXT("Object"), Comp));
+								UEdGraphPin* ClsName = Conv(UKismetSystemLibrary::StaticClass(), TEXT("GetClassDisplayName"), TEXT("Class"), Conv(UGameplayStatics::StaticClass(), TEXT("GetObjectClass"), TEXT("Object"), Comp));
 								SetVarPin(CExec, TEXT("RcTvStr"), Cat(MakeVarGet(TEXT("RcTvStr")), Line({ { TEXT(""), ObjName(Comp) }, { TEXT(" ("), ClsName }, { TEXT("); "), static_cast<UEdGraphPin*>(nullptr) } })));
 							});
 							TLog(SExec, TEXT("components: "), MakeVarGet(TEXT("RcTvStr")));
