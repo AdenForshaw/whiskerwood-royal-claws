@@ -3067,11 +3067,25 @@ WRITE	AgentThoughts	thought.drink.rc_mainerbeer|approvalHard	2
 WRITE	AgentThoughts	thought.drink.rc_mainerbeer|approvalDire	1
 WRITE	AgentThoughts	thought.drink.rc_mainerbeer|nStacks	0
 WRITE	AgentThoughts	thought.drink.rc_mainerbeer|approvalActive	0
+ADD_ROW	AgentModifiers	mod.drink.rc_mainerbeer
+WRITE	AgentModifiers	mod.drink.rc_mainerbeer|Icon	None
+WRITE	AgentModifiers	mod.drink.rc_mainerbeer|DisplayName	None
+WRITE	AgentModifiers	mod.drink.rc_mainerbeer|Description	None
+WRITE	AgentModifiers	mod.drink.rc_mainerbeer|productivityMod	0
+WRITE	AgentModifiers	mod.drink.rc_mainerbeer|speedMod	0
+WRITE	AgentModifiers	mod.drink.rc_mainerbeer|carryMod	1
+WRITE	AgentModifiers	mod.drink.rc_mainerbeer|additionalStacks	0
+WRITE	AgentModifiers	mod.drink.rc_mainerbeer|canStack	false
+WRITE	AgentModifiers	mod.drink.rc_mainerbeer|expires	true
+WRITE	AgentModifiers	mod.drink.rc_mainerbeer|Category	Health
+WRITE	AgentModifiers	mod.drink.rc_mainerbeer|severity_mastersync	None
+WRITE	AgentModifiers	mod.drink.rc_mainerbeer|useResourceData	true
+WRITE	AgentModifiers	mod.drink.rc_mainerbeer|hiddenMod	false
 ADD_ROW	Drinks_Lookup	drink_rc_mainerbeer
 WRITE	Drinks_Lookup	drink_rc_mainerbeer|mealTierGroup	0
 WRITE	Drinks_Lookup	drink_rc_mainerbeer|qualityOrder	28
 WRITE	Drinks_Lookup	drink_rc_mainerbeer|associatedResource	rc_mainerbeer
-WRITE	Drinks_Lookup	drink_rc_mainerbeer|associatedModifier	None
+WRITE	Drinks_Lookup	drink_rc_mainerbeer|associatedModifier	mod.drink.rc_mainerbeer
 WRITE	Drinks_Lookup	drink_rc_mainerbeer|associatedThought	thought.drink.rc_mainerbeer
 APPEND_ITEM	GridActors	stewery|supportedIndustryRecipes	"recipe.rc.mainerbeer"
 APPEND_ITEM	GridDefsSync	stewery|supportedIndustryRecipes	"recipe.rc.mainerbeer"
@@ -3227,11 +3241,25 @@ WRITE	AgentThoughts	thought.drink.rc_admiraltygin|approvalHard	3
 WRITE	AgentThoughts	thought.drink.rc_admiraltygin|approvalDire	1
 WRITE	AgentThoughts	thought.drink.rc_admiraltygin|nStacks	0
 WRITE	AgentThoughts	thought.drink.rc_admiraltygin|approvalActive	0
+ADD_ROW	AgentModifiers	mod.drink.rc_admiraltygin
+WRITE	AgentModifiers	mod.drink.rc_admiraltygin|Icon	None
+WRITE	AgentModifiers	mod.drink.rc_admiraltygin|DisplayName	None
+WRITE	AgentModifiers	mod.drink.rc_admiraltygin|Description	None
+WRITE	AgentModifiers	mod.drink.rc_admiraltygin|productivityMod	0
+WRITE	AgentModifiers	mod.drink.rc_admiraltygin|speedMod	15
+WRITE	AgentModifiers	mod.drink.rc_admiraltygin|carryMod	0
+WRITE	AgentModifiers	mod.drink.rc_admiraltygin|additionalStacks	0
+WRITE	AgentModifiers	mod.drink.rc_admiraltygin|canStack	false
+WRITE	AgentModifiers	mod.drink.rc_admiraltygin|expires	true
+WRITE	AgentModifiers	mod.drink.rc_admiraltygin|Category	Health
+WRITE	AgentModifiers	mod.drink.rc_admiraltygin|severity_mastersync	None
+WRITE	AgentModifiers	mod.drink.rc_admiraltygin|useResourceData	true
+WRITE	AgentModifiers	mod.drink.rc_admiraltygin|hiddenMod	false
 ADD_ROW	Drinks_Lookup	drink_rc_admiraltygin
 WRITE	Drinks_Lookup	drink_rc_admiraltygin|mealTierGroup	0
 WRITE	Drinks_Lookup	drink_rc_admiraltygin|qualityOrder	30
 WRITE	Drinks_Lookup	drink_rc_admiraltygin|associatedResource	rc_admiraltygin
-WRITE	Drinks_Lookup	drink_rc_admiraltygin|associatedModifier	None
+WRITE	Drinks_Lookup	drink_rc_admiraltygin|associatedModifier	mod.drink.rc_admiraltygin
 WRITE	Drinks_Lookup	drink_rc_admiraltygin|associatedThought	thought.drink.rc_admiraltygin
 APPEND_ITEM	GridActors	stewery|supportedIndustryRecipes	"recipe.rc.admiraltygin"
 APPEND_ITEM	GridDefsSync	stewery|supportedIndustryRecipes	"recipe.rc.admiraltygin"

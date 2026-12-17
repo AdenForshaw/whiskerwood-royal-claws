@@ -182,8 +182,8 @@ rc.dossier.t.rewards	• Iron & Copper Bars, Steel, Machinery & Workshop Tools\n
 rc.dossier.t.special	• BLOOD TITHE: Paying <100% forces a Colony Whisker Sacrifice!\n• Soot-Black Obsidian Sails & Scorched Blood-Crimson Hulls.
 subcat.rc.clawdrinks	Claw Drinks
 resource.rc_mainerbeer	Mainer Beer
-resource.desc.rc_mainerbeer	Baron Maine's foundry beer, brewed from wheat at the Soup Kitchen. A pint lifts a Whisker's mood.
+resource.desc.rc_mainerbeer	Baron Maine's foundry beer, brewed from wheat at the Soup Kitchen. A pint lifts a Whisker's mood and lets them carry 1 more for a while.
 resource.rc_persianawine	Persiana's Berry Wine
 resource.desc.rc_persianawine	Lady Persiana's favourite, pressed from berries at the Soup Kitchen and served in her salon. Lifts a Whisker's mood as much as Fine Tea.
 resource.rc_admiraltygin	Admiralty Gin
-resource.desc.rc_admiraltygin	Admiral Birman's navy gin, distilled from flax and spice at the Soup Kitchen. Lifts a Whisker's mood.
+resource.desc.rc_admiraltygin	Admiral Birman's navy gin, distilled from flax and spice at the Soup Kitchen. Lifts a Whisker's mood and makes them 15% faster for a while.

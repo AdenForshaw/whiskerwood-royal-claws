@@ -222,8 +222,8 @@ rc.s2.title	待雇的矿工
 rc.s2.body	又一个殖民地破产了，那里的矿工正坐在我的甲板上吃我的口粮。三位大师，抡镐子是一把好手。个个肩膀结实，又没有嗅觉，不会抱怨烟味。交出一封推荐信，把他们从我手上领走。\n缅因男爵
 subcat.rc.clawdrinks	猫大人之饮
 resource.rc_mainerbeer	缅因啤酒
-resource.desc.rc_mainerbeer	缅因男爵的铸造厂啤酒，在炖汤坊用小麦酿造。一杯下肚，鼠鼠的心情就会变好。
+resource.desc.rc_mainerbeer	缅因男爵的铸造厂啤酒，在炖汤坊用小麦酿造。一杯下肚，鼠鼠的心情就会变好，一段时间内还能多搬1份。
 resource.rc_persianawine	佩尔西安娜浆果酒
 resource.desc.rc_persianawine	佩尔西安娜夫人的最爱，在炖汤坊用浆果酿成，在她的沙龙中供应。能像精品茶一样提升鼠鼠的心情。
 resource.rc_admiraltygin	海军部金酒
-resource.desc.rc_admiraltygin	伯曼上将的海军金酒，在炖汤坊用亚麻和香料蒸馏而成。能提升鼠鼠的心情。
+resource.desc.rc_admiraltygin	伯曼上将的海军金酒，在炖汤坊用亚麻和香料蒸馏而成。能提升鼠鼠的心情，并在一段时间内快15%。

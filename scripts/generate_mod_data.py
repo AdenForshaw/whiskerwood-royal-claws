@@ -483,27 +483,31 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
 # (unlocks), a Drinks_Lookup row (copied from drink_finetea) and a mood thought (AgentThoughts, copied from
 # thought.drink.finetea; useResourceData shows the drink's own name and icon). The recipes are appended to the
 # buildings' supportedIndustryRecipes in both building tables (Whisker Church appends its wine to GridDefsSync).
-# Keys start rc_ so they never meet Whisker Church's "berrywine". No work buff yet (associatedModifier None): step 2.
+# Keys start rc_ so they never meet Whisker Church's "berrywine".
+# Step 2: a drink with a work buff gets its own AgentModifiers row (copied from the bread meal's, so it expires the way
+# meal buffs do and shows the drink's name and icon), named in its Drinks_Lookup row. Aden 17 Dec: beer +1 carry, gin
+# +15% speed, wine none (it gives the most mood).
 # Approval per difficulty is (Cozy, Default, Hard, Dire); tea is (3, 3, 2, 1), Fine tea (6, 5, 3, 2).
 DRINK_SUBCAT = "subcat.rc.clawdrinks"
 DRINKS = [
     # (resource, claw house, icon, building, recipe inputs, output count, recipe time, recipe template,
-    #  unlock prerequisites, research tier, science cost, trade value, drink quality order, approval)
+    #  unlock prerequisites, research tier, science cost, trade value, drink quality order, approval,
+    #  work buff as (productivity %, speed %, carry) or None)
     ("rc_mainerbeer", 2, "T_Drink_MainerBeer", "stewery", [("wheat", 2), ("fuel", 1), ("fluid_water", 5)], 8, 144,
-     "recipe.stewery", ["unlock.stewery", "unlock.mill"], 2, 55, 13, 28, (4, 4, 2, 1)),
+     "recipe.stewery", ["unlock.stewery", "unlock.mill"], 2, 55, 13, 28, (4, 4, 2, 1), (0, 0, 1)),
     ("rc_persianawine", 0, "T_Drink_PersianaWine", "stewery", [("berries", 3), ("fuel", 1)], 8, 144,
-     "recipe.stewery", ["unlock.stewery"], 2, 89, 21, 33, (6, 5, 3, 2)),
+     "recipe.stewery", ["unlock.stewery"], 2, 89, 21, 33, (6, 5, 3, 2), None),
     ("rc_admiraltygin", 1, "T_Drink_AdmiraltyGin", "stewery", [("flax", 2), ("spice", 1), ("fuel", 1)], 8, 144,
-     "recipe.stewery", ["unlock.stewery", "unlock.spice", "unlock.flaxspinner"], 3, 144, 34, 30, (5, 4, 3, 1)),
+     "recipe.stewery", ["unlock.stewery", "unlock.spice", "unlock.flaxspinner"], 3, 144, 34, 30, (5, 4, 3, 1), (0, 15, 0)),
 ]
 DRINK_STRINGS = {
     DRINK_SUBCAT: "Claw Drinks",
     "resource.rc_mainerbeer": "Mainer Beer",
-    "resource.desc.rc_mainerbeer": "Baron Maine's foundry beer, brewed from wheat at the Soup Kitchen. A pint lifts a Whisker's mood.",
+    "resource.desc.rc_mainerbeer": "Baron Maine's foundry beer, brewed from wheat at the Soup Kitchen. A pint lifts a Whisker's mood and lets them carry 1 more for a while.",
     "resource.rc_persianawine": "Persiana's Berry Wine",
     "resource.desc.rc_persianawine": "Lady Persiana's favourite, pressed from berries at the Soup Kitchen and served in her salon. Lifts a Whisker's mood as much as Fine Tea.",
     "resource.rc_admiraltygin": "Admiralty Gin",
-    "resource.desc.rc_admiraltygin": "Admiral Birman's navy gin, distilled from flax and spice at the Soup Kitchen. Lifts a Whisker's mood.",
+    "resource.desc.rc_admiraltygin": "Admiral Birman's navy gin, distilled from flax and spice at the Soup Kitchen. Lifts a Whisker's mood and makes them 15% faster for a while.",
 }
 _THO = _dump_rows("AgentThoughts.json")
 _DRK = _dump_rows("Drinks_Lookup.json")
@@ -512,7 +516,8 @@ _UNL = _dump_rows("unlocks.json")
 _CAT = _dump_rows("ResourceCategoryInfo.json")
 _BLD = _dump_rows("GridActors.json")
 startup_lines += _copied_row("ResourceCategoryInfo", DRINK_SUBCAT, _CAT["subcat.tea"], {"SortPriority": "278"})
-for _i, (_res, _house, _icon, _bld, _ins, _out, _time, _rtpl, _pre, _tier, _cost, _value, _quality, _approval) in enumerate(DRINKS):
+_MOD = _dump_rows("AgentModifiers.json")
+for _i, (_res, _house, _icon, _bld, _ins, _out, _time, _rtpl, _pre, _tier, _cost, _value, _quality, _approval, _buff) in enumerate(DRINKS):
     # The game's dumps list our own rows once a build with them has loaded, so only the rc_ prefix is checked here.
     assert _res.startswith("rc_"), f"{_res}: drink keys start rc_ (Whisker Church already uses berrywine)"
     assert len(_ins) <= 4 and all(r in _RES for r, _ct in _ins), f"{_res}: unknown recipe input"
@@ -538,8 +543,13 @@ for _i, (_res, _house, _icon, _bld, _ins, _out, _time, _rtpl, _pre, _tier, _cost
         "associatedRecipe": _recipe})
     startup_lines += _copied_row("AgentThoughts", _thought, _THO["thought.drink.finetea"], dict(zip(
         ("approvalCozy", "approvalDefault", "approvalHard", "approvalDire"), map(str, _approval))))
+    _modifier = "None"
+    if _buff:
+        _modifier = f"mod.drink.{_res}"
+        startup_lines += _copied_row("AgentModifiers", _modifier, _MOD["mod.meal.bread"], dict(zip(
+            ("productivityMod", "speedMod", "carryMod"), map(str, _buff))))
     startup_lines += _copied_row("Drinks_Lookup", f"drink_{_res}", _DRK["drink_finetea"], {
-        "qualityOrder": str(_quality), "associatedResource": _res, "associatedModifier": "None", "associatedThought": _thought})
+        "qualityOrder": str(_quality), "associatedResource": _res, "associatedModifier": _modifier, "associatedThought": _thought})
     for _table in ("GridActors", "GridDefsSync"):
         startup_lines.append(f'APPEND_ITEM\t{_table}\t{_bld}|supportedIndustryRecipes\t"{_recipe}"')
 

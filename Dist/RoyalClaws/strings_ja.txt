@@ -182,8 +182,8 @@ rc.dossier.t.rewards	• 鉄と銅の延べ棒、鋼鉄、機械、工具\n• �
 rc.dossier.t.special	• 血の徴収：100%未満の納付で髭の民の犠牲を強制！\n• 煤けた黒曜石の帆と焦げた血紅の船体。
 subcat.rc.clawdrinks	爪の主の酒
 resource.rc_mainerbeer	メイン・ビール
-resource.desc.rc_mainerbeer	メイン男爵の鋳造所ビール。炊き出し所で小麦から醸造される。一杯で髭の民の気分が上がる。
+resource.desc.rc_mainerbeer	メイン男爵の鋳造所ビール。炊き出し所で小麦から醸造される。一杯で髭の民の気分が上がり、しばらく運べる量が1増える。
 resource.rc_persianawine	ペルシアナの野苺ワイン
 resource.desc.rc_persianawine	レディ・ペルシアナのお気に入り。炊き出し所で野苺から造られ、彼女のサロンで供される。高級茶と同じくらい髭の民の気分を上げる。
 resource.rc_admiraltygin	提督のジン
-resource.desc.rc_admiraltygin	バーマン提督の海軍ジン。炊き出し所で亜麻と香辛料から蒸留される。髭の民の気分が上がる。
+resource.desc.rc_admiraltygin	バーマン提督の海軍ジン。炊き出し所で亜麻と香辛料から蒸留される。髭の民の気分が上がり、しばらく15%速くなる。

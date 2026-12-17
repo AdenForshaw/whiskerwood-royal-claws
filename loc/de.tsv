@@ -222,8 +222,8 @@ rc.s2.title	Bergleute zu vermieten
 rc.s2.body	Wieder ist eine Kolonie pleitegegangen, und ihre Bergleute sitzen auf meinem Deck und essen meine Rationen. Drei Meister, gut mit der Spitzhacke. Starke Schultern haben sie alle, aber keinen Geruchssinn, also jammern sie nicht über den Rauch. Gib mir ein Empfehlungsschreiben und nimm sie mir ab.\nBaron Maine
 subcat.rc.clawdrinks	Getränke der Krallen
 resource.rc_mainerbeer	Mainer Bier
-resource.desc.rc_mainerbeer	Das Gießereibier von Baron Maine, in der Suppenküche aus Weizen gebraut. Ein Krug hebt die Stimmung eines Fiepsers.
+resource.desc.rc_mainerbeer	Das Gießereibier von Baron Maine, in der Suppenküche aus Weizen gebraut. Ein Krug hebt die Stimmung eines Fiepsers und lässt ihn eine Weile 1 mehr tragen.
 resource.rc_persianawine	Persianas Beerenwein
 resource.desc.rc_persianawine	Lady Persianas Liebling, in der Suppenküche aus Beeren gekeltert und in ihrem Salon serviert. Hebt die Stimmung eines Fiepsers so sehr wie Feiner Tee.
 resource.rc_admiraltygin	Admiralitäts-Gin
-resource.desc.rc_admiraltygin	Admiral Birmans Marine-Gin, in der Suppenküche aus Flachs und Gewürzen gebrannt. Hebt die Stimmung eines Fiepsers.
+resource.desc.rc_admiraltygin	Admiral Birmans Marine-Gin, in der Suppenküche aus Flachs und Gewürzen gebrannt. Hebt die Stimmung eines Fiepsers und macht ihn eine Weile 15 % schneller.
