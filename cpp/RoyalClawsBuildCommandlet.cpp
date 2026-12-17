@@ -2252,6 +2252,31 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Weasel] supplier portrait imported as T_Supplier_Weasel"));
 	}
 
+	// 2a2. The Claw drinks' icons (tavern step 1): Portraits/T_Drink_<Name>.png into /Game/Mods/RoyalClaws/Drinks. The
+	// ResourceLookup rows rc_mainerbeer, rc_persianawine and rc_admiraltygin (startup.txt) point at them.
+	for (const TCHAR* DrinkIcon : { TEXT("T_Drink_MainerBeer"), TEXT("T_Drink_PersianaWine"), TEXT("T_Drink_AdmiraltyGin") })
+	{
+		UAutomatedAssetImportData* ImportData = NewObject<UAutomatedAssetImportData>();
+		ImportData->bReplaceExisting = true;
+		ImportData->DestinationPath = TEXT("/Game/Mods/RoyalClaws/Drinks");
+		ImportData->Filenames = { PortraitsDir / (FString(DrinkIcon) + TEXT(".png")) };
+		UTexture2D* DrinkTex = nullptr;
+		for (UObject* Obj : AssetToolsModule.Get().ImportAssetsAutomated(ImportData))
+		{
+			if (UTexture2D* Tex = Cast<UTexture2D>(Obj)) { if (Tex->GetName() == DrinkIcon) { DrinkTex = Tex; break; } }
+		}
+		if (!DrinkTex)
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("Failed to import the drink icon %s"), DrinkIcon);
+			return 1;
+		}
+		DrinkTex->LODGroup = TEXTUREGROUP_UI;
+		DrinkTex->SRGB = true;
+		DrinkTex->PostEditChange();
+		if (!SaveAssetPackage(DrinkTex->GetOutermost(), DrinkTex)) return 1;
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Drinks] icon imported: %s"), *DrinkTex->GetPathName());
+	}
+
 	// 2b. Import the 3 Claw mission voiceover WAVs into /Game/Mods/RoyalClaws/Audio/
 	const FString AudioDir = InputRoot / TEXT("Audio");
 	TArray<FString> AudioNames = {

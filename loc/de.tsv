@@ -220,3 +220,10 @@ rc.s1.title	Überlebende auf See
 rc.s1.body	Eine Kolonie an den äußeren Riffen wurde aufgegeben, und die Marine hat ihre Überlebenden aufgenommen. Drei von ihnen sind Meistersegler der Forschergilde, die diese Gewässer kennen. Sie sind flink auf den Beinen, und keiner von ihnen hat einen Geruchssinn, also wird der Rauch deiner Kolonie sie nicht stören. Ein Empfehlungsschreiben, und ich lasse sie an deinen Docks an Land gehen.\nAdmiral Birman
 rc.s2.title	Bergleute zu vermieten
 rc.s2.body	Wieder ist eine Kolonie pleitegegangen, und ihre Bergleute sitzen auf meinem Deck und essen meine Rationen. Drei Meister, gut mit der Spitzhacke. Starke Schultern haben sie alle, aber keinen Geruchssinn, also jammern sie nicht über den Rauch. Gib mir ein Empfehlungsschreiben und nimm sie mir ab.\nBaron Maine
+subcat.rc.clawdrinks	Getränke der Krallen
+resource.rc_mainerbeer	Mainer Bier
+resource.desc.rc_mainerbeer	Das Gießereibier von Baron Maine, in der Suppenküche aus Weizen gebraut. Ein Krug hebt die Stimmung eines Fiepsers.
+resource.rc_persianawine	Persianas Beerenwein
+resource.desc.rc_persianawine	Lady Persianas Liebling, in der Suppenküche aus Beeren gekeltert und in ihrem Salon serviert. Hebt die Stimmung eines Fiepsers so sehr wie Feiner Tee.
+resource.rc_admiraltygin	Admiralitäts-Gin
+resource.desc.rc_admiraltygin	Admiral Birmans Marine-Gin, in der Suppenküche aus Flachs und Gewürzen gebrannt. Hebt die Stimmung eines Fiepsers.

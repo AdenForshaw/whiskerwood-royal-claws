@@ -180,3 +180,10 @@ rc.dossier.t.motto	Grausamer Industrietyrann: presst schweren Tribut aus seinen 
 rc.dossier.t.thresholds	• 110 % Standardtribut: Pflicht, um Strafe zu vermeiden!\n• 140 %+ Gießereibonus: Mittlerer Pool (2 zur Wahl!)\n• 185 %+ Volllast: Großer Schwergießerei-Pool\n• <100 % Fehlbetrag / Verspätung: LÖST BLUTZEHNT AUS!
 rc.dossier.t.rewards	• Eisen- & Kupferbarren, Stahl, Maschinen & Werkzeug\n• Baupläne der Schweren Gießerei & Industriearbeiter\n• Ergiebige Industrielieferungen bei übererfüllter Quote
 rc.dossier.t.special	• BLUTZEHNT: Unter 100 % erzwingt ein Fiepser-Opfer!\n• Rußschwarze Obsidiansegel & versengte blutrote Rümpfe.
+subcat.rc.clawdrinks	Getränke der Krallen
+resource.rc_mainerbeer	Mainer Bier
+resource.desc.rc_mainerbeer	Das Gießereibier von Baron Maine, in der Suppenküche aus Weizen gebraut. Ein Krug hebt die Stimmung eines Fiepsers.
+resource.rc_persianawine	Persianas Beerenwein
+resource.desc.rc_persianawine	Lady Persianas Liebling, in der Suppenküche aus Beeren gekeltert und in ihrem Salon serviert. Hebt die Stimmung eines Fiepsers so sehr wie Feiner Tee.
+resource.rc_admiraltygin	Admiralitäts-Gin
+resource.desc.rc_admiraltygin	Admiral Birmans Marine-Gin, in der Suppenküche aus Flachs und Gewürzen gebrannt. Hebt die Stimmung eines Fiepsers.

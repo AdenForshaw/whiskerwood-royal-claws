@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (tavern step 1, test build)
+
+### Added
+- Each Claw has a drink, brewed at the Soup Kitchen from crops you already grow: Baron Maine's Mainer Beer (wheat), Lady Persiana's Berry Wine (berries) and Admiral Birman's Admiralty Gin (flax and spice). Each one is a research of its own and appears at the Soup Kitchen once researched. Whiskers drink them as they drink tea, and each lifts their mood: the wine as much as Fine Tea, the beer and gin a little less. The drinks have their own "Claw Drinks" group and placeholder icons, and their text is in all five languages.
+- The drinks have their own keys, so they sit alongside Whisker Church's Berry Wine.
+
 ## 1.5.3 (2026-12-16)
 
 ### Added

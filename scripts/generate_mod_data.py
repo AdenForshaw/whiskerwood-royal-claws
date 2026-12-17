@@ -477,6 +477,71 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
             "goal1_type": "ResourceTurnIn", "goal1_key": SURVIVOR_LETTER, "goal1_count": str(SURVIVOR_PRICE),
             "successAction1": f"reward_rc_s{_c}", "successAction2": "None", "successAction3": "None"})
 
+# --- The Claws' drinks (tavern step 1) --------------------------------------------------------------------------------
+# One drink per Claw, brewed from a crop the colony already grows, at the vanilla Stewery (Aden's pick), and drunk the way tea is: each
+# has a ResourceLookup row (category drink, copied from finetea), a recipe (IndustryRecipes), its own research
+# (unlocks), a Drinks_Lookup row (copied from drink_finetea) and a mood thought (AgentThoughts, copied from
+# thought.drink.finetea; useResourceData shows the drink's own name and icon). The recipes are appended to the
+# buildings' supportedIndustryRecipes in both building tables (Whisker Church appends its wine to GridDefsSync).
+# Keys start rc_ so they never meet Whisker Church's "berrywine". No work buff yet (associatedModifier None): step 2.
+# Approval per difficulty is (Cozy, Default, Hard, Dire); tea is (3, 3, 2, 1), Fine tea (6, 5, 3, 2).
+DRINK_SUBCAT = "subcat.rc.clawdrinks"
+DRINKS = [
+    # (resource, claw house, icon, building, recipe inputs, output count, recipe time, recipe template,
+    #  unlock prerequisites, research tier, science cost, trade value, drink quality order, approval)
+    ("rc_mainerbeer", 2, "T_Drink_MainerBeer", "stewery", [("wheat", 2), ("fuel", 1), ("fluid_water", 5)], 8, 144,
+     "recipe.stewery", ["unlock.stewery", "unlock.mill"], 2, 55, 13, 28, (4, 4, 2, 1)),
+    ("rc_persianawine", 0, "T_Drink_PersianaWine", "stewery", [("berries", 3), ("fuel", 1)], 8, 144,
+     "recipe.stewery", ["unlock.stewery"], 2, 89, 21, 33, (6, 5, 3, 2)),
+    ("rc_admiraltygin", 1, "T_Drink_AdmiraltyGin", "stewery", [("flax", 2), ("spice", 1), ("fuel", 1)], 8, 144,
+     "recipe.stewery", ["unlock.stewery", "unlock.spice", "unlock.flaxspinner"], 3, 144, 34, 30, (5, 4, 3, 1)),
+]
+DRINK_STRINGS = {
+    DRINK_SUBCAT: "Claw Drinks",
+    "resource.rc_mainerbeer": "Mainer Beer",
+    "resource.desc.rc_mainerbeer": "Baron Maine's foundry beer, brewed from wheat at the Soup Kitchen. A pint lifts a Whisker's mood.",
+    "resource.rc_persianawine": "Persiana's Berry Wine",
+    "resource.desc.rc_persianawine": "Lady Persiana's favourite, pressed from berries at the Soup Kitchen and served in her salon. Lifts a Whisker's mood as much as Fine Tea.",
+    "resource.rc_admiraltygin": "Admiralty Gin",
+    "resource.desc.rc_admiraltygin": "Admiral Birman's navy gin, distilled from flax and spice at the Soup Kitchen. Lifts a Whisker's mood.",
+}
+_THO = _dump_rows("AgentThoughts.json")
+_DRK = _dump_rows("Drinks_Lookup.json")
+_REC = _dump_rows("IndustryRecipes.json")
+_UNL = _dump_rows("unlocks.json")
+_CAT = _dump_rows("ResourceCategoryInfo.json")
+_BLD = _dump_rows("GridActors.json")
+startup_lines += _copied_row("ResourceCategoryInfo", DRINK_SUBCAT, _CAT["subcat.tea"], {"SortPriority": "278"})
+for _i, (_res, _house, _icon, _bld, _ins, _out, _time, _rtpl, _pre, _tier, _cost, _value, _quality, _approval) in enumerate(DRINKS):
+    assert _res not in _RES and _res not in VALID_RESOURCES, f"{_res} is already a game resource"
+    assert len(_ins) <= 4 and all(r in _RES for r, _ct in _ins), f"{_res}: unknown recipe input"
+    assert all(u in _UNL for u in _pre), f"{_res}: unknown unlock prerequisite"
+    assert _bld in _BLD and _BLD[_bld]["structureType"] == "Industry", f"{_res}: {_bld} is not an industry building"
+    _recipe, _unlock, _thought = f"recipe.rc.{_res[3:]}", f"unlock.rc.{_res[3:]}", f"thought.drink.{_res}"
+    startup_lines += _copied_row("ResourceLookup", _res, _RES["finetea"], {
+        "stringKey": f"resource.{_res}", "descriptionKey": f"resource.desc.{_res}",
+        "Icon": f"/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/{_icon}.{_icon}'",
+        "subCategory": DRINK_SUBCAT, "baseTradeValue": str(_value), "SortOrder": str(30 + _i)})
+    _in_cols: dict[str, str] = {}
+    for _n in range(4):
+        _r, _ct = _ins[_n] if _n < len(_ins) else ("None", 0)
+        _in_cols |= {f"in{_n + 1}": _r, f"inCt{_n + 1}": str(_ct)}
+    startup_lines += _copied_row("IndustryRecipes", _recipe, _REC[_rtpl], {
+        "recipeTime": str(_time), **_in_cols, "out1": _res, "outCt1": str(_out), "out2": "None", "outCt2": "0",
+        "out3": "None", "outCt3": "0", "RequiredUnlock": _unlock, "hideUnlessUnlocked": "true"})
+    startup_lines += _copied_row("unlocks", _unlock, _UNL["unlock.jampastry"], {
+        "useGridActorForLoc": "false", "Title": f"resource.{_res}", "Description": f"resource.desc.{_res}",
+        "demoLocked": "false", "giftable": "false", "giftPool": "0", "researchable": "true",
+        "scienceCost": str(_cost), "researchTier": str(_tier), "subCategory": "techCategory.foodProduction",
+        "associatedGridActor": _bld, "prerequisiteUnlocks": _cell(_pre), "tierSortOrder": str(70 + 2 * _i),
+        "associatedRecipe": _recipe})
+    startup_lines += _copied_row("AgentThoughts", _thought, _THO["thought.drink.finetea"], dict(zip(
+        ("approvalCozy", "approvalDefault", "approvalHard", "approvalDire"), map(str, _approval))))
+    startup_lines += _copied_row("Drinks_Lookup", f"drink_{_res}", _DRK["drink_finetea"], {
+        "qualityOrder": str(_quality), "associatedResource": _res, "associatedModifier": "None", "associatedThought": _thought})
+    for _table in ("GridActors", "GridDefsSync"):
+        startup_lines.append(f'APPEND_ITEM\t{_table}\t{_bld}|supportedIndustryRecipes\t"{_recipe}"')
+
 (DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
 
 # --- Voice-over per language -----------------------------------------------------------------------------------------
@@ -710,6 +775,7 @@ STATIC_STRINGS = {
     "rc.dossier.t.rewards": "• Iron & Copper Bars, Steel, Machinery & Workshop Tools\n• Heavy Foundry Blueprints & Industrial Workforce\n• High-yield industrial shipments when quotas are exceeded",
     "rc.dossier.t.special": "• BLOOD TITHE: Paying <100% forces a Colony Whisker Sacrifice!\n• Soot-Black Obsidian Sails & Scorched Blood-Crimson Hulls.",
 }
+STATIC_STRINGS |= DRINK_STRINGS
 
 # --- Localisation ---------------------------------------------------------------------------------------------------
 # The commandlet bakes strings.txt into AddNewStrings for "dev" and "en", and each strings_<code>.txt into AddNewStrings
