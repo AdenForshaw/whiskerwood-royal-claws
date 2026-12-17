@@ -2518,10 +2518,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				else TavernMesh = nullptr;
 			}
 			if (TavernMesh)
+			{
 				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] mesh %s: %d material slot(s), bounds min %s max %s"), *TavernMesh->GetPathName(),
 					TavernMesh->GetStaticMaterials().Num(), *TavernBox.Min.ToString(), *TavernBox.Max.ToString());
+			}
 			else
+			{
 				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] the placeholder OBJ did not import: taverns will show the engine cube"));
+			}
 			TavernMaps = Lit.Extra;
 		}
 		struct FMuralDef { const TCHAR* Claw; UTexture2D* Portrait; FLinearColor Frame; const TCHAR* RowKey; const TCHAR* PosterRowKey; const TCHAR* Decor; };
