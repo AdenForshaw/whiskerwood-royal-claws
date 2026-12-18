@@ -7,7 +7,9 @@ footprint is centred on the origin, scaled so the longer side of the footprint i
 
 tavern13: --yaw turns the placed model about Z (degrees, counter-clockwise seen from above) and --centre moves its
 footprint centre, so the mesh sits in the building's own space and needs no fitting at runtime. For Maine's Alehouse on
-its 3 x 2 plot (X -1..1, Y -1..0 in 50 cm cells, entrance on +Y): --width 150 --yaw 180 --centre 0,-25.
+its 3 x 2 plot (X -1..1, Y -1..0 in 50 cm cells, entrance on +Y): --width 150 --yaw 0 --centre 0,25. The numbers are
+in this file's right-handed axes: Unreal's OBJ import negates Y, so the front (-Y here) faces +Y in the game and the
+centre lands on Y -25 (tavern13 used --yaw 180 --centre 0,-25 and came out with its door and its overhang at the front).
 
   Portraits/SM_RCTavern_<Name>.obj    the mesh, one material, Z-up, centimetres
   Portraits/T_RCTavern_<Name>_D.png   base colour (sRGB)

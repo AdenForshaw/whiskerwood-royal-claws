@@ -2908,6 +2908,86 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					}
 				}
 			}();
+			// tavern14, Maine's Alehouse only: the Meshy model is a component of the building itself (RcTavernModel, tagged
+			// RcTavern, no collision), so the placement preview, which spawns the class and recolours its meshes, shows it
+			// too. The game's building shader (M_BaseShader) only exists in the game, so the construction script loads it,
+			// as the murals' BeginPlay does, and puts a dynamic instance of it with the model's maps on the component.
+			if (TvBP && bWired && bPlot && TavernMeshMaine && TvBP->SimpleConstructionScript) [&]()
+			{
+				USimpleConstructionScript* McScs = TvBP->SimpleConstructionScript;
+				USCS_Node* McNode = McScs->CreateNode(UStaticMeshComponent::StaticClass(), TEXT("RcTavernModel"));
+				UStaticMeshComponent* McTpl = McNode ? Cast<UStaticMeshComponent>(McNode->ComponentTemplate) : nullptr;
+				if (!McTpl) { PlotLog += TEXT("model component NOT made; "); return; }
+				McTpl->SetStaticMesh(TavernMeshMaine);
+				McTpl->SetMobility(EComponentMobility::Movable);
+				McTpl->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				McTpl->ComponentTags.Add(TEXT("RcTavern"));
+				McScs->AddNode(McNode);
+				// The component variable only exists on the skeleton class once it is regenerated.
+				FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(TvBP);
+				FKismetEditorUtilities::CompileBlueprint(TvBP, EBlueprintCompileOptions::RegenerateSkeletonOnly | EBlueprintCompileOptions::SkipGarbageCollection);
+				UEdGraph* McG = FBlueprintEditorUtils::FindUserConstructionScript(TvBP);
+				UK2Node_FunctionEntry* McEntry = nullptr;
+				if (McG) for (UEdGraphNode* McN : McG->Nodes) { if (UK2Node_FunctionEntry* McFe = Cast<UK2Node_FunctionEntry>(McN)) { McEntry = McFe; break; } }
+				if (!McEntry) { PlotLog += TEXT("model component made, construction script NOT found; "); return; }
+				// The end of the construction script's chain (the parent's call, then the stocking edits).
+				UEdGraphPin* McE = FindPinCI(McEntry, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				for (int32 McGuard = 0; McE && McE->LinkedTo.Num() > 0 && McGuard < 64; ++McGuard)
+				{
+					UEdGraphNode* McNext = McE->LinkedTo[0]->GetOwningNode();
+					UEdGraphPin* McThen = nullptr;
+					for (UEdGraphPin* McP : McNext->Pins)
+						if (McP && McP->Direction == EGPD_Output && McP->PinType.PinCategory == UEdGraphSchema_K2::PC_Exec) { McThen = McP; break; }
+					McE = McThen;
+				}
+				UK2Node_CallFunction* McPath = MakeCall(McG, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("MakeSoftObjectPath")));
+				Schema->TrySetDefaultValue(*FindPinCI(McPath, TEXT("PathString"), EGPD_Input), TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"));
+				UK2Node_CallFunction* McSoft = MakeCall(McG, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_SoftObjPathToSoftObjRef")));
+				Schema->TryCreateConnection(FindPinCI(McPath, TEXT("ReturnValue"), EGPD_Output), FindPinCI(McSoft, TEXT("SoftObjectPath"), EGPD_Input));
+				UK2Node_CallFunction* McLoad = MakeCall(McG, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("LoadAsset_Blocking")));
+				Schema->TryCreateConnection(FindPinCI(McSoft, TEXT("ReturnValue"), EGPD_Output), FindPinCI(McLoad, TEXT("Asset"), EGPD_Input));
+				LinkExec(McE, McLoad);
+				UK2Node_DynamicCast* McCast = NewObject<UK2Node_DynamicCast>(McG);
+				McCast->TargetType = UMaterialInterface::StaticClass();
+				McG->AddNode(McCast, false, false);
+				McCast->CreateNewGuid();
+				McCast->PostPlacedNewNode();
+				McCast->SetPurity(false);
+				McCast->AllocateDefaultPins();
+				McE->MakeLinkTo(FindPinCI(McCast, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+				Schema->TryCreateConnection(FindPinCI(McLoad, TEXT("ReturnValue"), EGPD_Output), FindPinCI(McCast, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+				UEdGraphPin* McMat = nullptr;
+				for (UEdGraphPin* McP : McCast->Pins)
+					if (McP && McP->Direction == EGPD_Output && McP->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { McMat = McP; break; }
+				McE = FindPinCI(McCast, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
+				UK2Node_VariableGet* McVar = NewObject<UK2Node_VariableGet>(McG);
+				McVar->VariableReference.SetSelfMember(FName(TEXT("RcTavernModel")));
+				McG->AddNode(McVar, false, false);
+				McVar->CreateNewGuid();
+				McVar->PostPlacedNewNode();
+				McVar->AllocateDefaultPins();
+				UK2Node_CallFunction* McDmi = MakeCall(McG, UPrimitiveComponent::StaticClass()->FindFunctionByName(TEXT("CreateDynamicMaterialInstance")));
+				const bool bMcOk = McMat && McE
+					&& Schema->TryCreateConnection(FindPinCI(McVar, TEXT("RcTavernModel"), EGPD_Output), FindPinCI(McDmi, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input))
+					&& Schema->TryCreateConnection(McMat, FindPinCI(McDmi, TEXT("SourceMaterial"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(McDmi, TEXT("ElementIndex"), EGPD_Input), TEXT("0"));
+				LinkExec(McE, McDmi);
+				TArray<TPair<FString, UTexture2D*>> McMaps = { { TEXT("Diffuse/Alpha"), TavernTexMaine } };
+				McMaps.Append(TavernMapsMaine);
+				int32 McSet = 0;
+				for (const TPair<FString, UTexture2D*>& McX : McMaps)
+				{
+					if (!McX.Value) continue;
+					UK2Node_CallFunction* McSetX = MakeCall(McG, UMaterialInstanceDynamic::StaticClass()->FindFunctionByName(TEXT("SetTextureParameterValue")));
+					Schema->TryCreateConnection(FindPinCI(McDmi, TEXT("ReturnValue"), EGPD_Output), FindPinCI(McSetX, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(McSetX, TEXT("ParameterName"), EGPD_Input), McX.Key);
+					Schema->TrySetDefaultObject(*FindPinCI(McSetX, TEXT("Value"), EGPD_Input), McX.Value);
+					LinkExec(McE, McSetX);
+					++McSet;
+				}
+				PlotLog += FString::Printf(TEXT("model RcTavernModel (%s) added, construction script shader %s with %d maps; "),
+					*TavernMeshMaine->GetName(), bMcOk ? TEXT("wired") : TEXT("NOT wired"), McSet);
+			}();
 			if (TvBP && bWired)
 			{
 				FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(TvBP);
@@ -9671,8 +9751,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			};
 			const FTvSkin PlaceholderSkin = MakeSkin(TavernMesh, TavernTex, TavernMaps, TavernBox);
 			FTvSkin MaineSkin = TavernMeshMaine ? MakeSkin(TavernMeshMaine, TavernTexMaine, TavernMapsMaine, TavernBoxMaine) : PlaceholderSkin;
-			// tavern13: Maine's model is converted already turned, sized and placed for its 3 x 2 plot (convert_meshy_model.py
-			// --width 150 --yaw 180 --centre 0,-25), so it goes on unscaled at the actor's origin.
+			// tavern14: Maine's model is converted already turned, sized and placed for its 3 x 2 plot (convert_meshy_model.py
+			// --width 150 --yaw 0 --centre 0,25) and is a component of BP_RCTavern_Maine itself (RcTavernModel, textured by
+			// its construction script), so the placement preview shows it too. This pass adds nothing to Maine's Alehouse:
+			// it logs it, and its every-pass step keeps RcTavernModel (tagged RcTavern) shown and the rest hidden.
 			MaineSkin.bBaked = TavernMeshMaine != nullptr;
 			const FString MeshInfo = FString::Printf(TEXT("Maine %s; others %s"), *MaineSkin.Info, *PlaceholderSkin.Info);
 
@@ -9941,6 +10023,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 							// The tavern mesh.
 							AddTag(SExec, MakeVarGet(TEXT("RcTvA")), TagsP, AActor::StaticClass(), TEXT("RcTavern"));
+							auto AddTvMesh = [&](UEdGraphPin*& AmExec) {
 							UK2Node_CallFunction* AddC = MakeCall(Graph, FnAddComp);
 							Wire(MakeVarGet(TEXT("RcTvA")), AddC, *UEdGraphSchema_K2::PN_Self.ToString());
 							if (UEdGraphPin* CP = FindPinCI(AddC, TEXT("Class"), EGPD_Input)) CP->DefaultObject = UStaticMeshComponent::StaticClass();
@@ -9949,9 +10032,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							UK2Node_CallFunction* Ident = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeTransform")));
 							SetPin(Ident, TEXT("Scale"), TEXT("1.000000,1.000000,1.000000"));
 							Wire(Out(Ident), AddC, TEXT("RelativeTransform"));
-							LinkExec(SExec, AddC);
-							SetVarPin(SExec, TEXT("RcTvSkin"), CastPure(Out(AddC), UStaticMeshComponent::StaticClass()));
-							IfThen(SExec, Valid(MakeVarGet(TEXT("RcTvSkin"))), [&](UEdGraphPin*& KExec) {
+							LinkExec(AmExec, AddC);
+							SetVarPin(AmExec, TEXT("RcTvSkin"), CastPure(Out(AddC), UStaticMeshComponent::StaticClass()));
+							IfThen(AmExec, Valid(MakeVarGet(TEXT("RcTvSkin"))), [&](UEdGraphPin*& KExec) {
 								auto Skin = [&]() { return MakeVarGet(TEXT("RcTvSkin")); };
 								AddTag(KExec, Skin(), CompTagsP, UActorComponent::StaticClass(), TEXT("RcTavern"));
 								SetPin(CallOn(KExec, USceneComponent::StaticClass(), TEXT("SetMobility"), Skin()), TEXT("NewMobility"), TEXT("Movable"));
@@ -10015,6 +10098,17 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							}, [&](UEdGraphPin*& FExec) {
 								TLog(FExec, TEXT("could not add the tavern mesh to "), ObjName(MakeVarGet(TEXT("RcTvA"))));
 							});
+							};
+							if (MaineSkin.bBaked)
+							{
+								IfThen(SExec, StrEq(PrefabKeyOf(MakeVarGet(TEXT("RcTvA"))), nullptr, TEXT("rc_tavern")), [&](UEdGraphPin*& BkExec) {
+									TLog(BkExec, TEXT("model is part of the building: "), ObjName(MakeVarGet(TEXT("RcTvA"))));
+								}, AddTvMesh);
+							}
+							else
+							{
+								AddTvMesh(SExec);
+							}
 						}, NoOp);
 						// --- Every pass: the eatery's meshes hidden, the tavern mesh shown. ---
 						UK2Node_CallFunction* Meshes = CallOn(TExec, AActor::StaticClass(), TEXT("K2_GetComponentsByClass"), MakeVarGet(TEXT("RcTvA")));
