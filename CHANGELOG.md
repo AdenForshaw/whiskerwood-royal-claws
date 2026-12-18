@@ -8,6 +8,7 @@
 - A tavern for each Claw, next to the eateries in the build menu: Maine's Alehouse, Persiana's Wine Salon and the Admiral's Gin House. Each serves only its own Claw's drink and no food, and only these taverns stock the Claw drinks. They use the vanilla fancy eatery's research and show a placeholder tavern model for now. Their text is in all five languages.
 - Each tavern hires only Whiskers of the right schooling: Maine's Alehouse takes Apprentices, Persiana's Wine Salon takes Educated Whiskers and the Admiral's Gin House takes Sailors. The Gin House needs a Sailor before it can open.
 - Each Claw's favour: a Whisker of the Claw's own kind who drinks their drink gets a happy thought (+2 on every difficulty). Mainer Beer pleases miners, Apprentices and Craftsmasters; Persiana's Berry Wine pleases farmers and Educated Whiskers; Admiralty Gin pleases explorers and Sailors (Officers too). The thought's text is in all five languages.
+- Maine's Alehouse has its own model: a mossy thatched inn with a round green door and two chimneys, drawn in the game's style. It fits its plot without stretching. Persiana's Wine Salon and the Admiral's Gin House keep the placeholder model for now.
 
 ## 1.5.3 (2026-12-16)
 

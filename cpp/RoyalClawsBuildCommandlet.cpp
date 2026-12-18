@@ -2397,6 +2397,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	UTexture2D* TavernTex = nullptr;
 	TArray<TPair<FString, UTexture2D*>> TavernMaps;
 	FBox TavernBox(ForceInit);
+	// Maine's Alehouse's own model (tavern12); null if it did not import, and then rc_tavern shows the placeholder.
+	UStaticMesh* TavernMeshMaine = nullptr;
+	UTexture2D* TavernTexMaine = nullptr;
+	TArray<TPair<FString, UTexture2D*>> TavernMapsMaine;
+	FBox TavernBoxMaine(ForceInit);
 	UClass* MuralClasses[3] = { nullptr, nullptr, nullptr };
 	UClass* PosterClasses[3] = { nullptr, nullptr, nullptr };
 	// Claw flags (1.5 island missions): one class per Claw (Persiana, Birman, Maine), indexed like the murals.
@@ -2462,74 +2467,94 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			{ { TEXT("Normal"), FlatNormalTex }, { TEXT("Ambient_Occlusion"), WhiteAOTex }, { TEXT("MetallicSmoothness"), MatteMSTex } },
 		};
 
-		// 2c2. The placeholder tavern (tavern step 3): Portraits/SM_RCTavern_Placeholder.obj and its colour texture
-		// (scripts/make_tavern_placeholder.py), imported the way a Meshy export will be. Nothing here fails the build: a
-		// failed mesh import leaves TavernMesh null and RcTavernPass uses the engine cube instead. The mesh's own
-		// material slots get the engine default material (an OBJ import may make materials of its own); the lit banner
-		// shader goes on at runtime, as on the murals.
+		// 2c2. The tavern models: the placeholder (tavern step 3, Portraits/SM_RCTavern_Placeholder.obj and its colour
+		// texture from scripts/make_tavern_placeholder.py) for every tavern, and Maine's Meshy model (tavern12,
+		// Portraits/SM_RCTavern_Maine.obj and its T_RCTavern_Maine_D/_N/_MS maps from scripts/convert_meshy_model.py) for
+		// Maine's Alehouse (rc_tavern). Nothing here fails the build: a failed mesh import leaves that model's mesh null,
+		// and RcTavernPass falls back to the placeholder (then the engine cube). The mesh's own material slots get the
+		// engine default material (an OBJ import may make materials of its own); the lit banner shader goes on at runtime,
+		// as on the murals, with the model's maps in place of the murals' neutral ones where it has them.
+		auto ImportTavernModel = [&](const TCHAR* MeshName, const TCHAR* ColourName, const TCHAR* NormalName, const TCHAR* MSName,
+			UStaticMesh*& OutMesh, UTexture2D*& OutTex, TArray<TPair<FString, UTexture2D*>>& OutMaps, FBox& OutBox)
 		{
-			UAutomatedAssetImportData* TexData = NewObject<UAutomatedAssetImportData>();
-			TexData->bReplaceExisting = true;
-			TexData->DestinationPath = TEXT("/Game/Mods/RoyalClaws/Tavern");
-			TexData->Filenames = { PortraitsDir / TEXT("T_RCTavern_Placeholder.png") };
-			for (UObject* Obj : AssetToolsModule.Get().ImportAssetsAutomated(TexData))
+			auto ImportTex = [&](const TCHAR* TexName, bool bTexColour, TextureCompressionSettings TexComp) -> UTexture2D*
 			{
-				UTexture2D* Tex = Cast<UTexture2D>(Obj);
-				if (Tex && Tex->GetName() == TEXT("T_RCTavern_Placeholder")) { TavernTex = Tex; break; }
-			}
-			if (TavernTex)
-			{
-				TavernTex->LODGroup = TEXTUREGROUP_World;
-				TavernTex->SRGB = true;
-				TavernTex->PostEditChange();
-				if (SaveAssetPackage(TavernTex->GetOutermost(), TavernTex)) MuralAssets.Add(TavernTex);
-				else TavernTex = nullptr;
-			}
-			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] texture T_RCTavern_Placeholder: %s"), TavernTex ? TEXT("imported") : TEXT("FAILED"));
+				UAutomatedAssetImportData* TexData = NewObject<UAutomatedAssetImportData>();
+				TexData->bReplaceExisting = true;
+				TexData->DestinationPath = TEXT("/Game/Mods/RoyalClaws/Tavern");
+				TexData->Filenames = { PortraitsDir / (FString(TexName) + TEXT(".png")) };
+				UTexture2D* ImportedTex = nullptr;
+				for (UObject* Obj : AssetToolsModule.Get().ImportAssetsAutomated(TexData))
+				{
+					UTexture2D* Tex = Cast<UTexture2D>(Obj);
+					if (Tex && Tex->GetName() == TexName) { ImportedTex = Tex; break; }
+				}
+				if (ImportedTex)
+				{
+					ImportedTex->LODGroup = TEXTUREGROUP_World;
+					ImportedTex->SRGB = bTexColour;
+					if (!bTexColour) ImportedTex->CompressionSettings = TexComp;
+					ImportedTex->PostEditChange();
+					if (SaveAssetPackage(ImportedTex->GetOutermost(), ImportedTex)) MuralAssets.Add(ImportedTex);
+					else ImportedTex = nullptr;
+				}
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] texture %s: %s"), TexName, ImportedTex ? TEXT("imported") : TEXT("FAILED"));
+				return ImportedTex;
+			};
+			OutTex = ImportTex(ColourName, true, TC_Default);
+			OutMaps = Lit.Extra;
+			auto SwapMap = [&](const TCHAR* Param, UTexture2D* SwapTex) {
+				if (!SwapTex) return;
+				for (TPair<FString, UTexture2D*>& MapEntry : OutMaps) { if (MapEntry.Key == Param) MapEntry.Value = SwapTex; }
+			};
+			if (NormalName) SwapMap(TEXT("Normal"), ImportTex(NormalName, false, TC_Normalmap));
+			if (MSName) SwapMap(TEXT("MetallicSmoothness"), ImportTex(MSName, false, TC_Default));
 
 			UAutomatedAssetImportData* MeshData = NewObject<UAutomatedAssetImportData>();
 			MeshData->bReplaceExisting = true;
 			MeshData->DestinationPath = TEXT("/Game/Mods/RoyalClaws/Tavern");
-			MeshData->Filenames = { PortraitsDir / TEXT("SM_RCTavern_Placeholder.obj") };
-			TArray<UObject*> MeshOut = AssetToolsModule.Get().ImportAssetsAutomated(MeshData);
-			for (UObject* Obj : MeshOut)
+			MeshData->Filenames = { PortraitsDir / (FString(MeshName) + TEXT(".obj")) };
+			for (UObject* Obj : AssetToolsModule.Get().ImportAssetsAutomated(MeshData))
 			{
 				if (!Obj) continue;
 				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] OBJ import made %s (%s)"), *Obj->GetPathName(), *Obj->GetClass()->GetName());
-				if (UStaticMesh* M = Cast<UStaticMesh>(Obj)) { if (!TavernMesh) TavernMesh = M; }
+				if (UStaticMesh* NewMesh = Cast<UStaticMesh>(Obj)) { if (!OutMesh) OutMesh = NewMesh; }
 			}
-			if (!TavernMesh)
+			if (!OutMesh)
 			{
 				for (TObjectIterator<UStaticMesh> It; It; ++It)
 				{
-					if (It->GetPathName().StartsWith(TEXT("/Game/Mods/RoyalClaws/Tavern/"))) { TavernMesh = *It; break; }
+					if (It->GetPathName().StartsWith(TEXT("/Game/Mods/RoyalClaws/Tavern/")) && It->GetName().Contains(MeshName)) { OutMesh = *It; break; }
 				}
 			}
-			if (TavernMesh)
+			if (OutMesh)
 			{
-				for (FStaticMaterial& Slot : TavernMesh->GetStaticMaterials()) Slot.MaterialInterface = UMaterial::GetDefaultMaterial(MD_Surface);
+				for (FStaticMaterial& Slot : OutMesh->GetStaticMaterials()) Slot.MaterialInterface = UMaterial::GetDefaultMaterial(MD_Surface);
 				// No Nanite: the game's own building meshes are plain meshes, and the Mac renderer is the one that matters.
 				if (FStructProperty* NaniteP = CastField<FStructProperty>(UStaticMesh::StaticClass()->FindPropertyByName(TEXT("NaniteSettings"))))
 				{
 					if (FBoolProperty* EnabledP = CastField<FBoolProperty>(NaniteP->Struct->FindPropertyByName(TEXT("bEnabled"))))
-						EnabledP->SetPropertyValue_InContainer(NaniteP->ContainerPtrToValuePtr<void>(TavernMesh), false);
+						EnabledP->SetPropertyValue_InContainer(NaniteP->ContainerPtrToValuePtr<void>(OutMesh), false);
 				}
-				TavernMesh->PostEditChange();
-				TavernBox = TavernMesh->GetBoundingBox();
-				if (SaveAssetPackage(TavernMesh->GetOutermost(), TavernMesh)) MuralAssets.Add(TavernMesh);
-				else TavernMesh = nullptr;
+				OutMesh->PostEditChange();
+				OutBox = OutMesh->GetBoundingBox();
+				if (SaveAssetPackage(OutMesh->GetOutermost(), OutMesh)) MuralAssets.Add(OutMesh);
+				else OutMesh = nullptr;
 			}
-			if (TavernMesh)
+			if (OutMesh)
 			{
-				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] mesh %s: %d material slot(s), bounds min %s max %s"), *TavernMesh->GetPathName(),
-					TavernMesh->GetStaticMaterials().Num(), *TavernBox.Min.ToString(), *TavernBox.Max.ToString());
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] mesh %s: %d material slot(s), %d triangles, bounds min %s max %s"), *OutMesh->GetPathName(),
+					OutMesh->GetStaticMaterials().Num(), OutMesh->GetNumTriangles(0),
+					*OutBox.Min.ToString(), *OutBox.Max.ToString());
 			}
 			else
 			{
-				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] the placeholder OBJ did not import: taverns will show the engine cube"));
+				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] %s did not import"), MeshName);
 			}
-			TavernMaps = Lit.Extra;
-		}
+		};
+		ImportTavernModel(TEXT("SM_RCTavern_Placeholder"), TEXT("T_RCTavern_Placeholder"), nullptr, nullptr, TavernMesh, TavernTex, TavernMaps, TavernBox);
+		ImportTavernModel(TEXT("SM_RCTavern_Maine"), TEXT("T_RCTavern_Maine_D"), TEXT("T_RCTavern_Maine_N"), TEXT("T_RCTavern_Maine_MS"),
+			TavernMeshMaine, TavernTexMaine, TavernMapsMaine, TavernBoxMaine);
 		struct FMuralDef { const TCHAR* Claw; UTexture2D* Portrait; FLinearColor Frame; const TCHAR* RowKey; const TCHAR* PosterRowKey; const TCHAR* Decor; };
 		const FMuralDef Defs[] = {
 			{ TEXT("Persiana"), PersianaMuralTex, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), TEXT("rc_mural_persiana"), TEXT("rc_poster_persiana"), TEXT("Beauty") },
@@ -9481,12 +9506,23 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			PrefabP->SetPropertyFlags(CPF_BlueprintVisible);
 			KeyP->SetPropertyFlags(CPF_BlueprintVisible);
 			PrefabP->Struct->SetMetaData(TEXT("BlueprintType"), TEXT("true"));
-			UStaticMesh* SkinMesh = TavernMesh ? TavernMesh : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-			// How to fit the mesh: its half size across and its centre, from the imported bounds (the cube: 100 cm, centred).
-			FBox Box = TavernMesh ? TavernBox : FBox(FVector(-50.0, -50.0, -50.0), FVector(50.0, 50.0, 50.0));
-			const double HalfX = FMath::Max(1.0, Box.GetExtent().X), HalfY = FMath::Max(1.0, Box.GetExtent().Y);
-			const FVector MeshCentre = Box.GetCenter();
-			const FString MeshInfo = FString::Printf(TEXT("%s, bounds min %s max %s"), *SkinMesh->GetName(), *Box.Min.ToString(), *Box.Max.ToString());
+			// The models: Maine's Alehouse (rc_tavern) has its own (tavern12); the other taverns, and Maine's if its model
+			// did not import, show the placeholder, or the engine cube if that failed too. Each is fitted from its imported
+			// bounds (the cube: 100 cm, centred).
+			struct FTvSkin { UStaticMesh* Mesh; UTexture2D* Tex; TArray<TPair<FString, UTexture2D*>> Maps; FBox Box; FString Info; };
+			auto MakeSkin = [](UStaticMesh* SkinMesh, UTexture2D* SkinTex, const TArray<TPair<FString, UTexture2D*>>& SkinMaps, const FBox& SkinBox) {
+				FTvSkin Made{ SkinMesh, SkinTex, SkinMaps, SkinBox, FString() };
+				if (!Made.Mesh)
+				{
+					Made.Mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+					Made.Box = FBox(FVector(-50.0, -50.0, -50.0), FVector(50.0, 50.0, 50.0));
+				}
+				Made.Info = FString::Printf(TEXT("%s, bounds min %s max %s"), *Made.Mesh->GetName(), *Made.Box.Min.ToString(), *Made.Box.Max.ToString());
+				return Made;
+			};
+			const FTvSkin PlaceholderSkin = MakeSkin(TavernMesh, TavernTex, TavernMaps, TavernBox);
+			const FTvSkin MaineSkin = TavernMeshMaine ? MakeSkin(TavernMeshMaine, TavernTexMaine, TavernMapsMaine, TavernBoxMaine) : PlaceholderSkin;
+			const FString MeshInfo = FString::Printf(TEXT("Maine %s; others %s"), *MaineSkin.Info, *PlaceholderSkin.Info);
 
 			const int32 NB = Graph->Nodes.Num();
 			UK2Node_CustomEvent* PassEvt = MakeCustomEvt(TEXT("RcTavernPass"));
@@ -9734,9 +9770,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							// The footprint's half sizes in the building's own axes (it turns in quarter turns).
 							SetVarPin(SExec, TEXT("RcTvLX"), Math2(TEXT("Add_DoubleDouble"), Math2(TEXT("Multiply_DoubleDouble"), AbsTrig(TEXT("DegCos")), EX, nullptr), Math2(TEXT("Multiply_DoubleDouble"), AbsTrig(TEXT("DegSin")), EY, nullptr), nullptr));
 							SetVarPin(SExec, TEXT("RcTvLY"), Math2(TEXT("Add_DoubleDouble"), Math2(TEXT("Multiply_DoubleDouble"), AbsTrig(TEXT("DegSin")), EX, nullptr), Math2(TEXT("Multiply_DoubleDouble"), AbsTrig(TEXT("DegCos")), EY, nullptr), nullptr));
-							SetVarPin(SExec, TEXT("RcTvSX"), Math2(TEXT("Divide_DoubleDouble"), MakeVarGet(TEXT("RcTvLX")), nullptr, *FString::SanitizeFloat(HalfX)));
-							SetVarPin(SExec, TEXT("RcTvSY"), Math2(TEXT("Divide_DoubleDouble"), MakeVarGet(TEXT("RcTvLY")), nullptr, *FString::SanitizeFloat(HalfY)));
-							SetVarPin(SExec, TEXT("RcTvSZ"), Math2(TEXT("Multiply_DoubleDouble"), Math2(TEXT("Add_DoubleDouble"), MakeVarGet(TEXT("RcTvSX")), MakeVarGet(TEXT("RcTvSY")), nullptr), nullptr, TEXT("0.5")));
 							UK2Node_CallFunction* Scale = CallOn(SExec, AActor::StaticClass(), TEXT("GetActorScale3D"), MakeVarGet(TEXT("RcTvA")));
 							TLog(SExec, TEXT("found: "), Line({ { TEXT(""), ObjName(MakeVarGet(TEXT("RcTvA"))) },
 								{ TEXT(" at "), VecS(Out(CallOn(SExec, AActor::StaticClass(), TEXT("K2_GetActorLocation"), MakeVarGet(TEXT("RcTvA"))))) },
@@ -9770,48 +9803,59 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								auto Skin = [&]() { return MakeVarGet(TEXT("RcTvSkin")); };
 								AddTag(KExec, Skin(), CompTagsP, UActorComponent::StaticClass(), TEXT("RcTavern"));
 								SetPin(CallOn(KExec, USceneComponent::StaticClass(), TEXT("SetMobility"), Skin()), TEXT("NewMobility"), TEXT("Movable"));
-								UK2Node_CallFunction* SetMesh = CallOn(KExec, UStaticMeshComponent::StaticClass(), TEXT("SetStaticMesh"), Skin());
-								if (UEdGraphPin* MP = SetMesh ? FindPinCI(SetMesh, TEXT("NewMesh"), EGPD_Input) : nullptr) MP->DefaultObject = SkinMesh;
 								SetPin(CallOn(KExec, UPrimitiveComponent::StaticClass(), TEXT("SetCollisionEnabled"), Skin()), TEXT("NewType"), TEXT("NoCollision"));
-								// Centre on the footprint (bounds centre in the building's own space), base on the ground.
-								UK2Node_CallFunction* Xf = CallOn(KExec, AActor::StaticClass(), TEXT("GetTransform"), MakeVarGet(TEXT("RcTvA")));
-								UK2Node_CallFunction* Inv = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("InverseTransformLocation")));
-								Wire(Out(Xf), Inv, TEXT("T"));
-								Wire(MakeVarGet(TEXT("RcTvO")), Inv, TEXT("Location"));
-								UK2Node_CallFunction* BrkL = Call1(KExec, UKismetMathLibrary::StaticClass(), TEXT("BreakVector"), TEXT("InVec"), Out(Inv));
-								UK2Node_CallFunction* RelLoc = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeVector")));
-								Wire(Math2(TEXT("Subtract_DoubleDouble"), FindPinCI(BrkL, TEXT("X"), EGPD_Output), Math2(TEXT("Multiply_DoubleDouble"), MakeVarGet(TEXT("RcTvSX")), nullptr, *FString::SanitizeFloat(MeshCentre.X)), nullptr), RelLoc, TEXT("X"));
-								Wire(Math2(TEXT("Subtract_DoubleDouble"), FindPinCI(BrkL, TEXT("Y"), EGPD_Output), Math2(TEXT("Multiply_DoubleDouble"), MakeVarGet(TEXT("RcTvSY")), nullptr, *FString::SanitizeFloat(MeshCentre.Y)), nullptr), RelLoc, TEXT("Y"));
-								Wire(Math2(TEXT("Multiply_DoubleDouble"), MakeVarGet(TEXT("RcTvSZ")), nullptr, *FString::SanitizeFloat(-Box.Min.Z)), RelLoc, TEXT("Z"));
-								UK2Node_CallFunction* SetLoc = CallOn(KExec, USceneComponent::StaticClass(), TEXT("K2_SetRelativeLocation"), Skin());
-								Wire(Out(RelLoc), SetLoc, TEXT("NewLocation"));
-								SetPin(SetLoc, TEXT("bSweep"), TEXT("false"));
-								SetPin(SetLoc, TEXT("bTeleport"), TEXT("true"));
-								UK2Node_CallFunction* MkS = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeVector")));
-								Wire(MakeVarGet(TEXT("RcTvSX")), MkS, TEXT("X"));
-								Wire(MakeVarGet(TEXT("RcTvSY")), MkS, TEXT("Y"));
-								Wire(MakeVarGet(TEXT("RcTvSZ")), MkS, TEXT("Z"));
-								UK2Node_CallFunction* SetS = CallOn(KExec, USceneComponent::StaticClass(), TEXT("SetRelativeScale3D"), Skin());
-								Wire(Out(MkS), SetS, TEXT("NewScale3D"));
-								// The lit banner shader with the tavern texture (as on the murals); without it the mesh keeps the
-								// engine's default material.
-								IfThen(KExec, Valid(MakeVarGet(TEXT("RcTvMat"))), [&](UEdGraphPin*& MExec) {
-									UK2Node_CallFunction* Dmi = CallOn(MExec, UPrimitiveComponent::StaticClass(), TEXT("CreateDynamicMaterialInstance"), Skin());
-									SetPin(Dmi, TEXT("ElementIndex"), TEXT("0"));
-									Wire(MakeVarGet(TEXT("RcTvMat")), Dmi, TEXT("SourceMaterial"));
-									TArray<TPair<FString, UTexture2D*>> Textures = { { TEXT("Diffuse/Alpha"), TavernTex } };
-									Textures.Append(TavernMaps);
-									for (const TPair<FString, UTexture2D*>& X : Textures)
-									{
-										if (!X.Value) continue;
-										UK2Node_CallFunction* SetX = CallOn(MExec, UMaterialInstanceDynamic::StaticClass(), TEXT("SetTextureParameterValue"), Out(Dmi));
-										SetPin(SetX, TEXT("ParameterName"), X.Key);
-										if (UEdGraphPin* VP = FindPinCI(SetX, TEXT("Value"), EGPD_Input)) VP->DefaultObject = X.Value;
-									}
-								}, NoOp);
-								TLog(KExec, TEXT("skinned: "), Line({ { TEXT(""), ObjName(MakeVarGet(TEXT("RcTvA"))) },
-									{ TEXT(" tavern mesh scale X "), DblS(MakeVarGet(TEXT("RcTvSX"))) }, { TEXT(" Y "), DblS(MakeVarGet(TEXT("RcTvSY"))) }, { TEXT(" Z "), DblS(MakeVarGet(TEXT("RcTvSZ"))) },
-									{ TEXT(" at "), VecS(Out(RelLoc)) } }));
+								// Fit inside the footprint without stretching (the same scale on all three axes), centred on it, base on
+								// the ground; then the mesh and its maps. Maine's Alehouse has its own model.
+								auto EmitSkin = [&](UEdGraphPin*& SkExec, const FTvSkin& Sk) {
+									const double HalfX = FMath::Max(1.0, Sk.Box.GetExtent().X), HalfY = FMath::Max(1.0, Sk.Box.GetExtent().Y);
+									SetVarPin(SkExec, TEXT("RcTvSX"), Math2(TEXT("FMin"), Math2(TEXT("Divide_DoubleDouble"), MakeVarGet(TEXT("RcTvLX")), nullptr, *FString::SanitizeFloat(HalfX)),
+										Math2(TEXT("Divide_DoubleDouble"), MakeVarGet(TEXT("RcTvLY")), nullptr, *FString::SanitizeFloat(HalfY)), nullptr));
+									SetVarPin(SkExec, TEXT("RcTvSY"), MakeVarGet(TEXT("RcTvSX")));
+									SetVarPin(SkExec, TEXT("RcTvSZ"), MakeVarGet(TEXT("RcTvSX")));
+									UK2Node_CallFunction* SetMesh = CallOn(SkExec, UStaticMeshComponent::StaticClass(), TEXT("SetStaticMesh"), Skin());
+									if (UEdGraphPin* MP = SetMesh ? FindPinCI(SetMesh, TEXT("NewMesh"), EGPD_Input) : nullptr) MP->DefaultObject = Sk.Mesh;
+									// Centre on the footprint (bounds centre in the building's own space), base on the ground.
+									UK2Node_CallFunction* Xf = CallOn(SkExec, AActor::StaticClass(), TEXT("GetTransform"), MakeVarGet(TEXT("RcTvA")));
+									UK2Node_CallFunction* Inv = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("InverseTransformLocation")));
+									Wire(Out(Xf), Inv, TEXT("T"));
+									Wire(MakeVarGet(TEXT("RcTvO")), Inv, TEXT("Location"));
+									UK2Node_CallFunction* BrkL = Call1(SkExec, UKismetMathLibrary::StaticClass(), TEXT("BreakVector"), TEXT("InVec"), Out(Inv));
+									UK2Node_CallFunction* RelLoc = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeVector")));
+									Wire(Math2(TEXT("Subtract_DoubleDouble"), FindPinCI(BrkL, TEXT("X"), EGPD_Output), Math2(TEXT("Multiply_DoubleDouble"), MakeVarGet(TEXT("RcTvSX")), nullptr, *FString::SanitizeFloat(Sk.Box.GetCenter().X)), nullptr), RelLoc, TEXT("X"));
+									Wire(Math2(TEXT("Subtract_DoubleDouble"), FindPinCI(BrkL, TEXT("Y"), EGPD_Output), Math2(TEXT("Multiply_DoubleDouble"), MakeVarGet(TEXT("RcTvSY")), nullptr, *FString::SanitizeFloat(Sk.Box.GetCenter().Y)), nullptr), RelLoc, TEXT("Y"));
+									Wire(Math2(TEXT("Multiply_DoubleDouble"), MakeVarGet(TEXT("RcTvSZ")), nullptr, *FString::SanitizeFloat(-Sk.Box.Min.Z)), RelLoc, TEXT("Z"));
+									UK2Node_CallFunction* SetLoc = CallOn(SkExec, USceneComponent::StaticClass(), TEXT("K2_SetRelativeLocation"), Skin());
+									Wire(Out(RelLoc), SetLoc, TEXT("NewLocation"));
+									SetPin(SetLoc, TEXT("bSweep"), TEXT("false"));
+									SetPin(SetLoc, TEXT("bTeleport"), TEXT("true"));
+									UK2Node_CallFunction* MkS = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeVector")));
+									Wire(MakeVarGet(TEXT("RcTvSX")), MkS, TEXT("X"));
+									Wire(MakeVarGet(TEXT("RcTvSY")), MkS, TEXT("Y"));
+									Wire(MakeVarGet(TEXT("RcTvSZ")), MkS, TEXT("Z"));
+									UK2Node_CallFunction* SetS = CallOn(SkExec, USceneComponent::StaticClass(), TEXT("SetRelativeScale3D"), Skin());
+									Wire(Out(MkS), SetS, TEXT("NewScale3D"));
+									// The lit banner shader with the tavern texture (as on the murals); without it the mesh keeps the
+									// engine's default material.
+									IfThen(SkExec, Valid(MakeVarGet(TEXT("RcTvMat"))), [&](UEdGraphPin*& MExec) {
+										UK2Node_CallFunction* Dmi = CallOn(MExec, UPrimitiveComponent::StaticClass(), TEXT("CreateDynamicMaterialInstance"), Skin());
+										SetPin(Dmi, TEXT("ElementIndex"), TEXT("0"));
+										Wire(MakeVarGet(TEXT("RcTvMat")), Dmi, TEXT("SourceMaterial"));
+										TArray<TPair<FString, UTexture2D*>> Textures = { { TEXT("Diffuse/Alpha"), Sk.Tex } };
+										Textures.Append(Sk.Maps);
+										for (const TPair<FString, UTexture2D*>& X : Textures)
+										{
+											if (!X.Value) continue;
+											UK2Node_CallFunction* SetX = CallOn(MExec, UMaterialInstanceDynamic::StaticClass(), TEXT("SetTextureParameterValue"), Out(Dmi));
+											SetPin(SetX, TEXT("ParameterName"), X.Key);
+											if (UEdGraphPin* VP = FindPinCI(SetX, TEXT("Value"), EGPD_Input)) VP->DefaultObject = X.Value;
+										}
+									}, NoOp);
+									TLog(SkExec, TEXT("skinned: "), Line({ { TEXT(""), ObjName(MakeVarGet(TEXT("RcTvA"))) }, { *FString::Printf(TEXT(" with %s"), *Sk.Mesh->GetName()), static_cast<UEdGraphPin*>(nullptr) },
+										{ TEXT(" tavern mesh scale X "), DblS(MakeVarGet(TEXT("RcTvSX"))) }, { TEXT(" Y "), DblS(MakeVarGet(TEXT("RcTvSY"))) }, { TEXT(" Z "), DblS(MakeVarGet(TEXT("RcTvSZ"))) },
+										{ TEXT(" at "), VecS(Out(RelLoc)) } }));
+								};
+								IfThen(KExec, StrEq(PrefabKeyOf(MakeVarGet(TEXT("RcTvA"))), nullptr, TEXT("rc_tavern")),
+									[&](UEdGraphPin*& MaineExec) { EmitSkin(MaineExec, MaineSkin); }, [&](UEdGraphPin*& OtherExec) { EmitSkin(OtherExec, PlaceholderSkin); });
 							}, [&](UEdGraphPin*& FExec) {
 								TLog(FExec, TEXT("could not add the tavern mesh to "), ObjName(MakeVarGet(TEXT("RcTvA"))));
 							});
