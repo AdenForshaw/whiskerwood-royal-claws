@@ -17,6 +17,7 @@ instead of --width) and --mirror-y (write the mirror image in Y, with the windin
 import shows the model the right way round instead of mirrored). Maine's mural frame and flag pole:
   --prefix RCMuralFrame --name Maine --height 100 --mirror-y
   --prefix RCFlag --name Maine --height 12400 --yaw 180 --mirror-y   (the OBJ with the cloth stripped; rings on +X)
+frameflag2: Persiana's and Birman's frames and poles use the same flags with --name Persiana / --name Birman.
 
   Portraits/SM_RCTavern_<Name>.obj    the mesh, one material, Z-up, centimetres
   Portraits/T_RCTavern_<Name>_D.png   base colour (sRGB); with --roof-tint the roof is recoloured (see tint_roof)
