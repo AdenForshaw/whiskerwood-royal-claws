@@ -1591,9 +1591,41 @@ namespace
 	}
 
 	struct FMuralLit { FString Path; TArray<FString> Params; TArray<TPair<FString, UTexture2D*>> Extra; };
+	// frameflag1: a Meshy model in place of a mural's basic-shape frame or a flag's pole and finial, textured at BeginPlay
+	// with a dynamic instance of the game's building shader (M_BaseShader) carrying its own maps, as the tavern model is.
+	struct FPropModel { UStaticMesh* Mesh = nullptr; UTexture2D* Colour = nullptr; TArray<TPair<FString, UTexture2D*>> Maps; };
+
+	// Sets a model's colour and maps on a new dynamic instance of Shader on the component variable Var, after Exec.
+	bool EmitModelShader(UEdGraph* G, const UEdGraphSchema_K2* K2, UEdGraphPin*& Exec, const TCHAR* Var, UEdGraphPin* Shader, const FPropModel& Model)
+	{
+		UK2Node_VariableGet* V = NewObject<UK2Node_VariableGet>(G);
+		V->VariableReference.SetSelfMember(FName(Var));
+		G->AddNode(V, false, false);
+		V->CreateNewGuid();
+		V->PostPlacedNewNode();
+		V->AllocateDefaultPins();
+		UK2Node_CallFunction* Dmi = MakeCall(G, UPrimitiveComponent::StaticClass()->FindFunctionByName(TEXT("CreateDynamicMaterialInstance")));
+		const bool bOk = Shader && K2->TryCreateConnection(FindPinCI(V, Var, EGPD_Output), FindPinCI(Dmi, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input))
+			&& K2->TryCreateConnection(Shader, FindPinCI(Dmi, TEXT("SourceMaterial"), EGPD_Input));
+		K2->TrySetDefaultValue(*FindPinCI(Dmi, TEXT("ElementIndex"), EGPD_Input), TEXT("0"));
+		LinkExec(Exec, Dmi);
+		TArray<TPair<FString, UTexture2D*>> Maps = { { TEXT("Diffuse/Alpha"), Model.Colour } };
+		Maps.Append(Model.Maps);
+		for (const TPair<FString, UTexture2D*>& X : Maps)
+		{
+			if (!X.Value) continue;
+			UK2Node_CallFunction* SetX = MakeCall(G, UMaterialInstanceDynamic::StaticClass()->FindFunctionByName(TEXT("SetTextureParameterValue")));
+			K2->TryCreateConnection(FindPinCI(Dmi, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetX, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+			K2->TrySetDefaultValue(*FindPinCI(SetX, TEXT("ParameterName"), EGPD_Input), X.Key);
+			K2->TrySetDefaultObject(*FindPinCI(SetX, TEXT("Value"), EGPD_Input), X.Value);
+			LinkExec(Exec, SetX);
+		}
+		return bOk;
+	}
 
 	UBlueprint* CreateMuralBP(const FString& AssetName, UClass* ParentClass, UMaterialInterface* FrameMat, const TCHAR* RowKey,
-		UClass* ModApiClass, UTexture2D* LitTex, const FMuralLit& Lit, int32 HeightCells, const TCHAR* DecorType, int32 DecorPower)
+		UClass* ModApiClass, UTexture2D* LitTex, const FMuralLit& Lit, int32 HeightCells, const TCHAR* DecorType, int32 DecorPower,
+		const FPropModel* Model = nullptr)
 	{
 		if (!FKismetEditorUtilities::CanCreateBlueprintOfClass(ParentClass))
 		{
@@ -1616,21 +1648,36 @@ namespace
 		// 50 cm cells with the actor origin at the floor centre of cell (0,0,0): the face spans X -25..75 and Z 0..H, where
 		// H is 50 cm per cell of height (100 for a portrait, 150 for a poster).
 		const double H = 50.0 * HeightCells;
-		auto AddMesh = [&](const TCHAR* Name, const FVector& Loc, const FVector& Scale)
+		auto AddMesh = [&](const TCHAR* Name, const FVector& Loc, const FVector& Scale, UStaticMesh* Mesh = nullptr)
 		{
 			USCS_Node* Node = SCS->CreateNode(UStaticMeshComponent::StaticClass(), Name);
 			UStaticMeshComponent* T = CastChecked<UStaticMeshComponent>(Node->ComponentTemplate);
-			T->SetStaticMesh(Cube);
+			T->SetStaticMesh(Mesh ? Mesh : Cube);
 			T->SetRelativeLocation(Loc);
 			T->SetRelativeScale3D(Scale);
-			T->SetMaterial(0, FrameMat);
+			if (!Mesh) T->SetMaterial(0, FrameMat);
 			ApplyVanillaDecorCollision(T);
 			Attach(Node);
 		};
-		AddMesh(TEXT("MuralFrame"), FVector(25.0, 19.0, H / 2), FVector(1.0, 0.08, H / 100.0));
-		// The portrait panel runs through the frame, slightly thicker than it, so both faces carry the portrait. A poster's
-		// panel is 0.9 x 1.35 m, the 2:3 shape of its painting.
-		AddMesh(TEXT("MuralLit"), FVector(25.0, 19.0, H / 2), HeightCells == 3 ? FVector(0.9, 0.09, 1.35) : FVector(0.88, 0.09, 0.88));
+		const bool bModel = Model && Model->Mesh;
+		if (bModel)
+		{
+			// frameflag1, Maine's portrait: the Meshy iron frame (Portraits/SM_RCMuralFrame_Maine.obj, 72 x 20 cm and 100 cm
+			// tall, base at z 0, both faces a recessed panel 49 x 58 cm whose centre is 54 cm up) stands on the face's
+			// centre line, 14 cm in so its plinth stays inside the cell. The portrait panel, 46 cm square and 1.2 cm thick,
+			// sits in the recess (the iron panel is at the frame's mid-plane, the lip 2.9 cm proud), so both faces show it.
+			AddMesh(TEXT("MuralFrame"), FVector(25.0, 14.0, 0.0), FVector(1.0, 1.0, 1.0), Model->Mesh);
+			AddMesh(TEXT("MuralLit"), FVector(25.0, 14.0, 54.2), FVector(0.46, 0.012, 0.46));
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[RoyalClaws] FrameFlag mural %s: Meshy frame %s (%d triangles), portrait panel 46 cm in its recess"),
+				*AssetName, *Model->Mesh->GetName(), Model->Mesh->GetNumTriangles(0));
+		}
+		else
+		{
+			AddMesh(TEXT("MuralFrame"), FVector(25.0, 19.0, H / 2), FVector(1.0, 0.08, H / 100.0));
+			// The portrait panel runs through the frame, slightly thicker than it, so both faces carry the portrait. A
+			// poster's panel is 0.9 x 1.35 m, the 2:3 shape of its painting.
+			AddMesh(TEXT("MuralLit"), FVector(25.0, 19.0, H / 2), HeightCells == 3 ? FVector(0.9, 0.09, 1.35) : FVector(0.88, 0.09, 0.88));
+		}
 		// An invisible box over the whole face, like the tombstone's hidden box, so the cursor can pick the mural anywhere.
 		{
 			USCS_Node* Node = SCS->CreateNode(UBoxComponent::StaticClass(), TEXT("MuralPickBox"));
@@ -1736,6 +1783,11 @@ namespace
 			K2->TrySetDefaultObject(*FindPinCI(SetX, TEXT("Value"), EGPD_Input), X.Value);
 			LinkExec(E, SetX);
 		}
+		if (bModel)
+		{
+			const bool bFrameOk = EmitModelShader(G, K2, E, TEXT("MuralFrame"), CastOut, *Model);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[RoyalClaws] FrameFlag mural %s: frame shader %s"), *AssetName, bFrameOk ? TEXT("wired") : TEXT("NOT wired"));
+		}
 		if (ModApiClass && FailE)
 		{
 			UEdGraphPin* SelfPin = nullptr;
@@ -1788,7 +1840,8 @@ namespace
 	// 1.5 update: one thin double-sided banner (no crossed second banner) with a trim in the Claw's colour, a small gold
 	// ball on the pole top, and a slow sway (BannerPivot turns a few degrees on a sine of game time, from ReceiveTick).
 	// The game exposes no wind direction (WeatherPreset has wind speeds only), so the banner keeps a fixed heading.
-	UBlueprint* CreateFlagBP(const FString& AssetName, UMaterialInterface* PoleMat, UTexture2D* Portrait, const FMuralLit& Lit, UClass* ModApiClass, bool bPort = false, UMaterialInterface* GoldMat = nullptr, UMaterialInterface* TargetMat = nullptr)
+	UBlueprint* CreateFlagBP(const FString& AssetName, UMaterialInterface* PoleMat, UTexture2D* Portrait, const FMuralLit& Lit, UClass* ModApiClass, bool bPort = false, UMaterialInterface* GoldMat = nullptr, UMaterialInterface* TargetMat = nullptr,
+		const FPropModel* Model = nullptr)
 	{
 		const FString PkgPath = TEXT("/Game/Mods/RoyalClaws/Flags/") + AssetName;
 		UPackage* Pkg = CreatePackage(*PkgPath);
@@ -1830,9 +1883,23 @@ namespace
 		// The mission target flag (not bPort) has a red pole and a red arrow round the pole's foot pointing down at the
 		// island, standing still. The port flag, over a Claw's port, keeps the Claw's colour throughout.
 		UMaterialInterface* PoleColour = (!bPort && TargetMat) ? TargetMat : PoleMat;
-		Part(TEXT("FlagPole"), Cyl, FVector(0.0, 0.0, 6000.0), FRotator::ZeroRotator, FVector(3.0, 3.0, 120.0), nullptr, PoleColour);
-		Part(TEXT("FlagFinial"), Ball, FVector(0.0, 0.0, 12150.0), FRotator::ZeroRotator, FVector(5.0, 5.0, 5.0), nullptr, Gold);
-		CastChecked<USceneComponent>(PivotNode->ComponentTemplate)->SetRelativeLocation(FVector(0.0, 0.0, 10050.0));
+		const bool bModel = Model && Model->Mesh;
+		if (bModel)
+		{
+			// frameflag1, Maine: the Meshy pole (Portraits/SM_RCFlag_Maine.obj: iron pole with brass bands, anvil finial,
+			// seven rings on +X from 5,100 to 11,000 and a riveted round base 2,450 across, 12,400 tall with its axis on the
+			// origin) replaces the cylinder and the gold ball, in its own textures. The banner hangs on the rings: its
+			// pivot moves out to their outer edge (X 600) and down to their upper middle (Z 9,300).
+			Part(TEXT("FlagPole"), Model->Mesh, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.0, 1.0, 1.0), nullptr, PoleColour);
+			CastChecked<USceneComponent>(PivotNode->ComponentTemplate)->SetRelativeLocation(FVector(600.0, 0.0, 9300.0));
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[RoyalClaws] FrameFlag flag %s: Meshy pole %s (%d triangles)"), *AssetName, *Model->Mesh->GetName(), Model->Mesh->GetNumTriangles(0));
+		}
+		else
+		{
+			Part(TEXT("FlagPole"), Cyl, FVector(0.0, 0.0, 6000.0), FRotator::ZeroRotator, FVector(3.0, 3.0, 120.0), nullptr, PoleColour);
+			Part(TEXT("FlagFinial"), Ball, FVector(0.0, 0.0, 12150.0), FRotator::ZeroRotator, FVector(5.0, 5.0, 5.0), nullptr, Gold);
+			CastChecked<USceneComponent>(PivotNode->ComponentTemplate)->SetRelativeLocation(FVector(0.0, 0.0, 10050.0));
+		}
 		Part(TEXT("FlagBannerA"), Cube, FVector(2650.0, 0.0, 0.0), FRotator::ZeroRotator, FVector(50.0, 0.4, 35.0), PivotNode);
 		Part(TEXT("FlagTrim"), Cube, FVector(2650.0, 0.0, 0.0), FRotator::ZeroRotator, FVector(52.0, 0.3, 37.0), PivotNode);
 		USCS_Node* ArrowNode = nullptr;
@@ -1914,6 +1981,11 @@ namespace
 				K2->TrySetDefaultObject(*FindPinCI(SetX, TEXT("Value"), EGPD_Input), X.Value);
 				LinkExec(E, SetX);
 			}
+		}
+		if (bModel)
+		{
+			const bool bPoleOk = EmitModelShader(G, K2, E, TEXT("FlagPole"), CastOut, *Model);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[RoyalClaws] FrameFlag flag %s: pole shader %s"), *AssetName, bPoleOk ? TEXT("wired") : TEXT("NOT wired"));
 		}
 		if (ApiPin)
 		{
@@ -2589,6 +2661,19 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			}
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] hidden mesh for merged: %s"), TavernMeshHidden ? *TavernMeshHidden->GetPathName() : TEXT("FAILED"));
 		}();
+		// frameflag1: Maine's Meshy mural frame and flag pole (scripts/convert_meshy_model.py --prefix RCMuralFrame / RCFlag).
+		// A failed import leaves the mesh null and that prop keeps its basic shapes.
+		FPropModel MaineFrame, MaineFlag;
+		{
+			FBox Box(ForceInit);
+			ImportTavernModel(TEXT("SM_RCMuralFrame_Maine"), TEXT("T_RCMuralFrame_Maine_D"), TEXT("T_RCMuralFrame_Maine_N"), TEXT("T_RCMuralFrame_Maine_MS"),
+				MaineFrame.Mesh, MaineFrame.Colour, MaineFrame.Maps, Box);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[RoyalClaws] FrameFlag frame model: %s, bounds %s"), MaineFrame.Mesh ? TEXT("imported") : TEXT("FAILED"), *Box.ToString());
+			Box = FBox(ForceInit);
+			ImportTavernModel(TEXT("SM_RCFlag_Maine"), TEXT("T_RCFlag_Maine_D"), TEXT("T_RCFlag_Maine_N"), TEXT("T_RCFlag_Maine_MS"),
+				MaineFlag.Mesh, MaineFlag.Colour, MaineFlag.Maps, Box);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[RoyalClaws] FrameFlag flag model: %s, bounds %s"), MaineFlag.Mesh ? TEXT("imported") : TEXT("FAILED"), *Box.ToString());
+		}
 		struct FMuralDef { const TCHAR* Claw; UTexture2D* Portrait; FLinearColor Frame; const TCHAR* RowKey; const TCHAR* PosterRowKey; const TCHAR* Decor; };
 		const FMuralDef Defs[] = {
 			{ TEXT("Persiana"), PersianaMuralTex, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), TEXT("rc_mural_persiana"), TEXT("rc_poster_persiana"), TEXT("Beauty") },
@@ -2602,7 +2687,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UMaterialInterface* FrameMic = CreateMuralFrameMIC(FString::Printf(TEXT("MI_RCMuralFrame_%s"), D.Claw), D.Frame);
 			if (!FrameMic) return 1;
 			UBlueprint* MBP = CreateMuralBP(FString::Printf(TEXT("BP_RCMural_%s"), D.Claw), GridActorCls, FrameMic, D.RowKey, ModApiClass, D.Portrait, Lit,
-				2, D.Decor, PortraitPower);
+				2, D.Decor, PortraitPower, FCString::Strcmp(D.Claw, TEXT("Tama")) == 0 ? &MaineFrame : nullptr);
 			if (!MBP) return 1;
 			MuralAssets.Add(FrameMic);
 			MuralAssets.Add(MBP);
@@ -2624,14 +2709,15 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		for (int32 i = 0; i < 3; ++i)
 		{
 			UMaterialInterface* PoleMic = CreateMuralFrameMIC(FString::Printf(TEXT("MI_RCFlag_%s"), FlagNames[i]), FlagColours[i]);
-			UBlueprint* FBP = PoleMic ? CreateFlagBP(FString::Printf(TEXT("BP_RCFlag_%s"), FlagNames[i]), PoleMic, Defs[i].Portrait, Lit, ModApiClass, false, FlagGold, FlagRed) : nullptr;
+			const FPropModel* PoleModel = i == 2 ? &MaineFlag : nullptr;
+			UBlueprint* FBP = PoleMic ? CreateFlagBP(FString::Printf(TEXT("BP_RCFlag_%s"), FlagNames[i]), PoleMic, Defs[i].Portrait, Lit, ModApiClass, false, FlagGold, FlagRed, PoleModel) : nullptr;
 			if (FBP)
 			{
 				MuralAssets.Add(PoleMic);
 				MuralAssets.Add(FBP);
 				FlagClasses[i] = FBP->GeneratedClass;
 			}
-			UBlueprint* PBPF = PoleMic ? CreateFlagBP(FString::Printf(TEXT("BP_RCPortFlag_%s"), FlagNames[i]), PoleMic, Defs[i].Portrait, Lit, ModApiClass, true, FlagGold) : nullptr;
+			UBlueprint* PBPF = PoleMic ? CreateFlagBP(FString::Printf(TEXT("BP_RCPortFlag_%s"), FlagNames[i]), PoleMic, Defs[i].Portrait, Lit, ModApiClass, true, FlagGold, nullptr, PoleModel) : nullptr;
 			if (PBPF)
 			{
 				MuralAssets.Add(PBPF);
