@@ -10,6 +10,7 @@ footprint centre, so the mesh sits in the building's own space and needs no fitt
 its 3 x 2 plot (X -1..1, Y -1..0 in 50 cm cells, entrance on +Y): --width 150 --yaw 0 --centre 0,25. The numbers are
 in this file's right-handed axes: Unreal's OBJ import negates Y, so the front (-Y here) faces +Y in the game and the
 centre lands on Y -25 (tavern13 used --yaw 180 --centre 0,-25 and came out with its door and its overhang at the front).
+tavern15 adds --roof-tint 52,35,25 (warm umber, shade A on maine_roof/roof_shades.jpg).
 
   Portraits/SM_RCTavern_<Name>.obj    the mesh, one material, Z-up, centimetres
   Portraits/T_RCTavern_<Name>_D.png   base colour (sRGB); with --roof-tint the roof is recoloured (see tint_roof)
