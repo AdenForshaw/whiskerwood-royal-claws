@@ -12,7 +12,7 @@ in this file's right-handed axes: Unreal's OBJ import negates Y, so the front (-
 centre lands on Y -25 (tavern13 used --yaw 180 --centre 0,-25 and came out with its door and its overhang at the front).
 
   Portraits/SM_RCTavern_<Name>.obj    the mesh, one material, Z-up, centimetres
-  Portraits/T_RCTavern_<Name>_D.png   base colour (sRGB)
+  Portraits/T_RCTavern_<Name>_D.png   base colour (sRGB); with --roof-tint the roof is recoloured (see tint_roof)
   Portraits/T_RCTavern_<Name>_N.png   normal map with the green channel flipped: Meshy's maps are glTF (OpenGL, +Y),
                                       Unreal's are DirectX (-Y)
   Portraits/T_RCTavern_<Name>_MS.png  M_BaseShader's MetallicSmoothness: metallic in RGB, smoothness (1 - roughness)
@@ -20,8 +20,11 @@ centre lands on Y -25 (tavern13 used --yaw 180 --centre 0,-25 and came out with 
 
 Ambient occlusion: Meshy gives none, so the commandlet uses the murals' flat white T_Mural_WhiteAO.
 
+tavern15: --roof-tint R,G,B recolours the roof in the base colour map so its average is that sRGB colour, keeping the
+texture's light and shade (see tint_roof). Needs numpy as well as Pillow.
+
 Run from the repo root:
-  python3 scripts/convert_meshy_model.py --name Maine --obj <meshy>/model.obj --base-color <meshy>/base_color.png \
+  uv run --with pillow --with numpy python3 scripts/convert_meshy_model.py --name Maine --obj <meshy>/model.obj --base-color <meshy>/base_color.png \
       --normal <meshy>/normal.png --metallic <meshy>/metallic.png --roughness <meshy>/roughness.png
 """
 
@@ -31,7 +34,7 @@ import argparse
 import math
 from pathlib import Path
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 OUT = Path(__file__).resolve().parent.parent / "Portraits"
 
@@ -85,13 +88,71 @@ def convert_mesh(
     lines += faces
     dst.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
+    global PLACED_UV_TRIS
+    PLACED_UV_TRIS = roof_uv_tris(placed, uvs, faces)
+
     tris = sum(len(f.split()) - 3 for f in faces)
     size = ((hi[0] - lo[0]) * scale, (hi[1] - lo[1]) * scale, (hi[2] - lo[2]) * scale)
     return len(placed), tris, size
 
 
+# UV triangles (0..1, V up) of the faces whose centre is above ROOF_MIN_Z cm, from the last convert_mesh call.
+PLACED_UV_TRIS: list[list[tuple[float, float]]] = []
+ROOF_MIN_Z = 45.0
+
+
+def roof_uv_tris(placed: list[Vec3], uvs: list[str], faces: list[str]) -> list[list[tuple[float, float]]]:
+    uv = [(float(u.split()[1]), float(u.split()[2])) for u in uvs]
+    out: list[list[tuple[float, float]]] = []
+    for f in faces:
+        corners = [c.split("/") for c in f.split()[1:]]
+        if any(len(c) < 2 or not c[1] for c in corners):
+            continue
+        z = sum(placed[int(c[0]) - 1][2] for c in corners) / len(corners)
+        if z > ROOF_MIN_Z:
+            out.append([uv[int(c[1]) - 1] for c in corners])
+    return out
+
+
+def tint_roof(img: Image.Image, target: tuple[int, int, int]) -> tuple[Image.Image, int, tuple[float, float, float]]:
+    """Recolour Maine's roof shingles so their average is target (sRGB 0..255), keeping the texture's light and shade.
+
+    The roof is the texels that are both drawn on faces above ROOF_MIN_Z (so no ground-floor wood) and shingle-coloured:
+    dark (value 0.08..0.36), not greenish (red >= green, blue >= green - 0.01, so the moss and leaves stay) and not
+    strongly saturated (so the orange-brown timbers and the brick stay). Each such texel is scaled channel by channel by
+    target / (the roof's current average), and the mask is softened by a 1.5 px blur so the edges do not show.
+    """
+    import numpy as np
+
+    size = img.size
+    up = Image.new("L", size, 0)
+    draw = ImageDraw.Draw(up)
+    for tri in PLACED_UV_TRIS:
+        draw.polygon([(u * size[0], (1.0 - v) * size[1]) for u, v in tri], fill=255)
+    a = np.asarray(img.convert("RGB"), dtype=np.float32) / 255.0
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    hi, lo = a.max(-1), a.min(-1)
+    sat = (hi - lo) / (hi + 1e-6)
+    shingle = (hi > 0.08) & (hi < 0.36) & (b >= g - 0.01) & (r >= g) & (sat < 0.45) & (np.asarray(up) > 0)
+    if not shingle.any():
+        return img, 0, (0.0, 0.0, 0.0)
+    mean = a[shingle].mean(0)
+    gain = (np.array(target, dtype=np.float32) / 255.0) / np.maximum(mean, 1e-3)
+    tinted = np.clip(a * gain, 0.0, 1.0)
+    w = Image.fromarray((shingle * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.5))
+    w = np.asarray(w, dtype=np.float32)[..., None] / 255.0
+    out = a * (1.0 - w) + tinted * w
+    was = (float(mean[0] * 255), float(mean[1] * 255), float(mean[2] * 255))
+    return Image.fromarray((out * 255.0 + 0.5).astype(np.uint8)), int(shingle.sum()), was
+
+
 def write_maps(args: argparse.Namespace, prefix: str) -> None:
-    Image.open(args.base_color).convert("RGB").save(OUT / f"{prefix}_D.png")
+    base = Image.open(args.base_color).convert("RGB")
+    if args.roof_tint:
+        target = tuple(int(v) for v in args.roof_tint.split(","))
+        base, n, was = tint_roof(base, target)  # type: ignore[arg-type]
+        print(f"roof: {n} texels, average {was[0]:.0f},{was[1]:.0f},{was[2]:.0f} -> {args.roof_tint}")
+    base.save(OUT / f"{prefix}_D.png")
 
     r, g, b = Image.open(args.normal).convert("RGB").split()
     Image.merge("RGB", (r, ImageChops.invert(g), b)).save(OUT / f"{prefix}_N.png")
@@ -113,6 +174,7 @@ def main() -> None:
     p.add_argument("--width", type=float, default=260.0, help="longer footprint side in cm (default 260)")
     p.add_argument("--yaw", type=float, default=0.0, help="turn about Z in degrees after scaling (default 0)")
     p.add_argument("--centre", default="0,0", help="footprint centre X,Y in cm after turning (default 0,0)")
+    p.add_argument("--roof-tint", default="", help="recolour the roof to this average sRGB colour, e.g. 60,36,22")
     p.add_argument("--ms-size", type=int, default=1024, help="MetallicSmoothness map size (default 1024)")
     args = p.parse_args()
 

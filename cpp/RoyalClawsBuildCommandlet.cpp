@@ -2923,6 +2923,22 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				McTpl->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 				McTpl->ComponentTags.Add(TEXT("RcTavern"));
 				McScs->AddNode(McNode);
+				// tavern15: an invisible box over the inn with the game's decoration collision (as the murals' MuralPickBox and
+				// the tombstone's hidden box), so a click anywhere on the model picks the building. Query only: whiskers path by
+				// the plot grid, so it does not block them or the entrance. It covers the model's bounds in the game (X -75..75,
+				// Y -81..31, Z 0..132 cm).
+				if (USCS_Node* PickNode = McScs->CreateNode(UBoxComponent::StaticClass(), TEXT("RcTavernPickBox")))
+				{
+					if (UBoxComponent* PickBx = Cast<UBoxComponent>(PickNode->ComponentTemplate))
+					{
+						PickBx->SetBoxExtent(FVector(75.0, 56.0, 66.0));
+						PickBx->SetRelativeLocation(FVector(0.0, -25.0, 66.0));
+						ApplyVanillaDecorCollision(PickBx);
+						PickBx->SetHiddenInGame(true);
+						McScs->AddNode(PickNode);
+						PlotLog += TEXT("pick box over the model; ");
+					}
+				}
 				// The component variable only exists on the skeleton class once it is regenerated.
 				FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(TvBP);
 				FKismetEditorUtilities::CompileBlueprint(TvBP, EBlueprintCompileOptions::RegenerateSkeletonOnly | EBlueprintCompileOptions::SkipGarbageCollection);

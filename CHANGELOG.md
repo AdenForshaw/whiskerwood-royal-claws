@@ -9,7 +9,7 @@
 - Each tavern hires only Whiskers of the right schooling: Maine's Alehouse takes Apprentices, Persiana's Wine Salon takes Educated Whiskers and the Admiral's Gin House takes Sailors. The Gin House needs a Sailor before it can open.
 - Each Claw's favour: a Whisker of the Claw's own kind who drinks their drink gets a happy thought (+2 on every difficulty). Mainer Beer pleases miners, Apprentices and Craftsmasters; Persiana's Berry Wine pleases farmers and Educated Whiskers; Admiralty Gin pleases explorers and Sailors (Officers too). The thought's text is in all five languages.
 - Maine's Alehouse has its own model: a mossy thatched inn with a round green door and two chimneys, drawn in the game's style. Persiana's Wine Salon and the Admiral's Gin House keep the placeholder model for now.
-- Maine's Alehouse has its own smaller plot, 3 wide by 2 deep (it used the fancy eatery's 4 by 5), with its door in the middle of a long side as on the School and the Supplier. The inn faces its door and sits on its plot, it shows while you place it, and the fancy eatery's dome no longer shows through it.
+- Maine's Alehouse has its own smaller plot, 3 wide by 2 deep (it used the fancy eatery's 4 by 5), with its door in the middle of a long side as on the School and the Supplier. The inn faces its door and sits on its plot, it shows while you place it, a click anywhere on it selects it, and the fancy eatery's dome no longer shows through it.
 
 ## 1.5.3 (2026-12-16)
 
