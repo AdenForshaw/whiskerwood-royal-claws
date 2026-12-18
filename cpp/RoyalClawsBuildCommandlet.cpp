@@ -2402,6 +2402,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	UTexture2D* TavernTexMaine = nullptr;
 	TArray<TPair<FString, UTexture2D*>> TavernMapsMaine;
 	FBox TavernBoxMaine(ForceInit);
+	// tavern13: a one-triangle mesh, 1 cm across and 20 cm under the floor, for the Alehouse's "merged" component. The game
+	// draws every building's merged mesh through its own instance renderer, not the actor, so the eatery's dome showed
+	// through the tavern model (FOOTPRINT.md); with this mesh there it draws nothing visible.
+	UStaticMesh* TavernMeshHidden = nullptr;
 	UClass* MuralClasses[3] = { nullptr, nullptr, nullptr };
 	UClass* PosterClasses[3] = { nullptr, nullptr, nullptr };
 	// Claw flags (1.5 island missions): one class per Claw (Persiana, Birman, Maine), indexed like the murals.
@@ -2555,6 +2559,36 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		ImportTavernModel(TEXT("SM_RCTavern_Placeholder"), TEXT("T_RCTavern_Placeholder"), nullptr, nullptr, TavernMesh, TavernTex, TavernMaps, TavernBox);
 		ImportTavernModel(TEXT("SM_RCTavern_Maine"), TEXT("T_RCTavern_Maine_D"), TEXT("T_RCTavern_Maine_N"), TEXT("T_RCTavern_Maine_MS"),
 			TavernMeshMaine, TavernTexMaine, TavernMapsMaine, TavernBoxMaine);
+		[&]()
+		{
+			const FString HiddenDir = FPaths::ProjectSavedDir() / TEXT("RoyalClawsHidden");
+			const FString HiddenObj = HiddenDir / TEXT("SM_RCTavern_Hidden.obj");
+			IFileManager::Get().MakeDirectory(*HiddenDir, true);
+			FFileHelper::SaveStringToFile(TEXT("o RCTavernHidden\nv 0 0 -20\nv 1 0 -20\nv 0 1 -20\nvt 0 0\nvt 1 0\nvt 0 1\nvn 0 0 1\nf 1/1/1 2/2/1 3/3/1\n"), *HiddenObj);
+			UAutomatedAssetImportData* HData = NewObject<UAutomatedAssetImportData>();
+			HData->bReplaceExisting = true;
+			HData->DestinationPath = TEXT("/Game/Mods/RoyalClaws/Tavern");
+			HData->Filenames = { HiddenObj };
+			for (UObject* Obj : AssetToolsModule.Get().ImportAssetsAutomated(HData))
+			{
+				if (UStaticMesh* M = Cast<UStaticMesh>(Obj)) { if (!TavernMeshHidden) TavernMeshHidden = M; }
+			}
+			if (!TavernMeshHidden)
+			{
+				for (TObjectIterator<UStaticMesh> It; It; ++It)
+				{
+					if (It->GetPathName().StartsWith(TEXT("/Game/Mods/RoyalClaws/Tavern/")) && It->GetName().Contains(TEXT("SM_RCTavern_Hidden"))) { TavernMeshHidden = *It; break; }
+				}
+			}
+			if (TavernMeshHidden)
+			{
+				for (FStaticMaterial& Slot : TavernMeshHidden->GetStaticMaterials()) Slot.MaterialInterface = UMaterial::GetDefaultMaterial(MD_Surface);
+				TavernMeshHidden->PostEditChange();
+				if (SaveAssetPackage(TavernMeshHidden->GetOutermost(), TavernMeshHidden)) MuralAssets.Add(TavernMeshHidden);
+				else TavernMeshHidden = nullptr;
+			}
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] hidden mesh for merged: %s"), TavernMeshHidden ? *TavernMeshHidden->GetPathName() : TEXT("FAILED"));
+		}();
 		struct FMuralDef { const TCHAR* Claw; UTexture2D* Portrait; FLinearColor Frame; const TCHAR* RowKey; const TCHAR* PosterRowKey; const TCHAR* Decor; };
 		const FMuralDef Defs[] = {
 			{ TEXT("Persiana"), PersianaMuralTex, FLinearColor(0.83f, 0.62f, 0.21f, 1.0f), TEXT("rc_mural_persiana"), TEXT("rc_poster_persiana"), TEXT("Beauty") },
@@ -2816,11 +2850,126 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					}
 				}
 			}
+			// tavern13, Maine's Alehouse only (FOOTPRINT.md): the eatery's components as the 3 x 2 plot needs them. The merged
+			// mesh (the eatery's dome, drawn by the game's instance renderer) becomes the hidden one-triangle mesh; the heat
+			// insulator covers the 12 body cells; lamps outside the plot (X -75..75, Y -75..25 cm) are switched off.
+			const bool bPlot = FCString::Strcmp(Tv.Row, TEXT("rc_tavern")) == 0;
+			FString PlotLog;
+			if (TvBP && bWired && bPlot) [&]()
+			{
+				for (UBlueprintGeneratedClass* C = Cast<UBlueprintGeneratedClass>(EateryCls); C; C = Cast<UBlueprintGeneratedClass>(C->GetSuperClass()))
+				{
+					if (!C->SimpleConstructionScript) continue;
+					for (USCS_Node* N : C->SimpleConstructionScript->GetAllNodes())
+					{
+						if (!N || !N->ComponentTemplate) continue;
+						const FString Var = N->GetVariableName().ToString();
+						const FString Cls = N->ComponentTemplate->GetClass()->GetName();
+						const bool bMerged = Var == TEXT("merged") && N->ComponentTemplate->IsA(UStaticMeshComponent::StaticClass());
+						const bool bHeat = Cls == TEXT("HeatInsulatorComponent");
+						const bool bLamp = Cls.Contains(TEXT("LightComponent"));
+						if (!bMerged && !bHeat && !bLamp) continue;
+						UInheritableComponentHandler* Ich = TvBP->GetInheritableComponentHandler(true);
+						UActorComponent* Tpl = Ich ? Ich->CreateOverridenComponentTemplate(FComponentKey(N)) : nullptr;
+						if (!Tpl) { PlotLog += FString::Printf(TEXT("%s: no override; "), *Var); continue; }
+						if (bMerged)
+						{
+							// SetStaticMesh, not the property: the component tracks its mesh and an unannounced change trips an ensure.
+							UStaticMeshComponent* MergedTpl = Cast<UStaticMeshComponent>(Tpl);
+							const bool bSet = MergedTpl && TavernMeshHidden && MergedTpl->SetStaticMesh(TavernMeshHidden);
+							PlotLog += FString::Printf(TEXT("merged -> %s; "), bSet ? *TavernMeshHidden->GetName() : TEXT("NOT SET"));
+						}
+						else if (bHeat)
+						{
+							FArrayProperty* HeatP = CastField<FArrayProperty>(Tpl->GetClass()->FindPropertyByName(TEXT("footprint")));
+							FStructProperty* HeatInner = HeatP ? CastField<FStructProperty>(HeatP->Inner) : nullptr;
+							if (HeatInner && HeatInner->Struct == TBaseStructure<FIntVector>::Get())
+							{
+								FScriptArrayHelper Arr(HeatP, HeatP->ContainerPtrToValuePtr<void>(Tpl));
+								const int32 Was = Arr.Num();
+								Arr.EmptyValues();
+								for (int32 Z = 0; Z <= 1; ++Z) for (int32 X = -1; X <= 1; ++X) for (int32 Y = -1; Y <= 0; ++Y)
+								{
+									const int32 I = Arr.AddValue();
+									*reinterpret_cast<FIntVector*>(Arr.GetRawPtr(I)) = FIntVector(X, Y, Z);
+								}
+								PlotLog += FString::Printf(TEXT("heat footprint %d -> %d cells; "), Was, Arr.Num());
+							}
+							else PlotLog += TEXT("heat footprint NOT SET; ");
+						}
+						else if (USceneComponent* Sc = Cast<USceneComponent>(Tpl))
+						{
+							const FVector L = Sc->GetRelativeLocation();
+							const bool bOut = L.X < -75.0 || L.X > 75.0 || L.Y < -75.0 || L.Y > 25.0;
+							FNumericProperty* IntensityP = CastField<FNumericProperty>(Tpl->GetClass()->FindPropertyByName(TEXT("Intensity")));
+							if (bOut && IntensityP) IntensityP->SetFloatingPointPropertyValue(IntensityP->ContainerPtrToValuePtr<void>(Tpl), 0.0);
+							PlotLog += FString::Printf(TEXT("%s at %s %s; "), *Var, *L.ToString(), bOut ? (IntensityP ? TEXT("off") : TEXT("outside, NOT switched off")) : TEXT("kept"));
+						}
+					}
+				}
+			}();
 			if (TvBP && bWired)
 			{
 				FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(TvBP);
 				FKismetEditorUtilities::CompileBlueprint(TvBP, EBlueprintCompileOptions::SkipGarbageCollection);
 			}
+			// The plot itself: PrefabInfo on the class default, as the School, Supplier and Tax Office have it (3 x 2 x 2, body
+			// X -1..1, Y -1..0) with the eatery's serving cell, (0,0,0) with FOOD_SOURCE | WATER_SOURCE (12), as the entrance:
+			// its east boundary (+Y, a long side) is SPECIAL_INTERACTION. Every other boundary stays BLOCKED (0), as in vanilla.
+			if (TvBP && bWired && bPlot && TvBP->GeneratedClass) [&]()
+			{
+				UObject* CDO = TvBP->GeneratedClass->GetDefaultObject();
+				FStructProperty* PrefabP = CastField<FStructProperty>(TvBP->GeneratedClass->FindPropertyByName(TEXT("PrefabInfo")));
+				FStructProperty* FootP = PrefabP ? CastField<FStructProperty>(PrefabP->Struct->FindPropertyByName(TEXT("footprint"))) : nullptr;
+				FStructProperty* PathP = PrefabP ? CastField<FStructProperty>(PrefabP->Struct->FindPropertyByName(TEXT("pathability"))) : nullptr;
+				FMapProperty* CellsP = FootP ? CastField<FMapProperty>(FootP->Struct->FindPropertyByName(TEXT("Cells"))) : nullptr;
+				FMapProperty* NodesP = PathP ? CastField<FMapProperty>(PathP->Struct->FindPropertyByName(TEXT("pathability"))) : nullptr;
+				FStructProperty* CellSP = CellsP ? CastField<FStructProperty>(CellsP->ValueProp) : nullptr;
+				FStructProperty* NodeSP = NodesP ? CastField<FStructProperty>(NodesP->ValueProp) : nullptr;
+				FEnumProperty* OccP = CellSP ? CastField<FEnumProperty>(CellSP->Struct->FindPropertyByName(TEXT("occupancy"))) : nullptr;
+				FNumericProperty* FlagsP = NodeSP ? CastField<FNumericProperty>(NodeSP->Struct->FindPropertyByName(TEXT("Flags"))) : nullptr;
+				FNumericProperty* CostP = NodeSP ? CastField<FNumericProperty>(NodeSP->Struct->FindPropertyByName(TEXT("costMultiplier"))) : nullptr;
+				FEnumProperty* BndP = NodeSP ? CastField<FEnumProperty>(NodeSP->Struct->FindPropertyByName(TEXT("boundaries"))) : nullptr;
+				const bool bKeys = CellsP && NodesP && CastField<FStructProperty>(CellsP->KeyProp) && CastField<FStructProperty>(NodesP->KeyProp)
+					&& CastField<FStructProperty>(CellsP->KeyProp)->Struct == TBaseStructure<FIntVector>::Get()
+					&& CastField<FStructProperty>(NodesP->KeyProp)->Struct == TBaseStructure<FIntVector>::Get();
+				const int64 Full = OccP ? OccP->GetEnum()->GetValueByNameString(TEXT("FULL_OCCUPATION")) : INDEX_NONE;
+				const int64 Special = BndP ? BndP->GetEnum()->GetValueByNameString(TEXT("SPECIAL_INTERACTION")) : INDEX_NONE;
+				if (!CDO || !bKeys || !OccP || !FlagsP || !CostP || !BndP || BndP->ArrayDim < 2 || Full == INDEX_NONE || Special == INDEX_NONE)
+				{
+					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Tavern] %s: plot NOT set (prefab=%d footprint=%d pathability=%d keys=%d occupancy=%d flags=%d cost=%d boundaries=%d full=%lld special=%lld): it keeps the eatery's"),
+						Tv.Bp, PrefabP != nullptr, CellsP != nullptr, NodesP != nullptr, bKeys, OccP != nullptr, FlagsP != nullptr, CostP != nullptr, BndP != nullptr, Full, Special);
+					return;
+				}
+				CDO->Modify();
+				void* PrefabPtr = PrefabP->ContainerPtrToValuePtr<void>(CDO);
+				FScriptMapHelper Cells(CellsP, CellsP->ContainerPtrToValuePtr<void>(FootP->ContainerPtrToValuePtr<void>(PrefabPtr)));
+				FScriptMapHelper Nodes(NodesP, NodesP->ContainerPtrToValuePtr<void>(PathP->ContainerPtrToValuePtr<void>(PrefabPtr)));
+				const int32 WasCells = Cells.Num(), WasNodes = Nodes.Num();
+				Cells.EmptyValues();
+				Nodes.EmptyValues();
+				for (int32 Z = 0; Z <= 1; ++Z) for (int32 X = -1; X <= 1; ++X) for (int32 Y = -1; Y <= 0; ++Y)
+				{
+					const FIntVector Key(X, Y, Z);
+					const int32 CI = Cells.AddDefaultValue_Invalid_NeedsRehash();
+					*reinterpret_cast<FIntVector*>(Cells.GetKeyPtr(CI)) = Key;
+					OccP->GetUnderlyingProperty()->SetIntPropertyValue(OccP->ContainerPtrToValuePtr<void>(Cells.GetValuePtr(CI)), Full);
+					const int32 NI = Nodes.AddDefaultValue_Invalid_NeedsRehash();
+					*reinterpret_cast<FIntVector*>(Nodes.GetKeyPtr(NI)) = Key;
+					void* Node = Nodes.GetValuePtr(NI);
+					CostP->SetFloatingPointPropertyValue(CostP->ContainerPtrToValuePtr<void>(Node), 1.0);
+					if (Key == FIntVector(0, 0, 0))
+					{
+						FlagsP->SetIntPropertyValue(FlagsP->ContainerPtrToValuePtr<void>(Node), (int64)12);
+						BndP->GetUnderlyingProperty()->SetIntPropertyValue(BndP->ContainerPtrToValuePtr<void>(Node, 1), Special);
+					}
+				}
+				Cells.Rehash();
+				Nodes.Rehash();
+				CDO->MarkPackageDirty();
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] %s: plot 3 x 2 x 2 set: %d footprint cells (were %d), %d pathability cells (were %d), entrance (0,0,0) flags 12, east boundary %lld; %s"),
+					Tv.Bp, Cells.Num(), WasCells, Nodes.Num(), WasNodes, Special, *PlotLog);
+			}();
 			if (TvBP && bWired && EduVal != INDEX_NONE && EduSlots < 0 && TvBP->GeneratedClass)
 			{
 				TArray<UObject*> Subs;
@@ -9509,7 +9658,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			// The models: Maine's Alehouse (rc_tavern) has its own (tavern12); the other taverns, and Maine's if its model
 			// did not import, show the placeholder, or the engine cube if that failed too. Each is fitted from its imported
 			// bounds (the cube: 100 cm, centred).
-			struct FTvSkin { UStaticMesh* Mesh; UTexture2D* Tex; TArray<TPair<FString, UTexture2D*>> Maps; FBox Box; FString Info; };
+			struct FTvSkin { UStaticMesh* Mesh; UTexture2D* Tex; TArray<TPair<FString, UTexture2D*>> Maps; FBox Box; FString Info; bool bBaked = false; };
 			auto MakeSkin = [](UStaticMesh* SkinMesh, UTexture2D* SkinTex, const TArray<TPair<FString, UTexture2D*>>& SkinMaps, const FBox& SkinBox) {
 				FTvSkin Made{ SkinMesh, SkinTex, SkinMaps, SkinBox, FString() };
 				if (!Made.Mesh)
@@ -9521,7 +9670,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				return Made;
 			};
 			const FTvSkin PlaceholderSkin = MakeSkin(TavernMesh, TavernTex, TavernMaps, TavernBox);
-			const FTvSkin MaineSkin = TavernMeshMaine ? MakeSkin(TavernMeshMaine, TavernTexMaine, TavernMapsMaine, TavernBoxMaine) : PlaceholderSkin;
+			FTvSkin MaineSkin = TavernMeshMaine ? MakeSkin(TavernMeshMaine, TavernTexMaine, TavernMapsMaine, TavernBoxMaine) : PlaceholderSkin;
+			// tavern13: Maine's model is converted already turned, sized and placed for its 3 x 2 plot (convert_meshy_model.py
+			// --width 150 --yaw 180 --centre 0,-25), so it goes on unscaled at the actor's origin.
+			MaineSkin.bBaked = TavernMeshMaine != nullptr;
 			const FString MeshInfo = FString::Printf(TEXT("Maine %s; others %s"), *MaineSkin.Info, *PlaceholderSkin.Info);
 
 			const int32 NB = Graph->Nodes.Num();
@@ -9808,7 +9960,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								// the ground; then the mesh and its maps. Maine's Alehouse has its own model.
 								auto EmitSkin = [&](UEdGraphPin*& SkExec, const FTvSkin& Sk) {
 									const double HalfX = FMath::Max(1.0, Sk.Box.GetExtent().X), HalfY = FMath::Max(1.0, Sk.Box.GetExtent().Y);
-									SetVarPin(SkExec, TEXT("RcTvSX"), Math2(TEXT("FMin"), Math2(TEXT("Divide_DoubleDouble"), MakeVarGet(TEXT("RcTvLX")), nullptr, *FString::SanitizeFloat(HalfX)),
+									if (Sk.bBaked) SetVarLit(SkExec, TEXT("RcTvSX"), TEXT("1.0"));
+									else SetVarPin(SkExec, TEXT("RcTvSX"), Math2(TEXT("FMin"), Math2(TEXT("Divide_DoubleDouble"), MakeVarGet(TEXT("RcTvLX")), nullptr, *FString::SanitizeFloat(HalfX)),
 										Math2(TEXT("Divide_DoubleDouble"), MakeVarGet(TEXT("RcTvLY")), nullptr, *FString::SanitizeFloat(HalfY)), nullptr));
 									SetVarPin(SkExec, TEXT("RcTvSY"), MakeVarGet(TEXT("RcTvSX")));
 									SetVarPin(SkExec, TEXT("RcTvSZ"), MakeVarGet(TEXT("RcTvSX")));
@@ -9821,9 +9974,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 									Wire(MakeVarGet(TEXT("RcTvO")), Inv, TEXT("Location"));
 									UK2Node_CallFunction* BrkL = Call1(SkExec, UKismetMathLibrary::StaticClass(), TEXT("BreakVector"), TEXT("InVec"), Out(Inv));
 									UK2Node_CallFunction* RelLoc = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeVector")));
+									if (!Sk.bBaked)
+									{
 									Wire(Math2(TEXT("Subtract_DoubleDouble"), FindPinCI(BrkL, TEXT("X"), EGPD_Output), Math2(TEXT("Multiply_DoubleDouble"), MakeVarGet(TEXT("RcTvSX")), nullptr, *FString::SanitizeFloat(Sk.Box.GetCenter().X)), nullptr), RelLoc, TEXT("X"));
 									Wire(Math2(TEXT("Subtract_DoubleDouble"), FindPinCI(BrkL, TEXT("Y"), EGPD_Output), Math2(TEXT("Multiply_DoubleDouble"), MakeVarGet(TEXT("RcTvSY")), nullptr, *FString::SanitizeFloat(Sk.Box.GetCenter().Y)), nullptr), RelLoc, TEXT("Y"));
 									Wire(Math2(TEXT("Multiply_DoubleDouble"), MakeVarGet(TEXT("RcTvSZ")), nullptr, *FString::SanitizeFloat(-Sk.Box.Min.Z)), RelLoc, TEXT("Z"));
+									}
 									UK2Node_CallFunction* SetLoc = CallOn(SkExec, USceneComponent::StaticClass(), TEXT("K2_SetRelativeLocation"), Skin());
 									Wire(Out(RelLoc), SetLoc, TEXT("NewLocation"));
 									SetPin(SetLoc, TEXT("bSweep"), TEXT("false"));
