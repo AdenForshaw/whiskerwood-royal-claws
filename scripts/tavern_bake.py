@@ -138,6 +138,10 @@ def _lamps(pix: np.ndarray, pts: np.ndarray, nrm: np.ndarray, base: Image.Image,
     # Ground-floor windows and lanterns only (not dormers or a glowing chimney), on the front and the ends, not the back.
     glow = (r > 0.80) & (g > 0.55) & (b < 0.62) & (r - b > 0.28) & (pts[:, 2] > lift + 8.0)
     glow &= (pts[:, 2] < lift + 0.5 * (top - lift)) & (nrm[:, 1] < 0.3)
+    # tavern19: walls only (the wide models' thatch comes down to window height and can glow in the sun).
+    glow &= np.abs(nrm[:, 2]) < 0.45
+    # and only the front third of the footprint (front is -Y here), where the windows face the street.
+    glow &= pts[:, 1] < v[:, 1].min() + 0.35 * (v[:, 1].max() - v[:, 1].min())
     gp, gn = pts[glow], nrm[glow]
     found: list[tuple[int, np.ndarray, np.ndarray]] = []
     if len(gp):
@@ -161,7 +165,7 @@ def _lamps(pix: np.ndarray, pts: np.ndarray, nrm: np.ndarray, base: Image.Image,
         lab = np.array([root(keys[tuple(x)]) for x in cell])
         for l in np.unique(lab):
             m = lab == l
-            if m.sum() >= 12:
+            if 24 <= m.sum() <= 1500:  # tavern19: a larger patch is a sunlit wall or thatch, not a window
                 nn = gn[m].mean(0)
                 found.append((int(m.sum()), gp[m].mean(0), nn / (np.linalg.norm(nn) + 1e-9)))
     lo = v.min(0)

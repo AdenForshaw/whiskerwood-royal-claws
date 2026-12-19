@@ -2664,6 +2664,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			TavernMeshPersiana, TavernTexPersiana, TavernMapsPersiana, TavernBoxPersiana);
 		ImportTavernModel(TEXT("SM_RCTavern_Birman"), TEXT("T_RCTavern_Birman_D"), TEXT("T_RCTavern_Birman_N"), TEXT("T_RCTavern_Birman_MS"),
 			TavernMeshBirman, TavernTexBirman, TavernMapsBirman, TavernBoxBirman);
+		// The themed models' assets. tavern18 did not load with them because its pak went past 100 MiB (every pak that
+		// loaded was under it), so keep the pak under that. Off since tavern20 (one angular look per Claw, no variants);
+		// turn on with NumTavernBps 6 and generate_mod_data.py's TAVERN_VARIANTS.
+		constexpr bool bTavernV2Assets = false;
+		if constexpr (bTavernV2Assets)
 		{
 			const TCHAR* V2Who[3] = { TEXT("Maine"), TEXT("Persiana"), TEXT("Birman") };
 			for (int32 Vi = 0; Vi < 3; ++Vi)
@@ -2673,7 +2678,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					TavernMeshV2[Vi], TavernTexV2[Vi], TavernMapsV2[Vi], TavernBoxV2[Vi]);
 			}
 		}
-		ImportTavernModel(TEXT("SM_RCTavernBase"), TEXT("T_RCTavernBase_D"), nullptr, nullptr, TavernMeshBase, TavernTexBase, TavernMapsBase, TavernBoxBase);
+		// tavern19 (Aden 19 Dec): no stone base; the wide-front models fill the 5 x 3 plot themselves. TavernMeshBase stays null.
 		[&]()
 		{
 			const FString HiddenDir = FPaths::ProjectSavedDir() / TEXT("RoyalClawsHidden");
@@ -2854,6 +2859,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	// tavern18: the last three are the themed variants (GridActors rows <row>_variant1, listed in their parent row's
 	// Variants, as house1 lists house1_variant1): the same tavern in every way but the model.
 	struct FTavernBp { const TCHAR* Row; const TCHAR* Bp; const TCHAR* SubCat; const TCHAR* Edu; FString ClassPath; };
+	// Bisect switch (19 Dec): 3 builds only the three Claws' own taverns, 6 adds the themed variants.
+	constexpr int32 NumTavernBps = 3;  // 6 with the themed variants (bTavernV2Assets)
 	FTavernBp TavernBps[6] = {
 		{ TEXT("rc_tavern"), TEXT("BP_RCTavern_Maine"), TEXT("subcat.rc_mainerbeer"), TEXT("Apprentice"), FString() },
 		{ TEXT("rc_tavern_persiana"), TEXT("BP_RCTavern_Persiana"), TEXT("subcat.rc_persianawine"), TEXT("Educated"), FString() },
@@ -2905,6 +2912,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		ReqP->ClearPropertyFlags(CPF_BlueprintReadOnly);
 		for (FTavernBp& Tv : TavernBps)
 		{
+			if (&Tv - TavernBps >= NumTavernBps) break;
 			const FString TvName = Tv.Bp;
 			UPackage* TvPkg = CreatePackage(*(TEXT("/Game/Mods/RoyalClaws/Tavern/") + TvName));
 			UBlueprint* TvBP = FKismetEditorUtilities::CreateBlueprint(EateryCls, TvPkg, FName(*TvName), BPTYPE_Normal,
@@ -3010,6 +3018,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			// tavern18: the model's lamp spots (convert_meshy_model.py --lights, game space, cm): the eatery's point lights
 			// move onto them, in order, and any light left over is switched off.
 			TArray<FVector> TvLamps;
+			constexpr bool bTavernLampMoves = true;  // tavern18 lamp spots from SM_<prefix>_<Claw>_lights.txt
+			if constexpr (bTavernLampMoves)
 			{
 				const TCHAR* LampWho[3] = { TEXT("Maine"), TEXT("Persiana"), TEXT("Birman") };
 				TArray<FString> LampLines;
@@ -3328,6 +3338,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	if (!ParseTsvFile(DistDir / TEXT("startup.txt"), StartupCmds)) return 1;
 	for (const FTavernBp& Tv : TavernBps)
 	{
+		if (&Tv - TavernBps >= NumTavernBps) break;
 		if (Tv.ClassPath.IsEmpty()) continue;
 		const FString Target = FString(Tv.Row) + TEXT("|GridActor");
 		for (FTsvCommand& Cmd : StartupCmds)
@@ -10006,9 +10017,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			if (TavernMeshPersiana) BakedRows.Add(TEXT("rc_tavern_persiana"));
 			if (TavernMeshBirman) BakedRows.Add(TEXT("rc_tavern_birman"));
 			// tavern18: the themed variants.
-			if (TavernMeshV2[0]) BakedRows.Add(TEXT("rc_tavern_variant1"));
-			if (TavernMeshV2[1]) BakedRows.Add(TEXT("rc_tavern_persiana_variant1"));
-			if (TavernMeshV2[2]) BakedRows.Add(TEXT("rc_tavern_birman_variant1"));
+			if (NumTavernBps > 3 && TavernMeshV2[0]) BakedRows.Add(TEXT("rc_tavern_variant1"));
+			if (NumTavernBps > 3 && TavernMeshV2[1]) BakedRows.Add(TEXT("rc_tavern_persiana_variant1"));
+			if (NumTavernBps > 3 && TavernMeshV2[2]) BakedRows.Add(TEXT("rc_tavern_birman_variant1"));
 			const FString MeshInfo = FString::Printf(TEXT("Maine %s; %d of 6 taverns carry their own model; others %s"), *MaineSkin.Info, BakedRows.Num(), *PlaceholderSkin.Info);
 
 			const int32 NB = Graph->Nodes.Num();

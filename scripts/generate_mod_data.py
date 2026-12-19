@@ -611,17 +611,22 @@ assert {d[0] for d in DRINKS} == {t[1] for t in TAVERNS}, "one tavern per Claw d
 # is the same tavern (name, cost, research, drink, workers); only its Blueprint and so its model differ (the commandlet
 # points each row at its own BP_RCTavern_<Claw>[_V2]).
 assert _BLD["house1"]["Variants"] == ["house1_variant1"] and _BLD["house1_variant1"]["toolbarGroup"] == "None", "vanilla variants changed"
+# tavern20 (Aden 19 Dec): the angular redraw has one look per Claw for now, so no variant rows; set True to bring them
+# back (the commandlet's NumTavernBps must then be 6 and its themed V2 models built).
+TAVERN_VARIANTS = False
 for _row, _drink, _icon, _sort in TAVERNS:
     _key = "rc.tavern" if _row == "rc_tavern" else f"rc.{_row[3:]}"
     _ico = TAVERN_ICON.format(icon=_icon)
     _variant = f"{_row}_variant1"
+    _extra = {"Variants": f'("{_variant}")'} if TAVERN_VARIANTS else {}
     startup_lines += _copied_row("GridActors", _row, _BLD["fancyEatery"], {
         "stringKey": f"{_key}.name", "Description": f"{_key}.desc", "toolbarGroupSort": str(_sort),
-        "useCustomIcon": "true", "Icon": _ico, "Variants": f'("{_variant}")'})
-    startup_lines += _copied_row("GridActors", _variant, _BLD["fancyEatery"], {
-        "stringKey": f"{_key}.name", "Description": f"{_key}.desc", "toolbarGroupSort": str(_sort),
-        "useCustomIcon": "true", "Icon": _ico, "toolbarGroup": "None"})
-    for _r in (_row, _variant):
+        "useCustomIcon": "true", "Icon": _ico, **_extra})
+    if TAVERN_VARIANTS:
+        startup_lines += _copied_row("GridActors", _variant, _BLD["fancyEatery"], {
+            "stringKey": f"{_key}.name", "Description": f"{_key}.desc", "toolbarGroupSort": str(_sort),
+            "useCustomIcon": "true", "Icon": _ico, "toolbarGroup": "None"})
+    for _r in (_row, _variant) if TAVERN_VARIANTS else (_row,):
         startup_lines.append(f"ADD_ROW\tBuildingIcons\t{_r}")
         startup_lines.append(f"WRITE\tBuildingIcons\t{_r}|Icon\t{_ico}")
 

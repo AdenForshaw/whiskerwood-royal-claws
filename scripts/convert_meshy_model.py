@@ -77,7 +77,7 @@ def turn(v: Vec3, yaw_deg: float) -> Vec3:
 def convert_mesh(
     src: Path, dst: Path, name: str, width_cm: float, yaw_deg: float = 0.0, centre: tuple[float, float] = (0.0, 0.0),
     height_cm: float = 0.0, mirror_y: bool = False, label: str = "RCTavern", fit: tuple[float, float] | None = None,
-    lift_cm: float = 0.0,
+    lift_cm: float = 0.0, stretch_max: float = 1.0,
 ) -> tuple[int, int, Vec3]:
     verts: list[Vec3] = []
     normals: list[Vec3] = []
@@ -104,14 +104,23 @@ def convert_mesh(
     if fit:
         # tavern18: one scale that fits the footprint inside fit[0] x fit[1] cm (X by Y, after --yaw 0).
         scale = min(fit[0] / (hi[0] - lo[0]), fit[1] / (hi[1] - lo[1]))
+    # tavern19: after the one-scale fit, stretch the short side (X or Y) by up to stretch_max so the walls reach the edge
+    # of the fit box on both sides; doors and windows stay readable up to about 1.15.
+    sx = sy = 1.0
+    if fit and stretch_max > 1.0:
+        sx = min(stretch_max, fit[0] / ((hi[0] - lo[0]) * scale))
+        sy = min(stretch_max, fit[1] / ((hi[1] - lo[1]) * scale))
     cx, cy = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
     global ROOF_MIN_Z
     ROOF_MIN_Z = ROOF_MIN_FRAC * (hi[2] - lo[2]) * scale + lift_cm
-    placed = [turn(((x - cx) * scale, (y - cy) * scale, (z - lo[2]) * scale + lift_cm), yaw_deg) for x, y, z in verts]
+    placed = [turn(((x - cx) * scale * sx, (y - cy) * scale * sy, (z - lo[2]) * scale + lift_cm), yaw_deg) for x, y, z in verts]
     if fit:
         # Front (-Y here) flush with the front of the fit box, so the door stays just behind the base's step.
-        centre = (centre[0], centre[1] - (fit[1] - (hi[1] - lo[1]) * scale) / 2)
+        centre = (centre[0], centre[1] - (fit[1] - (hi[1] - lo[1]) * scale * sy) / 2)
     placed = [(x + centre[0], y + centre[1], z) for x, y, z in placed]
+    if sx != 1.0 or sy != 1.0:
+        normals = [(x / sx, y / sy, z) for x, y, z in normals]
+        normals = [(x / l, y / l, z / l) for x, y, z in normals for l in [max((x * x + y * y + z * z) ** 0.5, 1e-9)]]
     normals = [turn(n, yaw_deg) for n in normals]
     if mirror_y:
         # frameflag1: Unreal's OBJ import negates Y (a mirror), so write the mirror image and the game shows the model
@@ -131,7 +140,7 @@ def convert_mesh(
     PLACED_UV_TRIS = roof_uv_tris(placed, uvs, faces)
 
     tris = sum(len(f.split()) - 3 for f in faces)
-    size = ((hi[0] - lo[0]) * scale, (hi[1] - lo[1]) * scale, (hi[2] - lo[2]) * scale)
+    size = ((hi[0] - lo[0]) * scale * sx, (hi[1] - lo[1]) * scale * sy, (hi[2] - lo[2]) * scale)
     return len(placed), tris, size
 
 
@@ -239,6 +248,8 @@ def main() -> None:
     p.add_argument("--mirror-y", action="store_true",
                    help="pre-mirror Y so Unreal's mirroring OBJ import shows the model unflipped (frameflag1)")
     p.add_argument("--fit", default="", help="tavern18: fit the footprint inside W,D cm with one scale (instead of --width)")
+    p.add_argument("--stretch-max", type=float, default=1.0,
+                   help="tavern19: with --fit, stretch the short side up to this factor so the walls reach the plot edge")
     p.add_argument("--lift", type=float, default=0.0, help="tavern18: raise the model this many cm (onto the tavern base)")
     p.add_argument("--shade", action="store_true", help="tavern18: bake ambient occlusion and a little contrast into _D")
     p.add_argument("--lights", action="store_true", help="tavern18: write SM_<prefix>_<name>_lights.txt (lamp spots, game space)")
@@ -250,7 +261,7 @@ def main() -> None:
     n_verts, n_tris, size = convert_mesh(
         args.obj, OUT / f"SM_{args.prefix}_{args.name}.obj", args.name, args.width, args.yaw, (cx, cy),
         args.height, args.mirror_y, args.prefix,
-        tuple(float(v) for v in args.fit.split(",")) if args.fit else None, args.lift,  # type: ignore[arg-type]
+        tuple(float(v) for v in args.fit.split(",")) if args.fit else None, args.lift, args.stretch_max,  # type: ignore[arg-type]
     )
     write_maps(args, f"T_{args.prefix}_{args.name}")
     print(f"SM_{args.prefix}_{args.name}.obj: {n_verts} vertices, {n_tris} triangles, "
