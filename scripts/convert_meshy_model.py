@@ -15,6 +15,13 @@ tavern16: the Admiral's Gin House (--name Birman) and Persiana's Wine Salon (--n
 (--width 150 --yaw 0 --centre 0,25); the Gin House's shingles get shade A too, and Persiana's thatch --roof-kind thatch
 --roof-tint 94,62,38 (the average of the game's own thatch, SM_ThatchedRoof's base colour).
 
+frameflag1 adds --prefix (other props: SM_RCMuralFrame_Maine, SM_RCFlag_Maine), --height (scale to a total height in cm
+instead of --width) and --mirror-y (write the mirror image in Y, with the winding reversed, so the game's mirroring
+import shows the model the right way round instead of mirrored). Maine's mural frame and flag pole:
+  --prefix RCMuralFrame --name Maine --height 100 --mirror-y
+  --prefix RCFlag --name Maine --height 12400 --yaw 180 --mirror-y   (the OBJ with the cloth stripped; rings on +X)
+frameflag2: Persiana's and Birman's frames and poles use the same flags with --name Persiana / --name Birman.
+
   Portraits/SM_RCTavern_<Name>.obj    the mesh, one material, Z-up, centimetres
   Portraits/T_RCTavern_<Name>_D.png   base colour (sRGB); with --roof-tint the roof is recoloured (see tint_roof)
   Portraits/T_RCTavern_<Name>_N.png   normal map with the green channel flipped: Meshy's maps are glTF (OpenGL, +Y),
@@ -56,7 +63,8 @@ def turn(v: Vec3, yaw_deg: float) -> Vec3:
 
 
 def convert_mesh(
-    src: Path, dst: Path, name: str, width_cm: float, yaw_deg: float = 0.0, centre: tuple[float, float] = (0.0, 0.0)
+    src: Path, dst: Path, name: str, width_cm: float, yaw_deg: float = 0.0, centre: tuple[float, float] = (0.0, 0.0),
+    height_cm: float = 0.0, mirror_y: bool = False, label: str = "RCTavern"
 ) -> tuple[int, int, Vec3]:
     verts: list[Vec3] = []
     normals: list[Vec3] = []
@@ -79,13 +87,19 @@ def convert_mesh(
 
     lo = [min(v[i] for v in verts) for i in range(3)]
     hi = [max(v[i] for v in verts) for i in range(3)]
-    scale = width_cm / max(hi[0] - lo[0], hi[1] - lo[1])
+    scale = height_cm / (hi[2] - lo[2]) if height_cm > 0 else width_cm / max(hi[0] - lo[0], hi[1] - lo[1])
     cx, cy = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
     placed = [turn(((x - cx) * scale, (y - cy) * scale, (z - lo[2]) * scale), yaw_deg) for x, y, z in verts]
     placed = [(x + centre[0], y + centre[1], z) for x, y, z in placed]
     normals = [turn(n, yaw_deg) for n in normals]
+    if mirror_y:
+        # frameflag1: Unreal's OBJ import negates Y (a mirror), so write the mirror image and the game shows the model
+        # as Meshy made it, not flipped. The face winding is reversed with it so the faces still point outwards.
+        placed = [(x, -y, z) for x, y, z in placed]
+        normals = [(x, -y, z) for x, y, z in normals]
+        faces = ["f " + " ".join(reversed(f.split()[1:])) for f in faces]
 
-    lines = [f"# Royal Claws tavern {name} (scripts/convert_meshy_model.py from {src.name})", f"o RCTavern{name}"]
+    lines = [f"# Royal Claws {label} {name} (scripts/convert_meshy_model.py from {src.name})", f"o {label}{name}"]
     lines += [f"v {x:.3f} {y:.3f} {z:.3f}" for x, y, z in placed]
     lines += uvs
     lines += [f"vn {x:.4f} {y:.4f} {z:.4f}" for x, y, z in normals]
@@ -191,16 +205,21 @@ def main() -> None:
     p.add_argument("--centre", default="0,0", help="footprint centre X,Y in cm after turning (default 0,0)")
     p.add_argument("--roof-tint", default="", help="recolour the roof to this average sRGB colour, e.g. 60,36,22")
     p.add_argument("--roof-kind", choices=("shingle", "thatch"), default="shingle", help="which roof --roof-tint finds (default shingle)")
+    p.add_argument("--prefix", default="RCTavern", help="asset prefix: SM_<prefix>_<name>, T_<prefix>_<name>_* (default RCTavern)")
+    p.add_argument("--height", type=float, default=0.0, help="scale to this total height in cm instead of --width")
+    p.add_argument("--mirror-y", action="store_true",
+                   help="pre-mirror Y so Unreal's mirroring OBJ import shows the model unflipped (frameflag1)")
     p.add_argument("--ms-size", type=int, default=1024, help="MetallicSmoothness map size (default 1024)")
     args = p.parse_args()
 
     OUT.mkdir(exist_ok=True)
     cx, cy = (float(v) for v in args.centre.split(","))
     n_verts, n_tris, size = convert_mesh(
-        args.obj, OUT / f"SM_RCTavern_{args.name}.obj", args.name, args.width, args.yaw, (cx, cy)
+        args.obj, OUT / f"SM_{args.prefix}_{args.name}.obj", args.name, args.width, args.yaw, (cx, cy),
+        args.height, args.mirror_y, args.prefix,
     )
-    write_maps(args, f"T_RCTavern_{args.name}")
-    print(f"SM_RCTavern_{args.name}.obj: {n_verts} vertices, {n_tris} triangles, "
+    write_maps(args, f"T_{args.prefix}_{args.name}")
+    print(f"SM_{args.prefix}_{args.name}.obj: {n_verts} vertices, {n_tris} triangles, "
           f"{size[0]:.1f} x {size[1]:.1f} cm footprint, {size[2]:.1f} cm tall (Z-up, front facing -Y before --yaw)")
 
 
