@@ -11,6 +11,9 @@ its 3 x 2 plot (X -1..1, Y -1..0 in 50 cm cells, entrance on +Y): --width 150 --
 in this file's right-handed axes: Unreal's OBJ import negates Y, so the front (-Y here) faces +Y in the game and the
 centre lands on Y -25 (tavern13 used --yaw 180 --centre 0,-25 and came out with its door and its overhang at the front).
 tavern15 adds --roof-tint 52,35,25 (warm umber, shade A on maine_roof/roof_shades.jpg).
+tavern16: the Admiral's Gin House (--name Birman) and Persiana's Wine Salon (--name Persiana) are converted the same way
+(--width 150 --yaw 0 --centre 0,25); the Gin House's shingles get shade A too, and Persiana's thatch --roof-kind thatch
+--roof-tint 94,62,38 (the average of the game's own thatch, SM_ThatchedRoof's base colour).
 
   Portraits/SM_RCTavern_<Name>.obj    the mesh, one material, Z-up, centimetres
   Portraits/T_RCTavern_<Name>_D.png   base colour (sRGB); with --roof-tint the roof is recoloured (see tint_roof)
@@ -115,12 +118,19 @@ def roof_uv_tris(placed: list[Vec3], uvs: list[str], faces: list[str]) -> list[l
     return out
 
 
-def tint_roof(img: Image.Image, target: tuple[int, int, int]) -> tuple[Image.Image, int, tuple[float, float, float]]:
+def tint_roof(
+    img: Image.Image, target: tuple[int, int, int], kind: str = "shingle"
+) -> tuple[Image.Image, int, tuple[float, float, float]]:
     """Recolour Maine's roof shingles so their average is target (sRGB 0..255), keeping the texture's light and shade.
 
     The roof is the texels that are both drawn on faces above ROOF_MIN_Z (so no ground-floor wood) and shingle-coloured:
     dark (value 0.08..0.36), not greenish (red >= green, blue >= green - 0.01, so the moss and leaves stay) and not
-    strongly saturated (so the orange-brown timbers and the brick stay). Each such texel is scaled channel by channel by
+    strongly saturated (so the orange-brown timbers and the brick stay).
+
+    tavern16, kind "thatch" (Persiana's Wine Salon): the straw is light and orange, so the roof is the upper texels that
+    are warm (red >= green >= blue), fairly saturated (0.33..0.75, so the cream plaster stays), not brick-red (green at
+    least 0.52 of red) and not dark (value 0.35..0.95). Some timber under the eaves is in that range too and darkens
+    with the straw, which suits it. Each such texel is scaled channel by channel by
     target / (the roof's current average), and the mask is softened by a 1.5 px blur so the edges do not show.
     """
     import numpy as np
@@ -134,7 +144,11 @@ def tint_roof(img: Image.Image, target: tuple[int, int, int]) -> tuple[Image.Ima
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     hi, lo = a.max(-1), a.min(-1)
     sat = (hi - lo) / (hi + 1e-6)
-    shingle = (hi > 0.08) & (hi < 0.36) & (b >= g - 0.01) & (r >= g) & (sat < 0.45) & (np.asarray(up) > 0)
+    if kind == "thatch":
+        gr = g / np.maximum(r, 1e-6)
+        shingle = (r >= g) & (g >= b) & (sat > 0.33) & (sat < 0.75) & (gr > 0.52) & (hi > 0.35) & (hi < 0.95) & (np.asarray(up) > 0)
+    else:
+        shingle = (hi > 0.08) & (hi < 0.36) & (b >= g - 0.01) & (r >= g) & (sat < 0.45) & (np.asarray(up) > 0)
     if not shingle.any():
         return img, 0, (0.0, 0.0, 0.0)
     mean = a[shingle].mean(0)
@@ -151,7 +165,7 @@ def write_maps(args: argparse.Namespace, prefix: str) -> None:
     base = Image.open(args.base_color).convert("RGB")
     if args.roof_tint:
         target = tuple(int(v) for v in args.roof_tint.split(","))
-        base, n, was = tint_roof(base, target)  # type: ignore[arg-type]
+        base, n, was = tint_roof(base, target, args.roof_kind)  # type: ignore[arg-type]
         print(f"roof: {n} texels, average {was[0]:.0f},{was[1]:.0f},{was[2]:.0f} -> {args.roof_tint}")
     base.save(OUT / f"{prefix}_D.png")
 
@@ -176,6 +190,7 @@ def main() -> None:
     p.add_argument("--yaw", type=float, default=0.0, help="turn about Z in degrees after scaling (default 0)")
     p.add_argument("--centre", default="0,0", help="footprint centre X,Y in cm after turning (default 0,0)")
     p.add_argument("--roof-tint", default="", help="recolour the roof to this average sRGB colour, e.g. 60,36,22")
+    p.add_argument("--roof-kind", choices=("shingle", "thatch"), default="shingle", help="which roof --roof-tint finds (default shingle)")
     p.add_argument("--ms-size", type=int, default=1024, help="MetallicSmoothness map size (default 1024)")
     args = p.parse_args()
 

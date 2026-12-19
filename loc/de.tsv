@@ -230,11 +230,11 @@ resource.desc.rc_persianawine	Lady Persianas Liebling, in der Suppenküche aus B
 resource.rc_admiraltygin	Admiralitäts-Gin
 resource.desc.rc_admiraltygin	Admiral Birmans Marine-Gin, in der Suppenküche aus Flachs und Gewürzen gebrannt. Hebt die Stimmung eines Fiepsers und macht ihn eine Weile 15 % schneller.
 rc.tavern.name	Maines Bierstube
-rc.tavern.desc	Baron Maines Bierstube. Hier gibt es kein Essen, nur Mainer Bier, und nur hier wird es gezapft. Das Modell ist vorerst ein Platzhalter.
+rc.tavern.desc	Baron Maines Bierstube. Hier gibt es kein Essen, nur Mainer Bier, und nur hier wird es gezapft.
 rc.tavern_persiana.name	Persianas Weinsalon
-rc.tavern_persiana.desc	Lady Persianas Weinsalon. Hier gibt es kein Essen, nur Persianas Beerenwein, und nur hier wird er ausgeschenkt. Das Modell ist vorerst ein Platzhalter.
+rc.tavern_persiana.desc	Lady Persianas Weinsalon. Hier gibt es kein Essen, nur Persianas Beerenwein, und nur hier wird er ausgeschenkt.
 rc.tavern_birman.name	Admirals Ginhaus
-rc.tavern_birman.desc	Admiral Birmans Ginhaus. Hier gibt es kein Essen, nur Admiralitäts-Gin, und nur hier wird er ausgeschenkt. Das Modell ist vorerst ein Platzhalter.
+rc.tavern_birman.desc	Admiral Birmans Ginhaus. Hier gibt es kein Essen, nur Admiralitäts-Gin, und nur hier wird er ausgeschenkt.
 thought.rc.tavernfavour.rc_mainerbeer	Baron Maines Liebling
 thought.desc.rc.tavernfavour.rc_mainerbeer	Ein Krug Mainer Bier ist genau das Richtige für Bergleute, Lehrlinge und Handwerksmeister.
 thought.rc.tavernfavour.rc_persianawine	Lady Persianas Liebling

@@ -586,8 +586,9 @@ for _res, _house, _icon, *_rest in DRINKS:
 # are short (tavern8, 17 Dec), and food shortages are ranked with them. With one item there is nothing to rank. So each
 # tavern row copies the vanilla fancyEatery row (same research), and the commandlet's BP_RCTavern_<house> construction
 # script empties its FoodDistributor's subcategories and adds only that Claw's drink (Whisker Church's method).
-# rc_tavern stays Maine's, so saves holding a tavern8 Tavern load into the alehouse. BP_MapLoad's RcTavernPass swaps in
-# the placeholder model on every building whose prefab key starts rc_tavern.
+# rc_tavern stays Maine's, so saves holding a tavern8 Tavern load into the alehouse. Each tavern's Blueprint carries its
+# Claw's own Meshy model (tavern12 Maine, tavern16 Persiana and Birman); BP_MapLoad's RcTavernPass only falls back to the
+# placeholder model for a tavern whose model did not import.
 TAVERN_ICON = "/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/{icon}.{icon}'"
 TAVERNS = [
     # (GridActors row, drink resource, icon, toolbar sort)
@@ -597,11 +598,11 @@ TAVERNS = [
 ]
 TAVERN_STRINGS = {
     "rc.tavern.name": "Maine's Alehouse",
-    "rc.tavern.desc": "Baron Maine's alehouse. It serves no food, only Mainer Beer, and it is the one place that pours it. The model is a stand-in for now.",
+    "rc.tavern.desc": "Baron Maine's alehouse. It serves no food, only Mainer Beer, and it is the one place that pours it.",
     "rc.tavern_persiana.name": "Persiana's Wine Salon",
-    "rc.tavern_persiana.desc": "Lady Persiana's wine salon. It serves no food, only Persiana's Berry Wine, and it is the one place that pours it. The model is a stand-in for now.",
+    "rc.tavern_persiana.desc": "Lady Persiana's wine salon. It serves no food, only Persiana's Berry Wine, and it is the one place that pours it.",
     "rc.tavern_birman.name": "Admiral's Gin House",
-    "rc.tavern_birman.desc": "Admiral Birman's gin house. It serves no food, only Admiralty Gin, and it is the one place that pours it. The model is a stand-in for now.",
+    "rc.tavern_birman.desc": "Admiral Birman's gin house. It serves no food, only Admiralty Gin, and it is the one place that pours it.",
 }
 assert _BLD["fancyEatery"]["structureType"] == "vending", "fancyEatery is no longer an eatery"
 assert {d[0] for d in DRINKS} == {t[1] for t in TAVERNS}, "one tavern per Claw drink"

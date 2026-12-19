@@ -2402,6 +2402,15 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	UTexture2D* TavernTexMaine = nullptr;
 	TArray<TPair<FString, UTexture2D*>> TavernMapsMaine;
 	FBox TavernBoxMaine(ForceInit);
+	// tavern16: Persiana's Wine Salon and the Admiral's Gin House have their own Meshy models too, converted the same way.
+	UStaticMesh* TavernMeshPersiana = nullptr;
+	UTexture2D* TavernTexPersiana = nullptr;
+	TArray<TPair<FString, UTexture2D*>> TavernMapsPersiana;
+	FBox TavernBoxPersiana(ForceInit);
+	UStaticMesh* TavernMeshBirman = nullptr;
+	UTexture2D* TavernTexBirman = nullptr;
+	TArray<TPair<FString, UTexture2D*>> TavernMapsBirman;
+	FBox TavernBoxBirman(ForceInit);
 	// tavern13: a one-triangle mesh, 1 cm across and 20 cm under the floor, for the Alehouse's "merged" component. The game
 	// draws every building's merged mesh through its own instance renderer, not the actor, so the eatery's dome showed
 	// through the tavern model (FOOTPRINT.md); with this mesh there it draws nothing visible.
@@ -2559,6 +2568,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		ImportTavernModel(TEXT("SM_RCTavern_Placeholder"), TEXT("T_RCTavern_Placeholder"), nullptr, nullptr, TavernMesh, TavernTex, TavernMaps, TavernBox);
 		ImportTavernModel(TEXT("SM_RCTavern_Maine"), TEXT("T_RCTavern_Maine_D"), TEXT("T_RCTavern_Maine_N"), TEXT("T_RCTavern_Maine_MS"),
 			TavernMeshMaine, TavernTexMaine, TavernMapsMaine, TavernBoxMaine);
+		ImportTavernModel(TEXT("SM_RCTavern_Persiana"), TEXT("T_RCTavern_Persiana_D"), TEXT("T_RCTavern_Persiana_N"), TEXT("T_RCTavern_Persiana_MS"),
+			TavernMeshPersiana, TavernTexPersiana, TavernMapsPersiana, TavernBoxPersiana);
+		ImportTavernModel(TEXT("SM_RCTavern_Birman"), TEXT("T_RCTavern_Birman_D"), TEXT("T_RCTavern_Birman_N"), TEXT("T_RCTavern_Birman_MS"),
+			TavernMeshBirman, TavernTexBirman, TavernMapsBirman, TavernBoxBirman);
 		[&]()
 		{
 			const FString HiddenDir = FPaths::ProjectSavedDir() / TEXT("RoyalClawsHidden");
@@ -2850,10 +2863,16 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					}
 				}
 			}
-			// tavern13, Maine's Alehouse only (FOOTPRINT.md): the eatery's components as the 3 x 2 plot needs them. The merged
+			// This tavern's own model (tavern16: every Claw's tavern has one; TavernBps is Maine, Persiana, Birman).
+			const int32 TvIdx = static_cast<int32>(&Tv - TavernBps);
+			UStaticMesh* TvMesh = TvIdx == 0 ? TavernMeshMaine : TvIdx == 1 ? TavernMeshPersiana : TavernMeshBirman;
+			UTexture2D* TvTex = TvIdx == 0 ? TavernTexMaine : TvIdx == 1 ? TavernTexPersiana : TavernTexBirman;
+			const TArray<TPair<FString, UTexture2D*>>& TvMaps = TvIdx == 0 ? TavernMapsMaine : TvIdx == 1 ? TavernMapsPersiana : TavernMapsBirman;
+			const FBox TvBox = TvIdx == 0 ? TavernBoxMaine : TvIdx == 1 ? TavernBoxPersiana : TavernBoxBirman;
+			// tavern13 (Maine's Alehouse), tavern16 (every Claw's tavern) (FOOTPRINT.md): the eatery's components as the 3 x 2 plot needs them. The merged
 			// mesh (the eatery's dome, drawn by the game's instance renderer) becomes the hidden one-triangle mesh; the heat
 			// insulator covers the 12 body cells; lamps outside the plot (X -75..75, Y -75..25 cm) are switched off.
-			const bool bPlot = FCString::Strcmp(Tv.Row, TEXT("rc_tavern")) == 0;
+			const bool bPlot = true;
 			FString PlotLog;
 			if (TvBP && bWired && bPlot) [&]()
 			{
@@ -2908,17 +2927,17 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					}
 				}
 			}();
-			// tavern14, Maine's Alehouse only: the Meshy model is a component of the building itself (RcTavernModel, tagged
+			// tavern14 (Maine's Alehouse), tavern16 (all three taverns): the Meshy model is a component of the building itself (RcTavernModel, tagged
 			// RcTavern, no collision), so the placement preview, which spawns the class and recolours its meshes, shows it
 			// too. The game's building shader (M_BaseShader) only exists in the game, so the construction script loads it,
 			// as the murals' BeginPlay does, and puts a dynamic instance of it with the model's maps on the component.
-			if (TvBP && bWired && bPlot && TavernMeshMaine && TvBP->SimpleConstructionScript) [&]()
+			if (TvBP && bWired && bPlot && TvMesh && TvBP->SimpleConstructionScript) [&]()
 			{
 				USimpleConstructionScript* McScs = TvBP->SimpleConstructionScript;
 				USCS_Node* McNode = McScs->CreateNode(UStaticMeshComponent::StaticClass(), TEXT("RcTavernModel"));
 				UStaticMeshComponent* McTpl = McNode ? Cast<UStaticMeshComponent>(McNode->ComponentTemplate) : nullptr;
 				if (!McTpl) { PlotLog += TEXT("model component NOT made; "); return; }
-				McTpl->SetStaticMesh(TavernMeshMaine);
+				McTpl->SetStaticMesh(TvMesh);
 				McTpl->SetMobility(EComponentMobility::Movable);
 				McTpl->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 				McTpl->ComponentTags.Add(TEXT("RcTavern"));
@@ -2931,12 +2950,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				{
 					if (UBoxComponent* PickBx = Cast<UBoxComponent>(PickNode->ComponentTemplate))
 					{
-						PickBx->SetBoxExtent(FVector(75.0, 56.0, 66.0));
-						PickBx->SetRelativeLocation(FVector(0.0, -25.0, 66.0));
+						// tavern16: from each model's own bounds as imported (Maine's: centre 0,-25,66, half size 75,56,66).
+						const bool bBoxOk = TvBox.IsValid && TvBox.GetExtent().GetMin() > 1.0;
+						PickBx->SetBoxExtent(bBoxOk ? TvBox.GetExtent() : FVector(75.0, 56.0, 66.0));
+						PickBx->SetRelativeLocation(bBoxOk ? TvBox.GetCenter() : FVector(0.0, -25.0, 66.0));
 						ApplyVanillaDecorCollision(PickBx);
 						PickBx->SetHiddenInGame(true);
 						McScs->AddNode(PickNode);
-						PlotLog += TEXT("pick box over the model; ");
+						PlotLog += FString::Printf(TEXT("pick box over the model (centre %s, half size %s); "), *PickBx->GetRelativeLocation().ToString(), *PickBx->GetUnscaledBoxExtent().ToString());
 					}
 				}
 				// The component variable only exists on the skeleton class once it is regenerated.
@@ -2988,8 +3009,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					&& Schema->TryCreateConnection(McMat, FindPinCI(McDmi, TEXT("SourceMaterial"), EGPD_Input));
 				Schema->TrySetDefaultValue(*FindPinCI(McDmi, TEXT("ElementIndex"), EGPD_Input), TEXT("0"));
 				LinkExec(McE, McDmi);
-				TArray<TPair<FString, UTexture2D*>> McMaps = { { TEXT("Diffuse/Alpha"), TavernTexMaine } };
-				McMaps.Append(TavernMapsMaine);
+				TArray<TPair<FString, UTexture2D*>> McMaps = { { TEXT("Diffuse/Alpha"), TvTex } };
+				McMaps.Append(TvMaps);
 				int32 McSet = 0;
 				for (const TPair<FString, UTexture2D*>& McX : McMaps)
 				{
@@ -3002,7 +3023,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					++McSet;
 				}
 				PlotLog += FString::Printf(TEXT("model RcTavernModel (%s) added, construction script shader %s with %d maps; "),
-					*TavernMeshMaine->GetName(), bMcOk ? TEXT("wired") : TEXT("NOT wired"), McSet);
+					*TvMesh->GetName(), bMcOk ? TEXT("wired") : TEXT("NOT wired"), McSet);
 			}();
 			if (TvBP && bWired)
 			{
@@ -9772,7 +9793,13 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			// its construction script), so the placement preview shows it too. This pass adds nothing to Maine's Alehouse:
 			// it logs it, and its every-pass step keeps RcTavernModel (tagged RcTavern) shown and the rest hidden.
 			MaineSkin.bBaked = TavernMeshMaine != nullptr;
-			const FString MeshInfo = FString::Printf(TEXT("Maine %s; others %s"), *MaineSkin.Info, *PlaceholderSkin.Info);
+			// tavern16: Persiana's and the Admiral's taverns carry their own models the same way, so this pass only logs a
+			// tavern whose model is part of its building; the placeholder is added only to one whose model did not import.
+			TArray<const TCHAR*> BakedRows;
+			if (TavernMeshMaine) BakedRows.Add(TEXT("rc_tavern"));
+			if (TavernMeshPersiana) BakedRows.Add(TEXT("rc_tavern_persiana"));
+			if (TavernMeshBirman) BakedRows.Add(TEXT("rc_tavern_birman"));
+			const FString MeshInfo = FString::Printf(TEXT("Maine %s; %d of 3 taverns carry their own model; others %s"), *MaineSkin.Info, BakedRows.Num(), *PlaceholderSkin.Info);
 
 			const int32 NB = Graph->Nodes.Num();
 			UK2Node_CustomEvent* PassEvt = MakeCustomEvt(TEXT("RcTavernPass"));
@@ -10115,9 +10142,16 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								TLog(FExec, TEXT("could not add the tavern mesh to "), ObjName(MakeVarGet(TEXT("RcTvA"))));
 							});
 							};
-							if (MaineSkin.bBaked)
+							if (BakedRows.Num() == 3)
 							{
-								IfThen(SExec, StrEq(PrefabKeyOf(MakeVarGet(TEXT("RcTvA"))), nullptr, TEXT("rc_tavern")), [&](UEdGraphPin*& BkExec) {
+								TLog(SExec, TEXT("model is part of the building: "), ObjName(MakeVarGet(TEXT("RcTvA"))));
+							}
+							else if (BakedRows.Num() > 0)
+							{
+								UEdGraphPin* IsBaked = StrEq(PrefabKeyOf(MakeVarGet(TEXT("RcTvA"))), nullptr, BakedRows[0]);
+								for (int32 Bi = 1; Bi < BakedRows.Num(); ++Bi)
+									IsBaked = Math2(TEXT("BooleanOR"), IsBaked, StrEq(PrefabKeyOf(MakeVarGet(TEXT("RcTvA"))), nullptr, BakedRows[Bi]), nullptr);
+								IfThen(SExec, IsBaked, [&](UEdGraphPin*& BkExec) {
 									TLog(BkExec, TEXT("model is part of the building: "), ObjName(MakeVarGet(TEXT("RcTvA"))));
 								}, AddTvMesh);
 							}

@@ -190,11 +190,11 @@ resource.desc.rc_persianawine	レディ・ペルシアナのお気に入り。�
 resource.rc_admiraltygin	提督のジン
 resource.desc.rc_admiraltygin	バーマン提督の海軍ジン。炊き出し所で亜麻と香辛料から蒸留される。髭の民の気分が上がり、しばらく15%速くなる。
 rc.tavern.name	メインのエール酒場
-rc.tavern.desc	メイン男爵のエール酒場。食事は出さず、メイン・ビールだけを出す。メイン・ビールを飲めるのはここだけ。モデルは今のところ仮のもの。
+rc.tavern.desc	メイン男爵のエール酒場。食事は出さず、メイン・ビールだけを出す。メイン・ビールを飲めるのはここだけ。
 rc.tavern_persiana.name	ペルシアナのワインサロン
-rc.tavern_persiana.desc	レディ・ペルシアナのワインサロン。食事は出さず、ペルシアナの野苺ワインだけを出す。このワインを飲めるのはここだけ。モデルは今のところ仮のもの。
+rc.tavern_persiana.desc	レディ・ペルシアナのワインサロン。食事は出さず、ペルシアナの野苺ワインだけを出す。このワインを飲めるのはここだけ。
 rc.tavern_birman.name	提督のジン酒場
-rc.tavern_birman.desc	バーマン提督のジン酒場。食事は出さず、提督のジンだけを出す。このジンを飲めるのはここだけ。モデルは今のところ仮のもの。
+rc.tavern_birman.desc	バーマン提督のジン酒場。食事は出さず、提督のジンだけを出す。このジンを飲めるのはここだけ。
 thought.rc.tavernfavour.rc_mainerbeer	メイン男爵のお気に入り
 thought.desc.rc.tavernfavour.rc_mainerbeer	メイン・ビールは、鉱夫や見習い、名工にこそぴったりの一杯だ。
 thought.rc.tavernfavour.rc_persianawine	ペルシアナ夫人のお気に入り
