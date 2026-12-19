@@ -77,8 +77,9 @@ def turn(v: Vec3, yaw_deg: float) -> Vec3:
 def convert_mesh(
     src: Path, dst: Path, name: str, width_cm: float, yaw_deg: float = 0.0, centre: tuple[float, float] = (0.0, 0.0),
     height_cm: float = 0.0, mirror_y: bool = False, label: str = "RCTavern", fit: tuple[float, float] | None = None,
-    lift_cm: float = 0.0, stretch_max: float = 1.0,
+    lift_cm: float = 0.0, stretch_max: float = 1.0, walls: bool = False,
 ) -> tuple[int, int, Vec3]:
+    global ROOF_MIN_Z
     verts: list[Vec3] = []
     normals: list[Vec3] = []
     uvs: list[str] = []
@@ -107,17 +108,41 @@ def convert_mesh(
     # tavern19: after the one-scale fit, stretch the short side (X or Y) by up to stretch_max so the walls reach the edge
     # of the fit box on both sides; doors and windows stay readable up to about 1.15.
     sx = sy = 1.0
-    if fit and stretch_max > 1.0:
+    if fit and walls:
+        # tavern22 (Aden 19 Dec): fit the WALLS, not the whole model, to the plot, as the game's own buildings do: their
+        # steps, awnings, benches and signs stick out past the floorplan, mostly at the front. The walls are the vertices
+        # 10-40% of the way up (below the eaves, above most barrels); their width fills fit[0] and their back sits on the
+        # back edge, and their depth is stretched by up to stretch_max towards fit[1]. Anything in front of the front wall
+        # hangs over the front edge.
+        H = hi[2] - lo[2]
+        band = [v for v in verts if lo[2] + 0.10 * H <= v[2] <= lo[2] + 0.40 * H]
+        xs = sorted(v[0] for v in band)
+        ys = sorted(v[1] for v in band)
+        wx0, wx1 = xs[int(0.005 * len(xs))], xs[int(0.995 * len(xs)) - 1]
+        wy0, wy1 = ys[int(0.02 * len(ys))], ys[-1]
+        scale = fit[0] / (wx1 - wx0)
+        sy = min(max(stretch_max, 1.0), max(1.0, fit[1] / ((wy1 - wy0) * scale)))
+        cx = (wx0 + wx1) / 2
+        ROOF_MIN_Z = ROOF_MIN_FRAC * H * scale + lift_cm
+        # back wall (+Y here) on the back edge of the fit box, which is centred on `centre`
+        back = centre[1] + fit[1] / 2
+        placed = [turn(((x - cx) * scale, back + (y - wy1) * scale * sy, (z - lo[2]) * scale + lift_cm), yaw_deg)
+                  for x, y, z in verts]
+        placed = [(x + centre[0], y, z) for x, y, z in placed]
+        print(f"walls: {(wx1 - wx0) * scale:.1f} x {(wy1 - wy0) * scale * sy:.1f} cm (depth stretch {sy:.2f}); "
+              f"whole model {(hi[0] - lo[0]) * scale:.1f} x {(hi[1] - lo[1]) * scale * sy:.1f} cm, "
+              f"front reaches y={min(p[1] for p in placed):.1f} (plot front edge {centre[1] - fit[1] / 2:.1f})")
+    elif fit and stretch_max > 1.0:
         sx = min(stretch_max, fit[0] / ((hi[0] - lo[0]) * scale))
         sy = min(stretch_max, fit[1] / ((hi[1] - lo[1]) * scale))
-    cx, cy = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
-    global ROOF_MIN_Z
-    ROOF_MIN_Z = ROOF_MIN_FRAC * (hi[2] - lo[2]) * scale + lift_cm
-    placed = [turn(((x - cx) * scale * sx, (y - cy) * scale * sy, (z - lo[2]) * scale + lift_cm), yaw_deg) for x, y, z in verts]
-    if fit:
-        # Front (-Y here) flush with the front of the fit box, so the door stays just behind the base's step.
-        centre = (centre[0], centre[1] - (fit[1] - (hi[1] - lo[1]) * scale * sy) / 2)
-    placed = [(x + centre[0], y + centre[1], z) for x, y, z in placed]
+    if not (fit and walls):
+        cx, cy = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
+        ROOF_MIN_Z = ROOF_MIN_FRAC * (hi[2] - lo[2]) * scale + lift_cm
+        placed = [turn(((x - cx) * scale * sx, (y - cy) * scale * sy, (z - lo[2]) * scale + lift_cm), yaw_deg) for x, y, z in verts]
+        if fit:
+            # Front (-Y here) flush with the front of the fit box, so the door stays just behind the base's step.
+            centre = (centre[0], centre[1] - (fit[1] - (hi[1] - lo[1]) * scale * sy) / 2)
+        placed = [(x + centre[0], y + centre[1], z) for x, y, z in placed]
     if sx != 1.0 or sy != 1.0:
         normals = [(x / sx, y / sy, z) for x, y, z in normals]
         normals = [(x / l, y / l, z / l) for x, y, z in normals for l in [max((x * x + y * y + z * z) ** 0.5, 1e-9)]]
@@ -250,6 +275,8 @@ def main() -> None:
     p.add_argument("--fit", default="", help="tavern18: fit the footprint inside W,D cm with one scale (instead of --width)")
     p.add_argument("--stretch-max", type=float, default=1.0,
                    help="tavern19: with --fit, stretch the short side up to this factor so the walls reach the plot edge")
+    p.add_argument("--fit-walls", action="store_true",
+                   help="tavern22: with --fit, fit the walls to the plot and let front extras hang over the front edge")
     p.add_argument("--lift", type=float, default=0.0, help="tavern18: raise the model this many cm (onto the tavern base)")
     p.add_argument("--shade", action="store_true", help="tavern18: bake ambient occlusion and a little contrast into _D")
     p.add_argument("--lights", action="store_true", help="tavern18: write SM_<prefix>_<name>_lights.txt (lamp spots, game space)")
@@ -261,7 +288,7 @@ def main() -> None:
     n_verts, n_tris, size = convert_mesh(
         args.obj, OUT / f"SM_{args.prefix}_{args.name}.obj", args.name, args.width, args.yaw, (cx, cy),
         args.height, args.mirror_y, args.prefix,
-        tuple(float(v) for v in args.fit.split(",")) if args.fit else None, args.lift, args.stretch_max,  # type: ignore[arg-type]
+        tuple(float(v) for v in args.fit.split(",")) if args.fit else None, args.lift, args.stretch_max, args.fit_walls,  # type: ignore[arg-type]
     )
     write_maps(args, f"T_{args.prefix}_{args.name}")
     print(f"SM_{args.prefix}_{args.name}.obj: {n_verts} vertices, {n_tris} triangles, "
