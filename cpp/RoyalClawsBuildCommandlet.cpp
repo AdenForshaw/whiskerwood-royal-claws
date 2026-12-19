@@ -2984,6 +2984,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			// mesh (the eatery's dome, drawn by the game's instance renderer) becomes the hidden one-triangle mesh; the heat
 			// insulator covers the 12 body cells; lamps outside the plot (X -75..75, Y -75..25 cm) are switched off.
 			const bool bPlot = true;
+			// tavern17 (Aden 19 Dec: "slightly too small"): 5 wide by 3 deep by 3 high, X -2..2, Y -2..0, Z 0..2 in 50 cm
+			// cells, so the door sits on the middle cell of the 5-wide front (+Y). No vanilla building has this shape with
+			// its door mid long side (footprint_tools/allfp.txt), so it is built like the 3 x 2 was. 3 high, as the
+			// Machinist (4 x 3) is: the models now stand 170 to 190 cm.
+			constexpr int32 PlotX0 = -2, PlotX1 = 2, PlotY0 = -2, PlotY1 = 0, PlotZ1 = 2;
 			FString PlotLog;
 			if (TvBP && bWired && bPlot) [&]()
 			{
@@ -3018,7 +3023,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								FScriptArrayHelper Arr(HeatP, HeatP->ContainerPtrToValuePtr<void>(Tpl));
 								const int32 Was = Arr.Num();
 								Arr.EmptyValues();
-								for (int32 Z = 0; Z <= 1; ++Z) for (int32 X = -1; X <= 1; ++X) for (int32 Y = -1; Y <= 0; ++Y)
+								for (int32 Z = 0; Z <= PlotZ1; ++Z) for (int32 X = PlotX0; X <= PlotX1; ++X) for (int32 Y = PlotY0; Y <= PlotY1; ++Y)
 								{
 									const int32 I = Arr.AddValue();
 									*reinterpret_cast<FIntVector*>(Arr.GetRawPtr(I)) = FIntVector(X, Y, Z);
@@ -3030,7 +3035,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						else if (USceneComponent* Sc = Cast<USceneComponent>(Tpl))
 						{
 							const FVector L = Sc->GetRelativeLocation();
-							const bool bOut = L.X < -75.0 || L.X > 75.0 || L.Y < -75.0 || L.Y > 25.0;
+							const bool bOut = L.X < PlotX0 * 50.0 - 25.0 || L.X > PlotX1 * 50.0 + 25.0 || L.Y < PlotY0 * 50.0 - 25.0 || L.Y > PlotY1 * 50.0 + 25.0;
 							FNumericProperty* IntensityP = CastField<FNumericProperty>(Tpl->GetClass()->FindPropertyByName(TEXT("Intensity")));
 							if (bOut && IntensityP) IntensityP->SetFloatingPointPropertyValue(IntensityP->ContainerPtrToValuePtr<void>(Tpl), 0.0);
 							PlotLog += FString::Printf(TEXT("%s at %s %s; "), *Var, *L.ToString(), bOut ? (IntensityP ? TEXT("off") : TEXT("outside, NOT switched off")) : TEXT("kept"));
@@ -3141,7 +3146,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(TvBP);
 				FKismetEditorUtilities::CompileBlueprint(TvBP, EBlueprintCompileOptions::SkipGarbageCollection);
 			}
-			// The plot itself: PrefabInfo on the class default, as the School, Supplier and Tax Office have it (3 x 2 x 2, body
+			// The plot itself (tavern17: 5 x 3 x 3, see PlotX0 above; tavern13 to 16 were 3 x 2 x 2): PrefabInfo on the class default, as the School, Supplier and Tax Office have it (3 x 2 x 2, body
 			// X -1..1, Y -1..0) with the eatery's serving cell, (0,0,0) with FOOD_SOURCE | WATER_SOURCE (12), as the entrance:
 			// its east boundary (+Y, a long side) is SPECIAL_INTERACTION. Every other boundary stays BLOCKED (0), as in vanilla.
 			if (TvBP && bWired && bPlot && TvBP->GeneratedClass) [&]()
@@ -3176,7 +3181,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				const int32 WasCells = Cells.Num(), WasNodes = Nodes.Num();
 				Cells.EmptyValues();
 				Nodes.EmptyValues();
-				for (int32 Z = 0; Z <= 1; ++Z) for (int32 X = -1; X <= 1; ++X) for (int32 Y = -1; Y <= 0; ++Y)
+				for (int32 Z = 0; Z <= PlotZ1; ++Z) for (int32 X = PlotX0; X <= PlotX1; ++X) for (int32 Y = PlotY0; Y <= PlotY1; ++Y)
 				{
 					const FIntVector Key(X, Y, Z);
 					const int32 CI = Cells.AddDefaultValue_Invalid_NeedsRehash();
@@ -3195,7 +3200,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				Cells.Rehash();
 				Nodes.Rehash();
 				CDO->MarkPackageDirty();
-				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] %s: plot 3 x 2 x 2 set: %d footprint cells (were %d), %d pathability cells (were %d), entrance (0,0,0) flags 12, east boundary %lld; %s"),
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] %s: plot 5 x 3 x 3 set: %d footprint cells (were %d), %d pathability cells (were %d), entrance (0,0,0) flags 12, east boundary %lld; %s"),
 					Tv.Bp, Cells.Num(), WasCells, Nodes.Num(), WasNodes, Special, *PlotLog);
 			}();
 			if (TvBP && bWired && EduVal != INDEX_NONE && EduSlots < 0 && TvBP->GeneratedClass)
@@ -9899,7 +9904,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			};
 			const FTvSkin PlaceholderSkin = MakeSkin(TavernMesh, TavernTex, TavernMaps, TavernBox);
 			FTvSkin MaineSkin = TavernMeshMaine ? MakeSkin(TavernMeshMaine, TavernTexMaine, TavernMapsMaine, TavernBoxMaine) : PlaceholderSkin;
-			// tavern14: Maine's model is converted already turned, sized and placed for its 3 x 2 plot (convert_meshy_model.py
+			// tavern14 (tavern17: 5 x 3, --centre 0,50, widths in convert_meshy_model.py): Maine's model is converted already turned, sized and placed for its 3 x 2 plot (convert_meshy_model.py
 			// --width 150 --yaw 0 --centre 0,25) and is a component of BP_RCTavern_Maine itself (RcTavernModel, textured by
 			// its construction script), so the placement preview shows it too. This pass adds nothing to Maine's Alehouse:
 			// it logs it, and its every-pass step keeps RcTavernModel (tagged RcTavern) shown and the rest hidden.

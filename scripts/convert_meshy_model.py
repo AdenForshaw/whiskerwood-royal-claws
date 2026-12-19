@@ -14,6 +14,10 @@ tavern15 adds --roof-tint 52,35,25 (warm umber, shade A on maine_roof/roof_shade
 tavern16: the Admiral's Gin House (--name Birman) and Persiana's Wine Salon (--name Persiana) are converted the same way
 (--width 150 --yaw 0 --centre 0,25); the Gin House's shingles get shade A too, and Persiana's thatch --roof-kind thatch
 --roof-tint 94,62,38 (the average of the game's own thatch, SM_ThatchedRoof's base colour).
+tavern17: the taverns' plot grows to 5 x 3 (X -2..2, Y -2..0, door on the middle cell of the +Y front), so each model is
+fitted to the 150 cm depth with one scale (--centre 0,50; --width 201.8 Maine, 221.2 Persiana, 219.5 Birman). The base
+colour maps are the ones tinted at --width 150: ROOF_MIN_Z is in cm, so tinting at the bigger size would take in more of
+the walls; convert the tint at --width 150 and keep its _D.png.
 
 frameflag1 adds --prefix (other props: SM_RCMuralFrame_Maine, SM_RCFlag_Maine), --height (scale to a total height in cm
 instead of --width) and --mirror-y (write the mirror image in Y, with the winding reversed, so the game's mirroring
