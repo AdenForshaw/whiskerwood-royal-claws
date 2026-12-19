@@ -19,6 +19,14 @@ fitted to the 150 cm depth with one scale (--centre 0,50; --width 201.8 Maine, 2
 colour maps are the ones tinted at --width 150: ROOF_MIN_Z is in cm, so tinting at the bigger size would take in more of
 the walls; convert the tint at --width 150 and keep its _D.png.
 
+tavern18: every tavern stands on a 250 x 150 x 10 cm stone base (scripts/make_tavern_base.py) with a step at the door,
+so each model is fitted inside 240 x 135 cm and lifted onto it: --fit 240,135 --lift 10 --centre 0,57.5 (its front at
+Y -10 here, +10 cm in the game, behind the step). --shade multiplies the base colour by baked ambient occlusion and adds
+a little contrast (Aden: Persiana looked flat), and --lights writes the lamp spots the commandlet puts the eatery's
+point lights on (the glowing windows, the door). Both are in scripts/tavern_bake.py and need trimesh and embreex:
+  uv run --python 3.12 --with pillow --with numpy --with trimesh --with embreex python3 scripts/convert_meshy_model.py ...
+The themed variants (tavern18, Aden 19 Dec) use --prefix RCTavernV2: SM_RCTavernV2_Maine and so on.
+
 frameflag1 adds --prefix (other props: SM_RCMuralFrame_Maine, SM_RCFlag_Maine), --height (scale to a total height in cm
 instead of --width) and --mirror-y (write the mirror image in Y, with the winding reversed, so the game's mirroring
 import shows the model the right way round instead of mirrored). Maine's mural frame and flag pole:
@@ -68,7 +76,8 @@ def turn(v: Vec3, yaw_deg: float) -> Vec3:
 
 def convert_mesh(
     src: Path, dst: Path, name: str, width_cm: float, yaw_deg: float = 0.0, centre: tuple[float, float] = (0.0, 0.0),
-    height_cm: float = 0.0, mirror_y: bool = False, label: str = "RCTavern"
+    height_cm: float = 0.0, mirror_y: bool = False, label: str = "RCTavern", fit: tuple[float, float] | None = None,
+    lift_cm: float = 0.0,
 ) -> tuple[int, int, Vec3]:
     verts: list[Vec3] = []
     normals: list[Vec3] = []
@@ -92,8 +101,16 @@ def convert_mesh(
     lo = [min(v[i] for v in verts) for i in range(3)]
     hi = [max(v[i] for v in verts) for i in range(3)]
     scale = height_cm / (hi[2] - lo[2]) if height_cm > 0 else width_cm / max(hi[0] - lo[0], hi[1] - lo[1])
+    if fit:
+        # tavern18: one scale that fits the footprint inside fit[0] x fit[1] cm (X by Y, after --yaw 0).
+        scale = min(fit[0] / (hi[0] - lo[0]), fit[1] / (hi[1] - lo[1]))
     cx, cy = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
-    placed = [turn(((x - cx) * scale, (y - cy) * scale, (z - lo[2]) * scale), yaw_deg) for x, y, z in verts]
+    global ROOF_MIN_Z
+    ROOF_MIN_Z = ROOF_MIN_FRAC * (hi[2] - lo[2]) * scale + lift_cm
+    placed = [turn(((x - cx) * scale, (y - cy) * scale, (z - lo[2]) * scale + lift_cm), yaw_deg) for x, y, z in verts]
+    if fit:
+        # Front (-Y here) flush with the front of the fit box, so the door stays just behind the base's step.
+        centre = (centre[0], centre[1] - (fit[1] - (hi[1] - lo[1]) * scale) / 2)
     placed = [(x + centre[0], y + centre[1], z) for x, y, z in placed]
     normals = [turn(n, yaw_deg) for n in normals]
     if mirror_y:
@@ -121,6 +138,9 @@ def convert_mesh(
 # UV triangles (0..1, V up) of the faces whose centre is above ROOF_MIN_Z cm, from the last convert_mesh call.
 PLACED_UV_TRIS: list[list[tuple[float, float]]] = []
 ROOF_MIN_Z = 45.0
+# tavern18: the roof starts at this share of the model's height (45 cm on the 116 to 122 cm tall tavern16 models), so
+# --roof-tint finds the same texels at any size.
+ROOF_MIN_FRAC = 0.38
 
 
 def roof_uv_tris(placed: list[Vec3], uvs: list[str], faces: list[str]) -> list[list[tuple[float, float]]]:
@@ -185,6 +205,11 @@ def write_maps(args: argparse.Namespace, prefix: str) -> None:
         target = tuple(int(v) for v in args.roof_tint.split(","))
         base, n, was = tint_roof(base, target, args.roof_kind)  # type: ignore[arg-type]
         print(f"roof: {n} texels, average {was[0]:.0f},{was[1]:.0f},{was[2]:.0f} -> {args.roof_tint}")
+    if getattr(args, "shade", False) or getattr(args, "lights", False):
+        import tavern_bake  # tavern18: needs trimesh and embreex (Python 3.12), see that file
+
+        base = tavern_bake.bake(args, OUT / f"SM_{args.prefix}_{args.name}.obj", base,
+                                OUT / f"SM_{args.prefix}_{args.name}_lights.txt" if args.lights else None, args.shade)
     base.save(OUT / f"{prefix}_D.png")
 
     r, g, b = Image.open(args.normal).convert("RGB").split()
@@ -213,6 +238,10 @@ def main() -> None:
     p.add_argument("--height", type=float, default=0.0, help="scale to this total height in cm instead of --width")
     p.add_argument("--mirror-y", action="store_true",
                    help="pre-mirror Y so Unreal's mirroring OBJ import shows the model unflipped (frameflag1)")
+    p.add_argument("--fit", default="", help="tavern18: fit the footprint inside W,D cm with one scale (instead of --width)")
+    p.add_argument("--lift", type=float, default=0.0, help="tavern18: raise the model this many cm (onto the tavern base)")
+    p.add_argument("--shade", action="store_true", help="tavern18: bake ambient occlusion and a little contrast into _D")
+    p.add_argument("--lights", action="store_true", help="tavern18: write SM_<prefix>_<name>_lights.txt (lamp spots, game space)")
     p.add_argument("--ms-size", type=int, default=1024, help="MetallicSmoothness map size (default 1024)")
     args = p.parse_args()
 
@@ -221,6 +250,7 @@ def main() -> None:
     n_verts, n_tris, size = convert_mesh(
         args.obj, OUT / f"SM_{args.prefix}_{args.name}.obj", args.name, args.width, args.yaw, (cx, cy),
         args.height, args.mirror_y, args.prefix,
+        tuple(float(v) for v in args.fit.split(",")) if args.fit else None, args.lift,  # type: ignore[arg-type]
     )
     write_maps(args, f"T_{args.prefix}_{args.name}")
     print(f"SM_{args.prefix}_{args.name}.obj: {n_verts} vertices, {n_tris} triangles, "

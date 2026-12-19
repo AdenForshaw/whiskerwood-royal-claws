@@ -606,14 +606,24 @@ TAVERN_STRINGS = {
 }
 assert _BLD["fancyEatery"]["structureType"] == "vending", "fancyEatery is no longer an eatery"
 assert {d[0] for d in DRINKS} == {t[1] for t in TAVERNS}, "one tavern per Claw drink"
+# tavern18 (Aden 19 Dec): each tavern has a themed variant, <row>_variant1, which the toolbar's variant control cycles
+# to, as the game's own buildings do (house1 lists house1_variant1 in Variants; the variant row has no toolbarGroup). It
+# is the same tavern (name, cost, research, drink, workers); only its Blueprint and so its model differ (the commandlet
+# points each row at its own BP_RCTavern_<Claw>[_V2]).
+assert _BLD["house1"]["Variants"] == ["house1_variant1"] and _BLD["house1_variant1"]["toolbarGroup"] == "None", "vanilla variants changed"
 for _row, _drink, _icon, _sort in TAVERNS:
     _key = "rc.tavern" if _row == "rc_tavern" else f"rc.{_row[3:]}"
     _ico = TAVERN_ICON.format(icon=_icon)
+    _variant = f"{_row}_variant1"
     startup_lines += _copied_row("GridActors", _row, _BLD["fancyEatery"], {
         "stringKey": f"{_key}.name", "Description": f"{_key}.desc", "toolbarGroupSort": str(_sort),
-        "useCustomIcon": "true", "Icon": _ico})
-    startup_lines.append(f"ADD_ROW\tBuildingIcons\t{_row}")
-    startup_lines.append(f"WRITE\tBuildingIcons\t{_row}|Icon\t{_ico}")
+        "useCustomIcon": "true", "Icon": _ico, "Variants": f'("{_variant}")'})
+    startup_lines += _copied_row("GridActors", _variant, _BLD["fancyEatery"], {
+        "stringKey": f"{_key}.name", "Description": f"{_key}.desc", "toolbarGroupSort": str(_sort),
+        "useCustomIcon": "true", "Icon": _ico, "toolbarGroup": "None"})
+    for _r in (_row, _variant):
+        startup_lines.append(f"ADD_ROW\tBuildingIcons\t{_r}")
+        startup_lines.append(f"WRITE\tBuildingIcons\t{_r}|Icon\t{_ico}")
 
 (DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
 
