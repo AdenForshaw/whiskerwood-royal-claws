@@ -2495,6 +2495,15 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	UTexture2D* TavernTexBirman = nullptr;
 	TArray<TPair<FString, UTexture2D*>> TavernMapsBirman;
 	FBox TavernBoxBirman(ForceInit);
+	// shipprobe1: Lady Persiana's own tax ship (the tea clipper, Meshy, Portraits/SM_RCShip_Persiana.obj from
+	// scripts/convert_meshy_model.py --prefix RCShip --width 1000 --yaw 180 --mirror-y, split into a hull group and a sails
+	// group so the two can be tinted apart later). Bow on +X, keel at z = 0, main deck about 139 cm up. Shown by BP_MapLoad's
+	// RcShipPass in place of the vanilla ship while Persiana is the displayed Claw; null if the import failed.
+	UStaticMesh* ShipMeshPersiana = nullptr;
+	UTexture2D* ShipTexPersiana = nullptr;
+	TArray<TPair<FString, UTexture2D*>> ShipMapsPersiana;
+	FBox ShipBoxPersiana(ForceInit);
+	constexpr double ShipDeckZPersiana = 138.9;
 	// tavern18 (Aden 19 Dec): each tavern has a themed variant (SM_RCTavernV2_<Claw>, Maine, Persiana, Birman in that order),
 	// and every tavern stands on the same stone base (SM_RCTavernBase, scripts/make_tavern_base.py).
 	UStaticMesh* TavernMeshV2[3] = { nullptr, nullptr, nullptr };
@@ -2688,6 +2697,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			TavernMeshPersiana, TavernTexPersiana, TavernMapsPersiana, TavernBoxPersiana);
 		ImportTavernModel(TEXT("SM_RCTavern_Birman"), TEXT("T_RCTavern_Birman_D"), TEXT("T_RCTavern_Birman_N"), TEXT("T_RCTavern_Birman_MS"),
 			TavernMeshBirman, TavernTexBirman, TavernMapsBirman, TavernBoxBirman);
+		ImportTavernModel(TEXT("SM_RCShip_Persiana"), TEXT("T_RCShip_Persiana_D"), TEXT("T_RCShip_Persiana_N"), TEXT("T_RCShip_Persiana_MS"),
+			ShipMeshPersiana, ShipTexPersiana, ShipMapsPersiana, ShipBoxPersiana);
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Ship] Persiana clipper model: %s, bounds min %s max %s"), ShipMeshPersiana ? TEXT("imported") : TEXT("FAILED"),
+			*ShipBoxPersiana.Min.ToString(), *ShipBoxPersiana.Max.ToString());
 		// The themed models' assets. tavern18 did not load with them because its pak went past 100 MiB (every pak that
 		// loaded was under it), so keep the pak under that. Off since tavern20 (one angular look per Claw, no variants);
 		// turn on with NumTavernBps 6 and generate_mod_data.py's TAVERN_VARIANTS.
@@ -3956,6 +3969,23 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcTvAll"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, AActor::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType()));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcTvComps"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, UActorComponent::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType()));
 		}
+		// shipprobe1: Persiana's clipper, see RcShipPass.
+		{
+			for (const TCHAR* V : { TEXT("RcShI"), TEXT("RcShJ") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
+			for (const TCHAR* V : { TEXT("RcShStr") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType, TEXT(""));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bRcShWant"), BoolType, TEXT("false"));
+			const FEdGraphPinType DblType(UEdGraphSchema_K2::PC_Real, UEdGraphSchema_K2::PC_Double, nullptr, EPinContainerType::None, false, FEdGraphTerminalType());
+			for (const TCHAR* V : { TEXT("RcShS"), TEXT("RcShYaw"), TEXT("RcShZk"), TEXT("RcShZg"), TEXT("RcShZ"), TEXT("RcShL") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, DblType, TEXT("0.0"));
+			const FEdGraphPinType VecType(UEdGraphSchema_K2::PC_Struct, NAME_None, TBaseStructure<FVector>::Get(), EPinContainerType::None, false, FEdGraphTerminalType());
+			for (const TCHAR* V : { TEXT("RcShMin"), TEXT("RcShMax"), TEXT("RcShGTop") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, VecType);
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcShRot"), FEdGraphPinType(UEdGraphSchema_K2::PC_Struct, NAME_None, TBaseStructure<FRotator>::Get(), EPinContainerType::None, false, FEdGraphTerminalType()));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcShMat"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, UMaterialInterface::StaticClass(), EPinContainerType::None, false, FEdGraphTerminalType()));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcShA"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, AActor::StaticClass(), EPinContainerType::None, false, FEdGraphTerminalType()));
+			for (const TCHAR* V : { TEXT("RcShHull"), TEXT("RcShGang"), TEXT("RcShSkin") })
+				FBlueprintEditorUtils::AddMemberVariable(BP, V, FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, UStaticMeshComponent::StaticClass(), EPinContainerType::None, false, FEdGraphTerminalType()));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcShAll"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, AActor::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType()));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcShComps"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, UActorComponent::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType()));
+		}
 		// The Claws' favour (tavern11), see RcFavourPass. In a lambda, so Main stays under the compiler's size limit (C4883).
 		[&]()
 		{
@@ -4170,6 +4200,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		TArray<UEdGraphNode*> TraitNodes;
 		// The placeholder tavern (tavern step 3): one optional part, dropped first if it breaks the compile.
 		TArray<UEdGraphNode*> TavernNodes;
+		TArray<UEdGraphNode*> ShipNodes;
 		TArray<UEdGraphNode*> FavourNodes;
 		UK2Node_CustomEvent* MissionStartEvts[3];
 		UK2Node_CustomEvent* MissionPollEvts[3];
@@ -7713,6 +7744,26 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				TavernNodes.Add(TTimer);
 				TavernNodes.Add(TSeq);
 			}
+			// shipprobe1: RcShipPass every second from a second after the load, on its own branch, so a tax ship that has
+			// just appeared shows Persiana's clipper within a second (the livery repaint runs every 5 s).
+			{
+				UK2Node_ExecutionSequence* SSeq = NewObject<UK2Node_ExecutionSequence>(Graph);
+				Graph->AddNode(SSeq, false, false);
+				SSeq->CreateNewGuid();
+				SSeq->PostPlacedNewNode();
+				SSeq->AllocateDefaultPins();
+				LExec->MakeLinkTo(SSeq->GetExecPin());
+				LExec = SSeq->GetThenPinGivenIndex(0);
+				UEdGraphPin* SExec = SSeq->GetThenPinGivenIndex(1);
+				UK2Node_CallFunction* STimer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
+				Schema->TryCreateConnection(SelfPin, FindPinCI(STimer, TEXT("Object"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(STimer, TEXT("FunctionName"), EGPD_Input), TEXT("RcShipPass"));
+				Schema->TrySetDefaultValue(*FindPinCI(STimer, TEXT("Time"), EGPD_Input), TEXT("1.0"));
+				Schema->TrySetDefaultValue(*FindPinCI(STimer, TEXT("bLooping"), EGPD_Input), TEXT("true"));
+				LinkExec(SExec, STimer);
+				ShipNodes.Add(STimer);
+				ShipNodes.Add(SSeq);
+			}
 			// The Claws' favour: RcFavourPass every 30 s from 30 s after the load, on its own branch. In a lambda (C4883).
 			[&]()
 			{
@@ -10587,6 +10638,479 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] placeholder tavern wired %d nodes (mesh %s)"), TavernNodes.Num(), *MeshInfo);
 		}();
 
+		// --- shipprobe1: Lady Persiana's tea clipper in place of the vanilla tax ship ---
+		// RcShipPass (every second after a load): while the displayed Claw is Persiana (DisplayedHouse 0), every harbour
+		// tax ship (ABoat named *TaxBarge*) and every sea-map tax ship (ANauticalShip named *TaxCollector*, not an escort)
+		// shows the clipper. The first time, a StaticMeshComponent with SM_RCShip_Persiana is attached to the vanilla hull
+		// component (Boat2 in the harbour; at sea the ship's mesh with two material slots, hull and sail) and fitted in the
+		// hull's own space from its local bounds: the same length along the hull's longer axis, centred on it, keel on its
+		// keel; in the harbour the clipper's main deck goes to the top of the gangplank Boat4 instead, if that is within a
+		// tenth of the length of the keel fit. It gets dynamic instances of the game's building shader (M_BaseShader) with
+		// the clipper's maps on both slots, as the taverns do (our own lit materials render grey on the Mac). Every pass the
+		// vanilla hull and sails (Boat2 and Boat3; at sea the two-slot mesh) are hidden and the clipper shown; when another
+		// Claw is displayed, a ship that has the clipper gets its vanilla parts back and the clipper hidden. The gangplanks
+		// (Boat4, Boat5) and the escorts are never touched. Logs each ship's static meshes once ("[RoyalClaws] Ship
+		// vanilla (harbour|ocean)") and the fit once ("[RoyalClaws] Ship model: Persiana clipper applied (harbour|ocean)").
+		// Built inside a lambda, which compiles as its own function, so Main stays under the compiler's size limit (C4883).
+		[&]()
+		{
+			UFunction* FnAddComp = AActor::StaticClass()->FindFunctionByName(TEXT("AddComponentByClass"));
+			UFunction* FnSetRot = USceneComponent::StaticClass()->FindFunctionByName(TEXT("K2_SetWorldRotation"));
+			UFunction* FnAttach = USceneComponent::StaticClass()->FindFunctionByName(TEXT("K2_AttachToComponent"));
+			UFunction* FnBounds = UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetComponentBounds"));
+			FProperty* TagsP = FindFProperty<FProperty>(AActor::StaticClass(), TEXT("Tags"));
+			FProperty* CompTagsP = FindFProperty<FProperty>(UActorComponent::StaticClass(), TEXT("ComponentTags"));
+			const bool bReady = ShipMeshPersiana && BoatClass && NauticalShipClass && FnAddComp && FnSetRot && FnAttach && FnBounds && TagsP && CompTagsP;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Ship] mesh=%d boat=%d nautical=%d addComponent=%d setWorldRotation=%d attach=%d bounds=%d tags=%d -> %s"),
+				ShipMeshPersiana != nullptr, BoatClass != nullptr, NauticalShipClass != nullptr, FnAddComp != nullptr, FnSetRot != nullptr, FnAttach != nullptr,
+				FnBounds != nullptr, TagsP && CompTagsP, bReady ? TEXT("built") : TEXT("SKIPPED"));
+			if (!bReady) return;
+			const int32 NB = Graph->Nodes.Num();
+			UK2Node_CustomEvent* PassEvt = MakeCustomEvt(TEXT("RcShipPass"));
+			auto Out = [&](UK2Node* N) -> UEdGraphPin* { return FindPinCI(N, TEXT("ReturnValue"), EGPD_Output); };
+			auto Lit = [&](const FString& S) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+				Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("A"), EGPD_Input), S);
+				return Out(C);
+			};
+			auto Cat = [&](UEdGraphPin* A, UEdGraphPin* B) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				return Out(C);
+			};
+			// A call whose first named input takes In (pure or not: an exec call is linked into Exec).
+			auto Call1 = [&](UEdGraphPin*& Exec, UClass* Lib, const TCHAR* FnName, const TCHAR* Arg, UEdGraphPin* In) -> UK2Node_CallFunction* {
+				UFunction* Fn = Lib->FindFunctionByName(FnName);
+				if (!Fn) { UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Ship] no function %s"), FnName); return nullptr; }
+				UK2Node_CallFunction* C = MakeCall(Graph, Fn);
+				UEdGraphPin* P = FindPinCI(C, Arg, EGPD_Input);
+				if (!P || !In || !Schema->TryCreateConnection(In, P)) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Ship] could not wire %s.%s"), FnName, Arg);
+				if (C->FindPin(UEdGraphSchema_K2::PN_Execute))
+				{
+					if (Exec) LinkExec(Exec, C);
+					else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Ship] %s is not pure and has no exec chain here"), FnName);
+				}
+				return C;
+			};
+			UEdGraphPin* NoExec = nullptr;
+			auto Conv = [&](UClass* Lib, const TCHAR* FnName, const TCHAR* Arg, UEdGraphPin* In) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = Call1(NoExec, Lib, FnName, Arg, In);
+				return C ? Out(C) : nullptr;
+			};
+			auto NameS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_NameToString"), TEXT("InName"), P); };
+			auto IntS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_IntToString"), TEXT("InInt"), P); };
+			auto DblS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_DoubleToString"), TEXT("InDouble"), P); };
+			auto VecS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_VectorToString"), TEXT("InVec"), P); };
+			auto ObjName = [&](UEdGraphPin* P) { return Conv(UKismetSystemLibrary::StaticClass(), TEXT("GetObjectName"), TEXT("Object"), P); };
+			auto Valid = [&](UEdGraphPin* Obj) { return Conv(UKismetSystemLibrary::StaticClass(), TEXT("IsValid"), TEXT("Object"), Obj); };
+			auto ValidCls = [&](UEdGraphPin* Cls) { return Conv(UKismetSystemLibrary::StaticClass(), TEXT("IsValidClass"), TEXT("Class"), Cls); };
+			auto Line = [&](std::initializer_list<TPair<const TCHAR*, UEdGraphPin*>> Parts) -> UEdGraphPin* {
+				UEdGraphPin* Res = nullptr;
+				for (const TPair<const TCHAR*, UEdGraphPin*>& Part : Parts)
+				{
+					UEdGraphPin* Piece = Part.Value ? Cat(Lit(Part.Key), Part.Value) : Lit(Part.Key);
+					Res = Res ? Cat(Res, Piece) : Piece;
+				}
+				return Res;
+			};
+			auto Math2 = [&](const TCHAR* FnName, UEdGraphPin* A, UEdGraphPin* B, const TCHAR* BLit) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(FnName));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				if (B) Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				else Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), BLit);
+				return Out(C);
+			};
+			auto NotB = [&](UEdGraphPin* B) { return Conv(UKismetMathLibrary::StaticClass(), TEXT("Not_PreBool"), TEXT("A"), B); };
+			auto StrEq = [&](UEdGraphPin* A, UEdGraphPin* B, const TCHAR* BLit) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
+				Schema->TryCreateConnection(A, FindPinCI(C, TEXT("A"), EGPD_Input));
+				if (B) Schema->TryCreateConnection(B, FindPinCI(C, TEXT("B"), EGPD_Input));
+				else Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), BLit);
+				return Out(C);
+			};
+			auto SetVarPin = [&](UEdGraphPin*& Exec, const TCHAR* Var, UEdGraphPin* Val) {
+				UK2Node_VariableSet* S = MakeVarSet(Var);
+				if (!Val || !Schema->TryCreateConnection(Val, FindPinCI(S, Var, EGPD_Input))) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Ship] could not set %s"), Var);
+				LinkExec(Exec, S);
+			};
+			auto SetVarLit = [&](UEdGraphPin*& Exec, const TCHAR* Var, const TCHAR* Val) {
+				UK2Node_VariableSet* S = MakeVarSet(Var);
+				Schema->TrySetDefaultValue(*FindPinCI(S, Var, EGPD_Input), Val);
+				LinkExec(Exec, S);
+			};
+			auto IfThen = [&](UEdGraphPin*& Exec, UEdGraphPin* Cond, TFunctionRef<void(UEdGraphPin*&)> Yes, TFunctionRef<void(UEdGraphPin*&)> No) {
+				UK2Node_IfThenElse* Br = MakeBranch();
+				Schema->TryCreateConnection(Cond, Br->GetConditionPin());
+				Exec->MakeLinkTo(Br->GetExecPin());
+				UEdGraphPin* T = Br->GetThenPin();
+				UEdGraphPin* E = Br->GetElsePin();
+				Yes(T);
+				No(E);
+				UK2Node_VariableSet* M = MakeMergeSink();
+				UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				T->MakeLinkTo(MIn);
+				E->MakeLinkTo(MIn);
+				Exec = FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			};
+			auto NoOp = [](UEdGraphPin*&) {};
+			auto CastPure = [&](UEdGraphPin* Obj, UClass* Cls) -> UEdGraphPin* {
+				UK2Node_DynamicCast* C = NewObject<UK2Node_DynamicCast>(Graph);
+				C->TargetType = Cls;
+				Graph->AddNode(C, false, false);
+				C->CreateNewGuid();
+				C->PostPlacedNewNode();
+				C->SetPurity(true);
+				C->AllocateDefaultPins();
+				Schema->TryCreateConnection(Obj, FindPinCI(C, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+				for (UEdGraphPin* P : C->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) return P; }
+				check(false);
+				return nullptr;
+			};
+			auto GetMember = [&](UEdGraphPin* Obj, FProperty* Prop, UClass* Owner) -> UEdGraphPin* {
+				UK2Node_VariableGet* N = NewObject<UK2Node_VariableGet>(Graph);
+				N->VariableReference.SetExternalMember(Prop->GetFName(), Owner);
+				Graph->AddNode(N, false, false);
+				N->CreateNewGuid();
+				N->PostPlacedNewNode();
+				N->AllocateDefaultPins();
+				if (UEdGraphPin* Self = N->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input)) Schema->TryCreateConnection(Obj, Self);
+				return N->FindPin(Prop->GetFName(), EGPD_Output);
+			};
+			auto HasTag = [&](UEdGraphPin* Target, UClass* Owner, const TCHAR* FnName, const TCHAR* Tag) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, Owner->FindFunctionByName(FnName));
+				Schema->TryCreateConnection(Target, FindPinCI(C, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("Tag"), EGPD_Input), Tag);
+				return Out(C);
+			};
+			auto AddTag = [&](UEdGraphPin*& Exec, UEdGraphPin* Target, FProperty* Prop, UClass* Owner, const TCHAR* Tag) {
+				UK2Node_CallArrayFunction* Add = MakeArrayFn(TEXT("Array_Add"));
+				UEdGraphPin* Arr = FindPinCI(Add, TEXT("TargetArray"), EGPD_Input);
+				const bool bArr = Schema->TryCreateConnection(GetMember(Target, Prop, Owner), Arr);
+				Add->PinConnectionListChanged(Arr);
+				UEdGraphPin* Item = FindPinCI(Add, TEXT("NewItem"), EGPD_Input);
+				if (Item) Schema->TrySetDefaultValue(*Item, Tag);
+				if (!bArr || !Item) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Ship] tag %s not wired (array=%d item=%d)"), Tag, bArr, Item != nullptr);
+				LinkExec(Exec, Add);
+			};
+			auto CallOn = [&](UEdGraphPin*& Exec, UClass* Owner, const TCHAR* FnName, UEdGraphPin* Target) -> UK2Node_CallFunction* {
+				UFunction* Fn = Owner->FindFunctionByName(FnName);
+				if (!Fn) { UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Ship] no function %s.%s"), *Owner->GetName(), FnName); return nullptr; }
+				UK2Node_CallFunction* C = MakeCall(Graph, Fn);
+				if (!Schema->TryCreateConnection(Target, FindPinCI(C, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input)))
+					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Ship] %s target not wired"), FnName);
+				if (C->FindPin(UEdGraphSchema_K2::PN_Execute))
+				{
+					if (Exec) LinkExec(Exec, C);
+					else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Ship] %s is not pure and has no exec chain here"), FnName);
+				}
+				return C;
+			};
+			auto SetPin = [&](UK2Node* N, const TCHAR* PinName, const FString& Val) {
+				UEdGraphPin* P = N ? FindPinCI(N, PinName, EGPD_Input) : nullptr;
+				if (P) Schema->TrySetDefaultValue(*P, Val);
+				else UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Ship] no pin %s"), PinName);
+			};
+			auto Wire = [&](UEdGraphPin* From, UK2Node* N, const TCHAR* PinName) {
+				UEdGraphPin* P = N ? FindPinCI(N, PinName, EGPD_Input) : nullptr;
+				if (!P || !From || !Schema->TryCreateConnection(From, P)) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Ship] could not wire %s"), PinName);
+			};
+			auto ArrLen = [&](const TCHAR* Var) -> UEdGraphPin* {
+				UK2Node_CallArrayFunction* N = MakeArrayFn(TEXT("Array_Length"));
+				Schema->TryCreateConnection(MakeVarGet(Var), FindPinCI(N, TEXT("TargetArray"), EGPD_Input));
+				N->PinConnectionListChanged(FindPinCI(N, TEXT("TargetArray"), EGPD_Input));
+				return Out(N);
+			};
+			auto Load = [&](UEdGraphPin*& Exec, const TCHAR* MakeFn, const TCHAR* ConvFn, const TCHAR* ConvArg, const TCHAR* LoadFn, const TCHAR* LoadArg, const TCHAR* Path) -> UEdGraphPin* {
+				UK2Node_CallFunction* MakeP = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(MakeFn));
+				SetPin(MakeP, TEXT("PathString"), Path);
+				UK2Node_CallFunction* ToSoft = Call1(Exec, UKismetSystemLibrary::StaticClass(), ConvFn, ConvArg, Out(MakeP));
+				UK2Node_CallFunction* L = Call1(Exec, UKismetSystemLibrary::StaticClass(), LoadFn, LoadArg, ToSoft ? Out(ToSoft) : nullptr);
+				return L ? Out(L) : nullptr;
+			};
+
+			auto ClearVar = [&](UEdGraphPin*& E, const TCHAR* Var) { LinkExec(E, MakeVarSet(Var)); };
+			auto Contains = [&](UEdGraphPin* In, const TCHAR* Sub) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Contains")));
+				Wire(In, C, TEXT("SearchIn"));
+				SetPin(C, TEXT("Substring"), Sub);
+				return Out(C);
+			};
+			auto Brk = [&](UEdGraphPin* Vec, const TCHAR* Axis) -> UEdGraphPin* {
+				UK2Node_CallFunction* B = Call1(NoExec, UKismetMathLibrary::StaticClass(), TEXT("BreakVector"), TEXT("InVec"), Vec);
+				return B ? FindPinCI(B, Axis, EGPD_Output) : nullptr;
+			};
+			auto SelectD = [&](UEdGraphPin* A, const TCHAR* ALit, UEdGraphPin* B, const TCHAR* BLit, UEdGraphPin* PickA) -> UEdGraphPin* {
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("SelectFloat")));
+				if (A) Wire(A, C, TEXT("A")); else SetPin(C, TEXT("A"), ALit);
+				if (B) Wire(B, C, TEXT("B")); else SetPin(C, TEXT("B"), BLit);
+				Wire(PickA, C, TEXT("bPickA"));
+				return Out(C);
+			};
+			auto Var = [&](const TCHAR* V) { return MakeVarGet(V); };
+			UFunction* FnGetMesh = UStaticMeshComponent::StaticClass()->FindFunctionByName(TEXT("GetStaticMesh"));
+			const double ClipLen = FMath::Max(1.0, ShipBoxPersiana.GetSize().X);
+			const double ClipMinZ = ShipBoxPersiana.Min.Z;
+			const FString ClipInfo = FString::Printf(TEXT("SM_RCShip_Persiana bounds min %s max %s, deck z %.1f"), *ShipBoxPersiana.Min.ToString(), *ShipBoxPersiana.Max.ToString(), ShipDeckZPersiana);
+
+			UEdGraphPin* Exec = FindPinCI(PassEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UEdGraphPin* SelfPin = nullptr;
+			UEdGraphPin* ApiPin = nullptr;
+			EmitGetModApi(Graph, ModApiClass, Exec, SelfPin, ApiPin);
+			auto SLog = [&](UEdGraphPin*& E, const FString& Prefix, UEdGraphPin* Val) {
+				EmitLogPin(Graph, Schema, ModApiClass, E, ApiPin, SelfPin, FString(TEXT("[RoyalClaws] ")) + Prefix, Val);
+			};
+
+			// Once per load: the game's building shader.
+			IfThen(Exec, NotB(Valid(Var(TEXT("RcShMat")))), [&](UEdGraphPin*& LExec) {
+				UEdGraphPin* Mat = Load(LExec, TEXT("MakeSoftObjectPath"), TEXT("Conv_SoftObjPathToSoftObjRef"), TEXT("SoftObjectPath"),
+					TEXT("LoadAsset_Blocking"), TEXT("Asset"), TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"));
+				SetVarPin(LExec, TEXT("RcShMat"), CastPure(Mat, UMaterialInterface::StaticClass()));
+			}, NoOp);
+			SetVarPin(Exec, TEXT("bRcShWant"), Math2(TEXT("EqualEqual_IntInt"), Var(TEXT("DisplayedHouse")), nullptr, TEXT("0")));
+
+			auto EmitKind = [&](UEdGraphPin*& KExec, UClass* Cls, bool bHarbour) {
+				const FString Where = bHarbour ? TEXT("harbour") : TEXT("ocean");
+				UK2Node_CallFunction* All = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetAllActorsOfClass")));
+				Schema->TryCreateConnection(SelfPin, FindPinCI(All, TEXT("WorldContextObject"), EGPD_Input));
+				FindPinCI(All, TEXT("ActorClass"), EGPD_Input)->DefaultObject = Cls;
+				LinkExec(KExec, All);
+				SetVarPin(KExec, TEXT("RcShAll"), FindPinCI(All, TEXT("OutActors"), EGPD_Output));
+				EmitForEachVarArray(KExec, TEXT("RcShAll"), TEXT("RcShI"), [&](UEdGraphPin*& AExec, UEdGraphPin* Item) {
+					SetVarPin(AExec, TEXT("RcShA"), Item);
+					auto A = [&]() { return Var(TEXT("RcShA")); };
+					UEdGraphPin* IsTax = bHarbour ? Contains(ObjName(A()), TEXT("TaxBarge"))
+						: Math2(TEXT("BooleanAND"), Contains(ObjName(A()), TEXT("TaxCollector")), NotB(Contains(ObjName(A()), TEXT("Escort"))), nullptr);
+					IfThen(AExec, IsTax, [&](UEdGraphPin*& TExec) {
+						UK2Node_CallFunction* Comps = CallOn(TExec, AActor::StaticClass(), TEXT("K2_GetComponentsByClass"), A());
+						if (UEdGraphPin* CP = FindPinCI(Comps, TEXT("ComponentClass"), EGPD_Input)) CP->DefaultObject = UStaticMeshComponent::StaticClass();
+						SetVarPin(TExec, TEXT("RcShComps"), Out(Comps));
+
+						// First sight of this ship: its static meshes, for fitting by hand if need be.
+						IfThen(TExec, NotB(HasTag(A(), AActor::StaticClass(), TEXT("ActorHasTag"), TEXT("RcShSeen"))), [&](UEdGraphPin*& SExec) {
+							AddTag(SExec, A(), TagsP, AActor::StaticClass(), TEXT("RcShSeen"));
+							SetVarLit(SExec, TEXT("RcShStr"), TEXT(""));
+							EmitForEachVarArray(SExec, TEXT("RcShComps"), TEXT("RcShJ"), [&](UEdGraphPin*& CExec, UEdGraphPin* Comp) {
+								UK2Node_CallFunction* LB = Call1(CExec, UKismetSystemLibrary::StaticClass(), TEXT("GetComponentBounds"), TEXT("Component"), CastPure(Comp, USceneComponent::StaticClass()));
+								UEdGraphPin* MeshNm = nullptr;
+								if (FnGetMesh)
+								{
+									UK2Node_CallFunction* GM = CallOn(NoExec, UStaticMeshComponent::StaticClass(), TEXT("GetStaticMesh"), CastPure(Comp, UStaticMeshComponent::StaticClass()));
+									MeshNm = GM ? ObjName(Out(GM)) : nullptr;
+								}
+								UK2Node_CallFunction* WLoc = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("K2_GetComponentLocation"), CastPure(Comp, USceneComponent::StaticClass()));
+								UK2Node_CallFunction* WScl = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("K2_GetComponentScale"), CastPure(Comp, USceneComponent::StaticClass()));
+								UK2Node_CallFunction* NMat = CallOn(NoExec, UPrimitiveComponent::StaticClass(), TEXT("GetNumMaterials"), CastPure(Comp, UPrimitiveComponent::StaticClass()));
+								SetVarPin(CExec, TEXT("RcShStr"), Cat(Var(TEXT("RcShStr")), Line({ { TEXT(""), ObjName(Comp) }, { TEXT(" (mesh "), MeshNm }, { TEXT(", materials "), IntS(Out(NMat)) },
+									{ TEXT(", world bounds centre "), VecS(FindPinCI(LB, TEXT("Origin"), EGPD_Output)) }, { TEXT(" half size "), VecS(FindPinCI(LB, TEXT("BoxExtent"), EGPD_Output)) },
+									{ TEXT(", world location "), VecS(Out(WLoc)) }, { TEXT(" scale "), VecS(Out(WScl)) }, { TEXT("); "), static_cast<UEdGraphPin*>(nullptr) } })));
+							});
+							UK2Node_CallFunction* Rot = CallOn(SExec, AActor::StaticClass(), TEXT("K2_GetActorRotation"), A());
+							UK2Node_CallFunction* BrkR = Call1(SExec, UKismetMathLibrary::StaticClass(), TEXT("BreakRotator"), TEXT("InRot"), Out(Rot));
+							SLog(SExec, FString::Printf(TEXT("Ship vanilla (%s): "), *Where), Line({ { TEXT(""), ObjName(A()) },
+								{ TEXT(" at "), VecS(Out(CallOn(SExec, AActor::StaticClass(), TEXT("K2_GetActorLocation"), A()))) },
+								{ TEXT(" yaw "), DblS(FindPinCI(BrkR, TEXT("Yaw"), EGPD_Output)) },
+								{ TEXT(" scale "), VecS(Out(CallOn(SExec, AActor::StaticClass(), TEXT("GetActorScale3D"), A()))) },
+								{ TEXT(" static meshes: "), Var(TEXT("RcShStr")) } }));
+						}, NoOp);
+
+						// Persiana displayed and no clipper on this ship yet: find the hull, fit the clipper to it.
+						IfThen(TExec, Math2(TEXT("BooleanAND"), Var(TEXT("bRcShWant")), NotB(HasTag(A(), AActor::StaticClass(), TEXT("ActorHasTag"), TEXT("RcShBuilt"))), nullptr), [&](UEdGraphPin*& BExec) {
+							AddTag(BExec, A(), TagsP, AActor::StaticClass(), TEXT("RcShBuilt"));
+							ClearVar(BExec, TEXT("RcShHull"));
+							ClearVar(BExec, TEXT("RcShGang"));
+							EmitForEachVarArray(BExec, TEXT("RcShComps"), TEXT("RcShJ"), [&](UEdGraphPin*& CExec, UEdGraphPin* Comp) {
+								UEdGraphPin* Smc = CastPure(Comp, UStaticMeshComponent::StaticClass());
+								if (bHarbour)
+								{
+									IfThen(CExec, Contains(ObjName(Comp), TEXT("Boat2")), [&](UEdGraphPin*& E) { SetVarPin(E, TEXT("RcShHull"), Smc); }, NoOp);
+									IfThen(CExec, Contains(ObjName(Comp), TEXT("Boat4")), [&](UEdGraphPin*& E) { SetVarPin(E, TEXT("RcShGang"), Smc); }, NoOp);
+								}
+								else
+								{
+									UK2Node_CallFunction* NMat = CallOn(NoExec, UPrimitiveComponent::StaticClass(), TEXT("GetNumMaterials"), CastPure(Comp, UPrimitiveComponent::StaticClass()));
+									IfThen(CExec, Math2(TEXT("BooleanAND"), NotB(Valid(Var(TEXT("RcShHull")))), Math2(TEXT("GreaterEqual_IntInt"), Out(NMat), nullptr, TEXT("2")), nullptr),
+										[&](UEdGraphPin*& E) { SetVarPin(E, TEXT("RcShHull"), Smc); }, NoOp);
+								}
+							});
+							IfThen(BExec, Valid(Var(TEXT("RcShHull"))), [&](UEdGraphPin*& HExec) {
+								// Fit in the hull component's own space (the clipper is attached to it). The engine has no Blueprint
+								// call for a component's local bounds here, so the hull is turned square to the world for an instant
+								// (same frame, never drawn), its world box read and taken into its own space, and it is turned back.
+								UK2Node_CallFunction* GetRot = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("K2_GetComponentRotation"), Var(TEXT("RcShHull")));
+								SetVarPin(HExec, TEXT("RcShRot"), Out(GetRot));
+								UK2Node_CallFunction* Square = CallOn(HExec, USceneComponent::StaticClass(), TEXT("K2_SetWorldRotation"), Var(TEXT("RcShHull")));
+								SetPin(Square, TEXT("NewRotation"), TEXT("0, 0, 0"));
+								SetPin(Square, TEXT("bSweep"), TEXT("false"));
+								SetPin(Square, TEXT("bTeleport"), TEXT("true"));
+								{
+									UK2Node_CallFunction* HB = Call1(HExec, UKismetSystemLibrary::StaticClass(), TEXT("GetComponentBounds"), TEXT("Component"), Var(TEXT("RcShHull")));
+									UEdGraphPin* HO = HB ? FindPinCI(HB, TEXT("Origin"), EGPD_Output) : nullptr;
+									UEdGraphPin* HE = HB ? FindPinCI(HB, TEXT("BoxExtent"), EGPD_Output) : nullptr;
+									for (int32 Side = 0; Side < 2; ++Side)
+									{
+										UK2Node_CallFunction* Corner = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(Side == 0 ? TEXT("Subtract_VectorVector") : TEXT("Add_VectorVector")));
+										Wire(HO, Corner, TEXT("A"));
+										Wire(HE, Corner, TEXT("B"));
+										UK2Node_CallFunction* HullXf0 = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("K2_GetComponentToWorld"), Var(TEXT("RcShHull")));
+										UK2Node_CallFunction* InvC = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("InverseTransformLocation")));
+										Wire(Out(HullXf0), InvC, TEXT("T"));
+										Wire(Out(Corner), InvC, TEXT("Location"));
+										SetVarPin(HExec, Side == 0 ? TEXT("RcShMin") : TEXT("RcShMax"), Out(InvC));
+									}
+								}
+								UK2Node_CallFunction* Unsquare = CallOn(HExec, USceneComponent::StaticClass(), TEXT("K2_SetWorldRotation"), Var(TEXT("RcShHull")));
+								Wire(Var(TEXT("RcShRot")), Unsquare, TEXT("NewRotation"));
+								SetPin(Unsquare, TEXT("bSweep"), TEXT("false"));
+								SetPin(Unsquare, TEXT("bTeleport"), TEXT("true"));
+								UEdGraphPin* Lx = Math2(TEXT("Subtract_DoubleDouble"), Brk(Var(TEXT("RcShMax")), TEXT("X")), Brk(Var(TEXT("RcShMin")), TEXT("X")), nullptr);
+								UEdGraphPin* Ly = Math2(TEXT("Subtract_DoubleDouble"), Brk(Var(TEXT("RcShMax")), TEXT("Y")), Brk(Var(TEXT("RcShMin")), TEXT("Y")), nullptr);
+								UEdGraphPin* AlongX = Math2(TEXT("GreaterEqual_DoubleDouble"), Lx, Ly, nullptr);
+								SetVarPin(HExec, TEXT("RcShL"), SelectD(Lx, nullptr, Ly, nullptr, AlongX));
+								// The clipper's bow is on +X; a hull longer in Y gets the clipper turned a quarter.
+								SetVarPin(HExec, TEXT("RcShYaw"), SelectD(nullptr, TEXT("0.0"), nullptr, TEXT("90.0"), Math2(TEXT("GreaterEqual_DoubleDouble"), Lx, Ly, nullptr)));
+								SetVarPin(HExec, TEXT("RcShS"), Math2(TEXT("Divide_DoubleDouble"), Var(TEXT("RcShL")), nullptr, *FString::SanitizeFloat(ClipLen)));
+								// Keel on the hull's keel.
+								SetVarPin(HExec, TEXT("RcShZk"), Math2(TEXT("Subtract_DoubleDouble"), Brk(Var(TEXT("RcShMin")), TEXT("Z")),
+									Math2(TEXT("Multiply_DoubleDouble"), Var(TEXT("RcShS")), nullptr, *FString::SanitizeFloat(ClipMinZ)), nullptr));
+								SetVarPin(HExec, TEXT("RcShZg"), Var(TEXT("RcShZk")));
+								SetVarPin(HExec, TEXT("RcShZ"), Var(TEXT("RcShZk")));
+								if (bHarbour)
+								{
+									// Main deck at the top of the gangplank (Boat4), in the hull's space, within a tenth of the length of the keel fit.
+									IfThen(HExec, Valid(Var(TEXT("RcShGang"))), [&](UEdGraphPin*& GExec) {
+										UK2Node_CallFunction* GB = Call1(GExec, UKismetSystemLibrary::StaticClass(), TEXT("GetComponentBounds"), TEXT("Component"), Var(TEXT("RcShGang")));
+										UEdGraphPin* GO = GB ? FindPinCI(GB, TEXT("Origin"), EGPD_Output) : nullptr;
+										UEdGraphPin* GE = GB ? FindPinCI(GB, TEXT("BoxExtent"), EGPD_Output) : nullptr;
+										UK2Node_CallFunction* Top = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeVector")));
+										Wire(Brk(GO, TEXT("X")), Top, TEXT("X"));
+										Wire(Brk(GO, TEXT("Y")), Top, TEXT("Y"));
+										Wire(Math2(TEXT("Add_DoubleDouble"), Brk(GO, TEXT("Z")), Brk(GE, TEXT("Z")), nullptr), Top, TEXT("Z"));
+										UK2Node_CallFunction* HullXf = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("K2_GetComponentToWorld"), Var(TEXT("RcShHull")));
+										UK2Node_CallFunction* Inv = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("InverseTransformLocation")));
+										Wire(Out(HullXf), Inv, TEXT("T"));
+										Wire(Out(Top), Inv, TEXT("Location"));
+										SetVarPin(GExec, TEXT("RcShGTop"), Out(Inv));
+										SetVarPin(GExec, TEXT("RcShZg"), Math2(TEXT("Subtract_DoubleDouble"), Brk(Var(TEXT("RcShGTop")), TEXT("Z")),
+											Math2(TEXT("Multiply_DoubleDouble"), Var(TEXT("RcShS")), nullptr, *FString::SanitizeFloat(ShipDeckZPersiana)), nullptr));
+										UK2Node_CallFunction* Cl = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("FClamp")));
+										Wire(Var(TEXT("RcShZg")), Cl, TEXT("Value"));
+										UEdGraphPin* Tol = Math2(TEXT("Multiply_DoubleDouble"), Var(TEXT("RcShL")), nullptr, TEXT("0.1"));
+										Wire(Math2(TEXT("Subtract_DoubleDouble"), Var(TEXT("RcShZk")), Tol, nullptr), Cl, TEXT("Min"));
+										Wire(Math2(TEXT("Add_DoubleDouble"), Var(TEXT("RcShZk")), Math2(TEXT("Multiply_DoubleDouble"), Var(TEXT("RcShL")), nullptr, TEXT("0.1")), nullptr), Cl, TEXT("Max"));
+										SetVarPin(GExec, TEXT("RcShZ"), Out(Cl));
+									}, NoOp);
+								}
+								// The clipper: a new static mesh component, attached to the hull, fitted, textured.
+								UK2Node_CallFunction* AddC = MakeCall(Graph, FnAddComp);
+								Wire(A(), AddC, *UEdGraphSchema_K2::PN_Self.ToString());
+								if (UEdGraphPin* CP = FindPinCI(AddC, TEXT("Class"), EGPD_Input)) CP->DefaultObject = UStaticMeshComponent::StaticClass();
+								SetPin(AddC, TEXT("bManualAttachment"), TEXT("true"));
+								SetPin(AddC, TEXT("bDeferredFinish"), TEXT("false"));
+								UK2Node_CallFunction* Ident = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeTransform")));
+								SetPin(Ident, TEXT("Scale"), TEXT("1.000000,1.000000,1.000000"));
+								Wire(Out(Ident), AddC, TEXT("RelativeTransform"));
+								LinkExec(HExec, AddC);
+								SetVarPin(HExec, TEXT("RcShSkin"), CastPure(Out(AddC), UStaticMeshComponent::StaticClass()));
+								IfThen(HExec, Valid(Var(TEXT("RcShSkin"))), [&](UEdGraphPin*& KExec2) {
+									auto Skin = [&]() { return Var(TEXT("RcShSkin")); };
+									AddTag(KExec2, Skin(), CompTagsP, UActorComponent::StaticClass(), TEXT("RcShip"));
+									SetPin(CallOn(KExec2, USceneComponent::StaticClass(), TEXT("SetMobility"), Skin()), TEXT("NewMobility"), TEXT("Movable"));
+									SetPin(CallOn(KExec2, UPrimitiveComponent::StaticClass(), TEXT("SetCollisionEnabled"), Skin()), TEXT("NewType"), TEXT("NoCollision"));
+									UK2Node_CallFunction* SetMesh = CallOn(KExec2, UStaticMeshComponent::StaticClass(), TEXT("SetStaticMesh"), Skin());
+									if (UEdGraphPin* MP = SetMesh ? FindPinCI(SetMesh, TEXT("NewMesh"), EGPD_Input) : nullptr) MP->DefaultObject = ShipMeshPersiana;
+									UK2Node_CallFunction* Att = CallOn(KExec2, USceneComponent::StaticClass(), TEXT("K2_AttachToComponent"), Skin());
+									Wire(Var(TEXT("RcShHull")), Att, TEXT("Parent"));
+									SetPin(Att, TEXT("LocationRule"), TEXT("KeepRelative"));
+									SetPin(Att, TEXT("RotationRule"), TEXT("KeepRelative"));
+									SetPin(Att, TEXT("ScaleRule"), TEXT("KeepRelative"));
+									SetPin(Att, TEXT("bWeldSimulatedBodies"), TEXT("false"));
+									UK2Node_CallFunction* Loc = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeVector")));
+									Wire(Math2(TEXT("Multiply_DoubleDouble"), Math2(TEXT("Add_DoubleDouble"), Brk(Var(TEXT("RcShMin")), TEXT("X")), Brk(Var(TEXT("RcShMax")), TEXT("X")), nullptr), nullptr, TEXT("0.5")), Loc, TEXT("X"));
+									Wire(Math2(TEXT("Multiply_DoubleDouble"), Math2(TEXT("Add_DoubleDouble"), Brk(Var(TEXT("RcShMin")), TEXT("Y")), Brk(Var(TEXT("RcShMax")), TEXT("Y")), nullptr), nullptr, TEXT("0.5")), Loc, TEXT("Y"));
+									Wire(Var(TEXT("RcShZ")), Loc, TEXT("Z"));
+									UK2Node_CallFunction* SetLoc = CallOn(KExec2, USceneComponent::StaticClass(), TEXT("K2_SetRelativeLocation"), Skin());
+									Wire(Out(Loc), SetLoc, TEXT("NewLocation"));
+									SetPin(SetLoc, TEXT("bSweep"), TEXT("false"));
+									SetPin(SetLoc, TEXT("bTeleport"), TEXT("true"));
+									UK2Node_CallFunction* MkR = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeRotator")));
+									Wire(Var(TEXT("RcShYaw")), MkR, TEXT("Yaw"));
+									UK2Node_CallFunction* SetRot = CallOn(KExec2, USceneComponent::StaticClass(), TEXT("K2_SetRelativeRotation"), Skin());
+									Wire(Out(MkR), SetRot, TEXT("NewRotation"));
+									SetPin(SetRot, TEXT("bSweep"), TEXT("false"));
+									SetPin(SetRot, TEXT("bTeleport"), TEXT("true"));
+									UK2Node_CallFunction* MkS = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeVector")));
+									Wire(Var(TEXT("RcShS")), MkS, TEXT("X"));
+									Wire(Var(TEXT("RcShS")), MkS, TEXT("Y"));
+									Wire(Var(TEXT("RcShS")), MkS, TEXT("Z"));
+									UK2Node_CallFunction* SetS = CallOn(KExec2, USceneComponent::StaticClass(), TEXT("SetRelativeScale3D"), Skin());
+									Wire(Out(MkS), SetS, TEXT("NewScale3D"));
+									// Hull (slot 0) and sails (slot 1): the borrowed building shader with the clipper's maps.
+									IfThen(KExec2, Valid(Var(TEXT("RcShMat"))), [&](UEdGraphPin*& MExec) {
+										for (int32 Slot = 0; Slot < 2; ++Slot)
+										{
+											UK2Node_CallFunction* Dmi = CallOn(MExec, UPrimitiveComponent::StaticClass(), TEXT("CreateDynamicMaterialInstance"), Skin());
+											SetPin(Dmi, TEXT("ElementIndex"), FString::FromInt(Slot));
+											Wire(Var(TEXT("RcShMat")), Dmi, TEXT("SourceMaterial"));
+											TArray<TPair<FString, UTexture2D*>> Textures = { { TEXT("Diffuse/Alpha"), ShipTexPersiana } };
+											Textures.Append(ShipMapsPersiana);
+											for (const TPair<FString, UTexture2D*>& X : Textures)
+											{
+												if (!X.Value) continue;
+												UK2Node_CallFunction* SetX = CallOn(MExec, UMaterialInstanceDynamic::StaticClass(), TEXT("SetTextureParameterValue"), Out(Dmi));
+												SetPin(SetX, TEXT("ParameterName"), X.Key);
+												if (UEdGraphPin* VP = FindPinCI(SetX, TEXT("Value"), EGPD_Input)) VP->DefaultObject = X.Value;
+											}
+										}
+									}, NoOp);
+									SLog(KExec2, FString::Printf(TEXT("Ship model: Persiana clipper applied (%s) "), *Where), Line({ { TEXT("to "), ObjName(A()) },
+										{ TEXT(" on hull "), ObjName(Var(TEXT("RcShHull"))) }, { TEXT(" hull local bounds min "), VecS(Var(TEXT("RcShMin"))) }, { TEXT(" max "), VecS(Var(TEXT("RcShMax"))) },
+										{ TEXT(" length "), DblS(Var(TEXT("RcShL"))) }, { TEXT(" yaw "), DblS(Var(TEXT("RcShYaw"))) }, { TEXT(" scale "), DblS(Var(TEXT("RcShS"))) },
+										{ TEXT(" keel z "), DblS(Var(TEXT("RcShZk"))) }, { TEXT(" gangplank "), ObjName(Var(TEXT("RcShGang"))) }, { TEXT(" top (hull space) "), VecS(Var(TEXT("RcShGTop"))) },
+										{ TEXT(" deck-fit z "), DblS(Var(TEXT("RcShZg"))) }, { TEXT(" used z "), DblS(Var(TEXT("RcShZ"))) },
+										{ *FString::Printf(TEXT("; %s"), *ClipInfo), static_cast<UEdGraphPin*>(nullptr) } }));
+								}, [&](UEdGraphPin*& FExec) {
+									SLog(FExec, FString::Printf(TEXT("Ship model: could not add the clipper (%s) to "), *Where), ObjName(A()));
+								});
+							}, [&](UEdGraphPin*& NExec) {
+								SLog(NExec, FString::Printf(TEXT("Ship model: no hull component found (%s) on "), *Where), ObjName(A()));
+							});
+						}, NoOp);
+
+						// Every pass, on a ship that carries the clipper or should: clipper shown while Persiana is displayed,
+						// the vanilla hull and sails shown otherwise.
+						IfThen(TExec, Math2(TEXT("BooleanOR"), Var(TEXT("bRcShWant")), HasTag(A(), AActor::StaticClass(), TEXT("ActorHasTag"), TEXT("RcShBuilt")), nullptr), [&](UEdGraphPin*& VExec) {
+							EmitForEachVarArray(VExec, TEXT("RcShComps"), TEXT("RcShJ"), [&](UEdGraphPin*& CExec, UEdGraphPin* Comp) {
+								UEdGraphPin* Mine = HasTag(Comp, UActorComponent::StaticClass(), TEXT("ComponentHasTag"), TEXT("RcShip"));
+								UEdGraphPin* Part = nullptr;
+								if (bHarbour)
+									Part = Math2(TEXT("BooleanOR"), Contains(ObjName(Comp), TEXT("Boat2")), Contains(ObjName(Comp), TEXT("Boat3")), nullptr);
+								else
+								{
+									UK2Node_CallFunction* NMat = CallOn(NoExec, UPrimitiveComponent::StaticClass(), TEXT("GetNumMaterials"), CastPure(Comp, UPrimitiveComponent::StaticClass()));
+									Part = Math2(TEXT("GreaterEqual_IntInt"), Out(NMat), nullptr, TEXT("2"));
+								}
+								IfThen(CExec, Math2(TEXT("BooleanOR"), Mine, Part, nullptr), [&](UEdGraphPin*& PExec) {
+									UEdGraphPin* Want = Math2(TEXT("EqualEqual_BoolBool"), HasTag(Comp, UActorComponent::StaticClass(), TEXT("ComponentHasTag"), TEXT("RcShip")), Var(TEXT("bRcShWant")), nullptr);
+									UK2Node_CallFunction* Vis = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("IsVisible"), CastPure(Comp, USceneComponent::StaticClass()));
+									IfThen(PExec, Math2(TEXT("NotEqual_BoolBool"), Out(Vis), Want, nullptr), [&](UEdGraphPin*& SvExec) {
+										UK2Node_CallFunction* SetV = CallOn(SvExec, USceneComponent::StaticClass(), TEXT("SetVisibility"), CastPure(Comp, USceneComponent::StaticClass()));
+										Wire(Math2(TEXT("EqualEqual_BoolBool"), HasTag(Comp, UActorComponent::StaticClass(), TEXT("ComponentHasTag"), TEXT("RcShip")), Var(TEXT("bRcShWant")), nullptr), SetV, TEXT("bNewVisibility"));
+										SetPin(SetV, TEXT("bPropagateToChildren"), TEXT("false"));
+									}, NoOp);
+								}, NoOp);
+							});
+						}, NoOp);
+					}, NoOp);
+				});
+			};
+			EmitKind(Exec, BoatClass, true);
+			EmitKind(Exec, NauticalShipClass, false);
+
+			for (int32 i = NB; i < Graph->Nodes.Num(); ++i) ShipNodes.Add(Graph->Nodes[i]);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Ship] Persiana clipper pass wired %d nodes (%s)"), ShipNodes.Num(), *ClipInfo);
+		}();
+
 		// --- The Claws' favour (tavern11) ---
 		// Aden 18 Dec: each Claw's drink pleases one kind of Whisker more. RcFavourPass (every 30 s after a load) walks
 		// every whisker (GetAllActorsOfClass Prototype_Agent). A whisker's active modifiers (UAgentDetails::GetAgentModifiers,
@@ -10817,7 +11341,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		}();
 
 		// Safety net for the optional parts: trial compile; if BP_MapLoad has errors, log them and drop that part's nodes.
-		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Claws' favour"), &FavourNodes),
+		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Claw ship model"), &ShipNodes),
+			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Claws' favour"), &FavourNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("placeholder tavern"), &TavernNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("survivor traits"), &TraitNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("weasel offers log"), &WeaselLogNodes),
@@ -10840,7 +11365,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				if (N && N->bHasCompilerMessage && N->ErrorType <= 1 /* EMessageSeverity::Error */)
 				{
 					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("BP_MapLoad compile error on %s (%s): %s"), *N->GetName(),
-						FavourNodes.Contains(N) ? TEXT("Claws' favour") : TavernNodes.Contains(N) ? TEXT("placeholder tavern") : TraitNodes.Contains(N) ? TEXT("survivor traits") : WeaselLogNodes.Contains(N) ? TEXT("weasel offers log") : WeaselNodes.Contains(N) ? TEXT("weasel crates") : MissionNameNodes.Contains(N) ? TEXT("Claw port renames") : MissionNodes.Contains(N) ? TEXT("Claw missions") : TitheLogNodes.Contains(N) ? TEXT("Blood Tithe Regard") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
+						FavourNodes.Contains(N) ? TEXT("Claws' favour") : ShipNodes.Contains(N) ? TEXT("Claw ship model") : TavernNodes.Contains(N) ? TEXT("placeholder tavern") : TraitNodes.Contains(N) ? TEXT("survivor traits") : WeaselLogNodes.Contains(N) ? TEXT("weasel offers log") : WeaselNodes.Contains(N) ? TEXT("weasel crates") : MissionNameNodes.Contains(N) ? TEXT("Claw port renames") : MissionNodes.Contains(N) ? TEXT("Claw missions") : TitheLogNodes.Contains(N) ? TEXT("Blood Tithe Regard") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
 				}
 			}
 			int32 Removed = 0;
