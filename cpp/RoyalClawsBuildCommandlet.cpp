@@ -3018,6 +3018,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			// tavern18: the model's lamp spots (convert_meshy_model.py --lights, game space, cm): the eatery's point lights
 			// move onto them, in order, and any light left over is switched off.
 			TArray<FVector> TvLamps;
+			constexpr double TavernLampBoost = 1.35;  // tavern24
 			constexpr bool bTavernLampMoves = true;  // tavern18 lamp spots from SM_<prefix>_<Claw>_lights.txt
 			if constexpr (bTavernLampMoves)
 			{
@@ -3095,7 +3096,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							{
 								LampSc->SetRelativeLocation_Direct(TvLamps[TvLampNext]);
 								if (RadiusP && WasR > 160.0) RadiusP->SetFloatingPointPropertyValue(RadiusP->ContainerPtrToValuePtr<void>(Tpl), 160.0);
-								PlotLog += FString::Printf(TEXT("%s (intensity %.1f, radius %.0f) -> lamp %d at %s; "), *Var, Was, WasR, TvLampNext, *TvLamps[TvLampNext].ToString());
+								// tavern24 (Aden: Maine's lamps "just about right, a tiny bit dim"): a third brighter on every tavern.
+								if (IntensityP && Was > 0.0) IntensityP->SetFloatingPointPropertyValue(IntensityP->ContainerPtrToValuePtr<void>(Tpl), Was * TavernLampBoost);
+								PlotLog += FString::Printf(TEXT("%s (intensity %.1f -> %.1f, radius %.0f) -> lamp %d at %s; "), *Var, Was, Was * TavernLampBoost, WasR, TvLampNext, *TvLamps[TvLampNext].ToString());
 								++TvLampNext;
 							}
 							else
