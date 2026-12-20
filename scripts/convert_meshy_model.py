@@ -120,17 +120,19 @@ def convert_mesh(
         ys = sorted(v[1] for v in band)
         wx0, wx1 = xs[int(0.005 * len(xs))], xs[int(0.995 * len(xs)) - 1]
         wy0, wy1 = ys[int(0.02 * len(ys))], ys[-1]
-        scale = fit[0] / (wx1 - wx0)
+        # one scale so the walls fit inside the plot both ways, then stretch the short way by up to stretch_max
+        scale = min(fit[0] / (wx1 - wx0), fit[1] / (wy1 - wy0))
+        sx = min(max(stretch_max, 1.0), max(1.0, fit[0] / ((wx1 - wx0) * scale)))
         sy = min(max(stretch_max, 1.0), max(1.0, fit[1] / ((wy1 - wy0) * scale)))
         cx = (wx0 + wx1) / 2
         ROOF_MIN_Z = ROOF_MIN_FRAC * H * scale + lift_cm
         # back wall (+Y here) on the back edge of the fit box, which is centred on `centre`
         back = centre[1] + fit[1] / 2
-        placed = [turn(((x - cx) * scale, back + (y - wy1) * scale * sy, (z - lo[2]) * scale + lift_cm), yaw_deg)
+        placed = [turn(((x - cx) * scale * sx, back + (y - wy1) * scale * sy, (z - lo[2]) * scale + lift_cm), yaw_deg)
                   for x, y, z in verts]
         placed = [(x + centre[0], y, z) for x, y, z in placed]
-        print(f"walls: {(wx1 - wx0) * scale:.1f} x {(wy1 - wy0) * scale * sy:.1f} cm (depth stretch {sy:.2f}); "
-              f"whole model {(hi[0] - lo[0]) * scale:.1f} x {(hi[1] - lo[1]) * scale * sy:.1f} cm, "
+        print(f"walls: {(wx1 - wx0) * scale * sx:.1f} x {(wy1 - wy0) * scale * sy:.1f} cm (stretch {sx:.2f} x {sy:.2f}); "
+              f"whole model {(hi[0] - lo[0]) * scale * sx:.1f} x {(hi[1] - lo[1]) * scale * sy:.1f} cm, "
               f"front reaches y={min(p[1] for p in placed):.1f} (plot front edge {centre[1] - fit[1] / 2:.1f})")
     elif fit and stretch_max > 1.0:
         sx = min(stretch_max, fit[0] / ((hi[0] - lo[0]) * scale))
