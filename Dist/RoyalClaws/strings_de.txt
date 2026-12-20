@@ -140,6 +140,15 @@ rc.s1.title	Überlebende auf See
 rc.s1.body	Eine Kolonie an den äußeren Riffen wurde aufgegeben, und die Marine hat ihre Überlebenden aufgenommen. Drei von ihnen sind Meistersegler der Forschergilde, die diese Gewässer kennen. Sie sind flink auf den Beinen, und keiner von ihnen hat einen Geruchssinn, also wird der Rauch deiner Kolonie sie nicht stören. Ein Empfehlungsschreiben, und ich lasse sie an deinen Docks an Land gehen.\nAdmiral Birman
 rc.s2.title	Bergleute zu vermieten
 rc.s2.body	Wieder ist eine Kolonie pleitegegangen, und ihre Bergleute sitzen auf meinem Deck und essen meine Rationen. Drei Meister, gut mit der Spitzhacke. Starke Schultern haben sie alle, aber keinen Geruchssinn, also jammern sie nicht über den Rauch. Gib mir ein Empfehlungsschreiben und nimm sie mir ab.\nBaron Maine
+rc.b0.title	Wein für Lady Persianas Salon
+rc.b0.body	Ihr Lieben, mein Weinsalon hat endlich geöffnet, und meine Gäste verlangen schon nach mehr. Schickt mir doch 30 Flaschen meines Beerenweins, in eurer Suppenküche aus euren süßesten Beeren gebraut. Mein Ansehen für euch steigt um 2, und für die Gläser schicke ich 10 Goldbarren.\nLady Persiana
+rc.b1.title	Gin für Admiral Birman
+rc.b1.body	Dein Ginhaus hat geöffnet, und die Flotte hat Durst. Liefere 30 Flaschen Admiralitäts-Gin, in deiner Suppenküche aus Flachs und Gewürzen gebrannt. Die Admiralität erhöht ihr Ansehen für deine Kolonie um 2, und 10 Goldbarren folgen.\nAdmiral Birman
+rc.b2.title	Bier für Baron Maine
+rc.b2.body	Die Bierstube schenkt also endlich aus. Gut. Meine Gießereiarbeiter haben Durst. Schick mir 30 Krüge Mainer Bier, in deiner Suppenküche aus Weizen gebraut, und mein Ansehen steigt um 2. Ich zahle 10 Goldbarren. Und verwässere es nicht.\nBaron Maine
+rc.res.b0token	Lady Persianas Weinbestellung
+rc.res.b1token	Admiral Birmans Ginbestellung
+rc.res.b2token	Baron Maines Bierbestellung
 rc.m2.portname	{island} (Maine)
 rc.res.m2token	Baron Maines Gießerei
 rc.res.m2report	den Bericht an Baron Maine

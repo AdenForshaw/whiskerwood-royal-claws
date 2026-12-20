@@ -32,3 +32,6 @@ WRITE	MailManLetters	letter.rc.w2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_
 WRITE	MailManLetters	letter.rc.s0|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Survivors_ja.VO_Persiana_Survivors_ja
 WRITE	MailManLetters	letter.rc.s1|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Survivors_ja.VO_Birman_Survivors_ja
 WRITE	MailManLetters	letter.rc.s2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Survivors_ja.VO_Tama_Survivors_ja
+WRITE	MailManLetters	letter.rc.b0|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Persiana_Barkeep_ja.VO_Persiana_Barkeep_ja
+WRITE	MailManLetters	letter.rc.b1|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Barkeep_ja.VO_Birman_Barkeep_ja
+WRITE	MailManLetters	letter.rc.b2|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Tama_Barkeep_ja.VO_Tama_Barkeep_ja

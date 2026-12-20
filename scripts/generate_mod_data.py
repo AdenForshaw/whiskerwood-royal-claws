@@ -591,10 +591,10 @@ for _res, _house, _icon, *_rest in DRINKS:
 # placeholder model for a tavern whose model did not import.
 TAVERN_ICON = "/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/{icon}.{icon}'"
 TAVERNS = [
-    # (GridActors row, drink resource, icon, toolbar sort)
-    ("rc_tavern", "rc_mainerbeer", "T_Drink_MainerBeer", 55),
-    ("rc_tavern_persiana", "rc_persianawine", "T_Drink_PersianaWine", 56),
-    ("rc_tavern_birman", "rc_admiraltygin", "T_Drink_AdmiraltyGin", 57),
+    # (GridActors row, drink resource, build-menu icon (step 5: a render of the model), toolbar sort)
+    ("rc_tavern", "rc_mainerbeer", "T_RCTavernIcon_Maine", 55),
+    ("rc_tavern_persiana", "rc_persianawine", "T_RCTavernIcon_Persiana", 56),
+    ("rc_tavern_birman", "rc_admiraltygin", "T_RCTavernIcon_Birman", 57),
 ]
 TAVERN_STRINGS = {
     "rc.tavern.name": "Maine's Alehouse",
@@ -629,6 +629,36 @@ for _row, _drink, _icon, _sort in TAVERNS:
     for _r in (_row, _variant) if TAVERN_VARIANTS else (_row,):
         startup_lines.append(f"ADD_ROW\tBuildingIcons\t{_r}")
         startup_lines.append(f"WRITE\tBuildingIcons\t{_r}|Icon\t{_ico}")
+
+# --- The bar-keeper orders (step 5, Aden 20 Dec) ----------------------------------------------------------------------
+# Once a Claw's tavern stands, that Claw's tax ship brings a voiced letter: hand over 30 of their drink (ResourceTurnIn,
+# as the survivors quest does) for 10 Gold Bars and 2 Regard. Once per save; a refused, ignored or dropped order is
+# offered again at a later visit. The reward also pays the hidden token rc_b<c>_token, which is how BP_MapLoad
+# (RcMissionPoll_<c>) tells a delivered order from a dropped one: it then writes RegardBar_<c> = 2 to the mod save,
+# which Regard adds outside the decoration cap. Keys rotate quest.rc.b<c>.1..10 by offers made so far. Each letter has
+# its own recording, VO_<Claw>_Barkeep, which leaves out the sign-off.
+BARKEEP_COUNT = 30
+BARKEEP_GOLD = 10
+BARKEEP_REGARD = 2  # the commandlet writes this into RegardBar_<c>; the letters quote it
+BARKEEP_KEYS = 10
+BARKEEP_DRINK = {0: "rc_persianawine", 1: "rc_admiraltygin", 2: "rc_mainerbeer"}
+assert {d[0]: d[1] for d in DRINKS} == {v: k for k, v in BARKEEP_DRINK.items()}, "bar-keeper drinks out of step with DRINKS"
+for _c, _sender, _poster, _trades in MISSION_CLAWS:
+    _icon = f"/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/{_poster}.{_poster}'"
+    startup_lines += _copied_row("ResourceLookup", f"rc_b{_c}_token", _RES["pirate_favor"], {
+        "stringKey": f"rc.res.b{_c}token", "descriptionKey": f"rc.res.b{_c}token", "Icon": _icon})
+    startup_lines += _copied_row("ActionResults", f"reward_rc_b{_c}", _ACT["reward_protection_8"], {
+        "EffectType": "ResourceReward", "resource1": "goldbar", "resourceCt1": str(BARKEEP_GOLD),
+        "resource2": f"rc_b{_c}_token", "resourceCt2": "1", "resource3": "None", "resourceCt3": "0"})
+    _asset = f"VO_{CLAW_VO_NAMES[_c]}_Barkeep"
+    startup_lines += _copied_row("MailManLetters", f"letter.rc.b{_c}", _LET["radient.claw.3"], {
+        "ID": f"letter.rc.b{_c}", "sender": _sender, "voiceover": f"/Game/Mods/RoyalClaws/Audio/{_asset}.{_asset}", "voiceover_extra": "None",
+        "p1_key": "story.common.intro1", "p2_key": f"rc.b{_c}.body", "p3_key": "None", "p4_key": "None"})
+    for _n in range(1, BARKEEP_KEYS + 1):
+        startup_lines += _copied_row("Quests_Lookup", f"quest.rc.b{_c}.{_n}", _QST["quest.radient.claw.1"], {
+            **_M_QUEST, "demoLocked": "false", "questTitle": f"rc.b{_c}.title", "questDesc": f"letter.rc.b{_c}",
+            "goal1_type": "ResourceTurnIn", "goal1_key": BARKEEP_DRINK[_c], "goal1_count": str(BARKEEP_COUNT),
+            "successAction1": f"reward_rc_b{_c}", "successAction2": "None", "successAction3": "None"})
 
 (DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
 
@@ -821,6 +851,16 @@ STATIC_STRINGS = {
     "rc.s1.body": "A colony on the outer reefs has been abandoned, and the Navy picked up its survivors. Three of them are master sailors of the Explorers' Guild who know these waters. They are swift on their feet, and none of them can smell, so your colony's smoke will not trouble them. One Letter of Recommendation and I will see them landed at your docks.\nAdmiral Birman",
     "rc.s2.title": "Miners for Hire",
     "rc.s2.body": "Another colony has gone bust, and its miners are sitting on my deck eating my rations. Three Masters, good with a pick. Strong shoulders, the lot of them, and no sense of smell, so they will not whine about the smoke. Hand over one Letter of Recommendation and take them off my hands.\nBaron Maine",
+    # Bar-keeper orders (step 5, see BARKEEP_COUNT). Each title names its Claw, so the card painter gives it their face.
+    "rc.b0.title": "Wine for Lady Persiana's Salon",
+    "rc.b0.body": "Darlings, my Wine Salon is open at last, and my guests are already asking for more. Do send me 30 bottles of my Berry Wine, brewed at your Soup Kitchen from your sweetest berries. My Regard for you will rise by 2, and I shall send 10 Gold Bars for the glasses.\nLady Persiana",
+    "rc.b1.title": "Gin for the Admiralty",
+    "rc.b1.body": "Your Gin House is open, and the Fleet is thirsty. Deliver 30 bottles of Admiralty Gin, distilled at your Soup Kitchen from flax and spice. The Admiralty will raise its Regard for your colony by 2, and 10 Gold Bars will follow.\nAdmiral Birman",
+    "rc.b2.title": "Beer for Baron Maine",
+    "rc.b2.body": "So the Alehouse is pouring at last. Good. My foundry crews have a thirst. Send me 30 pints of Mainer Beer, brewed at your Soup Kitchen from wheat, and my Regard goes up by 2. I will pay 10 Gold Bars. Do not water it down.\nBaron Maine",
+    "rc.res.b0token": "Lady Persiana's wine order",
+    "rc.res.b1token": "Admiral Birman's gin order",
+    "rc.res.b2token": "Baron Maine's beer order",
     "rc.m2.portname": "{island} (Maine)",
     "rc.res.m2token": "Baron Maine's foundry",
     "rc.res.m2report": "Baron Maine's report",

@@ -140,6 +140,15 @@ rc.s1.title	Survivors at Sea
 rc.s1.body	A colony on the outer reefs has been abandoned, and the Navy picked up its survivors. Three of them are master sailors of the Explorers' Guild who know these waters. They are swift on their feet, and none of them can smell, so your colony's smoke will not trouble them. One Letter of Recommendation and I will see them landed at your docks.\nAdmiral Birman
 rc.s2.title	Miners for Hire
 rc.s2.body	Another colony has gone bust, and its miners are sitting on my deck eating my rations. Three Masters, good with a pick. Strong shoulders, the lot of them, and no sense of smell, so they will not whine about the smoke. Hand over one Letter of Recommendation and take them off my hands.\nBaron Maine
+rc.b0.title	Wine for Lady Persiana's Salon
+rc.b0.body	Darlings, my Wine Salon is open at last, and my guests are already asking for more. Do send me 30 bottles of my Berry Wine, brewed at your Soup Kitchen from your sweetest berries. My Regard for you will rise by 2, and I shall send 10 Gold Bars for the glasses.\nLady Persiana
+rc.b1.title	Gin for the Admiralty
+rc.b1.body	Your Gin House is open, and the Fleet is thirsty. Deliver 30 bottles of Admiralty Gin, distilled at your Soup Kitchen from flax and spice. The Admiralty will raise its Regard for your colony by 2, and 10 Gold Bars will follow.\nAdmiral Birman
+rc.b2.title	Beer for Baron Maine
+rc.b2.body	So the Alehouse is pouring at last. Good. My foundry crews have a thirst. Send me 30 pints of Mainer Beer, brewed at your Soup Kitchen from wheat, and my Regard goes up by 2. I will pay 10 Gold Bars. Do not water it down.\nBaron Maine
+rc.res.b0token	Lady Persiana's wine order
+rc.res.b1token	Admiral Birman's gin order
+rc.res.b2token	Baron Maine's beer order
 rc.m2.portname	{island} (Maine)
 rc.res.m2token	Baron Maine's foundry
 rc.res.m2report	Baron Maine's report

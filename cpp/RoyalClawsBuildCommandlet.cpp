@@ -2364,7 +2364,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 	// 2a2. The Claw drinks' icons (tavern step 1): Portraits/T_Drink_<Name>.png into /Game/Mods/RoyalClaws/Drinks. The
 	// ResourceLookup rows rc_mainerbeer, rc_persianawine and rc_admiraltygin (startup.txt) point at them.
-	for (const TCHAR* DrinkIcon : { TEXT("T_Drink_MainerBeer"), TEXT("T_Drink_PersianaWine"), TEXT("T_Drink_AdmiraltyGin") })
+	// Step 5: the taverns' build-menu icons (Portraits/T_RCTavernIcon_<Claw>.png, renders of their models) come in the same way.
+	for (const TCHAR* DrinkIcon : { TEXT("T_Drink_MainerBeer"), TEXT("T_Drink_PersianaWine"), TEXT("T_Drink_AdmiraltyGin"),
+		TEXT("T_RCTavernIcon_Maine"), TEXT("T_RCTavernIcon_Persiana"), TEXT("T_RCTavernIcon_Birman") })
 	{
 		UAutomatedAssetImportData* ImportData = NewObject<UAutomatedAssetImportData>();
 		ImportData->bReplaceExisting = true;
@@ -2509,6 +2511,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	UStaticMesh* TavernMeshHidden = nullptr;
 	UClass* MuralClasses[3] = { nullptr, nullptr, nullptr };
 	UClass* PosterClasses[3] = { nullptr, nullptr, nullptr };
+	// Each Claw's tavern class (step 5), indexed like the murals (Persiana, Birman, Maine): a tavern adds 1 Regard.
+	UClass* TavernClasses[3] = { nullptr, nullptr, nullptr };
 	// Claw flags (1.5 island missions): one class per Claw (Persiana, Birman, Maine), indexed like the murals.
 	UClass* FlagClasses[3] = { nullptr, nullptr, nullptr };
 	UClass* PortFlagClasses[3] = { nullptr, nullptr, nullptr };
@@ -2895,6 +2899,22 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UEnum* EduEnum = nullptr;
 		for (TObjectIterator<UEnum> It; It; ++It) { if (It->GetName() == TEXT("EAgentEducation")) { EduEnum = *It; break; } }
 		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] worker slots: workers=%d slots=%d education=%d enum=%d"), WorkersP != nullptr, SlotsP != nullptr, SlotEduNum != nullptr, EduEnum != nullptr);
+		// Step 5 diagnostic: what a worker slot holds and who offers GetWorkerAssignmentDetails, for a "staffed" test in Regard.
+		{
+			FString SlotFields, AsgFields, Owners;
+			if (SlotP) for (TFieldIterator<FProperty> F(SlotP->Struct); F; ++F) SlotFields += FString::Printf(TEXT("%s:%s(%s) "), *F->GetName(), *F->GetCPPType(), F->HasAnyPropertyFlags(CPF_BlueprintVisible) ? TEXT("bp") : TEXT("-"));
+			if (WorkersP) for (TFieldIterator<FProperty> F(WorkersP->Struct); F; ++F) AsgFields += FString::Printf(TEXT("%s:%s(%s) "), *F->GetName(), *F->GetCPPType(), F->HasAnyPropertyFlags(CPF_BlueprintVisible) ? TEXT("bp") : TEXT("-"));
+			for (TObjectIterator<UClass> It; It; ++It)
+			{
+				if (UFunction* Fn = It->FindFunctionByName(TEXT("GetWorkerAssignmentDetails"), EIncludeSuperFlag::ExcludeSuper))
+				{
+					FString Sig;
+					for (TFieldIterator<FProperty> P(Fn); P; ++P) Sig += FString::Printf(TEXT("%s%s:%s "), P->HasAnyPropertyFlags(CPF_ReturnParm | CPF_OutParm) ? TEXT("out ") : TEXT(""), *P->GetName(), *P->GetCPPType());
+					Owners += FString::Printf(TEXT("%s(flags=%x %s) "), *It->GetName(), (uint32)Fn->FunctionFlags, *Sig);
+				}
+			}
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] staff probe: assignment=[ %s] slot=[ %s] GetWorkerAssignmentDetails=[ %s]"), *AsgFields, *SlotFields, *Owners);
+		}
 		// Sets every slot of one FoodDistributor (a template) to Edu. Returns the slot count, -1 if it cannot.
 		auto SetSlotEdu = [&](UObject* Comp, int64 Edu, FString& Was) -> int32 {
 			if (!Comp || !WorkersP || !SlotsP || !SlotP || !SlotEduP || !SlotEduNum) return -1;
@@ -3329,6 +3349,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			if (TvBP && bWired && TvBP->Status != BS_Error && TvBP->GeneratedClass && SaveAssetPackage(TvPkg, TvBP))
 			{
 				MuralAssets.Add(TvBP);
+				{
+					// TavernBps is Maine, Persiana, Birman; Regard counts Persiana, Birman, Maine.
+					const int32 TvRow = static_cast<int32>(&Tv - TavernBps);
+					if (TvRow < 3) TavernClasses[(TvRow + 2) % 3] = TvBP->GeneratedClass;
+				}
 				Tv.ClassPath = FString::Printf(TEXT("/Script/Engine.BlueprintGeneratedClass'%s'"), *TvBP->GeneratedClass->GetPathName());
 				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] %s built: its construction script stocks only %s"), *Tv.ClassPath, Tv.SubCat);
 			}
@@ -3868,6 +3893,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			for (const TCHAR* V : { TEXT("RcSCount"), TEXT("RcSLetters") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), IntType, TEXT("0"));
 			for (const TCHAR* V : { TEXT("RcSState"), TEXT("RcSKey") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), StrType, TEXT(""));
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("bRcSActive")), BoolType, TEXT("false"));
+			// The bar-keeper order (step 5), see RcMissionPoll_<c>.
+			for (const TCHAR* V : { TEXT("RcBCount"), TEXT("RcBTokens"), TEXT("RcBTaverns") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), IntType, TEXT("0"));
+			for (const TCHAR* V : { TEXT("RcBState"), TEXT("RcBKey") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), StrType, TEXT(""));
+			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("bRcBActive")), BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcMScale")), RealType, TEXT("1.0"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcMCell")), RealType, TEXT("0.0"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcMOffer")), NameArrType);
@@ -6419,9 +6448,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// shows within seconds. Main removes these nodes if they fail to compile.
 		{
 			const int32 DiscStart = Graph->Nodes.Num();
-			UE_LOG(LogRoyalClawsBuild, Display, TEXT("Regard: murals=%d,%d,%d posters=%d,%d,%d"),
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("Regard: murals=%d,%d,%d posters=%d,%d,%d taverns=%d,%d,%d"),
 				MuralClasses[0] != nullptr, MuralClasses[1] != nullptr, MuralClasses[2] != nullptr,
-				PosterClasses[0] != nullptr, PosterClasses[1] != nullptr, PosterClasses[2] != nullptr);
+				PosterClasses[0] != nullptr, PosterClasses[1] != nullptr, PosterClasses[2] != nullptr,
+				TavernClasses[0] != nullptr, TavernClasses[1] != nullptr, TavernClasses[2] != nullptr);
 			if (MuralClasses[0] && MuralClasses[1] && MuralClasses[2] && PosterClasses[0] && PosterClasses[1] && PosterClasses[2])
 			{
 				UEdGraphPin* QExec = FindPinCI(DiscEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
@@ -6571,7 +6601,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					const FString RegVar = FString::Printf(TEXT("RcRegard_%d"), c);
 					UEdGraphPin* Murals = CountOf(QExec, MuralClasses[c]);
 					UEdGraphPin* Posters = CountOf(QExec, PosterClasses[c]);
-					UEdGraphPin* Deco = IntOp(TEXT("Min"), IntOp(TEXT("Add_IntInt"), Murals, IntOp(TEXT("Multiply_IntInt"), Posters, nullptr, 2)), nullptr, 5);
+					UEdGraphPin* DecoSum = IntOp(TEXT("Add_IntInt"), Murals, IntOp(TEXT("Multiply_IntInt"), Posters, nullptr, 2));
+					// Step 5: the Claw's own tavern adds 1 (one tavern counts, however many are built), inside the cap of 5.
+					if (TavernClasses[c])
+						DecoSum = IntOp(TEXT("Add_IntInt"), DecoSum, IntOp(TEXT("Min"), CountOf(QExec, TavernClasses[c]), nullptr, 1));
+					UEdGraphPin* Deco = IntOp(TEXT("Min"), DecoSum, nullptr, 5);
 					UK2Node_CallFunction* ReadMission = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModSaveData"), QApi, QSelf);
 					Schema->TrySetDefaultValue(*FindPinCI(ReadMission, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
 					Schema->TrySetDefaultValue(*FindPinCI(ReadMission, TEXT("Key"), EGPD_Input), FString::Printf(TEXT("RegardMission_%d"), c));
@@ -6580,6 +6614,17 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UK2Node_CallFunction* MissionInt = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_StringToInt")));
 					Schema->TryCreateConnection(Out(ReadMission), FindPinCI(MissionInt, TEXT("InString"), EGPD_Input));
 					UEdGraphPin* Extra = Out(MissionInt);
+					{
+						// Step 5: the delivered bar-keeper order (RegardBar_<c>, 2), outside the decoration cap
+						UK2Node_CallFunction* ReadBar = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModSaveData"), QApi, QSelf);
+						Schema->TrySetDefaultValue(*FindPinCI(ReadBar, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
+						Schema->TrySetDefaultValue(*FindPinCI(ReadBar, TEXT("Key"), EGPD_Input), FString::Printf(TEXT("RegardBar_%d"), c));
+						Schema->TrySetDefaultValue(*FindPinCI(ReadBar, TEXT("fallbackValue"), EGPD_Input), TEXT("0"));
+						LinkExec(QExec, ReadBar);
+						UK2Node_CallFunction* BarInt = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_StringToInt")));
+						Schema->TryCreateConnection(Out(ReadBar), FindPinCI(BarInt, TEXT("InString"), EGPD_Input));
+						Extra = IntOp(TEXT("Add_IntInt"), Extra, IntOp(TEXT("Min"), Out(BarInt), nullptr, 2));
+					}
 					if (c == 2)
 					{
 						// Maine also keeps the Regard his Blood Tithe cards gave (RegardTithe_2, at most 5), outside the decoration cap
@@ -8161,17 +8206,18 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				}
 
 				// Each Claw's port: what it offers the colony and what it wants (volume 99 and margin 0.1, as miner.basic).
+				// Step 5: each port also sells its Claw's drink and buys its main ingredient (Persiana berries, Birman flax, Maine wheat).
 				struct FRcMissionClaw { const TCHAR* Name; const TCHAR* Pers; const TCHAR* Note; TArray<const TCHAR*> Offers; TArray<const TCHAR*> Wants; };
 				const FRcMissionClaw MissionClaws[3] = {
 					{ TEXT("Persiana"), TEXT("rc.persiana"), TEXT("Royal Claws: Lady Persiana's atelier"),
-						{ TEXT("bedding"), TEXT("furniture"), TEXT("clothes"), TEXT("finetea"), TEXT("teaset") },
-						{ TEXT("goldbar"), TEXT("cotton"), TEXT("tealeaves"), TEXT("wood"), TEXT("flax") } },
+						{ TEXT("bedding"), TEXT("furniture"), TEXT("clothes"), TEXT("finetea"), TEXT("teaset"), TEXT("rc_persianawine") },
+						{ TEXT("goldbar"), TEXT("cotton"), TEXT("tealeaves"), TEXT("wood"), TEXT("flax"), TEXT("berries") } },
 					{ TEXT("Birman"), TEXT("rc.birman"), TEXT("Royal Claws: Admiral Birman's dockyard"),
-						{ TEXT("iron_cannonball"), TEXT("stone_cannonball"), TEXT("bronze_cannonball"), TEXT("chainshot_cannonball"), TEXT("sail"), TEXT("rope"), TEXT("cannonframes") },
+						{ TEXT("iron_cannonball"), TEXT("stone_cannonball"), TEXT("bronze_cannonball"), TEXT("chainshot_cannonball"), TEXT("sail"), TEXT("rope"), TEXT("cannonframes"), TEXT("rc_admiraltygin") },
 						{ TEXT("goldbar"), TEXT("ironore"), TEXT("stone"), TEXT("flax"), TEXT("wood") } },
 					{ TEXT("Maine"), TEXT("rc.maine"), TEXT("Royal Claws: Baron Maine's foundry"),
-						{ TEXT("bronze"), TEXT("steel"), TEXT("ironbar"), TEXT("steelplates") },
-						{ TEXT("ironore"), TEXT("copperore"), TEXT("tinore"), TEXT("coal"), TEXT("goldbar") } },
+						{ TEXT("bronze"), TEXT("steel"), TEXT("ironbar"), TEXT("steelplates"), TEXT("rc_mainerbeer") },
+						{ TEXT("ironore"), TEXT("copperore"), TEXT("tinore"), TEXT("coal"), TEXT("goldbar"), TEXT("wheat") } },
 				};
 				const bool bDevMission = RcDevOptions();
 				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mission] test mode option %s"), bDevMission ? TEXT("built (dev build)") : TEXT("left out (release build)"));
@@ -8710,6 +8756,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					SetVarPin(SExec, *VN(TEXT("RcSState")), ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_s%d_state"))));
 					SetVarPin(SExec, *VN(TEXT("RcSKey")), ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_s%d_key"))));
 					SetVarPin(SExec, *VN(TEXT("RcSCount")), StrInt(ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_s%d_offers")))));
+					SetVarPin(SExec, *VN(TEXT("RcBState")), ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_b%d_state"))));
+					SetVarPin(SExec, *VN(TEXT("RcBKey")), ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_b%d_key"))));
+					SetVarPin(SExec, *VN(TEXT("RcBCount")), StrInt(ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_b%d_offers")))));
 					SetVarLit(SExec, *VN(TEXT("bRcPDockSeen")), TEXT("false"));
 					FindIslands(SExec, SelfPin);
 					UEdGraphPin* Cannons = HasCannons(SExec, SelfPin);
@@ -8941,6 +8990,106 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						}, NoOp);
 					}, NoOp);
 					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Survivors] %s: offered at a tax visit while the colony holds a Letter of Recommendation"), MCfg.Name);
+					}();
+					// --- The bar-keeper order (step 5): once this Claw's tavern stands, their tax ship brings a letter asking for 30 of
+					//     their drink (quest.rc.b<c>.<n>, a ResourceTurnIn) for 10 Gold Bars and 2 Regard. The reward also pays
+					//     the hidden token rc_b<c>_token, so a delivered order (token held) is told from a dropped one. Once per
+					//     save; refused, ignored or dropped, it is offered again at a later visit. State in the mod save:
+					//     rc_b<c>_state ""/offered/accepted/done, rc_b<c>_key, rc_b<c>_offers; RegardBar_<c> = 2 once done. ---
+					[&]() {
+					if (!SBankProp || !FnSResCount || !TavernClasses[MC])
+					{
+						UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Barkeep] %s: SKIPPED (bank read %d, tavern class %d)"), MCfg.Name, SBankProp && FnSResCount, TavernClasses[MC] != nullptr);
+						return;
+					}
+					auto SaveB = [&](UEdGraphPin*& Exec) {
+						WriteSave(Exec, ApiPin, SelfPin, *KeyN(TEXT("rc_b%d_state")), MakeVarGet(*VN(TEXT("RcBState"))), nullptr);
+						WriteSave(Exec, ApiPin, SelfPin, *KeyN(TEXT("rc_b%d_key")), MakeVarGet(*VN(TEXT("RcBKey"))), nullptr);
+						WriteSave(Exec, ApiPin, SelfPin, *KeyN(TEXT("rc_b%d_offers")), IntS(MakeVarGet(*VN(TEXT("RcBCount")))), nullptr);
+					};
+					auto BLog = [&](UEdGraphPin*& Exec, const TCHAR* Prefix, UEdGraphPin* Val) {
+						EmitLogPin(Graph, Schema, ModApiClass, Exec, ApiPin, SelfPin, FString::Printf(TEXT("[RoyalClaws] Barkeep %s "), MCfg.Name) + Prefix, Val);
+					};
+					// The hidden token the order's reward pays: held means the order was delivered.
+					auto ReadTokens = [&](UEdGraphPin*& Exec) {
+						UK2Node_CallFunction* C = MakeCall(Graph, FnSResCount);
+						Schema->TryCreateConnection(GetMember(GetSys(Exec, SelfPin), SBankProp, ArcoSystemsClass), C->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+						Schema->TryCreateConnection(StrName(Lit(KeyN(TEXT("rc_b%d_token")))), FindPinCI(C, TEXT("Resource"), EGPD_Input));
+						if (C->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, C);
+						SetVarPin(Exec, *VN(TEXT("RcBTokens")), Out(C));
+					};
+					auto MarkDone = [&](UEdGraphPin*& Exec, const TCHAR* Why) {
+						SetVarLit(Exec, *VN(TEXT("RcBState")), TEXT("done"));
+						SaveB(Exec);
+						WriteSave(Exec, ApiPin, SelfPin, *KeyN(TEXT("RegardBar_%d")), nullptr, TEXT("2"));
+						BLog(Exec, Why, MakeVarGet(*VN(TEXT("RcBKey"))));
+					};
+					IfThen(PExec, StrEq(MakeVarGet(*VN(TEXT("RcBState"))), nullptr, TEXT("offered")), [&](UEdGraphPin*& OExec) {
+						if (CheckActive(OExec, SelfPin, TEXT("RcBKey"), TEXT("bRcBActive")))
+						{
+							IfThen(OExec, MakeVarGet(*VN(TEXT("bRcBActive"))), [&](UEdGraphPin*& AExec) {
+								SetVarLit(AExec, *VN(TEXT("RcBState")), TEXT("accepted"));
+								SaveB(AExec);
+								BLog(AExec, TEXT("order accepted: "), MakeVarGet(*VN(TEXT("RcBKey"))));
+							}, NoOp);
+						}
+					}, NoOp);
+					IfThen(PExec, StrEq(MakeVarGet(*VN(TEXT("RcBState"))), nullptr, TEXT("accepted")), [&](UEdGraphPin*& AExec) {
+						if (CheckActive(AExec, SelfPin, TEXT("RcBKey"), TEXT("bRcBActive")))
+						{
+							IfThen(AExec, MakeVarGet(*VN(TEXT("bRcBActive"))), NoOp, [&](UEdGraphPin*& DExec) {
+								ReadTokens(DExec);
+								IfThen(DExec, IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*VN(TEXT("RcBTokens"))), TEXT("1")), [&](UEdGraphPin*& YExec) {
+									MarkDone(YExec, TEXT("order delivered, Regard +2: "));
+								}, [&](UEdGraphPin*& NExec) {
+									SetVarLit(NExec, *VN(TEXT("RcBState")), TEXT(""));
+									SaveB(NExec);
+									BLog(NExec, TEXT("order dropped, may offer again: "), MakeVarGet(*VN(TEXT("RcBKey"))));
+								});
+							});
+						}
+					}, NoOp);
+					// A visit: this Claw's tax ship has just docked.
+					IfThen(PExec, BoolOp(TEXT("BooleanAND"), PDocked, NotB(MakeVarGet(*VN(TEXT("bRcPDockSeen"))))), [&](UEdGraphPin*& VExec) {
+						IfThen(VExec, StrEq(MakeVarGet(*VN(TEXT("RcBState"))), nullptr, TEXT("offered")), [&](UEdGraphPin*& OExec) {
+							UEdGraphPin* Started = KeyStarted(OExec, SelfPin, TEXT("RcBKey"));
+							const bool bAct = CheckActive(OExec, SelfPin, TEXT("RcBKey"), TEXT("bRcBActive"));
+							if (Started && bAct)
+							{
+								IfThen(OExec, BoolOp(TEXT("BooleanAND"), Started, NotB(MakeVarGet(*VN(TEXT("bRcBActive"))))), [&](UEdGraphPin*& RExec) {
+									BLog(RExec, TEXT("order refused (or never answered), may offer again: "), MakeVarGet(*VN(TEXT("RcBKey"))));
+									SetVarLit(RExec, *VN(TEXT("RcBState")), TEXT(""));
+								}, NoOp);
+							}
+						}, NoOp);
+						IfThen(VExec, StrEq(MakeVarGet(*VN(TEXT("RcBState"))), nullptr, TEXT("")), [&](UEdGraphPin*& FExec) {
+							// Save data lost but the order was delivered (token held): repair, so the Regard stays.
+							ReadTokens(FExec);
+							IfThen(FExec, IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*VN(TEXT("RcBTokens"))), TEXT("1")), [&](UEdGraphPin*& TExec) {
+								MarkDone(TExec, TEXT("token held without a done mod save, repaired: "));
+							}, [&](UEdGraphPin*& NExec) {
+								UK2Node_CallFunction* All = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetAllActorsOfClass")));
+								Schema->TryCreateConnection(SelfPin, FindPinCI(All, TEXT("WorldContextObject"), EGPD_Input));
+								FindPinCI(All, TEXT("ActorClass"), EGPD_Input)->DefaultObject = TavernClasses[MC];
+								LinkExec(NExec, All);
+								UK2Node_CallArrayFunction* Len = MakeArrayFn(TEXT("Array_Length"));
+								Schema->TryCreateConnection(FindPinCI(All, TEXT("OutActors"), EGPD_Output), FindPinCI(Len, TEXT("TargetArray"), EGPD_Input));
+								Len->PinConnectionListChanged(FindPinCI(Len, TEXT("TargetArray"), EGPD_Input));
+								SetVarPin(NExec, *VN(TEXT("RcBTaverns")), FindPinCI(Len, TEXT("ReturnValue"), EGPD_Output));
+								BLog(NExec, TEXT("visit: taverns standing="), IntS(MakeVarGet(*VN(TEXT("RcBTaverns")))));
+								IfThen(NExec, IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*VN(TEXT("RcBTaverns"))), TEXT("1")), [&](UEdGraphPin*& YExec) {
+									SetVarPin(YExec, *VN(TEXT("RcBKey")), Cat(Lit(KeyN(TEXT("quest.rc.b%d."))),
+										IntS(IntOp(TEXT("Add_IntInt"), IntOp(TEXT("Percent_IntInt"), MakeVarGet(*VN(TEXT("RcBCount"))), TEXT("10")), TEXT("1")))));
+									StartQuest(YExec, ApiPin, SelfPin, [&]() { return MakeVarGet(*VN(TEXT("RcBKey"))); });
+									SetVarLit(YExec, *VN(TEXT("RcBState")), TEXT("offered"));
+									SetVarPin(YExec, *VN(TEXT("RcBCount")), IntOp(TEXT("Add_IntInt"), MakeVarGet(*VN(TEXT("RcBCount"))), TEXT("1")));
+									SaveB(YExec);
+									BLog(YExec, TEXT("offered: "), MakeVarGet(*VN(TEXT("RcBKey"))));
+								}, NoOp);
+							});
+						}, NoOp);
+					}, NoOp);
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Barkeep] %s: order offered at a tax visit once the tavern stands"), MCfg.Name);
 					}();
 					SetVarPin(PExec, *VN(TEXT("bRcPDockSeen")), PDocked);
 					IfThen(PExec, StrEq(MakeVarGet(*VN(TEXT("RcMState"))), nullptr, TEXT("done")), NoOp, [&](UEdGraphPin*& WExec) {

@@ -5,7 +5,8 @@
   T_Drink_PersianaWine.png     Lady Persiana's berry wine: a plum bottle and a filled glass
   T_Drink_AdmiraltyGin.png     Admiral Birman's gin: a square navy-blue bottle with an anchor label
 
-Stand-in art in the style of the silver probe icon (flat shapes, dark outline, soft shadow). Run with Pillow:
+Superseded in step 5 (20 Dec): the shipped icons are painted to match the game's own icons, so running this
+script overwrites them with the old stand-ins. Stand-in art in the style of the silver probe icon (flat shapes, dark outline, soft shadow). Run with Pillow:
     python3 scripts/make_drink_icons.py
 """
 from __future__ import annotations

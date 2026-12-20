@@ -241,3 +241,12 @@ thought.rc.tavernfavour.rc_persianawine	佩尔西安娜夫人的偏爱
 thought.desc.rc.tavernfavour.rc_persianawine	佩尔西安娜浆果酒大多数人品不出好坏，但农夫和受过教育的鼠鼠能尝出浆果的味道。
 thought.rc.tavernfavour.rc_admiraltygin	上将的偏爱
 thought.desc.rc.tavernfavour.rc_admiraltygin	海军部金酒是探险者和水手的酒，带着大海的味道。
+rc.b0.title	为佩尔西安娜夫人的沙龙送酒
+rc.b0.body	亲爱的们，我的葡萄酒沙龙终于开张了，客人们已经在要更多了。请送来 30 瓶我的浆果酒，用你们最甜的浆果在炖汤坊酿造。我对你们的好感会加 2，我还会送上 10 块金锭作酒杯钱。\n佩尔西安娜夫人
+rc.b1.title	为伯曼上将送金酒
+rc.b1.body	你的金酒馆开张了，舰队正口渴。送来 30 瓶海军部金酒，在炖汤坊用亚麻和香料蒸馏。海军部对你殖民地的好感将加 2，随后送上 10 块金锭。\n伯曼上将
+rc.b2.title	为缅因男爵送啤酒
+rc.b2.body	麦酒馆总算开始卖酒了。很好。我铸造厂的工人都渴了。送 30 杯缅因啤酒来，在炖汤坊用小麦酿造，我的好感就加 2。我付 10 块金锭。别往里兑水。\n缅因男爵
+rc.res.b0token	佩尔西安娜夫人的酒单
+rc.res.b1token	伯曼上将的金酒订单
+rc.res.b2token	缅因男爵的啤酒订单
