@@ -2645,6 +2645,23 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					if (FBoolProperty* EnabledP = CastField<FBoolProperty>(NaniteP->Struct->FindPropertyByName(TEXT("bEnabled"))))
 						EnabledP->SetPropertyValue_InContainer(NaniteP->ContainerPtrToValuePtr<void>(OutMesh), false);
 				}
+				// Distance versions (Aden 20 Dec): LOD0 is the full model, LOD1 half the triangles from about a third of the
+				// screen's height, LOD2 15% from about an eighth, so a zoomed-out colony draws the taverns cheaply.
+				if (FCString::Strstr(MeshName, TEXT("Placeholder")) == nullptr)
+				{
+					OutMesh->bAutoComputeLODScreenSize = false;
+					OutMesh->SetNumSourceModels(3);
+					const float LodPercent[3] = { 1.0f, 0.5f, 0.15f };
+					const float LodScreen[3] = { 1.0f, 0.35f, 0.12f };
+					for (int32 Lod = 0; Lod < 3; ++Lod)
+					{
+						FStaticMeshSourceModel& SrcModel = OutMesh->GetSourceModel(Lod);
+						SrcModel.ReductionSettings.PercentTriangles = LodPercent[Lod];
+						SrcModel.ReductionSettings.PercentVertices = LodPercent[Lod];
+						SrcModel.ScreenSize.Default = LodScreen[Lod];
+						if (Lod > 0) SrcModel.BuildSettings = OutMesh->GetSourceModel(0).BuildSettings;
+					}
+				}
 				OutMesh->PostEditChange();
 				OutBox = OutMesh->GetBoundingBox();
 				if (SaveAssetPackage(OutMesh->GetOutermost(), OutMesh)) MuralAssets.Add(OutMesh);
@@ -2655,6 +2672,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] mesh %s: %d material slot(s), %d triangles, bounds min %s max %s"), *OutMesh->GetPathName(),
 					OutMesh->GetStaticMaterials().Num(), OutMesh->GetNumTriangles(0),
 					*OutBox.Min.ToString(), *OutBox.Max.ToString());
+				FString LodLine;
+				for (int32 Lod = 0; Lod < OutMesh->GetNumLODs(); ++Lod) LodLine += FString::Printf(TEXT(" LOD%d=%d"), Lod, OutMesh->GetNumTriangles(Lod));
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] %s LODs:%s"), MeshName, *LodLine);
 			}
 			else
 			{
