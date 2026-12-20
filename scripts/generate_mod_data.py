@@ -632,13 +632,13 @@ for _row, _drink, _icon, _sort in TAVERNS:
 
 # --- The bar-keeper orders (step 5, Aden 20 Dec) ----------------------------------------------------------------------
 # Once a Claw's tavern stands, that Claw's tax ship brings a voiced letter: hand over 30 of their drink (ResourceTurnIn,
-# as the survivors quest does) for 10 Gold Bars and 2 Regard. Once per save; a refused, ignored or dropped order is
+# as the survivors quest does) for 5 Gold Bars and 2 Regard. Once per save; a refused, ignored or dropped order is
 # offered again at a later visit. The reward also pays the hidden token rc_b<c>_token, which is how BP_MapLoad
 # (RcMissionPoll_<c>) tells a delivered order from a dropped one: it then writes RegardBar_<c> = 2 to the mod save,
 # which Regard adds outside the decoration cap. Keys rotate quest.rc.b<c>.1..10 by offers made so far. Each letter has
 # its own recording, VO_<Claw>_Barkeep, which leaves out the sign-off.
 BARKEEP_COUNT = 30
-BARKEEP_GOLD = 10
+BARKEEP_GOLD = 5  # Aden 20 Dec: 10 was too generous; the letters quote it
 BARKEEP_REGARD = 2  # the commandlet writes this into RegardBar_<c>; the letters quote it
 BARKEEP_KEYS = 10
 BARKEEP_DRINK = {0: "rc_persianawine", 1: "rc_admiraltygin", 2: "rc_mainerbeer"}
@@ -853,11 +853,11 @@ STATIC_STRINGS = {
     "rc.s2.body": "Another colony has gone bust, and its miners are sitting on my deck eating my rations. Three Masters, good with a pick. Strong shoulders, the lot of them, and no sense of smell, so they will not whine about the smoke. Hand over one Letter of Recommendation and take them off my hands.\nBaron Maine",
     # Bar-keeper orders (step 5, see BARKEEP_COUNT). Each title names its Claw, so the card painter gives it their face.
     "rc.b0.title": "Wine for Lady Persiana's Salon",
-    "rc.b0.body": "Darlings, my Wine Salon is open at last, and my guests are already asking for more. Do send me 30 bottles of my Berry Wine, brewed at your Soup Kitchen from your sweetest berries. My Regard for you will rise by 2, and I shall send 10 Gold Bars for the glasses.\nLady Persiana",
+    "rc.b0.body": "Darlings, my Wine Salon is open at last, and my guests are already asking for more. Do send me 30 bottles of my Berry Wine, brewed at your Soup Kitchen from your sweetest berries. My Regard for you will rise by 2, and I shall send 5 Gold Bars for the glasses.\nLady Persiana",
     "rc.b1.title": "Gin for the Admiralty",
-    "rc.b1.body": "Your Gin House is open, and the Fleet is thirsty. Deliver 30 bottles of Admiralty Gin, distilled at your Soup Kitchen from flax and spice. The Admiralty will raise its Regard for your colony by 2, and 10 Gold Bars will follow.\nAdmiral Birman",
+    "rc.b1.body": "Your Gin House is open, and the Fleet is thirsty. Deliver 30 bottles of Admiralty Gin, distilled at your Soup Kitchen from flax and spice. The Admiralty will raise its Regard for your colony by 2, and 5 Gold Bars will follow.\nAdmiral Birman",
     "rc.b2.title": "Beer for Baron Maine",
-    "rc.b2.body": "So the Alehouse is pouring at last. Good. My foundry crews have a thirst. Send me 30 pints of Mainer Beer, brewed at your Soup Kitchen from wheat, and my Regard goes up by 2. I will pay 10 Gold Bars. Do not water it down.\nBaron Maine",
+    "rc.b2.body": "So the Alehouse is pouring at last. Good. My foundry crews have a thirst. Send me 30 pints of Mainer Beer, brewed at your Soup Kitchen from wheat, and my Regard goes up by 2. I will pay 5 Gold Bars. Do not water it down.\nBaron Maine",
     "rc.res.b0token": "Lady Persiana's wine order",
     "rc.res.b1token": "Admiral Birman's gin order",
     "rc.res.b2token": "Baron Maine's beer order",

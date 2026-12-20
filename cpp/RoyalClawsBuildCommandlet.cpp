@@ -8992,7 +8992,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Survivors] %s: offered at a tax visit while the colony holds a Letter of Recommendation"), MCfg.Name);
 					}();
 					// --- The bar-keeper order (step 5): once this Claw's tavern stands, their tax ship brings a letter asking for 30 of
-					//     their drink (quest.rc.b<c>.<n>, a ResourceTurnIn) for 10 Gold Bars and 2 Regard. The reward also pays
+					//     their drink (quest.rc.b<c>.<n>, a ResourceTurnIn) for 5 Gold Bars and 2 Regard. The reward also pays
 					//     the hidden token rc_b<c>_token, so a delivered order (token held) is told from a dropped one. Once per
 					//     save; refused, ignored or dropped, it is offered again at a later visit. State in the mod save:
 					//     rc_b<c>_state ""/offered/accepted/done, rc_b<c>_key, rc_b<c>_offers; RegardBar_<c> = 2 once done. ---

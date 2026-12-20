@@ -14,7 +14,7 @@
 - Each tavern has its own build-menu icon, drawn from its model the way the game's own building icons are.
 - A Claw's tavern adds 1 to that Claw's Regard while it stands, counted with the murals and posters (up to 5 in all).
 - The Claws' ports trade their drinks: Baron Maine's foundry sells Mainer Beer and buys wheat, Lady Persiana's atelier sells Berry Wine and buys berries, and Admiral Birman's dockyard sells Admiralty Gin.
-- The bar-keeper orders: once a Claw's tavern stands, their tax ship brings a voiced letter asking for 30 of their drink. Deliver it for 10 Gold Bars and 2 Regard. Each Claw asks once per game; a refused or dropped order is asked again at a later visit. The letters and recordings are in all five languages.
+- The bar-keeper orders: once a Claw's tavern stands, their tax ship brings a voiced letter asking for 30 of their drink. Deliver it for 5 Gold Bars and 2 Regard. Each Claw asks once per game; a refused or dropped order is asked again at a later visit. The letters and recordings are in all five languages.
 - Baron Maine's portrait stands in a heavy iron frame with brass rivets and an anvil crest on a stone plinth, and his flags fly from an iron pole topped with a brass anvil, their banner hung on the pole's rings. Lady Persiana's portrait stands in a carved pale wooden frame padded with plum velvet and gold buttons under a gold tea-leaf crest, and her flags fly from a white and gold pole with a crescent moon on top. Admiral Birman's portrait stands in a navy iron frame with brass bolts and two crossed cannons, and his flags fly from a navy iron pole with a brass compass on top.
 
 ## 1.5.3 (2026-12-16)
