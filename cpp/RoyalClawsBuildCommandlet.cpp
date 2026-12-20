@@ -2678,7 +2678,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					TavernMeshV2[Vi], TavernTexV2[Vi], TavernMapsV2[Vi], TavernBoxV2[Vi]);
 			}
 		}
-		// tavern19 (Aden 19 Dec): no stone base; the wide-front models fill the 5 x 3 plot themselves. TavernMeshBase stays null.
+		// tavern19 (Aden 19 Dec): no stone base. tavern25 (Aden 20 Dec): a thin dark flagstone floor over the whole plot instead,
+		// to match the game's late-stage stone path (scripts/make_tavern_base.py, 1.5 cm high).
+		ImportTavernModel(TEXT("SM_RCTavernBase"), TEXT("T_RCTavernBase_D"), nullptr, nullptr, TavernMeshBase, TavernTexBase, TavernMapsBase, TavernBoxBase);
 		[&]()
 		{
 			const FString HiddenDir = FPaths::ProjectSavedDir() / TEXT("RoyalClawsHidden");
@@ -3018,7 +3020,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			// tavern18: the model's lamp spots (convert_meshy_model.py --lights, game space, cm): the eatery's point lights
 			// move onto them, in order, and any light left over is switched off.
 			TArray<FVector> TvLamps;
-			constexpr double TavernLampBoost = 1.35;  // tavern24
+			// tavern24: a third brighter on every tavern; tavern25 (Aden: the Gin House is the darkest at night): half again on it.
+			const double TavernLampBoost = TvClaw == 2 ? 2.0 : 1.35;
 			constexpr bool bTavernLampMoves = true;  // tavern18 lamp spots from SM_<prefix>_<Claw>_lights.txt
 			if constexpr (bTavernLampMoves)
 			{
@@ -3096,7 +3099,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							{
 								LampSc->SetRelativeLocation_Direct(TvLamps[TvLampNext]);
 								if (RadiusP && WasR > 160.0) RadiusP->SetFloatingPointPropertyValue(RadiusP->ContainerPtrToValuePtr<void>(Tpl), 160.0);
-								// tavern24 (Aden: Maine's lamps "just about right, a tiny bit dim"): a third brighter on every tavern.
+								// tavern24 (Aden: Maine's lamps "just about right, a tiny bit dim"): brighter (TavernLampBoost above).
 								if (IntensityP && Was > 0.0) IntensityP->SetFloatingPointPropertyValue(IntensityP->ContainerPtrToValuePtr<void>(Tpl), Was * TavernLampBoost);
 								PlotLog += FString::Printf(TEXT("%s (intensity %.1f -> %.1f, radius %.0f) -> lamp %d at %s; "), *Var, Was, Was * TavernLampBoost, WasR, TvLampNext, *TvLamps[TvLampNext].ToString());
 								++TvLampNext;
