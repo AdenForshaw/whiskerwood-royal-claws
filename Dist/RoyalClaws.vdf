@@ -12,7 +12,7 @@
 [*]A tavern for each Claw, next to the eateries: Maine's Alehouse (Apprentices), Persiana's Wine Salon (Educated Whiskers) and the Admiral's Gin House (Sailors). Each has its own model, a 5 by 3 plot, lamps that light while it is staffed, and its own build icon. Only the taverns stock the Claw drinks.
 [*]A Whisker of the Claw's own kind who drinks their drink gets a happy thought.
 [*]A standing tavern adds 1 to its Claw's Regard, and the Claw ports now trade the drinks.
-[*]Bar-keeper orders: once a Claw's tavern stands, their tax ship brings a voiced letter asking for 30 of their drink, for a Gold Bar and 2 Regard. In all five languages.
+[*]Bar-keeper orders: once a Claw's tavern stands, their tax ship brings a voiced letter asking for 30 of their drink, for a Letter of Recommendation and 2 Regard. It comes once Cannon Production is unlocked. In all five languages.
 [*]New frames for the portraits and new flag poles, one design per Claw.
 [/list]
 
@@ -21,6 +21,7 @@
 [*]The portrait quest pays a Gold Bar (it paid 2).
 [*]Lady Persiana's Courtly Gold Casket holds 2 Gold Ore instead of 2 Gold Bars.
 [*]The taverns, frames and flag poles switch to simpler versions as you zoom out, so large colonies stay smooth.
+[*]The survivors offer waits until Cannon Production is unlocked and you hold 3 or more Letters of Recommendation, so it never takes you below the 2 Letters the game needs for Cannon Production and the Claws' letter quests.
 [*]For modders: the drink keys rc_mainerbeer, rc_persianawine and rc_admiraltygin are fixed, and other mods may use them.
 [/list]"
 }

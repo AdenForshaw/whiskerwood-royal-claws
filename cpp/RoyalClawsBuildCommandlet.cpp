@@ -8997,7 +8997,15 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							if (C->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(FExec, C);
 							SetVarPin(FExec, *VN(TEXT("RcSLetters")), Out(C));
 							SLog(FExec, TEXT("visit: Letters of Recommendation held="), IntS(MakeVarGet(*VN(TEXT("RcSLetters")))));
-							IfThen(FExec, IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*VN(TEXT("RcSLetters"))), TEXT("1")), [&](UEdGraphPin*& YExec) {
+							// 1.6.0 (Aden 22 Dec): the base game reads the Letters the colony holds. Once it has 8 pirate favour it hands
+							// out Letter 1 (when 0 are held) and Letter 2 (when exactly 1 is held), grants Cannon Production
+							// (unlock.cannonDefenses) at 2 held, and offers a Claw letter quest each season only while 2 are held. So the
+							// offer waits until Cannon Production is granted, and is made only while the colony holds 3 or more: spending
+							// 1 still leaves the 2 the base game needs.
+							UEdGraphPin* LettersOk = IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*VN(TEXT("RcSLetters"))), TEXT("3"));
+							UEdGraphPin* CannonProd = HasUnlockKey(FExec, SelfPin, TEXT("unlock.cannonDefenses"));
+							if (!CannonProd) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Survivors] %s: HasUnlock missing, gating on Letters held only"), MCfg.Name);
+							IfThen(FExec, CannonProd ? BoolOp(TEXT("BooleanAND"), CannonProd, LettersOk) : LettersOk, [&](UEdGraphPin*& YExec) {
 								// Keys rotate 1..10 by offers made so far (a refused key stays in the started set).
 								SetVarPin(YExec, *VN(TEXT("RcSKey")), Cat(Lit(KeyN(TEXT("quest.rc.s%d."))),
 									IntS(IntOp(TEXT("Add_IntInt"), IntOp(TEXT("Percent_IntInt"), MakeVarGet(*VN(TEXT("RcSCount"))), TEXT("10")), TEXT("1")))));
@@ -9009,10 +9017,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							}, NoOp);
 						}, NoOp);
 					}, NoOp);
-					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Survivors] %s: offered at a tax visit while the colony holds a Letter of Recommendation"), MCfg.Name);
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Survivors] %s: offered at a tax visit once Cannon Production is granted, while the colony holds 3+ Letters of Recommendation"), MCfg.Name);
 					}();
 					// --- The bar-keeper order (step 5): once this Claw's tavern stands, their tax ship brings a letter asking for 30 of
-					//     their drink (quest.rc.b<c>.<n>, a ResourceTurnIn) for 5 Gold Bars and 2 Regard. The reward also pays
+					//     their drink (quest.rc.b<c>.<n>, a ResourceTurnIn) for a Letter of Recommendation (1.6.0) and 2 Regard. The reward also pays
 					//     the hidden token rc_b<c>_token, so a delivered order (token held) is told from a dropped one. Once per
 					//     save; refused, ignored or dropped, it is offered again at a later visit. State in the mod save:
 					//     rc_b<c>_state ""/offered/accepted/done, rc_b<c>_key, rc_b<c>_offers; RegardBar_<c> = 2 once done. ---
@@ -9097,7 +9105,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								Len->PinConnectionListChanged(FindPinCI(Len, TEXT("TargetArray"), EGPD_Input));
 								SetVarPin(NExec, *VN(TEXT("RcBTaverns")), FindPinCI(Len, TEXT("ReturnValue"), EGPD_Output));
 								BLog(NExec, TEXT("visit: taverns standing="), IntS(MakeVarGet(*VN(TEXT("RcBTaverns")))));
-								IfThen(NExec, IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*VN(TEXT("RcBTaverns"))), TEXT("1")), [&](UEdGraphPin*& YExec) {
+								// 1.6.0 (Aden 22 Dec): the order pays a Letter of Recommendation. The base game hands out Letters 1 and 2
+								// itself (only while 0 or exactly 1 are held, with the export options unlock and "News of Stormie") and
+								// grants Cannon Production at 2 held, so a Letter earned earlier would make it skip those. The order
+								// therefore waits until Cannon Production (unlock.cannonDefenses) is granted.
+								UEdGraphPin* TavernUp = IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*VN(TEXT("RcBTaverns"))), TEXT("1"));
+								UEdGraphPin* BCannonProd = HasUnlockKey(NExec, SelfPin, TEXT("unlock.cannonDefenses"));
+								if (!BCannonProd) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Barkeep] %s: HasUnlock missing, gating on the tavern only"), MCfg.Name);
+								IfThen(NExec, BCannonProd ? BoolOp(TEXT("BooleanAND"), TavernUp, BCannonProd) : TavernUp, [&](UEdGraphPin*& YExec) {
 									SetVarPin(YExec, *VN(TEXT("RcBKey")), Cat(Lit(KeyN(TEXT("quest.rc.b%d."))),
 										IntS(IntOp(TEXT("Add_IntInt"), IntOp(TEXT("Percent_IntInt"), MakeVarGet(*VN(TEXT("RcBCount"))), TEXT("10")), TEXT("1")))));
 									StartQuest(YExec, ApiPin, SelfPin, [&]() { return MakeVarGet(*VN(TEXT("RcBKey"))); });
@@ -9109,7 +9124,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							});
 						}, NoOp);
 					}, NoOp);
-					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Barkeep] %s: order offered at a tax visit once the tavern stands"), MCfg.Name);
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Barkeep] %s: order offered at a tax visit once the tavern stands and Cannon Production is granted"), MCfg.Name);
 					}();
 					SetVarPin(PExec, *VN(TEXT("bRcPDockSeen")), PDocked);
 					IfThen(PExec, StrEq(MakeVarGet(*VN(TEXT("RcMState"))), nullptr, TEXT("done")), NoOp, [&](UEdGraphPin*& WExec) {

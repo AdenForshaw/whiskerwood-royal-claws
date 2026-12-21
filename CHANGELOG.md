@@ -14,7 +14,7 @@
 - Each tavern has its own build-menu icon, drawn from its model the way the game's own building icons are.
 - A Claw's tavern adds 1 to that Claw's Regard while it stands, counted with the murals and posters (up to 5 in all).
 - The Claws' ports trade their drinks: Baron Maine's foundry sells Mainer Beer and buys wheat, Lady Persiana's atelier sells Berry Wine and buys berries, and Admiral Birman's dockyard sells Admiralty Gin.
-- The bar-keeper orders: once a Claw's tavern stands, their tax ship brings a voiced letter asking for 30 of their drink. Deliver it for a Gold Bar and 2 Regard. Each Claw asks once per game; a refused or dropped order is asked again at a later visit. The letters and recordings are in all five languages.
+- The bar-keeper orders: once a Claw's tavern stands, their tax ship brings a voiced letter asking for 30 of their drink. Deliver it for a Letter of Recommendation and 2 Regard. The order comes once the game has granted Cannon Production, so its Letter never upsets the two Letters the base game hands out itself. Each Claw asks once per game; a refused or dropped order is asked again at a later visit. The letters and recordings are in all five languages.
 - Baron Maine's portrait stands in a heavy iron frame with brass rivets and an anvil crest on a stone plinth, and his flags fly from an iron pole topped with a brass anvil, their banner hung on the pole's rings. Lady Persiana's portrait stands in a carved pale wooden frame padded with plum velvet and gold buttons under a gold tea-leaf crest, and her flags fly from a white and gold pole with a crescent moon on top. Admiral Birman's portrait stands in a navy iron frame with brass bolts and two crossed cannons, and his flags fly from a navy iron pole with a brass compass on top.
 
 ### Changed
@@ -23,6 +23,7 @@
 - The taverns, portrait frames and flag poles switch to simpler versions of themselves as you zoom out, so a large colony stays smooth. Up close they look the same.
 - The portrait frames' and flag poles' surface detail maps are smaller, which keeps the download size down with no visible change.
 - The drink keys `rc_mainerbeer`, `rc_persianawine` and `rc_admiraltygin` are fixed: other mods may use them.
+- The survivors offer now waits until the game has granted Cannon Production, and is made only while you hold 3 or more Letters of Recommendation. The base game needs you to hold 2 Letters to unlock Cannon Production and to keep the Claws' own letter quests coming, so spending one on survivors can no longer hold those back.
 
 ## 1.5.3 (2026-12-16)
 

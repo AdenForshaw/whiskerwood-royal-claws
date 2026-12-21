@@ -444,7 +444,7 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
             "successAction1": "reward_rc_w_gold", "successAction2": "None", "successAction3": "None"})
 
 # --- Survivors of a failed colony (1.5.2) ---------------------------------------------------------------------------
-# When a Claw's tax ship docks and the colony holds at least one Letter of Recommendation, that Claw offers the
+# When a Claw's tax ship docks, Cannon Production is granted and the colony holds 3+ Letters of Recommendation, that Claw offers the
 # survivors of a failed colony: hand over 1 Letter (ResourceTurnIn, as the vanilla quest.radient.claw.1 does with fine
 # tea) for 3 whiskers of the Claw's guild and education (AgentReward with both overridden). BP_MapLoad
 # (RcMissionPoll_<c>) starts quest.rc.s<c>.<n> with dev_startQuest once per visit; a refused or ignored offer comes
@@ -454,7 +454,9 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
 # Birman swift, Maine strongshoulders) and takes off the bad traits it can: the letters say so.
 SURVIVOR_LETTER = "claw_letterofrecomendation"
 SURVIVOR_COUNT = 3
-SURVIVOR_PRICE = 1  # Letters of Recommendation for the three whiskers. BP_MapLoad offers only while the colony holds this many.
+SURVIVOR_PRICE = 1  # Letters of Recommendation for the three whiskers.
+# 1.6.0: BP_MapLoad offers only once the base game has granted Cannon Production (unlock.cannonDefenses) and while the
+# colony holds 3 or more Letters, so spending 1 never takes it below the 2 the base game's Claw phase reads.
 # (guild, education): the education names are the game's EAgentEducation values.
 SURVIVOR_GUILDS = {0: ("guild_farmers", "EducatedMaster"), 1: ("guild_explorers", "MasterSailor"), 2: ("guild_miners", "Master")}
 SURVIVOR_KEYS = 10
@@ -638,7 +640,8 @@ for _row, _drink, _icon, _sort in TAVERNS:
 # which Regard adds outside the decoration cap. Keys rotate quest.rc.b<c>.1..10 by offers made so far. Each letter has
 # its own recording, VO_<Claw>_Barkeep, which leaves out the sign-off.
 BARKEEP_COUNT = 30
-BARKEEP_GOLD = 1  # 1.6.0 (Aden 21 Dec): 1 Gold Bar; the letters and their recordings quote it
+BARKEEP_REWARD = "claw_letterofrecomendation"  # 1.6.0 (Aden 22 Dec): a Letter of Recommendation; the letters and recordings say so.
+BARKEEP_REWARD_COUNT = 1  # The commandlet offers the order only once Cannon Production is granted (see the [Barkeep] gate).
 BARKEEP_REGARD = 2  # the commandlet writes this into RegardBar_<c>; the letters quote it
 BARKEEP_KEYS = 10
 BARKEEP_DRINK = {0: "rc_persianawine", 1: "rc_admiraltygin", 2: "rc_mainerbeer"}
@@ -648,7 +651,7 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
     startup_lines += _copied_row("ResourceLookup", f"rc_b{_c}_token", _RES["pirate_favor"], {
         "stringKey": f"rc.res.b{_c}token", "descriptionKey": f"rc.res.b{_c}token", "Icon": _icon})
     startup_lines += _copied_row("ActionResults", f"reward_rc_b{_c}", _ACT["reward_protection_8"], {
-        "EffectType": "ResourceReward", "resource1": "goldbar", "resourceCt1": str(BARKEEP_GOLD),
+        "EffectType": "ResourceReward", "resource1": BARKEEP_REWARD, "resourceCt1": str(BARKEEP_REWARD_COUNT),
         "resource2": f"rc_b{_c}_token", "resourceCt2": "1", "resource3": "None", "resourceCt3": "0"})
     _asset = f"VO_{CLAW_VO_NAMES[_c]}_Barkeep"
     startup_lines += _copied_row("MailManLetters", f"letter.rc.b{_c}", _LET["radient.claw.3"], {
@@ -853,11 +856,11 @@ STATIC_STRINGS = {
     "rc.s2.body": "Another colony has gone bust, and its miners are sitting on my deck eating my rations. Three Masters, good with a pick. Strong shoulders, the lot of them, and no sense of smell, so they will not whine about the smoke. Hand over one Letter of Recommendation and take them off my hands.\nBaron Maine",
     # Bar-keeper orders (step 5, see BARKEEP_COUNT). Each title names its Claw, so the card painter gives it their face.
     "rc.b0.title": "Wine for Lady Persiana's Salon",
-    "rc.b0.body": "Darlings, my Wine Salon is open at last, and my guests are already asking for more. Do send me 30 bottles of my Berry Wine, brewed at your Soup Kitchen from your sweetest berries. My Regard for you will rise by 2, and I shall send a Gold Bar for the glasses.\nLady Persiana",
+    "rc.b0.body": "Darlings, my Wine Salon is open at last, and my guests are already asking for more. Do send me 30 bottles of my Berry Wine, brewed at your Soup Kitchen from your sweetest berries. My Regard for you will rise by 2, and I shall send you a Letter of Recommendation.\nLady Persiana",
     "rc.b1.title": "Gin for the Admiralty",
-    "rc.b1.body": "Your Gin House is open, and the Fleet is thirsty. Deliver 30 bottles of Admiralty Gin, distilled at your Soup Kitchen from flax and spice. The Admiralty will raise its Regard for your colony by 2, and a Gold Bar will follow.\nAdmiral Birman",
+    "rc.b1.body": "Your Gin House is open, and the Fleet is thirsty. Deliver 30 bottles of Admiralty Gin, distilled at your Soup Kitchen from flax and spice. The Admiralty will raise its Regard for your colony by 2, and a Letter of Recommendation will follow.\nAdmiral Birman",
     "rc.b2.title": "Beer for Baron Maine",
-    "rc.b2.body": "So the Alehouse is pouring at last. Good. My foundry crews have a thirst. Send me 30 pints of Mainer Beer, brewed at your Soup Kitchen from wheat, and my Regard goes up by 2. I will pay 1 Gold Bar. Do not water it down.\nBaron Maine",
+    "rc.b2.body": "So the Alehouse is pouring at last. Good. My foundry crews have a thirst. Send me 30 pints of Mainer Beer, brewed at your Soup Kitchen from wheat, and my Regard goes up by 2. You will get a Letter of Recommendation from me. Do not water it down.\nBaron Maine",
     "rc.res.b0token": "Lady Persiana's wine order",
     "rc.res.b1token": "Admiral Birman's gin order",
     "rc.res.b2token": "Baron Maine's beer order",
