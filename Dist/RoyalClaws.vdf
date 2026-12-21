@@ -4,18 +4,23 @@
 	"publishedfileid"		"3850353765"
 	"contentfolder"		"/Users/aden/general-admin/whiskerwood-royal-claws/Dist/RoyalClaws"
 	"previewfile"		"/Users/aden/general-admin/whiskerwood-royal-claws/Dist/WorkshopPreview_v3.jpg"
-	"changenote"		"[h2]Royal Claws 1.5.3[/h2]
+	"changenote"		"[h2]Royal Claws 1.6.0: taverns and drinks[/h2]
 
 [h3]New[/h3]
 [list]
-[*]Survivors of a failed colony now bring a trait from their Claw: Lady Persiana's farmers are Diligent, Admiral Birman's sailors are Swift and Baron Maine's miners have Strong Shoulders. None of them can smell, so pollution does not upset them.
-[*]Survivors arrive without bad traits such as Rude, Greedy, Sickly or Weak Knees. Weak, Slow and My Pace can still turn up.
-[*]The bonuses from Diligent, Swift and Strong Shoulders start once you save and load the game. Survivors who arrived before this update are unchanged.
-[*]The three survivors letters have new text and their own voice recordings, in all five languages.
+[*]Each Claw has a drink, brewed at the Soup Kitchen from crops you already grow: Baron Maine's Mainer Beer (wheat), Lady Persiana's Berry Wine (berries) and Admiral Birman's Admiralty Gin (flax and spice). Each is its own research. The wine lifts a Whisker's mood like Fine Tea; beer lets them carry 1 more for a while, and gin makes them 15% faster for a while.
+[*]A tavern for each Claw, next to the eateries: Maine's Alehouse (Apprentices), Persiana's Wine Salon (Educated Whiskers) and the Admiral's Gin House (Sailors). Each has its own model, a 5 by 3 plot, lamps that light while it is staffed, and its own build icon. Only the taverns stock the Claw drinks.
+[*]A Whisker of the Claw's own kind who drinks their drink gets a happy thought.
+[*]A standing tavern adds 1 to its Claw's Regard, and the Claw ports now trade the drinks.
+[*]Bar-keeper orders: once a Claw's tavern stands, their tax ship brings a voiced letter asking for 30 of their drink, for a Gold Bar and 2 Regard. In all five languages.
+[*]New frames for the portraits and new flag poles, one design per Claw.
 [/list]
 
-[h3]Fixed[/h3]
+[h3]Changed[/h3]
 [list]
-[*]The quest list could show another Claw's face on a survivors offer, such as Baron Maine on Admiral Birman's Survivors at Sea.
+[*]The portrait quest pays a Gold Bar (it paid 2).
+[*]Lady Persiana's Courtly Gold Casket holds 2 Gold Ore instead of 2 Gold Bars.
+[*]The taverns, frames and flag poles switch to simpler versions as you zoom out, so large colonies stay smooth.
+[*]For modders: the drink keys rc_mainerbeer, rc_persianawine and rc_admiraltygin are fixed, and other mods may use them.
 [/list]"
 }

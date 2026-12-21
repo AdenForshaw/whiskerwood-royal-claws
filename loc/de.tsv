@@ -209,11 +209,11 @@ rc.mood.t.4.body	Euer Hafen untersteht dem Baron und seine Öfen erkalten nie: E
 rc.regard.valhdr	{claw} schätzt deine Waren {pct} % höher (Ansehen „{band}“).
 rc.regard.valline	Ansehens-Bonus ({band}): Deine Waren sind {pct} % mehr wert, solange das Steuerschiff dieser Kralle angelegt hat.
 rc.w0.title	Ein Porträt für Lady Persiana
-rc.w0.body	Ihr Lieben, ich habe eure ganze Kolonie abgesucht und kein einziges Porträt von mir gefunden. Bitte ändert das. Meine Porträts findet ihr unter Dekorationen im Ordner Royal-Claws-Wandbilder, und jedes kostet nur 8 Planken und 4 Stoffe. Baut zwei, und ich bin euch Freundlich gesinnt: Jedes Porträt erhöht mein Ansehen um 1, jedes Plakat um 2, und solange ich Freundlich bin, sind mir eure Waren 5 % mehr wert. Für die Rahmen schicke ich 2 Goldbarren.\nLady Persiana
+rc.w0.body	Ihr Lieben, ich habe eure ganze Kolonie abgesucht und kein einziges Porträt von mir gefunden. Bitte ändert das. Meine Porträts findet ihr unter Dekorationen im Ordner Royal-Claws-Wandbilder, und jedes kostet nur 8 Planken und 4 Stoffe. Baut zwei, und ich bin euch Freundlich gesinnt: Jedes Porträt erhöht mein Ansehen um 1, jedes Plakat um 2, und solange ich Freundlich bin, sind mir eure Waren 5 % mehr wert. Für die Rahmen schicke ich einen Goldbarren.\nLady Persiana
 rc.w1.title	Ein Porträt für Admiral Birman
-rc.w1.body	Ich habe deine Kolonie inspiziert und nirgends ein Bildnis der Admiralität gefunden. Das wird berichtigt. Meine Porträts findest du unter Dekorationen im Ordner Royal-Claws-Wandbilder: je 8 Planken, 4 Seile und 2 Stoffe. Bau zwei, und ich bin dir Freundlich gesinnt: Jedes Porträt erhöht mein Ansehen um 1, jedes Plakat um 2, und solange ich Freundlich bin, sind deine Waren der Marine 5 % mehr wert. Für deine Mühe folgen 2 Goldbarren.\nAdmiral Birman
+rc.w1.body	Ich habe deine Kolonie inspiziert und nirgends ein Bildnis der Admiralität gefunden. Das wird berichtigt. Meine Porträts findest du unter Dekorationen im Ordner Royal-Claws-Wandbilder: je 8 Planken, 4 Seile und 2 Stoffe. Bau zwei, und ich bin dir Freundlich gesinnt: Jedes Porträt erhöht mein Ansehen um 1, jedes Plakat um 2, und solange ich Freundlich bin, sind deine Waren der Marine 5 % mehr wert. Für deine Mühe folgt ein Goldbarren.\nAdmiral Birman
 rc.w2.title	Ein Porträt für Baron Maine
-rc.w2.body	Kein einziges Porträt von mir in der ganzen Kolonie. Arbeiter vergessen, für wen sie arbeiten. Meine findest du unter Dekorationen im Ordner Royal-Claws-Wandbilder: je 8 Stein, 4 Planken und 2 Kohle. Bau zwei, und ich bin dir Freundlich gesinnt: Jedes Porträt erhöht mein Ansehen um 1, jedes Plakat um 2, und solange ich Freundlich bin, sind mir deine Waren 5 % mehr wert. Ich zahle 2 Goldbarren, keinen mehr.\nBaron Maine
+rc.w2.body	Kein einziges Porträt von mir in der ganzen Kolonie. Arbeiter vergessen, für wen sie arbeiten. Meine findest du unter Dekorationen im Ordner Royal-Claws-Wandbilder: je 8 Stein, 4 Planken und 2 Kohle. Bau zwei, und ich bin dir Freundlich gesinnt: Jedes Porträt erhöht mein Ansehen um 1, jedes Plakat um 2, und solange ich Freundlich bin, sind mir deine Waren 5 % mehr wert. Ich zahle einen Goldbarren, keinen mehr.\nBaron Maine
 rc.s0.title	Eine traurige kleine Kolonie
 rc.s0.body	Ihr Lieben, eine reizende kleine Kolonie weiter oben an der Küste ist gescheitert, und ihre Bauern kamen zu mir mit nichts als ihrem Können. Drei von ihnen sind gebildete Meisterbauern, und überall außer in einer so bezaubernden Kolonie wie eurer wären sie verschwendet. Sie sind überaus beflissen, und keiner von ihnen hat einen Geruchssinn, sodass eure Schornsteine sie nicht stören werden. Schickt mir ein Empfehlungsschreiben, und sie gehören euch.\nLady Persiana
 rc.s1.title	Überlebende auf See
@@ -242,11 +242,11 @@ thought.desc.rc.tavernfavour.rc_persianawine	Persianas Beerenwein ist an die mei
 thought.rc.tavernfavour.rc_admiraltygin	Des Admirals Liebling
 thought.desc.rc.tavernfavour.rc_admiraltygin	Admiralitäts-Gin ist das Getränk der Entdecker und Seeleute, und er schmeckt nach Meer.
 rc.b0.title	Wein für Lady Persianas Salon
-rc.b0.body	Ihr Lieben, mein Weinsalon hat endlich geöffnet, und meine Gäste verlangen schon nach mehr. Schickt mir doch 30 Flaschen meines Beerenweins, in eurer Suppenküche aus euren süßesten Beeren gebraut. Mein Ansehen für euch steigt um 2, und für die Gläser schicke ich 5 Goldbarren.\nLady Persiana
+rc.b0.body	Ihr Lieben, mein Weinsalon hat endlich geöffnet, und meine Gäste verlangen schon nach mehr. Schickt mir doch 30 Flaschen meines Beerenweins, in eurer Suppenküche aus euren süßesten Beeren gebraut. Mein Ansehen für euch steigt um 2, und für die Gläser schicke ich einen Goldbarren.\nLady Persiana
 rc.b1.title	Gin für Admiral Birman
-rc.b1.body	Dein Ginhaus hat geöffnet, und die Flotte hat Durst. Liefere 30 Flaschen Admiralitäts-Gin, in deiner Suppenküche aus Flachs und Gewürzen gebrannt. Die Admiralität erhöht ihr Ansehen für deine Kolonie um 2, und 5 Goldbarren folgen.\nAdmiral Birman
+rc.b1.body	Dein Ginhaus hat geöffnet, und die Flotte hat Durst. Liefere 30 Flaschen Admiralitäts-Gin, in deiner Suppenküche aus Flachs und Gewürzen gebrannt. Die Admiralität erhöht ihr Ansehen für deine Kolonie um 2, und ein Goldbarren folgt.\nAdmiral Birman
 rc.b2.title	Bier für Baron Maine
-rc.b2.body	Die Bierstube schenkt also endlich aus. Gut. Meine Gießereiarbeiter haben Durst. Schick mir 30 Krüge Mainer Bier, in deiner Suppenküche aus Weizen gebraut, und mein Ansehen steigt um 2. Ich zahle 5 Goldbarren. Und verwässere es nicht.\nBaron Maine
+rc.b2.body	Die Bierstube schenkt also endlich aus. Gut. Meine Gießereiarbeiter haben Durst. Schick mir 30 Krüge Mainer Bier, in deiner Suppenküche aus Weizen gebraut, und mein Ansehen steigt um 2. Ich zahle einen Goldbarren. Und verwässere es nicht.\nBaron Maine
 rc.res.b0token	Lady Persianas Weinbestellung
 rc.res.b1token	Admiral Birmans Ginbestellung
 rc.res.b2token	Baron Maines Bierbestellung

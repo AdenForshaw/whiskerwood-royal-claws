@@ -2,7 +2,7 @@
 
 A Whiskerwood mod (`RoyalClaws`) that turns the tax collector into three rotating Royal Cat Overlords: **Lady Persiana**, **Admiral Birman** and **Baron Maine**. Each Claw has their own portrait, ship livery, tribute terms, rewards, penalties, mission letters, voice and, in 1.5, their own trading port.
 
-Version 1.5.3. Built for Whiskerwood on Unreal Engine 5.8 and tested on macOS.
+Version 1.6.0. Built for Whiskerwood on Unreal Engine 5.8 and tested on macOS.
 
 ## What it does
 
@@ -15,8 +15,10 @@ Version 1.5.3. Built for Whiskerwood on Unreal Engine 5.8 and tested on macOS.
 - **Ship liveries.** The tax collector and its escorts sail in the visiting Claw's colours.
 - **Claw missions with voiced letters.** Five fixed mission slots (two for Persiana, two for Birman, one for Maine). Each letter is written and voiced in its Claw's own character.
 - **Island missions and Claw ports.** Once your colony has bronze cannons, the visiting Claw names a pirate island (or an empty one) and its square on your sea map. Clear the pirates, or sail within one square of an empty island, and it becomes their port: Lady Persiana's atelier, Admiral Birman's dockyard or Baron Maine's foundry. Each port joins your trade partners with its own goods, and a cleared pirate island pays 20 Gold Bars and a Letter of Recommendation. A red-poled flag marks the target island; the Claw's own banner flies over their port.
-- **Regard.** Each Claw keeps their own Regard, earned from their murals and posters, their island mission and the Blood Tithe. Five tiers (Neutral, Cordial, Warm, Devoted, Exalted) make your goods worth 5% to 25% more to that Claw; Exalted also needs their island mission. The dossier shows how far the next tier is.
-- **Murals and posters.** Each Claw has a wall mural and a poster in the Royal Claw Murals folder of the Decor build bar, buildable from the start. A Claw who finds none of their murals or posters when their tax ship docks asks for two portraits, and pays 2 Gold Bars when they stand.
+- **Regard.** Each Claw keeps their own Regard, earned from their murals and posters, their tavern, their bar-keeper order, their island mission and the Blood Tithe. Five tiers (Neutral, Cordial, Warm, Devoted, Exalted) make your goods worth 5% to 25% more to that Claw; Exalted also needs their island mission. The dossier shows how far the next tier is.
+- **Murals and posters.** Each Claw has a wall mural and a poster in the Royal Claw Murals folder of the Decor build bar, buildable from the start. A Claw who finds none of their murals or posters when their tax ship docks asks for two portraits, and pays a Gold Bar when they stand.
+- **Taverns and drinks.** Each Claw has a drink brewed at the Soup Kitchen (Baron Maine's Mainer Beer from wheat, Lady Persiana's Berry Wine from berries, Admiral Birman's Admiralty Gin from flax and spice) and a tavern of their own in the build menu next to the eateries: Maine's Alehouse, Persiana's Wine Salon and the Admiral's Gin House, each with its own model, plot and build icon. Only these taverns stock the drinks, and each hires its own kind of Whisker. A Whisker of the Claw's kind who drinks their drink gets a happy thought. A standing tavern adds 1 to its Claw's Regard, the Claw ports trade the drinks, and once a tavern stands its Claw's tax ship brings a voiced bar-keeper order for 30 of their drink, paying a Gold Bar and 2 Regard.
+  - For modders: the drinks are ordinary resources with the keys `rc_mainerbeer`, `rc_persianawine` and `rc_admiraltygin`. Other mods may use them (list this mod as a required item), and these keys will not change.
 - **The supply weasel.** Once the colony is secure, the weasel's second and third crates become the Admiralty Stores and the next Claw's own crate. He has his own portrait on the supply ships.
 - **Next Claw notice** in the game's own notice window as soon as the next Claw is announced, naming the goods they prize.
 - **Languages.** English, German, Japanese, Korean and Simplified Chinese, text and voice, following the game's language setting. In the game's other languages the mod's text and voice are English. See `TRANSLATING.md`.

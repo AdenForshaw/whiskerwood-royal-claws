@@ -1558,7 +1558,7 @@ WRITE	ActionResults	reward_rc_w_gold|asCount	0
 WRITE	ActionResults	reward_rc_w_gold|asEffectToSpawn	None
 WRITE	ActionResults	reward_rc_w_gold|asUnlock	None
 WRITE	ActionResults	reward_rc_w_gold|resource1	goldbar
-WRITE	ActionResults	reward_rc_w_gold|resourceCt1	2
+WRITE	ActionResults	reward_rc_w_gold|resourceCt1	1
 WRITE	ActionResults	reward_rc_w_gold|resource2	None
 WRITE	ActionResults	reward_rc_w_gold|resourceCt2	0
 WRITE	ActionResults	reward_rc_w_gold|resource3	None
@@ -3473,7 +3473,7 @@ WRITE	ActionResults	reward_rc_b0|asCount	0
 WRITE	ActionResults	reward_rc_b0|asEffectToSpawn	None
 WRITE	ActionResults	reward_rc_b0|asUnlock	None
 WRITE	ActionResults	reward_rc_b0|resource1	goldbar
-WRITE	ActionResults	reward_rc_b0|resourceCt1	5
+WRITE	ActionResults	reward_rc_b0|resourceCt1	1
 WRITE	ActionResults	reward_rc_b0|resource2	rc_b0_token
 WRITE	ActionResults	reward_rc_b0|resourceCt2	1
 WRITE	ActionResults	reward_rc_b0|resource3	None
@@ -3805,7 +3805,7 @@ WRITE	ActionResults	reward_rc_b1|asCount	0
 WRITE	ActionResults	reward_rc_b1|asEffectToSpawn	None
 WRITE	ActionResults	reward_rc_b1|asUnlock	None
 WRITE	ActionResults	reward_rc_b1|resource1	goldbar
-WRITE	ActionResults	reward_rc_b1|resourceCt1	5
+WRITE	ActionResults	reward_rc_b1|resourceCt1	1
 WRITE	ActionResults	reward_rc_b1|resource2	rc_b1_token
 WRITE	ActionResults	reward_rc_b1|resourceCt2	1
 WRITE	ActionResults	reward_rc_b1|resource3	None
@@ -4137,7 +4137,7 @@ WRITE	ActionResults	reward_rc_b2|asCount	0
 WRITE	ActionResults	reward_rc_b2|asEffectToSpawn	None
 WRITE	ActionResults	reward_rc_b2|asUnlock	None
 WRITE	ActionResults	reward_rc_b2|resource1	goldbar
-WRITE	ActionResults	reward_rc_b2|resourceCt1	5
+WRITE	ActionResults	reward_rc_b2|resourceCt1	1
 WRITE	ActionResults	reward_rc_b2|resource2	rc_b2_token
 WRITE	ActionResults	reward_rc_b2|resourceCt2	1
 WRITE	ActionResults	reward_rc_b2|resource3	None

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates all data payloads for RoyalClaws v1.5.3:
+"""Generates all data payloads for RoyalClaws v1.6.0:
 Instead of AddDataTableRow on ClawsGiftPools (which UModAPI rejects on FClawsGiftPool),
 each House directly mutates the 3 existing rows in ClawsGiftPools:
   - Persiana: pool_basic (Full 1.0x), pool_medium (Bonus1 1.15x), pool_advanced (Bonus3 1.50x)
@@ -418,12 +418,12 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
 # Players did not know the murals exist, so a Claw whose tax ship docks while the colony has none of their murals or
 # posters asks for two portraits: Regard 2, Cordial, the first tier (+5% goods value). The quest's goal is the game's
 # own BuildingTypeCount on the Claw's mural row (it counts murals placed while the quest runs); the reward is 1 Gold
-# Bar per portrait. BP_MapLoad (RcMissionPoll_<c>) starts it with dev_startQuest, once per save, and offers it again
+# Bar in all (1.6.0, Aden 21 Dec; was 2). BP_MapLoad (RcMissionPoll_<c>) starts it with dev_startQuest, once per save, and offers it again
 # at a later visit if it was refused (keys rotate quest.rc.w<c>.1..5, as the island missions' do). If the island
 # mission is due on the same visit, the portrait quest goes first and the mission waits for the next visit.
 # Letters: the Claw's own sender and recording, VO_<Claw>_Murals, which reads the letter without its sign-off.
 PORTRAIT_QUEST_COUNT = 2
-PORTRAIT_QUEST_GOLD = 2
+PORTRAIT_QUEST_GOLD = 1
 _PORTRAIT_COSTS = {0: [("planks", 8), ("Fabric", 4)], 1: [("planks", 8), ("rope", 4), ("Fabric", 2)], 2: [("stone", 8), ("planks", 4), ("coal", 2)]}
 for _row, _asset, _code, _house, _portrait, _decor, _sort, _costs in MURALS:
     # The letters quote these costs word for word: change the letters (and their recordings) with the recipes.
@@ -638,7 +638,7 @@ for _row, _drink, _icon, _sort in TAVERNS:
 # which Regard adds outside the decoration cap. Keys rotate quest.rc.b<c>.1..10 by offers made so far. Each letter has
 # its own recording, VO_<Claw>_Barkeep, which leaves out the sign-off.
 BARKEEP_COUNT = 30
-BARKEEP_GOLD = 5  # Aden 20 Dec: 10 was too generous; the letters quote it
+BARKEEP_GOLD = 1  # 1.6.0 (Aden 21 Dec): 1 Gold Bar; the letters and their recordings quote it
 BARKEEP_REGARD = 2  # the commandlet writes this into RegardBar_<c>; the letters quote it
 BARKEEP_KEYS = 10
 BARKEEP_DRINK = {0: "rc_persianawine", 1: "rc_admiraltygin", 2: "rc_mainerbeer"}
@@ -839,11 +839,11 @@ STATIC_STRINGS = {
     "rc.m2.report.body": "My furnaces are lit and my colours fly over the island. Close the mission and the foundry is open for business.\nBaron Maine",
     # Portrait quests (1.5.1): see PORTRAIT_QUEST_COUNT. Each names its Claw, so the card painter gives it their face.
     "rc.w0.title": "A Portrait for Lady Persiana",
-    "rc.w0.body": "Darlings, I have looked all over your colony and found not one portrait of me. Do put that right. My portraits are under Decorations, in the Royal Claw Murals folder, and each costs only 8 Planks and 4 Fabric. Build two and I shall be Cordial: each portrait adds 1 to my Regard and each poster 2, and while I am Cordial your goods are worth 5% more to me. I shall send 2 Gold Bars for the frames.\nLady Persiana",
+    "rc.w0.body": "Darlings, I have looked all over your colony and found not one portrait of me. Do put that right. My portraits are under Decorations, in the Royal Claw Murals folder, and each costs only 8 Planks and 4 Fabric. Build two and I shall be Cordial: each portrait adds 1 to my Regard and each poster 2, and while I am Cordial your goods are worth 5% more to me. I shall send a Gold Bar for the frames.\nLady Persiana",
     "rc.w1.title": "A Portrait for Admiral Birman",
-    "rc.w1.body": "I have inspected your colony and found no likeness of the Admiralty anywhere. That will be corrected. My portraits are under Decorations, in the Royal Claw Murals folder: 8 Planks, 4 Rope and 2 Fabric each. Build two and I shall be Cordial: each portrait adds 1 to my Regard and each poster 2, and while I am Cordial your goods are worth 5% more to the Navy. Two Gold Bars will follow for your trouble.\nAdmiral Birman",
+    "rc.w1.body": "I have inspected your colony and found no likeness of the Admiralty anywhere. That will be corrected. My portraits are under Decorations, in the Royal Claw Murals folder: 8 Planks, 4 Rope and 2 Fabric each. Build two and I shall be Cordial: each portrait adds 1 to my Regard and each poster 2, and while I am Cordial your goods are worth 5% more to the Navy. A Gold Bar will follow for your trouble.\nAdmiral Birman",
     "rc.w2.title": "A Portrait for Baron Maine",
-    "rc.w2.body": "Not one portrait of me in this whole colony. Workers forget who they work for. Mine are under Decorations, in the Royal Claw Murals folder: 8 Stone, 4 Planks and 2 Coal each. Build two and I will be Cordial: each portrait adds 1 to my Regard and each poster 2, and while I am Cordial your goods are worth 5% more to me. I will pay 2 Gold Bars, no more.\nBaron Maine",
+    "rc.w2.body": "Not one portrait of me in this whole colony. Workers forget who they work for. Mine are under Decorations, in the Royal Claw Murals folder: 8 Stone, 4 Planks and 2 Coal each. Build two and I will be Cordial: each portrait adds 1 to my Regard and each poster 2, and while I am Cordial your goods are worth 5% more to me. I will pay 1 Gold Bar, no more.\nBaron Maine",
     # Survivors of a failed colony (1.5.2, see SURVIVOR_GUILDS)
     "rc.s0.title": "A Sad Little Colony",
     "rc.s0.body": "Darlings, a dear little colony up the coast has failed, and its farmers came to me with nothing but their skills. Three of them are educated Master farmers, and they would be wasted anywhere but a colony as charming as yours. They are diligent little things, and none of them can smell, so your chimneys will not trouble them. Send me one Letter of Recommendation and they are yours.\nLady Persiana",
@@ -853,11 +853,11 @@ STATIC_STRINGS = {
     "rc.s2.body": "Another colony has gone bust, and its miners are sitting on my deck eating my rations. Three Masters, good with a pick. Strong shoulders, the lot of them, and no sense of smell, so they will not whine about the smoke. Hand over one Letter of Recommendation and take them off my hands.\nBaron Maine",
     # Bar-keeper orders (step 5, see BARKEEP_COUNT). Each title names its Claw, so the card painter gives it their face.
     "rc.b0.title": "Wine for Lady Persiana's Salon",
-    "rc.b0.body": "Darlings, my Wine Salon is open at last, and my guests are already asking for more. Do send me 30 bottles of my Berry Wine, brewed at your Soup Kitchen from your sweetest berries. My Regard for you will rise by 2, and I shall send 5 Gold Bars for the glasses.\nLady Persiana",
+    "rc.b0.body": "Darlings, my Wine Salon is open at last, and my guests are already asking for more. Do send me 30 bottles of my Berry Wine, brewed at your Soup Kitchen from your sweetest berries. My Regard for you will rise by 2, and I shall send a Gold Bar for the glasses.\nLady Persiana",
     "rc.b1.title": "Gin for the Admiralty",
-    "rc.b1.body": "Your Gin House is open, and the Fleet is thirsty. Deliver 30 bottles of Admiralty Gin, distilled at your Soup Kitchen from flax and spice. The Admiralty will raise its Regard for your colony by 2, and 5 Gold Bars will follow.\nAdmiral Birman",
+    "rc.b1.body": "Your Gin House is open, and the Fleet is thirsty. Deliver 30 bottles of Admiralty Gin, distilled at your Soup Kitchen from flax and spice. The Admiralty will raise its Regard for your colony by 2, and a Gold Bar will follow.\nAdmiral Birman",
     "rc.b2.title": "Beer for Baron Maine",
-    "rc.b2.body": "So the Alehouse is pouring at last. Good. My foundry crews have a thirst. Send me 30 pints of Mainer Beer, brewed at your Soup Kitchen from wheat, and my Regard goes up by 2. I will pay 5 Gold Bars. Do not water it down.\nBaron Maine",
+    "rc.b2.body": "So the Alehouse is pouring at last. Good. My foundry crews have a thirst. Send me 30 pints of Mainer Beer, brewed at your Soup Kitchen from wheat, and my Regard goes up by 2. I will pay 1 Gold Bar. Do not water it down.\nBaron Maine",
     "rc.res.b0token": "Lady Persiana's wine order",
     "rc.res.b1token": "Admiral Birman's gin order",
     "rc.res.b2token": "Baron Maine's beer order",
@@ -1203,13 +1203,13 @@ persiana_pools = (
     )
     + pool_write_ops(
         "pool_advanced", n_options=5, tech_chance=0.60, min_tech=1, max_tech=2, eff_chance=0.50, min_eff=1, max_eff=1,
-        preview_res=["finetea", "soap", "clothes", "medicine", "goldbar"],
+        preview_res=["finetea", "soap", "clothes", "medicine", "goldore"],
         bundles=[
             fmt_agent_choice("reward.persian.grandmaster", "AgentReward", 1, [("EducatedMaster", "guild_engineering")]),
             fmt_bundle_choice("reward.persian.tea", {"finetea": 21, "tea": 5, "soap": 8}),
             fmt_bundle_choice("reward.persian.banquet", {"jampastry": 25, "heartymeal": 15, "spice": 15}),
             fmt_bundle_choice("reward.persian.wardrobe", {"clothes": 21, "bedding": 15, "furniture": 8}),
-            fmt_bundle_choice("reward.persian.gems", {"trinkets": 10, "goldbar": 2}),
+            fmt_bundle_choice("reward.persian.gems", {"trinkets": 10, "goldore": 2}),
             fmt_bundle_choice("reward.persian.care", {"medicine": 16, "fertilizer": 21}),
         ],
         effects=["pleasantWeather", "worldeffect.goodwill"],
@@ -1397,4 +1397,4 @@ _tmpl = [
 _tmpl += [f"{k}\t{escape_loc(v)}" for k, v in LOC_TEMPLATE.items()]
 (LOC_DIR / "en.tsv").write_text("\n".join(_tmpl) + "\n", encoding="utf-8")
 
-print("Generated and validated RoyalClaws v1.5.3 data files (direct pool_basic/medium/advanced mutation)!")
+print("Generated and validated RoyalClaws v1.6.0 data files (direct pool_basic/medium/advanced mutation)!")
