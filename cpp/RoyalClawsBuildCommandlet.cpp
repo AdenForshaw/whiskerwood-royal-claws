@@ -9136,9 +9136,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							BoolOp(TEXT("BooleanAND"), MakeVarGet(*VN(TEXT("bRcMTest"))), MakeVarGet(*VN(TEXT("bRcMFirstPoll")))));
 						IfThen(WExec, Visit, [&](UEdGraphPin*& VExec) {
 							UEdGraphPin* Cannons = HasCannons(VExec, SelfPin);
+							// 1.6.0 (Aden 22 Dec): a cleared pirate island pays a Letter of Recommendation, so the missions also wait for
+							// Cannon Production (unlock.cannonDefenses): the base game hands out its own Letters 1 and 2 only while 0 or
+							// exactly 1 are held, and an earlier Letter would make it skip them (and the export options unlock).
+							UEdGraphPin* MCannonProd = HasUnlockKey(VExec, SelfPin, TEXT("unlock.cannonDefenses"));
+							if (Cannons && MCannonProd) Cannons = BoolOp(TEXT("BooleanAND"), Cannons, MCannonProd);
 							UEdGraphPin* Gate = Cannons ? BoolOp(TEXT("BooleanOR"), Cannons, MakeVarGet(*VN(TEXT("bRcMTest")))) : MakeVarGet(*VN(TEXT("bRcMTest")));
 							MLog(VExec, ApiPin, SelfPin, TEXT("visit: state="), Line({ { TEXT("'"), MakeVarGet(*VN(TEXT("RcMState"))) },
-								{ TEXT("' ArcoSystems.HasUnlock(unlock.bronzecannons)="), Cannons ? BoolS(Cannons) : Lit(TEXT("not built")) },
+								{ TEXT("' bronze cannons and Cannon Production="), Cannons ? BoolS(Cannons) : Lit(TEXT("not built")) },
 								{ TEXT(" test mode="), BoolS(MakeVarGet(*VN(TEXT("bRcMTest")))) } }));
 							IfThen(VExec, Gate, [&](UEdGraphPin*& GExec) {
 								// An earlier offer: still running, or refused (started but not active) and made again below.

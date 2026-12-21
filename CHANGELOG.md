@@ -24,6 +24,7 @@
 - The portrait frames' and flag poles' surface detail maps are smaller, which keeps the download size down with no visible change.
 - The drink keys `rc_mainerbeer`, `rc_persianawine` and `rc_admiraltygin` are fixed: other mods may use them.
 - The survivors offer now waits until the game has granted Cannon Production, and is made only while you hold 3 or more Letters of Recommendation. The base game needs you to hold 2 Letters to unlock Cannon Production and to keep the Claws' own letter quests coming, so spending one on survivors can no longer hold those back.
+- The island missions now wait for Cannon Production as well as bronze cannons. A cleared pirate island pays a Letter of Recommendation, and a Letter earned before the game hands out its own two would make it skip them.
 
 ## 1.5.3 (2026-12-16)
 
