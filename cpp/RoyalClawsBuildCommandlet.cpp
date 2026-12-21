@@ -3985,6 +3985,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				FBlueprintEditorUtils::AddMemberVariable(BP, V, FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, UStaticMeshComponent::StaticClass(), EPinContainerType::None, false, FEdGraphTerminalType()));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcShAll"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, AActor::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType()));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcShComps"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, UActorComponent::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType()));
+			// shipprobe2: every clipper made, for RcShipVis; its index and wanted visibility there.
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcShSkins"), FEdGraphPinType(UEdGraphSchema_K2::PC_Object, NAME_None, UStaticMeshComponent::StaticClass(), EPinContainerType::Array, false, FEdGraphTerminalType()));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcShK"), IntType, TEXT("0"));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bRcShV"), BoolType, TEXT("false"));
 		}
 		// The Claws' favour (tavern11), see RcFavourPass. In a lambda, so Main stays under the compiler's size limit (C4883).
 		[&]()
@@ -7761,7 +7765,16 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				Schema->TrySetDefaultValue(*FindPinCI(STimer, TEXT("Time"), EGPD_Input), TEXT("1.0"));
 				Schema->TrySetDefaultValue(*FindPinCI(STimer, TEXT("bLooping"), EGPD_Input), TEXT("true"));
 				LinkExec(SExec, STimer);
+				// shipprobe2: RcShipVis every 0.05 s (two or three frames), so a clipper follows its hull's hide and show
+				// at once when the view zooms between the colony and the sea map.
+				UK2Node_CallFunction* VTimer = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("K2_SetTimer")));
+				Schema->TryCreateConnection(SelfPin, FindPinCI(VTimer, TEXT("Object"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(VTimer, TEXT("FunctionName"), EGPD_Input), TEXT("RcShipVis"));
+				Schema->TrySetDefaultValue(*FindPinCI(VTimer, TEXT("Time"), EGPD_Input), TEXT("0.05"));
+				Schema->TrySetDefaultValue(*FindPinCI(VTimer, TEXT("bLooping"), EGPD_Input), TEXT("true"));
+				LinkExec(SExec, VTimer);
 				ShipNodes.Add(STimer);
+				ShipNodes.Add(VTimer);
 				ShipNodes.Add(SSeq);
 			}
 			// The Claws' favour: RcFavourPass every 30 s from 30 s after the load, on its own branch. In a lambda (C4883).
@@ -10660,10 +10673,13 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UFunction* FnBounds = UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetComponentBounds"));
 			FProperty* TagsP = FindFProperty<FProperty>(AActor::StaticClass(), TEXT("Tags"));
 			FProperty* CompTagsP = FindFProperty<FProperty>(UActorComponent::StaticClass(), TEXT("ComponentTags"));
-			const bool bReady = ShipMeshPersiana && BoatClass && NauticalShipClass && FnAddComp && FnSetRot && FnAttach && FnBounds && TagsP && CompTagsP;
-			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Ship] mesh=%d boat=%d nautical=%d addComponent=%d setWorldRotation=%d attach=%d bounds=%d tags=%d -> %s"),
+			FProperty* HidGameP = FindFProperty<FProperty>(USceneComponent::StaticClass(), TEXT("bHiddenInGame"));
+			UFunction* FnSetHid = USceneComponent::StaticClass()->FindFunctionByName(TEXT("SetHiddenInGame"));
+			UFunction* FnParent = USceneComponent::StaticClass()->FindFunctionByName(TEXT("GetAttachParent"));
+			const bool bReady = ShipMeshPersiana && BoatClass && NauticalShipClass && FnAddComp && FnSetRot && FnAttach && FnBounds && TagsP && CompTagsP && HidGameP && FnSetHid && FnParent;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Ship] mesh=%d boat=%d nautical=%d addComponent=%d setWorldRotation=%d attach=%d bounds=%d tags=%d hiddenInGame=%d setHidden=%d attachParent=%d -> %s"),
 				ShipMeshPersiana != nullptr, BoatClass != nullptr, NauticalShipClass != nullptr, FnAddComp != nullptr, FnSetRot != nullptr, FnAttach != nullptr,
-				FnBounds != nullptr, TagsP && CompTagsP, bReady ? TEXT("built") : TEXT("SKIPPED"));
+				FnBounds != nullptr, TagsP && CompTagsP, HidGameP != nullptr, FnSetHid != nullptr, FnParent != nullptr, bReady ? TEXT("built") : TEXT("SKIPPED"));
 			if (!bReady) return;
 			const int32 NB = Graph->Nodes.Num();
 			UK2Node_CustomEvent* PassEvt = MakeCustomEvt(TEXT("RcShipPass"));
@@ -11015,6 +11031,19 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								IfThen(HExec, Valid(Var(TEXT("RcShSkin"))), [&](UEdGraphPin*& KExec2) {
 									auto Skin = [&]() { return Var(TEXT("RcShSkin")); };
 									AddTag(KExec2, Skin(), CompTagsP, UActorComponent::StaticClass(), TEXT("RcShip"));
+									// Starts hidden; RcShipVis shows it within 0.05 s if its hull is shown (shipprobe2).
+									{
+										UK2Node_CallFunction* Hide0 = CallOn(KExec2, USceneComponent::StaticClass(), TEXT("SetVisibility"), Skin());
+										SetPin(Hide0, TEXT("bNewVisibility"), TEXT("false"));
+										SetPin(Hide0, TEXT("bPropagateToChildren"), TEXT("false"));
+										UK2Node_CallArrayFunction* AddSkin = MakeArrayFn(TEXT("Array_Add"));
+										UEdGraphPin* SkArr = FindPinCI(AddSkin, TEXT("TargetArray"), EGPD_Input);
+										const bool bSkArr = Schema->TryCreateConnection(Var(TEXT("RcShSkins")), SkArr);
+										AddSkin->PinConnectionListChanged(SkArr);
+										UEdGraphPin* SkItem = FindPinCI(AddSkin, TEXT("NewItem"), EGPD_Input);
+										if (!bSkArr || !SkItem || !Schema->TryCreateConnection(Skin(), SkItem)) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[Ship] RcShSkins add not wired"));
+										LinkExec(KExec2, AddSkin);
+									}
 									SetPin(CallOn(KExec2, USceneComponent::StaticClass(), TEXT("SetMobility"), Skin()), TEXT("NewMobility"), TEXT("Movable"));
 									SetPin(CallOn(KExec2, UPrimitiveComponent::StaticClass(), TEXT("SetCollisionEnabled"), Skin()), TEXT("NewType"), TEXT("NoCollision"));
 									UK2Node_CallFunction* SetMesh = CallOn(KExec2, UStaticMeshComponent::StaticClass(), TEXT("SetStaticMesh"), Skin());
@@ -11068,6 +11097,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 										{ TEXT(" length "), DblS(Var(TEXT("RcShL"))) }, { TEXT(" yaw "), DblS(Var(TEXT("RcShYaw"))) }, { TEXT(" scale "), DblS(Var(TEXT("RcShS"))) },
 										{ TEXT(" keel z "), DblS(Var(TEXT("RcShZk"))) }, { TEXT(" gangplank "), ObjName(Var(TEXT("RcShGang"))) }, { TEXT(" top (hull space) "), VecS(Var(TEXT("RcShGTop"))) },
 										{ TEXT(" deck-fit z "), DblS(Var(TEXT("RcShZg"))) }, { TEXT(" used z "), DblS(Var(TEXT("RcShZ"))) },
+										{ TEXT(" hull hidden in game "), Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"), GetMember(Var(TEXT("RcShHull")), HidGameP, USceneComponent::StaticClass())) },
 										{ *FString::Printf(TEXT("; %s"), *ClipInfo), static_cast<UEdGraphPin*>(nullptr) } }));
 								}, [&](UEdGraphPin*& FExec) {
 									SLog(FExec, FString::Printf(TEXT("Ship model: could not add the clipper (%s) to "), *Where), ObjName(A()));
@@ -11077,8 +11107,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							});
 						}, NoOp);
 
-						// Every pass, on a ship that carries the clipper or should: clipper shown while Persiana is displayed,
-						// the vanilla hull and sails shown otherwise.
+						// Every pass, on a ship that carries the clipper or should: the vanilla hull and sails hidden (their own
+						// visibility flag) while Persiana is displayed, shown otherwise. The game hides and shows ships between the
+						// colony and the sea map with the hidden-in-game flag, which is left to it; the clipper itself is shown and
+						// hidden by RcShipVis, from its hull's hidden-in-game flag (shipprobe2).
 						IfThen(TExec, Math2(TEXT("BooleanOR"), Var(TEXT("bRcShWant")), HasTag(A(), AActor::StaticClass(), TEXT("ActorHasTag"), TEXT("RcShBuilt")), nullptr), [&](UEdGraphPin*& VExec) {
 							EmitForEachVarArray(VExec, TEXT("RcShComps"), TEXT("RcShJ"), [&](UEdGraphPin*& CExec, UEdGraphPin* Comp) {
 								UEdGraphPin* Mine = HasTag(Comp, UActorComponent::StaticClass(), TEXT("ComponentHasTag"), TEXT("RcShip"));
@@ -11090,13 +11122,18 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 									UK2Node_CallFunction* NMat = CallOn(NoExec, UPrimitiveComponent::StaticClass(), TEXT("GetNumMaterials"), CastPure(Comp, UPrimitiveComponent::StaticClass()));
 									Part = Math2(TEXT("GreaterEqual_IntInt"), Out(NMat), nullptr, TEXT("2"));
 								}
-								IfThen(CExec, Math2(TEXT("BooleanOR"), Mine, Part, nullptr), [&](UEdGraphPin*& PExec) {
-									UEdGraphPin* Want = Math2(TEXT("EqualEqual_BoolBool"), HasTag(Comp, UActorComponent::StaticClass(), TEXT("ComponentHasTag"), TEXT("RcShip")), Var(TEXT("bRcShWant")), nullptr);
+								IfThen(CExec, Math2(TEXT("BooleanAND"), NotB(Mine), Part, nullptr), [&](UEdGraphPin*& PExec) {
+									UEdGraphPin* Want = NotB(Var(TEXT("bRcShWant")));
+									// IsVisible is false while the game has the part hidden in game, so only a part the game shows and
+									// we want hidden, or the reverse with the game showing it, is changed.
 									UK2Node_CallFunction* Vis = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("IsVisible"), CastPure(Comp, USceneComponent::StaticClass()));
-									IfThen(PExec, Math2(TEXT("NotEqual_BoolBool"), Out(Vis), Want, nullptr), [&](UEdGraphPin*& SvExec) {
+									UEdGraphPin* GameHid = GetMember(CastPure(Comp, USceneComponent::StaticClass()), HidGameP, USceneComponent::StaticClass());
+									IfThen(PExec, Math2(TEXT("BooleanAND"), NotB(GameHid), Math2(TEXT("NotEqual_BoolBool"), Out(Vis), Want, nullptr), nullptr), [&](UEdGraphPin*& SvExec) {
 										UK2Node_CallFunction* SetV = CallOn(SvExec, USceneComponent::StaticClass(), TEXT("SetVisibility"), CastPure(Comp, USceneComponent::StaticClass()));
-										Wire(Math2(TEXT("EqualEqual_BoolBool"), HasTag(Comp, UActorComponent::StaticClass(), TEXT("ComponentHasTag"), TEXT("RcShip")), Var(TEXT("bRcShWant")), nullptr), SetV, TEXT("bNewVisibility"));
+										Wire(NotB(Var(TEXT("bRcShWant"))), SetV, TEXT("bNewVisibility"));
 										SetPin(SetV, TEXT("bPropagateToChildren"), TEXT("false"));
+										SLog(SvExec, FString::Printf(TEXT("Ship vanilla part (%s) "), *Where), Line({ { TEXT(""), ObjName(Comp) }, { TEXT(" on "), ObjName(A()) },
+											{ TEXT(" set visible "), Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"), NotB(Var(TEXT("bRcShWant")))) } }));
 									}, NoOp);
 								}, NoOp);
 							});
@@ -11106,6 +11143,45 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			};
 			EmitKind(Exec, BoatClass, true);
 			EmitKind(Exec, NauticalShipClass, false);
+
+			// RcShipVis (every 0.05 s, shipprobe2): each clipper is shown only while Persiana is displayed and the game shows
+			// its hull. The game hides a ship it does not draw in the current view (the sea-map tax ship in the colony view,
+			// the harbour ship on the sea map) with the hidden-in-game flag, passed down to what is attached to the hull;
+			// shipprobe1 forced only the clipper's own visibility flag, so a clipper made while its ship was hidden showed
+			// at sea-map size over the colony until the next zoom. Both of the clipper's flags are set here from the hull's
+			// hidden-in-game flag, and each change is logged.
+			{
+				UK2Node_CustomEvent* VisEvt = MakeCustomEvt(TEXT("RcShipVis"));
+				UEdGraphPin* VExec = FindPinCI(VisEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				UEdGraphPin* VSelf = nullptr;
+				UEdGraphPin* VApi = nullptr;
+				EmitGetModApi(Graph, ModApiClass, VExec, VSelf, VApi);
+				EmitForEachVarArray(VExec, TEXT("RcShSkins"), TEXT("RcShK"), [&](UEdGraphPin*& SkExec, UEdGraphPin* Sk) {
+					IfThen(SkExec, Valid(Sk), [&](UEdGraphPin*& OkExec) {
+						UK2Node_CallFunction* Par = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("GetAttachParent"), Sk);
+						UEdGraphPin* ParHid = GetMember(Out(Par), HidGameP, USceneComponent::StaticClass());
+						SetVarPin(OkExec, TEXT("bRcShV"), Math2(TEXT("BooleanAND"), Var(TEXT("bRcShWant")), Math2(TEXT("BooleanAND"), Valid(Out(Par)), NotB(ParHid), nullptr), nullptr));
+						UK2Node_CallFunction* SkVis = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("IsVisible"), Sk);
+						IfThen(OkExec, Math2(TEXT("NotEqual_BoolBool"), Out(SkVis), Var(TEXT("bRcShV")), nullptr), [&](UEdGraphPin*& ChExec) {
+							UK2Node_CallFunction* SetH = CallOn(ChExec, USceneComponent::StaticClass(), TEXT("SetHiddenInGame"), Sk);
+							Wire(NotB(Var(TEXT("bRcShV"))), SetH, TEXT("NewHidden"));
+							SetPin(SetH, TEXT("bPropagateToChildren"), TEXT("false"));
+							UK2Node_CallFunction* SetV = CallOn(ChExec, USceneComponent::StaticClass(), TEXT("SetVisibility"), Sk);
+							Wire(Var(TEXT("bRcShV")), SetV, TEXT("bNewVisibility"));
+							SetPin(SetV, TEXT("bPropagateToChildren"), TEXT("false"));
+							UK2Node_CallFunction* Own = CallOn(NoExec, UActorComponent::StaticClass(), TEXT("GetOwner"), Sk);
+							auto BoolS = [&](UEdGraphPin* B) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"), B); };
+							UK2Node_CallFunction* Par2 = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("GetAttachParent"), Sk);
+							UK2Node_CallFunction* ParVis = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("IsVisible"), Out(Par2));
+							EmitLogPin(Graph, Schema, ModApiClass, ChExec, VApi, VSelf, TEXT("[RoyalClaws] Ship visibility: "), Line({ { TEXT("clipper on "), ObjName(Out(Own)) },
+								{ TEXT(" shown "), BoolS(Var(TEXT("bRcShV"))) }, { TEXT(" (hull "), ObjName(Out(Par2)) },
+								{ TEXT(" hidden in game "), BoolS(GetMember(Out(Par2), HidGameP, USceneComponent::StaticClass())) },
+								{ TEXT(", hull drawn "), BoolS(Out(ParVis)) }, { TEXT(", Persiana displayed "), BoolS(Var(TEXT("bRcShWant"))) },
+								{ TEXT(")"), static_cast<UEdGraphPin*>(nullptr) } }));
+						}, NoOp);
+					}, NoOp);
+				});
+			}
 
 			for (int32 i = NB; i < Graph->Nodes.Num(); ++i) ShipNodes.Add(Graph->Nodes[i]);
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Ship] Persiana clipper pass wired %d nodes (%s)"), ShipNodes.Num(), *ClipInfo);
