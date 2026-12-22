@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.6.1 (unreleased)
+## 1.6.1 (2026-12-22)
+
+Released together with 1.6.0, which did not go out on its own: this release has everything below since 1.5.3.
 
 ### Added
 - Late-game gold quests. Once Cannon Production is unlocked and a Claw's island mission is done, that Claw's tax ship can bring a voiced letter asking for Gold Bars: Lady Persiana's Golden Seal (8), Admiral Birman's Fleet fund (12) and Baron Maine's tribute (21). Each pays a Letter of Recommendation and 2 Regard, and is only offered while you hold the gold. Once per Claw per game; a refused or dropped quest comes back at a later visit. The letters and recordings are in all five languages.

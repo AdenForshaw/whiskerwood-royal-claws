@@ -2,14 +2,28 @@
 {
 	"appid"		"2489330"
 	"publishedfileid"		"3850353765"
-	"contentfolder"		"/Users/aden/general-admin/whiskerwood-royal-claws/Dist/RoyalClaws"
-	"previewfile"		"/Users/aden/general-admin/whiskerwood-royal-claws/Dist/WorkshopPreview_v4_A_wide.jpg"
-	"changenote"		"[h2]Royal Claws 1.6.1: late-game gold quests[/h2]
+	"contentfolder"		"/Users/aden/general-admin/whiskerwood-royal-claws-release161/Dist/RoyalClaws"
+	"previewfile"		"/Users/aden/general-admin/whiskerwood-royal-claws-release161/Dist/WorkshopPreview_v4_A_wide.jpg"
+	"changenote"		"[h2]Royal Claws 1.6.1: the Taverns update[/h2]
+Everything since 1.5.3 (1.6.0 and 1.6.1).
 
 [h3]New[/h3]
 [list]
-[*]Once Cannon Production is unlocked and a Claw's island mission is done, that Claw's tax ship can bring a voiced letter asking for Gold Bars: Lady Persiana's Golden Seal (8), Admiral Birman's Fleet fund (12) and Baron Maine's tribute (21).
-[*]Each pays a Letter of Recommendation and 2 Regard. It is only offered while you hold the gold, once per Claw per game, and comes back at a later visit if refused.
-[*]The letters and recordings are in all five languages.
+[*]Each Claw has a drink, brewed at the Soup Kitchen from crops you already grow: Baron Maine's Mainer Beer (wheat), Lady Persiana's Berry Wine (berries) and Admiral Birman's Admiralty Gin (flax and spice). Each is its own research and lifts Whiskers' mood; beer lets a Whisker carry 1 more for a while, gin makes them 15% faster for a while.
+[*]A tavern for each Claw, next to the eateries: Maine's Alehouse, Persiana's Wine Salon and the Admiral's Gin House. Each has its own model, plot (5 by 3) and build-menu icon, serves only its Claw's drink, and lights its lamps while staffed.
+[*]Each tavern hires its own kind: the Alehouse takes Apprentices, the Wine Salon Educated Whiskers and the Gin House Sailors. A Whisker of the Claw's own kind who drinks their drink gets a happy thought.
+[*]A Claw's tavern adds 1 to that Claw's Regard, and the Claws' ports now trade their drinks.
+[*]Bar-keeper orders: once a Claw's tavern stands, their tax ship asks for 30 of their drink, for a Letter of Recommendation and 2 Regard.
+[*]Late-game gold quests: once Cannon Production is unlocked and a Claw's island mission is done, that Claw asks for Gold Bars (Lady Persiana 8, Admiral Birman 12, Baron Maine 21) for a Letter of Recommendation and 2 Regard.
+[*]New portrait frames and flag poles for each Claw: Maine's iron and anvil, Persiana's carved wood, plum velvet and crescent moon, Birman's navy iron, crossed cannons and compass.
+[*]New letters and recordings in all five languages.
+[/list]
+
+[h3]Changed[/h3]
+[list]
+[*]The bar-keeper orders, gold quests, island missions and survivors offer all wait until the game has granted Cannon Production, and the survivors offer only comes while you hold 3 or more Letters of Recommendation, so the base game's own Letters are never held back.
+[*]A Claw's portrait quest pays 1 Gold Bar (was 2); Lady Persiana's Courtly Gold Casket holds 2 Gold Ore instead of 2 Gold Bars.
+[*]Taverns, frames and flag poles use simpler versions when zoomed out, so large colonies stay smooth.
+[*]The drink keys rc_mainerbeer, rc_persianawine and rc_admiraltygin are fixed, so other mods may use them.
 [/list]"
 }
