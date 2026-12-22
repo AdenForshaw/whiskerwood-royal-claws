@@ -3917,6 +3917,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			for (const TCHAR* V : { TEXT("RcBCount"), TEXT("RcBTokens"), TEXT("RcBTaverns") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), IntType, TEXT("0"));
 			for (const TCHAR* V : { TEXT("RcBState"), TEXT("RcBKey") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), StrType, TEXT(""));
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("bRcBActive")), BoolType, TEXT("false"));
+			// The late-game gold quests (1.6.1), see RcMissionPoll_<c>.
+			for (const TCHAR* V : { TEXT("RcGCount"), TEXT("RcGTokens"), TEXT("RcGGold") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), IntType, TEXT("0"));
+			for (const TCHAR* V : { TEXT("RcGState"), TEXT("RcGKey") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), StrType, TEXT(""));
+			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("bRcGActive")), BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcMScale")), RealType, TEXT("1.0"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcMCell")), RealType, TEXT("0.0"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcMOffer")), NameArrType);
@@ -6645,6 +6649,17 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						Schema->TryCreateConnection(Out(ReadBar), FindPinCI(BarInt, TEXT("InString"), EGPD_Input));
 						Extra = IntOp(TEXT("Add_IntInt"), Extra, IntOp(TEXT("Min"), Out(BarInt), nullptr, 2));
 					}
+					{
+						// 1.6.1: the delivered late-game gold quest (RegardGold_<c>, 2), outside the decoration cap
+						UK2Node_CallFunction* ReadGold = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModSaveData"), QApi, QSelf);
+						Schema->TrySetDefaultValue(*FindPinCI(ReadGold, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
+						Schema->TrySetDefaultValue(*FindPinCI(ReadGold, TEXT("Key"), EGPD_Input), FString::Printf(TEXT("RegardGold_%d"), c));
+						Schema->TrySetDefaultValue(*FindPinCI(ReadGold, TEXT("fallbackValue"), EGPD_Input), TEXT("0"));
+						LinkExec(QExec, ReadGold);
+						UK2Node_CallFunction* GoldInt = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_StringToInt")));
+						Schema->TryCreateConnection(Out(ReadGold), FindPinCI(GoldInt, TEXT("InString"), EGPD_Input));
+						Extra = IntOp(TEXT("Add_IntInt"), Extra, IntOp(TEXT("Min"), Out(GoldInt), nullptr, 2));
+					}
 					if (c == 2)
 					{
 						// Maine also keeps the Regard his Blood Tithe cards gave (RegardTithe_2, at most 5), outside the decoration cap
@@ -8779,6 +8794,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					SetVarPin(SExec, *VN(TEXT("RcBState")), ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_b%d_state"))));
 					SetVarPin(SExec, *VN(TEXT("RcBKey")), ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_b%d_key"))));
 					SetVarPin(SExec, *VN(TEXT("RcBCount")), StrInt(ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_b%d_offers")))));
+					SetVarPin(SExec, *VN(TEXT("RcGState")), ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_g%d_state"))));
+					SetVarPin(SExec, *VN(TEXT("RcGKey")), ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_g%d_key"))));
+					SetVarPin(SExec, *VN(TEXT("RcGCount")), StrInt(ReadSave(SExec, ApiPin, SelfPin, *KeyN(TEXT("rc_g%d_offers")))));
 					SetVarLit(SExec, *VN(TEXT("bRcPDockSeen")), TEXT("false"));
 					FindIslands(SExec, SelfPin);
 					UEdGraphPin* Cannons = HasCannons(SExec, SelfPin);
@@ -9125,6 +9143,110 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						}, NoOp);
 					}, NoOp);
 					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Barkeep] %s: order offered at a tax visit once the tavern stands and Cannon Production is granted"), MCfg.Name);
+					}();
+					// --- The late-game gold quests (1.6.1, Aden 22 Dec): at this Claw's tax visit, once Cannon Production is granted
+					//     (so the Letter never pre-empts the base game's own Letters 1 and 2), this Claw's island mission is done
+					//     (RcMState "done": their port exists) and the colony holds at least the gold asked, the Claw asks for
+					//     Gold Bars (quest.rc.g<c>.<n>, a ResourceTurnIn: Persiana 8, Birman 12, Maine 21, as GOLD_QUESTS in
+					//     generate_mod_data.py) for a Letter of Recommendation and 2 Regard. The reward also pays the hidden token
+					//     rc_g<c>_token, so a delivered quest is told from a dropped one. Once per save; refused, ignored or
+					//     dropped, it is offered again at a later visit. Test mode (the island missions' option) skips the Cannon
+					//     Production and port conditions, never the gold. State in the mod save: rc_g<c>_state
+					//     ""/offered/accepted/done, rc_g<c>_key, rc_g<c>_offers; RegardGold_<c> = 2 once done. ---
+					[&]() {
+					static const int32 GoldAsk[3] = { 8, 12, 21 };
+					if (!SBankProp || !FnSResCount)
+					{
+						UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[GoldQuest] %s: SKIPPED (no player bank read)"), MCfg.Name);
+						return;
+					}
+					auto SaveG = [&](UEdGraphPin*& Exec) {
+						WriteSave(Exec, ApiPin, SelfPin, *KeyN(TEXT("rc_g%d_state")), MakeVarGet(*VN(TEXT("RcGState"))), nullptr);
+						WriteSave(Exec, ApiPin, SelfPin, *KeyN(TEXT("rc_g%d_key")), MakeVarGet(*VN(TEXT("RcGKey"))), nullptr);
+						WriteSave(Exec, ApiPin, SelfPin, *KeyN(TEXT("rc_g%d_offers")), IntS(MakeVarGet(*VN(TEXT("RcGCount")))), nullptr);
+					};
+					auto GLog = [&](UEdGraphPin*& Exec, const TCHAR* Prefix, UEdGraphPin* Val) {
+						EmitLogPin(Graph, Schema, ModApiClass, Exec, ApiPin, SelfPin, FString::Printf(TEXT("[RoyalClaws] GoldQuest %s "), MCfg.Name) + Prefix, Val);
+					};
+					auto ReadRes = [&](UEdGraphPin*& Exec, const FString& Res, const TCHAR* Var) {
+						UK2Node_CallFunction* C = MakeCall(Graph, FnSResCount);
+						Schema->TryCreateConnection(GetMember(GetSys(Exec, SelfPin), SBankProp, ArcoSystemsClass), C->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input));
+						Schema->TryCreateConnection(StrName(Lit(Res)), FindPinCI(C, TEXT("Resource"), EGPD_Input));
+						if (C->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(Exec, C);
+						SetVarPin(Exec, *VN(Var), Out(C));
+					};
+					auto MarkDone = [&](UEdGraphPin*& Exec, const TCHAR* Why) {
+						SetVarLit(Exec, *VN(TEXT("RcGState")), TEXT("done"));
+						SaveG(Exec);
+						WriteSave(Exec, ApiPin, SelfPin, *KeyN(TEXT("RegardGold_%d")), nullptr, TEXT("2"));
+						GLog(Exec, Why, MakeVarGet(*VN(TEXT("RcGKey"))));
+					};
+					IfThen(PExec, StrEq(MakeVarGet(*VN(TEXT("RcGState"))), nullptr, TEXT("offered")), [&](UEdGraphPin*& OExec) {
+						if (CheckActive(OExec, SelfPin, TEXT("RcGKey"), TEXT("bRcGActive")))
+						{
+							IfThen(OExec, MakeVarGet(*VN(TEXT("bRcGActive"))), [&](UEdGraphPin*& AExec) {
+								SetVarLit(AExec, *VN(TEXT("RcGState")), TEXT("accepted"));
+								SaveG(AExec);
+								GLog(AExec, TEXT("accepted: "), MakeVarGet(*VN(TEXT("RcGKey"))));
+							}, NoOp);
+						}
+					}, NoOp);
+					IfThen(PExec, StrEq(MakeVarGet(*VN(TEXT("RcGState"))), nullptr, TEXT("accepted")), [&](UEdGraphPin*& AExec) {
+						if (CheckActive(AExec, SelfPin, TEXT("RcGKey"), TEXT("bRcGActive")))
+						{
+							IfThen(AExec, MakeVarGet(*VN(TEXT("bRcGActive"))), NoOp, [&](UEdGraphPin*& DExec) {
+								ReadRes(DExec, KeyN(TEXT("rc_g%d_token")), TEXT("RcGTokens"));
+								IfThen(DExec, IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*VN(TEXT("RcGTokens"))), TEXT("1")), [&](UEdGraphPin*& YExec) {
+									MarkDone(YExec, TEXT("gold delivered, Letter and Regard +2: "));
+								}, [&](UEdGraphPin*& NExec) {
+									SetVarLit(NExec, *VN(TEXT("RcGState")), TEXT(""));
+									SaveG(NExec);
+									GLog(NExec, TEXT("dropped, may offer again: "), MakeVarGet(*VN(TEXT("RcGKey"))));
+								});
+							});
+						}
+					}, NoOp);
+					// A visit: this Claw's tax ship has just docked.
+					IfThen(PExec, BoolOp(TEXT("BooleanAND"), PDocked, NotB(MakeVarGet(*VN(TEXT("bRcPDockSeen"))))), [&](UEdGraphPin*& VExec) {
+						IfThen(VExec, StrEq(MakeVarGet(*VN(TEXT("RcGState"))), nullptr, TEXT("offered")), [&](UEdGraphPin*& OExec) {
+							UEdGraphPin* Started = KeyStarted(OExec, SelfPin, TEXT("RcGKey"));
+							const bool bAct = CheckActive(OExec, SelfPin, TEXT("RcGKey"), TEXT("bRcGActive"));
+							if (Started && bAct)
+							{
+								IfThen(OExec, BoolOp(TEXT("BooleanAND"), Started, NotB(MakeVarGet(*VN(TEXT("bRcGActive"))))), [&](UEdGraphPin*& RExec) {
+									GLog(RExec, TEXT("refused (or never answered), may offer again: "), MakeVarGet(*VN(TEXT("RcGKey"))));
+									SetVarLit(RExec, *VN(TEXT("RcGState")), TEXT(""));
+								}, NoOp);
+							}
+						}, NoOp);
+						IfThen(VExec, StrEq(MakeVarGet(*VN(TEXT("RcGState"))), nullptr, TEXT("")), [&](UEdGraphPin*& FExec) {
+							// Save data lost but the quest was delivered (token held): repair, so the Regard stays.
+							ReadRes(FExec, KeyN(TEXT("rc_g%d_token")), TEXT("RcGTokens"));
+							IfThen(FExec, IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*VN(TEXT("RcGTokens"))), TEXT("1")), [&](UEdGraphPin*& TExec) {
+								MarkDone(TExec, TEXT("token held without a done mod save, repaired: "));
+							}, [&](UEdGraphPin*& NExec) {
+								ReadRes(NExec, TEXT("goldbar"), TEXT("RcGGold"));
+								TestMode(NExec, ApiPin, SelfPin);
+								UEdGraphPin* GCannonProd = HasUnlockKey(NExec, SelfPin, TEXT("unlock.cannonDefenses"));
+								if (!GCannonProd) UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[GoldQuest] %s: HasUnlock missing, gating on the port and gold only"), MCfg.Name);
+								UEdGraphPin* PortDone = StrEq(MakeVarGet(*VN(TEXT("RcMState"))), nullptr, TEXT("done"));
+								UEdGraphPin* Late = GCannonProd ? BoolOp(TEXT("BooleanAND"), GCannonProd, PortDone) : PortDone;
+								Late = BoolOp(TEXT("BooleanOR"), Late, MakeVarGet(*VN(TEXT("bRcMTest"))));
+								UEdGraphPin* GoldOk = IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*VN(TEXT("RcGGold"))), *FString::FromInt(GoldAsk[MC]));
+								GLog(NExec, TEXT("visit: gold held="), IntS(MakeVarGet(*VN(TEXT("RcGGold")))));
+								IfThen(NExec, BoolOp(TEXT("BooleanAND"), Late, GoldOk), [&](UEdGraphPin*& YExec) {
+									SetVarPin(YExec, *VN(TEXT("RcGKey")), Cat(Lit(KeyN(TEXT("quest.rc.g%d."))),
+										IntS(IntOp(TEXT("Add_IntInt"), IntOp(TEXT("Percent_IntInt"), MakeVarGet(*VN(TEXT("RcGCount"))), TEXT("10")), TEXT("1")))));
+									StartQuest(YExec, ApiPin, SelfPin, [&]() { return MakeVarGet(*VN(TEXT("RcGKey"))); });
+									SetVarLit(YExec, *VN(TEXT("RcGState")), TEXT("offered"));
+									SetVarPin(YExec, *VN(TEXT("RcGCount")), IntOp(TEXT("Add_IntInt"), MakeVarGet(*VN(TEXT("RcGCount"))), TEXT("1")));
+									SaveG(YExec);
+									GLog(YExec, TEXT("offered: "), MakeVarGet(*VN(TEXT("RcGKey"))));
+								}, NoOp);
+							});
+						}, NoOp);
+					}, NoOp);
+					UE_LOG(LogRoyalClawsBuild, Display, TEXT("[GoldQuest] %s: %d Gold Bars offered at a tax visit once Cannon Production is granted and the island mission is done"), MCfg.Name, GoldAsk[MC]);
 					}();
 					SetVarPin(PExec, *VN(TEXT("bRcPDockSeen")), PDocked);
 					IfThen(PExec, StrEq(MakeVarGet(*VN(TEXT("RcMState"))), nullptr, TEXT("done")), NoOp, [&](UEdGraphPin*& WExec) {

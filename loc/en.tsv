@@ -150,6 +150,15 @@ rc.b2.body	So the Alehouse is pouring at last. Good. My foundry crews have a thi
 rc.res.b0token	Lady Persiana's wine order
 rc.res.b1token	Admiral Birman's gin order
 rc.res.b2token	Baron Maine's beer order
+rc.g0.title	Lady Persiana's Golden Seal
+rc.g0.body	Darlings, your little port has finally become rather fashionable, and I am minded to say so in writing. My Golden Seal on a Letter of Recommendation opens doors that gold alone cannot. Send me 8 Gold Bars, a trifle for such a favour, and it is yours. My Regard for you will rise by 2 as well.\nLady Persiana
+rc.g1.title	Fund Admiral Birman's Fleet
+rc.g1.body	Your port flies my colours, and the sea lanes are quieter for it. Now the Fleet must be paid. Send 12 Gold Bars to the Admiralty purse and I will put my name to a Letter of Recommendation, and the Admiralty will raise its Regard for your colony by 2. A captain who pays his crew is remembered.\nAdmiral Birman
+rc.g2.title	Appease Baron Maine
+rc.g2.body	Your foundry port makes me money, which is the only reason I am writing. I want more. Send me 21 Gold Bars and I will sign a Letter of Recommendation with my own hand, and my Regard goes up by 2. Do not mistake this for generosity.\nBaron Maine
+rc.res.g0token	Lady Persiana's Golden Seal
+rc.res.g1token	Admiral Birman's fleet fund
+rc.res.g2token	Baron Maine's tribute
 rc.m2.portname	{island} (Maine)
 rc.res.m2token	Baron Maine's foundry
 rc.res.m2report	Baron Maine's report

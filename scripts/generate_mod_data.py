@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates all data payloads for RoyalClaws v1.6.0:
+"""Generates all data payloads for RoyalClaws v1.6.1:
 Instead of AddDataTableRow on ClawsGiftPools (which UModAPI rejects on FClawsGiftPool),
 each House directly mutates the 3 existing rows in ClawsGiftPools:
   - Persiana: pool_basic (Full 1.0x), pool_medium (Bonus1 1.15x), pool_advanced (Bonus3 1.50x)
@@ -663,6 +663,37 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
             "goal1_type": "ResourceTurnIn", "goal1_key": BARKEEP_DRINK[_c], "goal1_count": str(BARKEEP_COUNT),
             "successAction1": f"reward_rc_b{_c}", "successAction2": "None", "successAction3": "None"})
 
+# --- Late-game gold quests (1.6.1, Aden 22 Dec) ---------------------------------------------------------------------
+# The two gold-tribute quests dropped with the fixed slots in 1.2.0 (Persiana's Golden Seal, Maine's 21 Gold Bars), plus
+# one for Birman, come back on our own trigger, outside the base game's five Claw slots and its timer. BP_MapLoad
+# (RcMissionPoll_<c>) offers quest.rc.g<c>.<n> at that Claw's tax visit once Cannon Production is granted (so the Letter
+# never pre-empts the base game's own Letters 1 and 2), that Claw's island mission is done (their port exists) and the
+# colony holds at least the gold asked. Hand over the Gold Bars (ResourceTurnIn) for a Letter of Recommendation and
+# 2 Regard. Once per save; a refused, ignored or dropped offer comes back at a later visit. As the bar-keeper order: the
+# reward also pays the hidden token rc_g<c>_token, which tells a delivered quest from a dropped one, and BP_MapLoad then
+# writes RegardGold_<c> = 2 to the mod save. Keys rotate quest.rc.g<c>.1..10. Recording: VO_<Claw>_Gold, no sign-off.
+# The commandlet holds the same gold amounts (GoldAsk) for its "holds enough gold" check: change both together.
+GOLD_QUESTS = {0: 8, 1: 12, 2: 21}  # Gold Bars asked; the letters and their recordings quote them
+GOLD_REWARD = "claw_letterofrecomendation"
+GOLD_REGARD = 2
+GOLD_KEYS = 10
+for _c, _sender, _poster, _trades in MISSION_CLAWS:
+    _icon = f"/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/{_poster}.{_poster}'"
+    startup_lines += _copied_row("ResourceLookup", f"rc_g{_c}_token", _RES["pirate_favor"], {
+        "stringKey": f"rc.res.g{_c}token", "descriptionKey": f"rc.res.g{_c}token", "Icon": _icon})
+    startup_lines += _copied_row("ActionResults", f"reward_rc_g{_c}", _ACT["reward_protection_8"], {
+        "EffectType": "ResourceReward", "resource1": GOLD_REWARD, "resourceCt1": "1",
+        "resource2": f"rc_g{_c}_token", "resourceCt2": "1", "resource3": "None", "resourceCt3": "0"})
+    _asset = f"VO_{CLAW_VO_NAMES[_c]}_Gold"
+    startup_lines += _copied_row("MailManLetters", f"letter.rc.g{_c}", _LET["radient.claw.3"], {
+        "ID": f"letter.rc.g{_c}", "sender": _sender, "voiceover": f"/Game/Mods/RoyalClaws/Audio/{_asset}.{_asset}", "voiceover_extra": "None",
+        "p1_key": "story.common.intro1", "p2_key": f"rc.g{_c}.body", "p3_key": "None", "p4_key": "None"})
+    for _n in range(1, GOLD_KEYS + 1):
+        startup_lines += _copied_row("Quests_Lookup", f"quest.rc.g{_c}.{_n}", _QST["quest.radient.claw.1"], {
+            **_M_QUEST, "demoLocked": "false", "questTitle": f"rc.g{_c}.title", "questDesc": f"letter.rc.g{_c}",
+            "goal1_type": "ResourceTurnIn", "goal1_key": "goldbar", "goal1_count": str(GOLD_QUESTS[_c]),
+            "successAction1": f"reward_rc_g{_c}", "successAction2": "None", "successAction3": "None"})
+
 (DIST_DIR / "startup.txt").write_text("\n".join(startup_lines) + "\n", encoding="utf-8")
 
 # --- Voice-over per language -----------------------------------------------------------------------------------------
@@ -864,6 +895,16 @@ STATIC_STRINGS = {
     "rc.res.b0token": "Lady Persiana's wine order",
     "rc.res.b1token": "Admiral Birman's gin order",
     "rc.res.b2token": "Baron Maine's beer order",
+    # Late-game gold quests (1.6.1, see GOLD_QUESTS). Each title names its Claw, so the card painter gives it their face.
+    "rc.g0.title": "Lady Persiana's Golden Seal",
+    "rc.g0.body": "Darlings, your little port has finally become rather fashionable, and I am minded to say so in writing. My Golden Seal on a Letter of Recommendation opens doors that gold alone cannot. Send me 8 Gold Bars, a trifle for such a favour, and it is yours. My Regard for you will rise by 2 as well.\nLady Persiana",
+    "rc.g1.title": "Fund Admiral Birman's Fleet",
+    "rc.g1.body": "Your port flies my colours, and the sea lanes are quieter for it. Now the Fleet must be paid. Send 12 Gold Bars to the Admiralty purse and I will put my name to a Letter of Recommendation, and the Admiralty will raise its Regard for your colony by 2. A captain who pays his crew is remembered.\nAdmiral Birman",
+    "rc.g2.title": "Appease Baron Maine",
+    "rc.g2.body": "Your foundry port makes me money, which is the only reason I am writing. I want more. Send me 21 Gold Bars and I will sign a Letter of Recommendation with my own hand, and my Regard goes up by 2. Do not mistake this for generosity.\nBaron Maine",
+    "rc.res.g0token": "Lady Persiana's Golden Seal",
+    "rc.res.g1token": "Admiral Birman's fleet fund",
+    "rc.res.g2token": "Baron Maine's tribute",
     "rc.m2.portname": "{island} (Maine)",
     "rc.res.m2token": "Baron Maine's foundry",
     "rc.res.m2report": "Baron Maine's report",
@@ -1023,6 +1064,9 @@ PERSIANA_SIGNATURE_MULT = 1.40
 BIRMAN_SIGNATURE_MULT = 1.40
 MAINE_SIGNATURE_MULT = 1.40
 OTHER_GOODS_MULT = 0.90
+
+for _c, _gold in GOLD_QUESTS.items():
+    assert f"{_gold} Gold Bars" in STATIC_STRINGS[f"rc.g{_c}.body"], f"rc.g{_c}.body must quote {_gold} Gold Bars"
 
 HOUSE_TRADE_PROFILES = {
     # Persiana: luxury and artisan goods
@@ -1400,4 +1444,4 @@ _tmpl = [
 _tmpl += [f"{k}\t{escape_loc(v)}" for k, v in LOC_TEMPLATE.items()]
 (LOC_DIR / "en.tsv").write_text("\n".join(_tmpl) + "\n", encoding="utf-8")
 
-print("Generated and validated RoyalClaws v1.6.0 data files (direct pool_basic/medium/advanced mutation)!")
+print("Generated and validated RoyalClaws v1.6.1 data files (direct pool_basic/medium/advanced mutation)!")

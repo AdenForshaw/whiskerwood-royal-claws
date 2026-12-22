@@ -250,3 +250,12 @@ rc.b2.body	Die Bierstube schenkt also endlich aus. Gut. Meine Gießereiarbeiter 
 rc.res.b0token	Lady Persianas Weinbestellung
 rc.res.b1token	Admiral Birmans Ginbestellung
 rc.res.b2token	Baron Maines Bierbestellung
+rc.g0.title	Lady Persianas Goldenes Siegel
+rc.g0.body	Ihr Lieben, euer kleiner Hafen ist endlich recht in Mode gekommen, und ich bin geneigt, das schriftlich festzuhalten. Mein Goldenes Siegel auf einem Empfehlungsschreiben öffnet Türen, die Gold allein nicht öffnet. Schickt mir 8 Goldbarren, eine Kleinigkeit für solch eine Gunst, und es gehört euch. Auch mein Ansehen für euch steigt um 2.\nLady Persiana
+rc.g1.title	Geld für Admiral Birmans Flotte
+rc.g1.body	Dein Hafen führt meine Farben, und die Seewege sind dadurch ruhiger. Nun muss die Flotte bezahlt werden. Schick 12 Goldbarren in die Kasse der Admiralität, und ich setze meinen Namen unter ein Empfehlungsschreiben. Die Admiralität erhöht außerdem ihr Ansehen für deine Kolonie um 2. Ein Kapitän, der seine Mannschaft bezahlt, wird nicht vergessen.\nAdmiral Birman
+rc.g2.title	Besänftige Baron Maine
+rc.g2.body	Dein Gießereihafen bringt mir Geld, und nur deshalb schreibe ich. Ich will mehr. Schick mir 21 Goldbarren, dann unterschreibe ich eigenhändig ein Empfehlungsschreiben, und mein Ansehen steigt um 2. Verwechsle das nicht mit Großzügigkeit.\nBaron Maine
+rc.res.g0token	Lady Persianas Goldenes Siegel
+rc.res.g1token	Admiral Birmans Flottenkasse
+rc.res.g2token	Baron Maines Tribut
