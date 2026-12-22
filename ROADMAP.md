@@ -4,6 +4,36 @@
 
 ---
 
+## Next: `v1.7` Claw ships
+
+Released so far: up to **1.6.1** (2026-12-22, the Taverns update). See `CHANGELOG.md`.
+
+Each Claw's tax ship gets its own model in place of the vanilla tax ship. The art and models so far are in `~/general-admin/royalclaws-archive/2026-12-21_v1.7_claw-ships/` (see that archive's `INDEX.md`).
+
+Aden's brief for the three ships (20 Dec): **Persiana's ships are fast, Birman's is a heavily armed ship of the line, Maine's is a big armed cargo ship.**
+
+- [x] **Lady Persiana: tea clipper** (concept 2 of 5, picked 20 Dec because it looks fast).
+  - Concepts: `persiana/ship_1..5.jpg` (galleon, clipper, state barge, xebec, yacht). The prompts, picks and costs are in `persiana/PROMPTS.md`.
+  - Model: Meshy multi-image-to-3d from the Gemini front, side, back and 3/4 views, 7,000 triangles, 1K maps. It was split into hull (5,543) and sails (1,457) material groups. As a game asset it is `SM_RCShip_Persiana` plus `T_RCShip_Persiana_D/N/MS`, 1000 x 271 x 667 cm, bow on +X, main deck at z 138.9.
+  - Code: branch `probe/claw-ship-persiana` (2 commits on top of the 1.6 tavern work).
+    - `RcShipPass` runs every second. While Persiana is the displayed Claw, it attaches the clipper to the harbour `BP_TaxBarge` hull (`Boat2`) and to the sea-map tax collector's hull, fitted from the hull's bounds with the deck at the gangplank's top. It hides `Boat2`/`Boat3`, and swaps back for the other Claws.
+    - `RcShipVis` runs every 0.05 s and keeps the clipper hidden whenever the game hides its hull.
+  - Test builds: shipprobe1 worked, but the clipper first appeared at sea-map size over the colony until a zoom. shipprobe2 adds the visibility fix. Confirm in game that the oversized flash is gone.
+  - Aden (21 Dec): "I like the ship", held back from 1.6 so the taverns could ship first.
+- [ ] **Admiral Birman: ship of the line.** Heavily armed: two gun decks, navy and brass, white sails, in the same style as the clipper. Same pipeline: Gemini concepts (about 5), Aden picks, a turnaround, then Meshy at about 4,000 to 8,000 triangles with 1K maps, split hull and sails.
+- [ ] **Baron Maine: armed cargo ship.** Big, broad and armed, in iron and red, with cargo on deck. Same pipeline.
+- [ ] **One ship pass for all three.** Generalise `RcShipPass`/`RcShipVis` from Persiana to a model per Claw. Remove the shipprobe-only logging before release.
+- [ ] **Known risks to check for each ship.**
+  - Gangplanks must meet the main deck. Keep a long flat deck amidships at a steady height.
+  - No swap flash when the Claw changes or the ship docks.
+  - Pak size against the 100 MB limit: 1.6.1 is 89 MB, so keep 1K maps and lower triangle counts.
+  - Sea-map scale and visibility (the shipprobe1 bug).
+- [ ] **Idea (Aden, 22 Dec): earn a Claw's ship design.** A mission per Claw, offered only at high Regard with that Claw (for example Devoted or Exalted), whose reward is that Claw's ship design, so the player can build the ship themselves.
+  - Research first: whether a mod can add a buildable ship type to the game's shipyard (data rows or a new ship Blueprint), how a design or blueprint unlock is granted (research unlock key, like the drinks), and whether the player's ship can take the Claw model while keeping vanilla stats or get its own.
+  - A fast Persiana clipper, a heavily armed Birman ship of the line and a large Maine cargo hold would each give a reason to court a particular Claw.
+
+---
+
 ## Released (`v1.0.0` / Steam Workshop)
 
 - **3 Revolving Royal Cat Houses:**
