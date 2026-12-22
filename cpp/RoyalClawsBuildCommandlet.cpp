@@ -9179,7 +9179,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						SetVarLit(Exec, *VN(TEXT("RcGState")), TEXT("done"));
 						SaveG(Exec);
 						WriteSave(Exec, ApiPin, SelfPin, *KeyN(TEXT("RegardGold_%d")), nullptr, TEXT("2"));
-						GLog(Exec, Why, MakeVarGet(*VN(TEXT("RcGKey"))));
+						GoldLog(Exec, Why, MakeVarGet(*VN(TEXT("RcGKey"))));
 					};
 					IfThen(PExec, StrEq(MakeVarGet(*VN(TEXT("RcGState"))), nullptr, TEXT("offered")), [&](UEdGraphPin*& OExec) {
 						if (CheckActive(OExec, SelfPin, TEXT("RcGKey"), TEXT("bRcGActive")))
@@ -9187,7 +9187,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							IfThen(OExec, MakeVarGet(*VN(TEXT("bRcGActive"))), [&](UEdGraphPin*& AExec) {
 								SetVarLit(AExec, *VN(TEXT("RcGState")), TEXT("accepted"));
 								SaveG(AExec);
-								GLog(AExec, TEXT("accepted: "), MakeVarGet(*VN(TEXT("RcGKey"))));
+								GoldLog(AExec, TEXT("accepted: "), MakeVarGet(*VN(TEXT("RcGKey"))));
 							}, NoOp);
 						}
 					}, NoOp);
@@ -9201,7 +9201,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								}, [&](UEdGraphPin*& NExec) {
 									SetVarLit(NExec, *VN(TEXT("RcGState")), TEXT(""));
 									SaveG(NExec);
-									GLog(NExec, TEXT("dropped, may offer again: "), MakeVarGet(*VN(TEXT("RcGKey"))));
+									GoldLog(NExec, TEXT("dropped, may offer again: "), MakeVarGet(*VN(TEXT("RcGKey"))));
 								});
 							});
 						}
@@ -9214,7 +9214,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							if (Started && bAct)
 							{
 								IfThen(OExec, BoolOp(TEXT("BooleanAND"), Started, NotB(MakeVarGet(*VN(TEXT("bRcGActive"))))), [&](UEdGraphPin*& RExec) {
-									GLog(RExec, TEXT("refused (or never answered), may offer again: "), MakeVarGet(*VN(TEXT("RcGKey"))));
+									GoldLog(RExec, TEXT("refused (or never answered), may offer again: "), MakeVarGet(*VN(TEXT("RcGKey"))));
 									SetVarLit(RExec, *VN(TEXT("RcGState")), TEXT(""));
 								}, NoOp);
 							}
@@ -9233,7 +9233,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								UEdGraphPin* Late = GCannonProd ? BoolOp(TEXT("BooleanAND"), GCannonProd, PortDone) : PortDone;
 								Late = BoolOp(TEXT("BooleanOR"), Late, MakeVarGet(*VN(TEXT("bRcMTest"))));
 								UEdGraphPin* GoldOk = IntOp(TEXT("GreaterEqual_IntInt"), MakeVarGet(*VN(TEXT("RcGGold"))), *FString::FromInt(GoldAsk[MC]));
-								GLog(NExec, TEXT("visit: gold held="), IntS(MakeVarGet(*VN(TEXT("RcGGold")))));
+								GoldLog(NExec, TEXT("visit: gold held="), IntS(MakeVarGet(*VN(TEXT("RcGGold")))));
 								IfThen(NExec, BoolOp(TEXT("BooleanAND"), Late, GoldOk), [&](UEdGraphPin*& YExec) {
 									SetVarPin(YExec, *VN(TEXT("RcGKey")), Cat(Lit(KeyN(TEXT("quest.rc.g%d."))),
 										IntS(IntOp(TEXT("Add_IntInt"), IntOp(TEXT("Percent_IntInt"), MakeVarGet(*VN(TEXT("RcGCount"))), TEXT("10")), TEXT("1")))));
@@ -9241,7 +9241,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 									SetVarLit(YExec, *VN(TEXT("RcGState")), TEXT("offered"));
 									SetVarPin(YExec, *VN(TEXT("RcGCount")), IntOp(TEXT("Add_IntInt"), MakeVarGet(*VN(TEXT("RcGCount"))), TEXT("1")));
 									SaveG(YExec);
-									GLog(YExec, TEXT("offered: "), MakeVarGet(*VN(TEXT("RcGKey"))));
+									GoldLog(YExec, TEXT("offered: "), MakeVarGet(*VN(TEXT("RcGKey"))));
 								}, NoOp);
 							});
 						}, NoOp);
