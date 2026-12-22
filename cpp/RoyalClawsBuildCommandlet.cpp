@@ -9165,7 +9165,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						WriteSave(Exec, ApiPin, SelfPin, *KeyN(TEXT("rc_g%d_key")), MakeVarGet(*VN(TEXT("RcGKey"))), nullptr);
 						WriteSave(Exec, ApiPin, SelfPin, *KeyN(TEXT("rc_g%d_offers")), IntS(MakeVarGet(*VN(TEXT("RcGCount")))), nullptr);
 					};
-					auto GLog = [&](UEdGraphPin*& Exec, const TCHAR* Prefix, UEdGraphPin* Val) {
+					auto GoldLog = [&](UEdGraphPin*& Exec, const TCHAR* Prefix, UEdGraphPin* Val) {
 						EmitLogPin(Graph, Schema, ModApiClass, Exec, ApiPin, SelfPin, FString::Printf(TEXT("[RoyalClaws] GoldQuest %s "), MCfg.Name) + Prefix, Val);
 					};
 					auto ReadRes = [&](UEdGraphPin*& Exec, const FString& Res, const TCHAR* Var) {
