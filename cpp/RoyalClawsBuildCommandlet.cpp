@@ -2520,6 +2520,19 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	TArray<TPair<FString, UTexture2D*>> ShipMapsPersiana;
 	FBox ShipBoxPersiana(ForceInit);
 	constexpr double ShipDeckZPersiana = 138.9;
+	// ships3 (Aden 23 Dec): Admiral Birman's two-decker and Baron Maine's armed merchantman, made and converted the same
+	// way (scripts/convert_meshy_model.py --prefix RCShip --width 1000 --yaw 180 --mirror-y, maps at 1K, then split into
+	// hull and sails). Bow on +X, keel at z = 0; main deck amidships about 155.5 cm (Birman) and 171 cm (Maine) up.
+	UStaticMesh* ShipMeshBirman = nullptr;
+	UTexture2D* ShipTexBirman = nullptr;
+	TArray<TPair<FString, UTexture2D*>> ShipMapsBirman;
+	FBox ShipBoxBirman(ForceInit);
+	constexpr double ShipDeckZBirman = 155.5;
+	UStaticMesh* ShipMeshMaine = nullptr;
+	UTexture2D* ShipTexMaine = nullptr;
+	TArray<TPair<FString, UTexture2D*>> ShipMapsMaine;
+	FBox ShipBoxMaine(ForceInit);
+	constexpr double ShipDeckZMaine = 171.0;
 	// tavern18 (Aden 19 Dec): each tavern has a themed variant (SM_RCTavernV2_<Claw>, Maine, Persiana, Birman in that order),
 	// and every tavern stands on the same stone base (SM_RCTavernBase, scripts/make_tavern_base.py).
 	UStaticMesh* TavernMeshV2[3] = { nullptr, nullptr, nullptr };
@@ -2717,6 +2730,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			ShipMeshPersiana, ShipTexPersiana, ShipMapsPersiana, ShipBoxPersiana);
 		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Ship] Persiana clipper model: %s, bounds min %s max %s"), ShipMeshPersiana ? TEXT("imported") : TEXT("FAILED"),
 			*ShipBoxPersiana.Min.ToString(), *ShipBoxPersiana.Max.ToString());
+		ImportTavernModel(TEXT("SM_RCShip_Birman"), TEXT("T_RCShip_Birman_D"), TEXT("T_RCShip_Birman_N"), TEXT("T_RCShip_Birman_MS"),
+			ShipMeshBirman, ShipTexBirman, ShipMapsBirman, ShipBoxBirman);
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Ship] Birman two-decker model: %s, bounds min %s max %s"), ShipMeshBirman ? TEXT("imported") : TEXT("FAILED"),
+			*ShipBoxBirman.Min.ToString(), *ShipBoxBirman.Max.ToString());
+		ImportTavernModel(TEXT("SM_RCShip_Maine"), TEXT("T_RCShip_Maine_D"), TEXT("T_RCShip_Maine_N"), TEXT("T_RCShip_Maine_MS"),
+			ShipMeshMaine, ShipTexMaine, ShipMapsMaine, ShipBoxMaine);
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Ship] Maine merchantman model: %s, bounds min %s max %s"), ShipMeshMaine ? TEXT("imported") : TEXT("FAILED"),
+			*ShipBoxMaine.Min.ToString(), *ShipBoxMaine.Max.ToString());
 		// The themed models' assets. tavern18 did not load with them because its pak went past 100 MiB (every pak that
 		// loaded was under it), so keep the pak under that. Off since tavern20 (one angular look per Claw, no variants);
 		// turn on with NumTavernBps 6 and generate_mod_data.py's TAVERN_VARIANTS.
@@ -11989,9 +12010,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			FProperty* HidGameP = FindFProperty<FProperty>(USceneComponent::StaticClass(), TEXT("bHiddenInGame"));
 			UFunction* FnSetHid = USceneComponent::StaticClass()->FindFunctionByName(TEXT("SetHiddenInGame"));
 			UFunction* FnParent = USceneComponent::StaticClass()->FindFunctionByName(TEXT("GetAttachParent"));
-			const bool bReady = ShipMeshPersiana && BoatClass && NauticalShipClass && FnAddComp && FnSetRot && FnAttach && FnBounds && TagsP && CompTagsP && HidGameP && FnSetHid && FnParent;
+			const bool bReady = (ShipMeshPersiana || ShipMeshBirman || ShipMeshMaine) && BoatClass && NauticalShipClass && FnAddComp && FnSetRot && FnAttach && FnBounds && TagsP && CompTagsP && HidGameP && FnSetHid && FnParent;
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Ship] mesh=%d boat=%d nautical=%d addComponent=%d setWorldRotation=%d attach=%d bounds=%d tags=%d hiddenInGame=%d setHidden=%d attachParent=%d -> %s"),
-				ShipMeshPersiana != nullptr, BoatClass != nullptr, NauticalShipClass != nullptr, FnAddComp != nullptr, FnSetRot != nullptr, FnAttach != nullptr,
+				(ShipMeshPersiana != nullptr) + (ShipMeshBirman != nullptr) + (ShipMeshMaine != nullptr), BoatClass != nullptr, NauticalShipClass != nullptr, FnAddComp != nullptr, FnSetRot != nullptr, FnAttach != nullptr,
 				FnBounds != nullptr, TagsP && CompTagsP, HidGameP != nullptr, FnSetHid != nullptr, FnParent != nullptr, bReady ? TEXT("built") : TEXT("SKIPPED"));
 			if (!bReady) return;
 			const int32 NB = Graph->Nodes.Num();
@@ -12178,9 +12199,18 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			};
 			auto Var = [&](const TCHAR* V) { return MakeVarGet(V); };
 			UFunction* FnGetMesh = UStaticMeshComponent::StaticClass()->FindFunctionByName(TEXT("GetStaticMesh"));
-			const double ClipLen = FMath::Max(1.0, ShipBoxPersiana.GetSize().X);
-			const double ClipMinZ = ShipBoxPersiana.Min.Z;
-			const FString ClipInfo = FString::Printf(TEXT("SM_RCShip_Persiana bounds min %s max %s, deck z %.1f"), *ShipBoxPersiana.Min.ToString(), *ShipBoxPersiana.Max.ToString(), ShipDeckZPersiana);
+			// ships3: one model per Claw, indexed as DisplayedHouse (0 Persiana, 1 Birman, 2 Maine). A Claw whose model did
+			// not import keeps the vanilla ship.
+			UStaticMesh* const ShipMeshes[3] = { ShipMeshPersiana, ShipMeshBirman, ShipMeshMaine };
+			UTexture2D* const ShipTexs[3] = { ShipTexPersiana, ShipTexBirman, ShipTexMaine };
+			const TArray<TPair<FString, UTexture2D*>>* const ShipMapsAll[3] = { &ShipMapsPersiana, &ShipMapsBirman, &ShipMapsMaine };
+			const FBox ShipBoxes[3] = { ShipBoxPersiana, ShipBoxBirman, ShipBoxMaine };
+			const double ShipDecks[3] = { ShipDeckZPersiana, ShipDeckZBirman, ShipDeckZMaine };
+			const TCHAR* const ShipWho[3] = { TEXT("Persiana clipper"), TEXT("Birman two-decker"), TEXT("Maine merchantman") };
+			FString ClipInfo;
+			for (int32 H = 0; H < 3; ++H)
+				ClipInfo += FString::Printf(TEXT("%s%s %s bounds min %s max %s, deck z %.1f"), H ? TEXT("; ") : TEXT(""), ShipWho[H], ShipMeshes[H] ? TEXT("imported") : TEXT("MISSING"),
+					*ShipBoxes[H].Min.ToString(), *ShipBoxes[H].Max.ToString(), ShipDecks[H]);
 
 			UEdGraphPin* Exec = FindPinCI(PassEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 			UEdGraphPin* SelfPin = nullptr;
@@ -12196,7 +12226,17 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					TEXT("LoadAsset_Blocking"), TEXT("Asset"), TEXT("/Game/ThirdParty/MedievalKingdom/Materials/Master_Materials/M_BaseShader.M_BaseShader"));
 				SetVarPin(LExec, TEXT("RcShMat"), CastPure(Mat, UMaterialInterface::StaticClass()));
 			}, NoOp);
-			SetVarPin(Exec, TEXT("bRcShWant"), Math2(TEXT("EqualEqual_IntInt"), Var(TEXT("DisplayedHouse")), nullptr, TEXT("0")));
+			// ships3: a Claw with a ship model is displayed.
+			{
+				UEdGraphPin* WantAny = nullptr;
+				for (int32 H = 0; H < 3; ++H)
+				{
+					if (!ShipMeshes[H]) continue;
+					UEdGraphPin* Is = Math2(TEXT("EqualEqual_IntInt"), Var(TEXT("DisplayedHouse")), nullptr, *FString::FromInt(H));
+					WantAny = WantAny ? Math2(TEXT("BooleanOR"), WantAny, Is, nullptr) : Is;
+				}
+				SetVarPin(Exec, TEXT("bRcShWant"), WantAny);
+			}
 
 			auto EmitKind = [&](UEdGraphPin*& KExec, UClass* Cls, bool bHarbour) {
 				const FString Where = bHarbour ? TEXT("harbour") : TEXT("ocean");
@@ -12243,8 +12283,19 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								{ TEXT(" static meshes: "), Var(TEXT("RcShStr")) } }));
 						}, NoOp);
 
-						// Persiana displayed and no clipper on this ship yet: find the hull, fit the clipper to it.
-						IfThen(TExec, Math2(TEXT("BooleanAND"), Var(TEXT("bRcShWant")), NotB(HasTag(A(), AActor::StaticClass(), TEXT("ActorHasTag"), TEXT("RcShBuilt"))), nullptr), [&](UEdGraphPin*& BExec) {
+						// ships3: for each Claw with a model, while that Claw is displayed and this ship has no model of theirs yet:
+						// find the hull, fit the Claw's ship to it (the first was Persiana's clipper, shipprobe1). The ship also
+						// gets RcShBuilt, so its vanilla parts come back when a Claw without a model is displayed.
+						for (int32 H = 0; H < 3; ++H)
+						{
+						if (!ShipMeshes[H]) continue;
+						const FString BuiltTag = FString::Printf(TEXT("RcShBuilt%d"), H);
+						const FString SkinTag = FString::Printf(TEXT("RcShipH%d"), H);
+						const double ClipLen = FMath::Max(1.0, ShipBoxes[H].GetSize().X);
+						const double ClipMinZ = ShipBoxes[H].Min.Z;
+						IfThen(TExec, Math2(TEXT("BooleanAND"), Math2(TEXT("EqualEqual_IntInt"), Var(TEXT("DisplayedHouse")), nullptr, *FString::FromInt(H)),
+							NotB(HasTag(A(), AActor::StaticClass(), TEXT("ActorHasTag"), *BuiltTag)), nullptr), [&](UEdGraphPin*& BExec) {
+							AddTag(BExec, A(), TagsP, AActor::StaticClass(), *BuiltTag);
 							AddTag(BExec, A(), TagsP, AActor::StaticClass(), TEXT("RcShBuilt"));
 							ClearVar(BExec, TEXT("RcShHull"));
 							ClearVar(BExec, TEXT("RcShGang"));
@@ -12321,7 +12372,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 										Wire(Out(Top), Inv, TEXT("Location"));
 										SetVarPin(GExec, TEXT("RcShGTop"), Out(Inv));
 										SetVarPin(GExec, TEXT("RcShZg"), Math2(TEXT("Subtract_DoubleDouble"), Brk(Var(TEXT("RcShGTop")), TEXT("Z")),
-											Math2(TEXT("Multiply_DoubleDouble"), Var(TEXT("RcShS")), nullptr, *FString::SanitizeFloat(ShipDeckZPersiana)), nullptr));
+											Math2(TEXT("Multiply_DoubleDouble"), Var(TEXT("RcShS")), nullptr, *FString::SanitizeFloat(ShipDecks[H])), nullptr));
 										UK2Node_CallFunction* Cl = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("FClamp")));
 										Wire(Var(TEXT("RcShZg")), Cl, TEXT("Value"));
 										UEdGraphPin* Tol = Math2(TEXT("Multiply_DoubleDouble"), Var(TEXT("RcShL")), nullptr, TEXT("0.1"));
@@ -12344,6 +12395,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								IfThen(HExec, Valid(Var(TEXT("RcShSkin"))), [&](UEdGraphPin*& KExec2) {
 									auto Skin = [&]() { return Var(TEXT("RcShSkin")); };
 									AddTag(KExec2, Skin(), CompTagsP, UActorComponent::StaticClass(), TEXT("RcShip"));
+									AddTag(KExec2, Skin(), CompTagsP, UActorComponent::StaticClass(), *SkinTag);
 									// Starts hidden; RcShipVis shows it within 0.05 s if its hull is shown (shipprobe2).
 									{
 										UK2Node_CallFunction* Hide0 = CallOn(KExec2, USceneComponent::StaticClass(), TEXT("SetVisibility"), Skin());
@@ -12360,7 +12412,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 									SetPin(CallOn(KExec2, USceneComponent::StaticClass(), TEXT("SetMobility"), Skin()), TEXT("NewMobility"), TEXT("Movable"));
 									SetPin(CallOn(KExec2, UPrimitiveComponent::StaticClass(), TEXT("SetCollisionEnabled"), Skin()), TEXT("NewType"), TEXT("NoCollision"));
 									UK2Node_CallFunction* SetMesh = CallOn(KExec2, UStaticMeshComponent::StaticClass(), TEXT("SetStaticMesh"), Skin());
-									if (UEdGraphPin* MP = SetMesh ? FindPinCI(SetMesh, TEXT("NewMesh"), EGPD_Input) : nullptr) MP->DefaultObject = ShipMeshPersiana;
+									if (UEdGraphPin* MP = SetMesh ? FindPinCI(SetMesh, TEXT("NewMesh"), EGPD_Input) : nullptr) MP->DefaultObject = ShipMeshes[H];
 									UK2Node_CallFunction* Att = CallOn(KExec2, USceneComponent::StaticClass(), TEXT("K2_AttachToComponent"), Skin());
 									Wire(Var(TEXT("RcShHull")), Att, TEXT("Parent"));
 									SetPin(Att, TEXT("LocationRule"), TEXT("KeepRelative"));
@@ -12394,8 +12446,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 											UK2Node_CallFunction* Dmi = CallOn(MExec, UPrimitiveComponent::StaticClass(), TEXT("CreateDynamicMaterialInstance"), Skin());
 											SetPin(Dmi, TEXT("ElementIndex"), FString::FromInt(Slot));
 											Wire(Var(TEXT("RcShMat")), Dmi, TEXT("SourceMaterial"));
-											TArray<TPair<FString, UTexture2D*>> Textures = { { TEXT("Diffuse/Alpha"), ShipTexPersiana } };
-											Textures.Append(ShipMapsPersiana);
+											TArray<TPair<FString, UTexture2D*>> Textures = { { TEXT("Diffuse/Alpha"), ShipTexs[H] } };
+											Textures.Append(*ShipMapsAll[H]);
 											for (const TPair<FString, UTexture2D*>& X : Textures)
 											{
 												if (!X.Value) continue;
@@ -12405,7 +12457,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 											}
 										}
 									}, NoOp);
-									SLog(KExec2, FString::Printf(TEXT("Ship model: Persiana clipper applied (%s) "), *Where), Line({ { TEXT("to "), ObjName(A()) },
+									SLog(KExec2, FString::Printf(TEXT("Ship model: %s applied (%s) "), ShipWho[H], *Where), Line({ { TEXT("to "), ObjName(A()) },
 										{ TEXT(" on hull "), ObjName(Var(TEXT("RcShHull"))) }, { TEXT(" hull local bounds min "), VecS(Var(TEXT("RcShMin"))) }, { TEXT(" max "), VecS(Var(TEXT("RcShMax"))) },
 										{ TEXT(" length "), DblS(Var(TEXT("RcShL"))) }, { TEXT(" yaw "), DblS(Var(TEXT("RcShYaw"))) }, { TEXT(" scale "), DblS(Var(TEXT("RcShS"))) },
 										{ TEXT(" keel z "), DblS(Var(TEXT("RcShZk"))) }, { TEXT(" gangplank "), ObjName(Var(TEXT("RcShGang"))) }, { TEXT(" top (hull space) "), VecS(Var(TEXT("RcShGTop"))) },
@@ -12413,12 +12465,13 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 										{ TEXT(" hull hidden in game "), Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"), GetMember(Var(TEXT("RcShHull")), HidGameP, USceneComponent::StaticClass())) },
 										{ *FString::Printf(TEXT("; %s"), *ClipInfo), static_cast<UEdGraphPin*>(nullptr) } }));
 								}, [&](UEdGraphPin*& FExec) {
-									SLog(FExec, FString::Printf(TEXT("Ship model: could not add the clipper (%s) to "), *Where), ObjName(A()));
+									SLog(FExec, FString::Printf(TEXT("Ship model: could not add the %s (%s) to "), ShipWho[H], *Where), ObjName(A()));
 								});
 							}, [&](UEdGraphPin*& NExec) {
 								SLog(NExec, FString::Printf(TEXT("Ship model: no hull component found (%s) on "), *Where), ObjName(A()));
 							});
 						}, NoOp);
+					}
 
 						// Every pass, on a ship that carries the clipper or should: the vanilla hull and sails hidden (their own
 						// visibility flag) while Persiana is displayed, shown otherwise. The game hides and shows ships between the
@@ -12473,7 +12526,16 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					IfThen(SkExec, Valid(Sk), [&](UEdGraphPin*& OkExec) {
 						UK2Node_CallFunction* Par = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("GetAttachParent"), Sk);
 						UEdGraphPin* ParHid = GetMember(Out(Par), HidGameP, USceneComponent::StaticClass());
-						SetVarPin(OkExec, TEXT("bRcShV"), Math2(TEXT("BooleanAND"), Var(TEXT("bRcShWant")), Math2(TEXT("BooleanAND"), Valid(Out(Par)), NotB(ParHid), nullptr), nullptr));
+						// ships3: shown only while its own Claw (component tag RcShipH<n>) is the displayed one.
+						UEdGraphPin* Mine = nullptr;
+						for (int32 H = 0; H < 3; ++H)
+						{
+							if (!ShipMeshes[H]) continue;
+							UEdGraphPin* M = Math2(TEXT("BooleanAND"), HasTag(Sk, UActorComponent::StaticClass(), TEXT("ComponentHasTag"), *FString::Printf(TEXT("RcShipH%d"), H)),
+								Math2(TEXT("EqualEqual_IntInt"), Var(TEXT("DisplayedHouse")), nullptr, *FString::FromInt(H)), nullptr);
+							Mine = Mine ? Math2(TEXT("BooleanOR"), Mine, M, nullptr) : M;
+						}
+						SetVarPin(OkExec, TEXT("bRcShV"), Math2(TEXT("BooleanAND"), Mine, Math2(TEXT("BooleanAND"), Valid(Out(Par)), NotB(ParHid), nullptr), nullptr));
 						UK2Node_CallFunction* SkVis = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("IsVisible"), Sk);
 						IfThen(OkExec, Math2(TEXT("NotEqual_BoolBool"), Out(SkVis), Var(TEXT("bRcShV")), nullptr), [&](UEdGraphPin*& ChExec) {
 							UK2Node_CallFunction* SetH = CallOn(ChExec, USceneComponent::StaticClass(), TEXT("SetHiddenInGame"), Sk);
@@ -12489,7 +12551,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							EmitLogPin(Graph, Schema, ModApiClass, ChExec, VApi, VSelf, TEXT("[RoyalClaws] Ship visibility: "), Line({ { TEXT("clipper on "), ObjName(Out(Own)) },
 								{ TEXT(" shown "), BoolS(Var(TEXT("bRcShV"))) }, { TEXT(" (hull "), ObjName(Out(Par2)) },
 								{ TEXT(" hidden in game "), BoolS(GetMember(Out(Par2), HidGameP, USceneComponent::StaticClass())) },
-								{ TEXT(", hull drawn "), BoolS(Out(ParVis)) }, { TEXT(", Persiana displayed "), BoolS(Var(TEXT("bRcShWant"))) },
+								{ TEXT(", hull drawn "), BoolS(Out(ParVis)) }, { TEXT(", displayed Claw "), IntS(Var(TEXT("DisplayedHouse"))) },
 								{ TEXT(")"), static_cast<UEdGraphPin*>(nullptr) } }));
 						}, NoOp);
 					}, NoOp);
@@ -12497,7 +12559,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			}
 
 			for (int32 i = NB; i < Graph->Nodes.Num(); ++i) ShipNodes.Add(Graph->Nodes[i]);
-			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Ship] Persiana clipper pass wired %d nodes (%s)"), ShipNodes.Num(), *ClipInfo);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Ship] Claw ship pass wired %d nodes (%s)"), ShipNodes.Num(), *ClipInfo);
 		}();
 
 		// --- The Claws' favour (tavern11) ---
