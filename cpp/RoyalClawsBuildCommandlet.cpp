@@ -2522,17 +2522,17 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	constexpr double ShipDeckZPersiana = 138.9;
 	// ships3 (Aden 23 Dec): Admiral Birman's two-decker and Baron Maine's armed merchantman, made and converted the same
 	// way (scripts/convert_meshy_model.py --prefix RCShip --width 1000 --yaw 180 --mirror-y, maps at 1K, then split into
-	// hull and sails). Bow on +X, keel at z = 0; main deck amidships about 155.5 cm (Birman) and 171 cm (Maine) up.
+	// hull and sails). Bow on +X, keel at z = 0; main deck amidships about 143 cm (Birman) and 174 cm (Maine) up (rebuilt closed-port models).
 	UStaticMesh* ShipMeshBirman = nullptr;
 	UTexture2D* ShipTexBirman = nullptr;
 	TArray<TPair<FString, UTexture2D*>> ShipMapsBirman;
 	FBox ShipBoxBirman(ForceInit);
-	constexpr double ShipDeckZBirman = 155.5;
+	constexpr double ShipDeckZBirman = 143.0;
 	UStaticMesh* ShipMeshMaine = nullptr;
 	UTexture2D* ShipTexMaine = nullptr;
 	TArray<TPair<FString, UTexture2D*>> ShipMapsMaine;
 	FBox ShipBoxMaine(ForceInit);
-	constexpr double ShipDeckZMaine = 171.0;
+	constexpr double ShipDeckZMaine = 174.0;
 	// tavern18 (Aden 19 Dec): each tavern has a themed variant (SM_RCTavernV2_<Claw>, Maine, Persiana, Birman in that order),
 	// and every tavern stands on the same stone base (SM_RCTavernBase, scripts/make_tavern_base.py).
 	UStaticMesh* TavernMeshV2[3] = { nullptr, nullptr, nullptr };
