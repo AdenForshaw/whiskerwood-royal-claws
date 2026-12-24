@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0 (unreleased)
+
+### Changed
+- The supply weasel is less generous early on. The Admiralty Stores and the Claw crates carry three goods each in a young colony (no iron shot, steel or bedding) and fewer goods in a large one, and Warm Regard now adds 15% instead of 30%. His prices are unchanged.
+
 ## 1.6.1 (2026-12-22)
 
 Released together with 1.6.0, which did not go out on its own: this release has everything below since 1.5.3.

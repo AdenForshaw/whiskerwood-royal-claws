@@ -9542,7 +9542,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// The colony is secure from 8 food per Whisker and 1 Machinery per 5 Whiskers, and stays secure until it drops
 		// below 6 food per Whisker or 1 Machinery per 7. While secure, the second crate becomes the Admiralty Stores
 		// (shot, sail, rope) and the third the next Claw's crate (DisplayedHouse: Lady Persiana's Fine Goods, or the
-		// Foundry Crate for Admiral Birman and Baron Maine), with 30% more of everything at Warm Regard or better
+		// Foundry Crate for Admiral Birman and Baron Maine), with 15% more of everything at Warm Regard or better (30% before 1.7)
 		// (RcPts_<c> >= 5). Below 55 Whiskers those are tier2 and tier3; from 55 they are tier3 and tier4, so the
 		// first crate (tier1, or tier2 from 55) always stays the game's own emergency crate. Not secure: all vanilla.
 		// The rows are written only when that choice changes (RcWSig). While a weasel is docked, its offers are logged
@@ -9601,12 +9601,20 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				// tier2/tier3 (below 55 Whiskers), "B" sizes in tier3/tier4 (55 or more), whose costs grow faster.
 				// 1.5: the replaced crates grow with population at half the rate written below: they carry far more value than the vanilla crates.
 				const float RcWPshHalf = 0.5f;
-				const FString AdmA = CrateText({ { TEXT("iron_cannonball"), 3, 5, 2 }, { TEXT("stone_cannonball"), 8, 13, 4 }, { TEXT("sail"), 5, 8, 2 }, { TEXT("rope"), 5, 8, 2 } }, 1.f, RcWPshHalf);
-				const FString AdmB = CrateText({ { TEXT("iron_cannonball"), 8, 13, 4 }, { TEXT("stone_cannonball"), 21, 34, 8 }, { TEXT("sail"), 13, 21, 4 }, { TEXT("rope"), 13, 21, 4 } }, 1.f, RcWPshHalf);
-				auto FoundA = [&](float K) { return CrateText({ { TEXT("ironbar"), 13, 21, 4 }, { TEXT("bronze"), 13, 21, 4 }, { TEXT("steel"), 8, 13, 3 }, { TEXT("nails"), 13, 21, 4 } }, K, RcWPshHalf); };
-				auto FoundB = [&](float K) { return CrateText({ { TEXT("ironbar"), 34, 55, 16 }, { TEXT("bronze"), 34, 55, 16 }, { TEXT("steel"), 34, 55, 16 }, { TEXT("nails"), 34, 55, 16 } }, K, RcWPshHalf); };
-				auto FineA = [&](float K) { return CrateText({ { TEXT("finetea"), 8, 13, 3 }, { TEXT("tea"), 13, 21, 4 }, { TEXT("bedding"), 5, 8, 2 }, { TEXT("spice"), 5, 8, 2 } }, K, RcWPshHalf); };
-				auto FineB = [&](float K) { return CrateText({ { TEXT("finetea"), 34, 55, 16 }, { TEXT("tea"), 34, 55, 16 }, { TEXT("bedding"), 21, 34, 10 }, { TEXT("spice"), 21, 34, 10 } }, K, RcWPshHalf); };
+				// 1.7 leaner crates (Aden 24 Dec, "still feels a bit generous"): in his 1.6.1 colony the early crates were worth 3 to
+				// 5.7 times their price (Foundry A 4.5x logged at 36 Whiskers), while the price's day term brought the late ones
+				// near vanilla (Foundry B 1.7x logged at 296). Now three goods in the A crates (no iron shot, steel or bedding),
+				// smaller B crates and Warm Regard +15% (RcWWarmK, was +30%). Expected goods value / price, at base trade values
+				// and assumed arrival days 30/100/250/500: 30 Whiskers Admiralty 1.8, Foundry 2.4 (2.7 Warm), Fine 2.2 (2.5);
+				// 60: 2.1, 2.3 (2.7), 2.4 (2.7); 120: 1.6, 1.6 (1.9), 1.6 (1.8); 250: 1.3, 1.3 (1.5), 1.2 (1.4).
+				// popScaleHalves below are written before RcWPshHalf, so the game sees half of each.
+				const float RcWWarmK = 1.15f;
+				const FString AdmA = CrateText({ { TEXT("stone_cannonball"), 5, 8, 4 }, { TEXT("sail"), 3, 5, 2 }, { TEXT("rope"), 5, 8, 2 } }, 1.f, RcWPshHalf);
+				const FString AdmB = CrateText({ { TEXT("stone_cannonball"), 13, 21, 12 }, { TEXT("sail"), 8, 13, 8 }, { TEXT("rope"), 13, 21, 8 } }, 1.f, RcWPshHalf);
+				auto FoundA = [&](float K) { return CrateText({ { TEXT("ironbar"), 13, 21, 4 }, { TEXT("bronze"), 8, 13, 4 }, { TEXT("nails"), 8, 13, 4 } }, K, RcWPshHalf); };
+				auto FoundB = [&](float K) { return CrateText({ { TEXT("ironbar"), 21, 34, 20 }, { TEXT("bronze"), 21, 34, 20 }, { TEXT("steel"), 21, 34, 20 }, { TEXT("nails"), 21, 34, 20 } }, K, RcWPshHalf); };
+				auto FineA = [&](float K) { return CrateText({ { TEXT("tea"), 13, 21, 4 }, { TEXT("finetea"), 5, 8, 2 }, { TEXT("spice"), 3, 5, 2 } }, K, RcWPshHalf); };
+				auto FineB = [&](float K) { return CrateText({ { TEXT("finetea"), 21, 34, 16 }, { TEXT("tea"), 21, 34, 16 }, { TEXT("bedding"), 13, 21, 10 }, { TEXT("spice"), 13, 21, 10 } }, K, RcWPshHalf); };
 				const TCHAR* FoodRes[] = { TEXT("berries"), TEXT("Bread"), TEXT("platter"), TEXT("stew"), TEXT("basicRations"), TEXT("mushroom"), TEXT("smokedfish"),
 					TEXT("rawfish"), TEXT("berrysoup"), TEXT("jampastry"), TEXT("fishskewers"), TEXT("simplemeal"), TEXT("heartymeal"), TEXT("cannedfood"), TEXT("advancedRations") };
 
@@ -9812,8 +9820,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				IfThen(Exec, NotB(StrEq(Sig, MakeVarGet(TEXT("RcWSig")), nullptr)), [&](UEdGraphPin*& CExec) {
 					SetVarPin(CExec, TEXT("RcWSig"), Sig);
 					auto Crate = [&](bool bB) -> UEdGraphPin* {
-						UEdGraphPin* Fine = SelS(Warm(), nullptr, bB ? FineB(1.3f) : FineA(1.3f), nullptr, bB ? FineB(1.f) : FineA(1.f));
-						UEdGraphPin* Found = SelS(Warm(), nullptr, bB ? FoundB(1.3f) : FoundA(1.3f), nullptr, bB ? FoundB(1.f) : FoundA(1.f));
+						UEdGraphPin* Fine = SelS(Warm(), nullptr, bB ? FineB(RcWWarmK) : FineA(RcWWarmK), nullptr, bB ? FineB(1.f) : FineA(1.f));
+						UEdGraphPin* Found = SelS(Warm(), nullptr, bB ? FoundB(RcWWarmK) : FoundA(RcWWarmK), nullptr, bB ? FoundB(1.f) : FoundA(1.f));
 						return SelS(IsPersiana(), Fine, TEXT(""), Found, TEXT(""));
 					};
 					UEdGraphPin* Rows[3] = {
