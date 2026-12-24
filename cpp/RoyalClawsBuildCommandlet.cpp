@@ -12455,9 +12455,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 												SetPin(SetX, TEXT("ParameterName"), X.Key);
 												if (UEdGraphPin* VP = FindPinCI(SetX, TEXT("Value"), EGPD_Input)) VP->DefaultObject = X.Value;
 											}
-											// shipsnow (Aden 23 Dec, pale decks): M_BaseShader lays its own snow (Megascans windswept snow) on
-											// anything facing up, which turned the ships' decks grainy off-white. Log the shader's snow settings
-											// once (slot 0), then turn the snow off on both slots. A name the shader lacks is ignored.
+											// shipsnow (23-24 Dec): M_BaseShader lays the game's seasonal snow on anything facing up. Aden's winter
+											// screenshots show the docks and crates around the ships under the same snow, so the ships keep it; the
+											// shader's snow settings are only logged, once per ship (slot 0).
 											static const TCHAR* SnowZero[] = { TEXT("AllowSnow"), TEXT("ForceTotalSnow"), TEXT("SnowMultiplier"), TEXT("SnowMaskMultiplier") };
 											if (Slot == 0)
 											{
@@ -12470,12 +12470,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 												}
 												SLog(MExec, FString::Printf(TEXT("Ship snow defaults: %s (%s): "), ShipWho[H], *Where), Line({ { TEXT("AllowSnow="), SnowV[0] },
 													{ TEXT(" ForceTotalSnow="), SnowV[1] }, { TEXT(" SnowMultiplier="), SnowV[2] }, { TEXT(" SnowMaskMultiplier="), SnowV[3] } }));
-											}
-											for (const TCHAR* Nm : SnowZero)
-											{
-												UK2Node_CallFunction* SetS0 = CallOn(MExec, UMaterialInstanceDynamic::StaticClass(), TEXT("SetScalarParameterValue"), Out(Dmi));
-												SetPin(SetS0, TEXT("ParameterName"), Nm);
-												SetPin(SetS0, TEXT("Value"), TEXT("0.0"));
 											}
 										}
 									}, NoOp);
