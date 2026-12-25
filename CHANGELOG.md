@@ -4,6 +4,7 @@
 
 ### Changed
 - The supply weasel is less generous early on. The Admiralty Stores and the Claw crates carry three goods each in a young colony (no iron shot, steel or bedding) and fewer goods in a large one, and Warm Regard now adds 15% instead of 30%. His prices are unchanged.
+- Two of the base game's new Claw gifts from Patch 35 are back in the Claws' gift lists: Admiral Birman can offer Fish Seeding (fish stocks recover faster for a few days) and Lady Persiana can offer Mouldy Books (research costs less for a few days), among their larger gifts.
 
 ## 1.6.1 (2026-12-22)
 

@@ -1246,7 +1246,7 @@ persiana_pools = (
             fmt_bundle_choice("reward.persian.wardrobe", {"clothes": 15, "bedding": 10, "soap": 10}),
             fmt_bundle_choice("reward.persian.care", {"medicine": 10, "fertilizer": 15}),
         ],
-        effects=["pleasantWeather", "worldeffect.goodwill"],
+        effects=["pleasantWeather", "worldeffect.goodwill", "worldeffect.researchBooks"],
     )
     + pool_write_ops(
         "pool_advanced", n_options=5, tech_chance=0.60, min_tech=1, max_tech=2, eff_chance=0.50, min_eff=1, max_eff=1,
@@ -1259,7 +1259,8 @@ persiana_pools = (
             fmt_bundle_choice("reward.persian.gems", {"trinkets": 10, "goldore": 2}),
             fmt_bundle_choice("reward.persian.care", {"medicine": 16, "fertilizer": 21}),
         ],
-        effects=["pleasantWeather", "worldeffect.goodwill"],
+        # Patch 35's Mouldy Books (cheaper research for a few days) suits the scholarly Lady.
+        effects=["pleasantWeather", "worldeffect.goodwill", "worldeffect.researchBooks"],
     )
 )
 
@@ -1314,7 +1315,8 @@ birman_pools = (
             fmt_bundle_choice("reward.birman.armory", {"steel": 6, "bronze": 8}),
             fmt_bundle_choice("reward.birman.rations", {"cannedfood": 21, "smokedfish": 15, "medicine": 6}),
         ],
-        effects=["worldeffect.qualityMachinery", "pleasantWeather"],
+        # Patch 35's Fish Seeding (fish stocks recover faster for a few days) suits the Admiral.
+        effects=["worldeffect.qualityMachinery", "pleasantWeather", "worldeffect.fishStocking"],
     )
     + pool_write_ops(
         "pool_advanced", n_options=4, tech_chance=0.50, min_tech=1, max_tech=2, eff_chance=0.60, min_eff=1, max_eff=1,
@@ -1328,7 +1330,7 @@ birman_pools = (
             # bonus and rounds up (1 + (population - 21) / gift_populationPerDouble), so 1 Letter became 6 at 249 whiskers.
             fmt_bundle_choice("reward.birman.commendation", {"precisionscales": 4, "fishingnet": 4}),
         ],
-        effects=["worldeffect.qualityMachinery", "pleasantWeather", "worldeffect.goodwill"],
+        effects=["worldeffect.qualityMachinery", "pleasantWeather", "worldeffect.goodwill", "worldeffect.fishStocking"],
     )
 )
 
