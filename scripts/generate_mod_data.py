@@ -81,7 +81,9 @@ def fmt_bundle_choice(title_key: str, counts: dict[str, int]) -> str:
     )
 
 
-def fmt_agent_choice(title_key: str, result_type: str, as_count: int, params: list[tuple[str, str]]) -> str:
+def fmt_agent_choice(
+    title_key: str, result_type: str, as_count: int, params: list[tuple[str, str]], weight: float | None = None
+) -> str:
     if params:
         if result_type == "AgentReward":
             assert as_count == len(params), "AgentReward asCount must equal len(params) so GiftOptionContent_Whisker shows Gain N!"
@@ -94,7 +96,9 @@ def fmt_agent_choice(title_key: str, result_type: str, as_count: int, params: li
         f'(titleKey="{title_key}",ActionResult=('
         f'resultType={result_type},asCount={as_count},asEffectToSpawn="",asUnlock="",'
         f'asResourceCollection=(counts=()),mustHaveResourceToTrigger=False,'
-        f'agentSpawnParams={params_str}),Chosen=False)'
+        f'agentSpawnParams={params_str}),Chosen=False'
+        # Weight (Patch 35): the roll chance against the pool's other cards (default 1.0).
+        + (f',Weight={weight:.6f})' if weight is not None else ')')
     )
 
 
@@ -1435,6 +1439,10 @@ tama_pools = (
             fmt_bundle_choice("reward.tama.hardware", {"Tools": 6, "vises": 4, "firetongs": 4}),
             fmt_bundle_choice("reward.tama.masonry", {"stone": 80, "steelplates": 5, "fuel": 28}),
             fmt_agent_choice("reward.tama.foreman", "AgentReward", 1, [("Apprentice", "guild_miners")]),
+            # Patch 35's Transferred Debtor, as the game's own medium pool has it: its key (reward.workRelease),
+            # one Apprentice or one Educated Apprentice, each at a quarter of the usual chance (Weight 0.25).
+            fmt_agent_choice("reward.workRelease", "AgentReward", 1, [("Apprentice", "")], weight=0.25),
+            fmt_agent_choice("reward.workRelease", "AgentReward", 1, [("EducatedApprentice", "")], weight=0.25),
         ],
         effects=["worldeffect.easymining", "worldeffect.richFuel"],
     )
@@ -1446,6 +1454,7 @@ tama_pools = (
             fmt_bundle_choice("reward.tama.hardware", {"Tools": 10, "vises": 6, "firetongs": 6, "nails": 10}),
             fmt_bundle_choice("reward.tama.masonry", {"stone": 120, "steelplates": 10, "fuel": 35}),
             fmt_agent_choice("reward.tama.foreman", "AgentReward", 1, [("Master", "guild_miners")]),
+            fmt_agent_choice("reward.workRelease", "AgentReward", 1, [("EducatedApprentice", "")], weight=0.25),
         ],
         effects=["worldeffect.easymining", "worldeffect.richFuel", "moltingtrees"],
     )
