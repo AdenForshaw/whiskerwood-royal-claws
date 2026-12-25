@@ -3405,6 +3405,20 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	if (!ParseTsvFile(DistDir / TEXT("house0.txt"), HouseCmds[0])) return 1;
 	if (!ParseTsvFile(DistDir / TEXT("house1.txt"), HouseCmds[1])) return 1;
 	if (!ParseTsvFile(DistDir / TEXT("house2.txt"), HouseCmds[2])) return 1;
+	// 1.6.2: Admiral Birman's gift choices before bronze cannons (fish goods; no cannon stores). Only gift choice writes.
+	TArray<FTsvCommand> BirmanEarlyCmds;
+	if (!ParseTsvFile(DistDir / TEXT("house1_early.txt"), BirmanEarlyCmds)) return 1;
+	for (const FTsvCommand& Cmd : BirmanEarlyCmds)
+	{
+		FString RowId, ColName;
+		if (!(Cmd.Op == TEXT("WRITE") && Cmd.TableOrLang == TEXT("ClawsGiftPools") && Cmd.Target.Split(TEXT("|"), &RowId, &ColName)
+			&& (ColName == TEXT("generationOptions") || ColName == TEXT("previewResources") || ColName.StartsWith(TEXT("choices_")))))
+		{
+			UE_LOG(LogRoyalClawsBuild, Error, TEXT("house1_early.txt may only write ClawsGiftPools gift choices, not %s %s"), *Cmd.TableOrLang, *Cmd.Target);
+			return 1;
+		}
+	}
+	UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Rewards] Birman before bronze cannons: %d gift choice writes"), BirmanEarlyCmds.Num());
 	// The reward screen's reroll reads ClawsGiftPools live, and the three pool rows are shared by all Claws
 	// (UModAPI cannot add FClawsGiftPool rows). So the rows a reroll draws from (generationOptions and the
 	// choices_* columns) are split out: a rotation leaves them with the Claw who was just paid, and they move to
@@ -3736,6 +3750,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bRewardScreenOpen"), BoolType, TEXT("false"));
 		// True only while a post-departure rotation runs ApplyHouseN: keeps the paid Claw's gift choices in ClawsGiftPools.
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bKeepPaidGiftChoices"), BoolType, TEXT("false"));
+		// 1.6.2: which Claw's gift choices ClawsGiftPools holds (-1 none yet), and whether Birman's are the pre-cannon ones.
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("GiftChoicesHouse"), IntType, TEXT("-1"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bBirmanEarlyGifts"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LiveryLockTicks"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bSaveLoaded"), BoolType, TEXT("false"));
 		if (MailStyleNotifStruct)
@@ -4139,6 +4156,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			MakeCustomEvt(HouseEvtNames[1]),
 			MakeCustomEvt(HouseEvtNames[2]),
 		};
+		UK2Node_CustomEvent* BirmanGiftEvt = MakeCustomEvt(TEXT("CheckBirmanGifts"));
 		UK2Node_CustomEvent* HideCardEvt = MakeCustomEvt(TEXT("HideEnvoyCard"));
 		UK2Node_CustomEvent* ShowCardEvt = MakeCustomEvt(TEXT("ShowEnvoyCard"));
 		UK2Node_CustomEvent* UpdateTaxDossierEvt = MakeCustomEvt(TEXT("UpdateTaxDossier"));
@@ -7333,6 +7351,16 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				HExec->MakeLinkTo(KeepBr->GetExecPin());
 				UEdGraphPin* WriteChoicesExec = KeepBr->GetElsePin();
 				EmitTsvCommands(Graph, Schema, ModApiClass, WriteChoicesExec, ApiPin, SelfPin, GiftChoiceCmds[h]);
+				{
+					UK2Node_VariableSet* SetGch = MakeVarSet(TEXT("GiftChoicesHouse"));
+					Schema->TrySetDefaultValue(*FindPinCI(SetGch, TEXT("GiftChoicesHouse"), EGPD_Input), FString::FromInt(h));
+					LinkExec(WriteChoicesExec, SetGch);
+					UK2Node_VariableSet* SetEarly = MakeVarSet(TEXT("bBirmanEarlyGifts"));
+					Schema->TrySetDefaultValue(*FindPinCI(SetEarly, TEXT("bBirmanEarlyGifts"), EGPD_Input), TEXT("false"));
+					LinkExec(WriteChoicesExec, SetEarly);
+					// Birman: swap in the pre-cannon lists straight away if the colony has no bronze cannons yet.
+					if (h == 1) EmitCallSelfEvt(WriteChoicesExec, TEXT("CheckBirmanGifts"));
+				}
 				UK2Node_VariableSet* MergeKeep = MakeMergeSink();
 				UEdGraphPin* MergeKeepIn = FindPinCI(MergeKeep, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
 				WriteChoicesExec->MakeLinkTo(MergeKeepIn);
@@ -7368,6 +7396,115 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TrySetDefaultValue(*FindPinCI(DiscTimer, TEXT("Time"), EGPD_Input), TEXT("0.2"));
 			Schema->TrySetDefaultValue(*FindPinCI(DiscTimer, TEXT("bLooping"), EGPD_Input), TEXT("false"));
 			LinkExec(HExec, DiscTimer);
+		}
+
+		// --- Wire CheckBirmanGifts (1.6.2) ---
+		// While ClawsGiftPools holds Admiral Birman's gift choices, they follow the colony's bronze cannons
+		// (ArcoSystems.HasUnlock("unlock.bronzecannons"), the island missions' gate): fish goods before, today's lists
+		// after. Runs from ApplyHouse1 (docking, save load, mode change) and every OnTimerTick (1 s), so a reload, a
+		// reroll (which reads the live table) and cannons unlocked mid-visit all see the right lists.
+		{
+			UEdGraphPin* GExec = FindPinCI(BirmanGiftEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UEdGraphPin* SelfPin = nullptr;
+			UEdGraphPin* ApiPin = nullptr;
+			EmitGetModApi(Graph, ModApiClass, GExec, SelfPin, ApiPin);
+			UFunction* FnHasUnlockB = ArcoSystemsClass ? ArcoSystemsClass->FindFunctionByName(TEXT("HasUnlock")) : nullptr;
+			if (FnHasUnlockB && !FnHasUnlockB->HasAnyFunctionFlags(FUNC_BlueprintCallable | FUNC_BlueprintPure)) FnHasUnlockB = nullptr;
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Rewards] Birman pre-cannon gifts: HasUnlock=%d writes=%d -> %s"),
+				FnHasUnlockB != nullptr, BirmanEarlyCmds.Num(), (FnHasUnlockB && BirmanEarlyCmds.Num()) ? TEXT("built") : TEXT("SKIPPED"));
+			if (FnHasUnlockB && BirmanEarlyCmds.Num())
+			{
+				UK2Node_CallFunction* IsB = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("GiftChoicesHouse")), FindPinCI(IsB, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(IsB, TEXT("B"), EGPD_Input), TEXT("1"));
+				UK2Node_IfThenElse* BrB = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(IsB, TEXT("ReturnValue"), EGPD_Output), BrB->GetConditionPin());
+				GExec->MakeLinkTo(BrB->GetExecPin());
+				GExec = BrB->GetThenPin();
+				// ArcoSystems, impure cast: nothing happens until the colony exists.
+				UK2Node_CallFunction* GetSys = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetActorOfClass")));
+				Schema->TryCreateConnection(SelfPin, FindPinCI(GetSys, TEXT("WorldContextObject"), EGPD_Input));
+				FindPinCI(GetSys, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ArcoSystemsClass;
+				if (GetSys->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(GExec, GetSys);
+				UK2Node_DynamicCast* CastSys = NewObject<UK2Node_DynamicCast>(Graph);
+				CastSys->TargetType = ArcoSystemsClass;
+				Graph->AddNode(CastSys, false, false);
+				CastSys->CreateNewGuid();
+				CastSys->PostPlacedNewNode();
+				CastSys->SetPurity(false);
+				CastSys->AllocateDefaultPins();
+				Schema->TryCreateConnection(FindPinCI(GetSys, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CastSys, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+				GExec->MakeLinkTo(FindPinCI(CastSys, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+				GExec = FindPinCI(CastSys, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
+				UEdGraphPin* SysObj = nullptr;
+				for (UEdGraphPin* P : CastSys->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) { SysObj = P; break; } }
+				UK2Node_CallFunction* Has = MakeCall(Graph, FnHasUnlockB);
+				if (UEdGraphPin* HSelf = Has->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input)) Schema->TryCreateConnection(SysObj, HSelf);
+				for (UEdGraphPin* P : Has->Pins)
+				{
+					if (!P || P->Direction != EGPD_Input) continue;
+					if (P->PinType.PinCategory == UEdGraphSchema_K2::PC_Name)
+					{
+						UK2Node_CallFunction* ToName = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_StringToName")));
+						Schema->TrySetDefaultValue(*FindPinCI(ToName, TEXT("InString"), EGPD_Input), TEXT("unlock.bronzecannons"));
+						Schema->TryCreateConnection(FindPinCI(ToName, TEXT("ReturnValue"), EGPD_Output), P);
+					}
+					else if (P->PinType.PinCategory == UEdGraphSchema_K2::PC_String) Schema->TrySetDefaultValue(*P, TEXT("unlock.bronzecannons"));
+				}
+				if (Has->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(GExec, Has);
+				UEdGraphPin* Cannons = nullptr;
+				for (UEdGraphPin* P : Has->Pins) { if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Boolean) { Cannons = P; break; } }
+				// Switch only when the lists in the table are the wrong ones: early written and cannons, or full and none.
+				UK2Node_CallFunction* Wrong = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_BoolBool")));
+				Schema->TryCreateConnection(Cannons, FindPinCI(Wrong, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bBirmanEarlyGifts")), FindPinCI(Wrong, TEXT("B"), EGPD_Input));
+				UK2Node_IfThenElse* BrW = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(Wrong, TEXT("ReturnValue"), EGPD_Output), BrW->GetConditionPin());
+				GExec->MakeLinkTo(BrW->GetExecPin());
+				UEdGraphPin* SwitchExec = BrW->GetThenPin();
+				UK2Node_IfThenElse* BrC = MakeBranch();
+				Schema->TryCreateConnection(Cannons, BrC->GetConditionPin());
+				SwitchExec->MakeLinkTo(BrC->GetExecPin());
+				UEdGraphPin* FullExec = BrC->GetThenPin();
+				UEdGraphPin* EarlyExec = BrC->GetElsePin();
+				// previewResources is a rotation write (the docked card), so it is swapped only while Birman is displayed.
+				TArray<FTsvCommand> FullPreview, EarlyChoice, EarlyPreview;
+				for (const FTsvCommand& Cmd : HouseRotateCmds[1])
+					if (Cmd.TableOrLang == TEXT("ClawsGiftPools") && Cmd.Target.EndsWith(TEXT("|previewResources"))) FullPreview.Add(Cmd);
+				for (const FTsvCommand& Cmd : BirmanEarlyCmds)
+					(Cmd.Target.EndsWith(TEXT("|previewResources")) ? EarlyPreview : EarlyChoice).Add(Cmd);
+				auto PreviewIfShown = [&](UEdGraphPin*& Exec, const TArray<FTsvCommand>& Cmds) {
+					UK2Node_CallFunction* Shown = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("DisplayedHouse")), FindPinCI(Shown, TEXT("A"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(Shown, TEXT("B"), EGPD_Input), TEXT("1"));
+					UK2Node_IfThenElse* Br = MakeBranch();
+					Schema->TryCreateConnection(FindPinCI(Shown, TEXT("ReturnValue"), EGPD_Output), Br->GetConditionPin());
+					Exec->MakeLinkTo(Br->GetExecPin());
+					UEdGraphPin* YesExec = Br->GetThenPin();
+					EmitTsvCommands(Graph, Schema, ModApiClass, YesExec, ApiPin, SelfPin, Cmds);
+					UK2Node_VariableSet* Merge = MakeMergeSink();
+					UEdGraphPin* MergeIn = FindPinCI(Merge, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+					YesExec->MakeLinkTo(MergeIn);
+					Br->GetElsePin()->MakeLinkTo(MergeIn);
+					Exec = FindPinCI(Merge, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				};
+				EmitTsvCommands(Graph, Schema, ModApiClass, FullExec, ApiPin, SelfPin, GiftChoiceCmds[1]);
+				PreviewIfShown(FullExec, FullPreview);
+				{
+					UK2Node_VariableSet* S = MakeVarSet(TEXT("bBirmanEarlyGifts"));
+					Schema->TrySetDefaultValue(*FindPinCI(S, TEXT("bBirmanEarlyGifts"), EGPD_Input), TEXT("false"));
+					LinkExec(FullExec, S);
+				}
+				EmitLog(Graph, Schema, ModApiClass, FullExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Birman gifts: bronze cannons unlocked, full lists"));
+				EmitTsvCommands(Graph, Schema, ModApiClass, EarlyExec, ApiPin, SelfPin, EarlyChoice);
+				PreviewIfShown(EarlyExec, EarlyPreview);
+				{
+					UK2Node_VariableSet* S = MakeVarSet(TEXT("bBirmanEarlyGifts"));
+					Schema->TrySetDefaultValue(*FindPinCI(S, TEXT("bBirmanEarlyGifts"), EGPD_Input), TEXT("true"));
+					LinkExec(EarlyExec, S);
+				}
+				EmitLog(Graph, Schema, ModApiClass, EarlyExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Birman gifts: no bronze cannons yet, fish lists"));
+			}
 		}
 
 		// --- Wire DispatchActiveHouse ---
@@ -7780,6 +7917,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			// Step 0: pick up the Portrait Patching option, and write the perf line to modlog.txt every 300 timer ticks
 			// (about 5 minutes at normal game speed; the timer follows game speed).
 			EmitCallSelfEvt(TExec, TEXT("RefreshPortraitOption"));
+			EmitCallSelfEvt(TExec, TEXT("CheckBirmanGifts"));
 			{
 				UK2Node_CallFunction* AddLog = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Add_IntInt")));
 				Schema->TryCreateConnection(MakeVarGet(TEXT("WidgetLogTicks")), FindPinCI(AddLog, TEXT("A"), EGPD_Input));

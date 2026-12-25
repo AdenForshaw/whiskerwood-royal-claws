@@ -765,6 +765,8 @@ STATIC_STRINGS = {
     "reward.birman.sailcloth": "Admiralty Sailcloth",
     "reward.birman.rations": "Quartermaster's Sea Stores",
     "reward.birman.commendation": "Navigator's Instruments",
+    "reward.birman.catch": "Fleet's Catch",
+    "reward.birman.nets": "Fishing Fleet Stores",
     "reward.tama.foundry": "Foundry Ingots & Steel",
     "reward.tama.hardware": "Heavy Workshop Crates",
     "reward.tama.masonry": "Quarry & Boiler Ballast",
@@ -1332,6 +1334,54 @@ birman_pools = (
         ],
         effects=["worldeffect.qualityMachinery", "pleasantWeather", "worldeffect.goodwill", "worldeffect.fishStocking"],
     )
+)
+
+# 1.6.2: Admiral Birman's gift choices until the colony has bronze cannons (unlock.bronzecannons, the island missions'
+# gate). Players found his cannon stores, steel and sailcloth of little use early on, so these lean on fish goods and
+# building stores, valued near Lady Persiana's at the same tier (VANILLA_BASE_TRADE_VALUES). Same rows, options,
+# technology and world-effect chances as the full lists; BP_MapLoad swaps them in and out (CheckBirmanGifts).
+birman_early_pools = (
+    pool_write_ops(
+        "pool_basic", n_options=3, tech_chance=0.40, min_tech=0, max_tech=1, eff_chance=0.0, min_eff=0, max_eff=0,
+        preview_res=["smokedfish", "cannedfood", "fishingnet", "planks"],
+        bundles=[
+            fmt_agent_choice("reward.birman.sailors", "AgentReward", 1, [("Sailor", "guild_explorers")]),
+            fmt_bundle_choice("reward.birman.catch", {"smokedfish": 40, "fishskewers": 8}),
+            fmt_bundle_choice("reward.birman.rations", {"cannedfood": 30, "smokedfish": 25}),
+            fmt_bundle_choice("reward.birman.nets", {"fishingnet": 8, "rope": 6}),
+            fmt_bundle_choice("reward.birman.rigging", {"rope": 8, "nails": 8, "planks": 16}),
+        ],
+        effects=[],
+    )
+    + pool_write_ops(
+        "pool_medium", n_options=4, tech_chance=0.45, min_tech=1, max_tech=1, eff_chance=0.45, min_eff=1, max_eff=1,
+        preview_res=["fishskewers", "cannedfood", "fishingnet", "medicine"],
+        bundles=[
+            fmt_agent_choice("reward.birman.sailors", "AgentReward", 1, [("Sailor", "guild_explorers")]),
+            fmt_bundle_choice("reward.birman.catch", {"smokedfish": 60, "fishskewers": 30}),
+            fmt_bundle_choice("reward.birman.rations", {"cannedfood": 40, "smokedfish": 30, "medicine": 4}),
+            fmt_bundle_choice("reward.birman.nets", {"fishingnet": 20, "rope": 15}),
+            fmt_bundle_choice("reward.birman.rigging", {"planks": 50, "nails": 25, "rope": 12}),
+        ],
+        effects=["worldeffect.qualityMachinery", "pleasantWeather", "worldeffect.fishStocking"],
+    )
+    + pool_write_ops(
+        "pool_advanced", n_options=4, tech_chance=0.50, min_tech=1, max_tech=2, eff_chance=0.60, min_eff=1, max_eff=1,
+        preview_res=["fishskewers", "cannedfood", "fishingnet", "precisionscales"],
+        bundles=[
+            fmt_agent_choice("reward.birman.officers", "AgentReward", 1, [("Officer", "guild_engineering")]),
+            fmt_bundle_choice("reward.birman.catch", {"smokedfish": 80, "fishskewers": 40}),
+            fmt_bundle_choice("reward.birman.rations", {"cannedfood": 60, "fishskewers": 20, "medicine": 4}),
+            fmt_bundle_choice("reward.birman.nets", {"fishingnet": 30, "rope": 20}),
+            fmt_bundle_choice("reward.birman.commendation", {"precisionscales": 15, "fishingnet": 15}),
+        ],
+        effects=["worldeffect.qualityMachinery", "pleasantWeather", "worldeffect.goodwill", "worldeffect.fishStocking"],
+    )
+)
+# Gift choices and the docked card's preview only: the commandlet refuses any other write in this file.
+(DIST_DIR / "house1_early.txt").write_text(
+    "\n".join(["# OP\tTABLE_OR_LANG\tTARGET\tVALUE"] + [op for op in birman_early_pools if "|descriptorKey\t" not in op]) + "\n",
+    encoding="utf-8",
 )
 
 write_house_file(

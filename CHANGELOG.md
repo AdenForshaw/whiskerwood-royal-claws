@@ -4,6 +4,7 @@
 
 ### Changed
 - The supply weasel is less generous early on. The Admiralty Stores and the Claw crates carry three goods each in a young colony (no iron shot, steel or bedding) and fewer goods in a large one, and Warm Regard now adds 15% instead of 30%. His prices are unchanged.
+- Admiral Birman's gifts suit a young colony. Until you have bronze cannons he offers smoked fish, fish skewers, canned food, fishing nets and building stores (Fleet's Catch and Fishing Fleet Stores are new) instead of cannonballs, steel and sailcloth, worth about as much as Lady Persiana's gifts. His usual naval gifts return once bronze cannons are researched, from his next reward screen or within a second if one is already up.
 - Two of the base game's new Claw gifts from Patch 35 are back in the Claws' gift lists: Admiral Birman can offer Fish Seeding (fish stocks recover faster for a few days) and Lady Persiana can offer Mouldy Books (research costs less for a few days), among their larger gifts.
 
 ## 1.6.1 (2026-12-22)

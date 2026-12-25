@@ -26,6 +26,8 @@ reward.birman.armory	剩余海军军械
 reward.birman.sailcloth	海军部帆布
 reward.birman.rations	军需官的航海补给
 reward.birman.commendation	领航员的仪器
+reward.birman.catch	舰队渔获
+reward.birman.nets	渔船队物资
 reward.tama.foundry	铸造厂锭材与钢材
 reward.tama.hardware	重型工坊货箱
 reward.tama.masonry	采石场与锅炉压舱物

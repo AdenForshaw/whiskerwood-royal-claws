@@ -26,6 +26,8 @@ reward.birman.armory	잉여 해군 병기
 reward.birman.sailcloth	해군본부 돛천
 reward.birman.rations	보급관의 항해 식량
 reward.birman.commendation	항해사의 계기
+reward.birman.catch	함대의 어획물
+reward.birman.nets	어선단 비품
 reward.tama.foundry	주조소 주괴와 강철
 reward.tama.hardware	중공방 상자
 reward.tama.masonry	채석장 및 보일러 밸러스트

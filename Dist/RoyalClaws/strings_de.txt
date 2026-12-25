@@ -26,6 +26,8 @@ reward.birman.armory	Überschüssige Marinegeschütze
 reward.birman.sailcloth	Segeltuch der Admiralität
 reward.birman.rations	Seevorräte des Zahlmeisters
 reward.birman.commendation	Navigationsinstrumente
+reward.birman.catch	Fang der Flotte
+reward.birman.nets	Vorräte der Fischereiflotte
 reward.tama.foundry	Gießereibarren & Stahl
 reward.tama.hardware	Schwere Werkstattkisten
 reward.tama.masonry	Steinbruch- & Kesselballast

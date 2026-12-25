@@ -26,6 +26,8 @@ reward.birman.armory	Surplus Naval Ordnance
 reward.birman.sailcloth	Admiralty Sailcloth
 reward.birman.rations	Quartermaster's Sea Stores
 reward.birman.commendation	Navigator's Instruments
+reward.birman.catch	Fleet's Catch
+reward.birman.nets	Fishing Fleet Stores
 reward.tama.foundry	Foundry Ingots & Steel
 reward.tama.hardware	Heavy Workshop Crates
 reward.tama.masonry	Quarry & Boiler Ballast

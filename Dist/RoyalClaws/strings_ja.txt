@@ -26,6 +26,8 @@ reward.birman.armory	余剰の海軍兵装
 reward.birman.sailcloth	海軍本部の帆布
 reward.birman.rations	主計長の航海糧食
 reward.birman.commendation	航海士の計器
+reward.birman.catch	艦隊の漁獲
+reward.birman.nets	漁船団の備品
 reward.tama.foundry	鋳造所のインゴットと鋼鉄
 reward.tama.hardware	重工房の木箱
 reward.tama.masonry	採石場とボイラーのバラスト
