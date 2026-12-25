@@ -3605,9 +3605,16 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				else Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("valueStringified"), EGPD_Input), Lit);
 				LinkExec(E, W);
 			};
+			// Never twice, and never once the mod has written: rcv.done is set, or startup.txt's own CommonIcons row
+			// (rc_face_resident, which no other table reload would take away) already has its texture. Either way the
+			// tables hold the mod's values, not the game's.
 			UEdGraphPin* DonePin = Read(TailExec, TEXT("Loc_En"), TEXT("rcv.done"), TEXT("Value"));
+			UEdGraphPin* MarkPin = Read(TailExec, TEXT("CommonIcons"), TEXT("rc_face_resident"), TEXT("iconTexture"));
+			UK2Node_CallFunction* BothStr = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+			Schema->TryCreateConnection(DonePin, FindPinCI(BothStr, TEXT("A"), EGPD_Input));
+			Schema->TryCreateConnection(MarkPin, FindPinCI(BothStr, TEXT("B"), EGPD_Input));
 			UK2Node_CallFunction* Len = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Len")));
-			Schema->TryCreateConnection(DonePin, FindPinCI(Len, TEXT("S"), EGPD_Input));
+			Schema->TryCreateConnection(FindPinCI(BothStr, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Len, TEXT("S"), EGPD_Input));
 			UK2Node_CallFunction* IsNone = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
 			Schema->TryCreateConnection(FindPinCI(Len, TEXT("ReturnValue"), EGPD_Output), FindPinCI(IsNone, TEXT("A"), EGPD_Input));
 			Schema->TrySetDefaultValue(*FindPinCI(IsNone, TEXT("B"), EGPD_Input), TEXT("0"));
@@ -3636,7 +3643,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Join->PostPlacedNewNode();
 			Join->AllocateDefaultPins();
 			CapExec->MakeLinkTo(Join->GetExecPin());
-			Br->GetElsePin()->MakeLinkTo(Join->GetExecPin());
+			UEdGraphPin* SkipExec = Br->GetElsePin();
+			EmitLog(Graph, Schema, ModApiClass, SkipExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Base game values already kept (or the mod has already written): not read again"));
+			SkipExec->MakeLinkTo(Join->GetExecPin());
 			TailExec = Join->GetThenPinGivenIndex(0);
 		}();
 		EmitTsvCommands(Graph, Schema, ModApiClass, TailExec, ApiPin, SelfPin, StartupCmds);
@@ -3858,6 +3867,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PatchedImages"), SoftObjArrType);
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PatchedImageTex"), TexArrType);
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("ReassertIdx"), IntType, TEXT("0"));
+		// 1.6.3: tax screen images (dock, payment, gifts; not quest cards) whose game portrait a Claw's replaced, with
+		// that game texture, so RestoreVanillaPortraits can put it back for the Tax Collector.
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PortraitOrigImgs"), SoftObjArrType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PortraitOrigTex"), TexArrType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("VanPortIdx"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PortraitMergeSink"), IntType, TEXT("0"));
 
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("ActiveHouse"), IntType, TEXT("0"));
@@ -3899,6 +3913,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TargetSailColor"), ColorType);
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("TargetHullColor"), ColorType);
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("CachedClawSailMat"), MatObjType);
+		// 1.6.3: the harbour barge's own hull and sail materials, kept before the first Claw tint replaces them.
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("BargeOrigHullMat"), MatObjType);
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("BargeOrigSailMat"), MatObjType);
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("CachedDockActor"), ActorObjType);
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("CachedDockWidgetComp"), WidgetCompObjType);
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SavedVanillaDockWidget"), WidgetObjType);
@@ -4283,6 +4300,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		};
 		UK2Node_CustomEvent* BirmanGiftEvt = MakeCustomEvt(TEXT("CheckBirmanGifts"));
 		UK2Node_CustomEvent* CollectorEvt = MakeCustomEvt(TEXT("ApplyTaxCollector"));
+		UK2Node_CustomEvent* RestoreLiveryEvt = MakeCustomEvt(TEXT("RestoreShipLivery"));
+		UK2Node_CustomEvent* RestorePortraitsEvt = MakeCustomEvt(TEXT("RestoreVanillaPortraits"));
 		UK2Node_CustomEvent* HideCardEvt = MakeCustomEvt(TEXT("HideEnvoyCard"));
 		UK2Node_CustomEvent* ShowCardEvt = MakeCustomEvt(TEXT("ShowEnvoyCard"));
 		UK2Node_CustomEvent* UpdateTaxDossierEvt = MakeCustomEvt(TEXT("UpdateTaxDossier"));
@@ -4827,6 +4846,32 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 					// Not dynamic yet -> CreateDynamicMaterialInstance(0, CachedClawSailMat) -> SetScalarParameterValue("UseTint", 1.0) -> SetVectorParameterValue("Tint", DesiredCol)
 					UEdGraphPin* MakeMIDExec = FindPinCI(CastMID, UEdGraphSchema_K2::PN_CastFailed.ToString(), EGPD_Output);
+					// 1.6.3: not dynamic yet means it is still the game's own material: keep it for the Tax Collector's
+					// visit (RestoreShipLivery), before CreateDynamicMaterialInstance replaces it with the Claw sail material.
+					{
+						UK2Node_IfThenElse* KeepBr = MakeBranch();
+						Schema->TryCreateConnection(FindPinCI(IsHull, TEXT("ReturnValue"), EGPD_Output), KeepBr->GetConditionPin());
+						MakeMIDExec->MakeLinkTo(KeepBr->GetExecPin());
+						UK2Node_CallFunction* OrigHull = MakeCall(Graph, UPrimitiveComponent::StaticClass()->FindFunctionByName(TEXT("GetMaterial")));
+						Schema->TryCreateConnection(SMCPin, FindPinCI(OrigHull, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+						Schema->TrySetDefaultValue(*FindPinCI(OrigHull, TEXT("ElementIndex"), EGPD_Input), TEXT("0"));
+						UK2Node_VariableSet* SetOH = MakeVarSet(TEXT("BargeOrigHullMat"));
+						Schema->TryCreateConnection(FindPinCI(OrigHull, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetOH, TEXT("BargeOrigHullMat"), EGPD_Input));
+						UEdGraphPin* KH = KeepBr->GetThenPin();
+						LinkExec(KH, SetOH);
+						UK2Node_CallFunction* OrigSail = MakeCall(Graph, UPrimitiveComponent::StaticClass()->FindFunctionByName(TEXT("GetMaterial")));
+						Schema->TryCreateConnection(SMCPin, FindPinCI(OrigSail, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+						Schema->TrySetDefaultValue(*FindPinCI(OrigSail, TEXT("ElementIndex"), EGPD_Input), TEXT("0"));
+						UK2Node_VariableSet* SetOS = MakeVarSet(TEXT("BargeOrigSailMat"));
+						Schema->TryCreateConnection(FindPinCI(OrigSail, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetOS, TEXT("BargeOrigSailMat"), EGPD_Input));
+						UEdGraphPin* KS = KeepBr->GetElsePin();
+						LinkExec(KS, SetOS);
+						UK2Node_VariableSet* MergeKeep = MakeMergeSink();
+						UEdGraphPin* MergeKeepIn = FindPinCI(MergeKeep, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+						KH->MakeLinkTo(MergeKeepIn);
+						KS->MakeLinkTo(MergeKeepIn);
+						MakeMIDExec = FindPinCI(MergeKeep, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+					}
 					UK2Node_CallFunction* CreateMID = MakeCall(Graph, UPrimitiveComponent::StaticClass()->FindFunctionByName(TEXT("CreateDynamicMaterialInstance")));
 					Schema->TryCreateConnection(SMCPin, FindPinCI(CreateMID, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
 					Schema->TrySetDefaultValue(*FindPinCI(CreateMID, TEXT("ElementIndex"), EGPD_Input), TEXT("0"));
@@ -5010,6 +5055,151 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				NautExec = FindPinCI(MergeN, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 			});
 		}
+
+		// --- Wire RestoreShipLivery (1.6.3): the Tax Collector's ships in the game's own colours ---
+		// The harbour barge's hull and sails get back the materials kept before the first Claw tint (BargeOrigHullMat,
+		// BargeOrigSailMat); any tinted material left on the barge or on a sea-map tax ship or escort gets UseTint 0.
+		// Skipped while LiveryLockTicks > 0 (a Claw's ships still sailing off keep their colours); ApplyTaxCollector runs
+		// again when his ship docks, with the lock cleared.
+		// Built inside a lambda, which compiles as its own function, so Main stays under the compiler's size limit (C4883).
+		[&]()
+		{
+			UEdGraphPin* RExec = FindPinCI(RestoreLiveryEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UEdGraphPin* SelfPin = FindPinCI(MakeSelf(Graph), UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Output);
+			auto MergeExec = [&](std::initializer_list<UEdGraphPin*> Ins) -> UEdGraphPin* {
+				UK2Node_VariableSet* M = MakeMergeSink();
+				UEdGraphPin* MIn = FindPinCI(M, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				for (UEdGraphPin* P : Ins) if (P) P->MakeLinkTo(MIn);
+				return FindPinCI(M, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			};
+			auto CastTo = [&](UEdGraphPin*& Exec, UEdGraphPin* Obj, UClass* Cls, UEdGraphPin*& OutFail) -> UEdGraphPin* {
+				UK2Node_DynamicCast* C = NewObject<UK2Node_DynamicCast>(Graph);
+				C->TargetType = Cls;
+				Graph->AddNode(C, false, false);
+				C->CreateNewGuid();
+				C->PostPlacedNewNode();
+				C->SetPurity(false);
+				C->AllocateDefaultPins();
+				Schema->TryCreateConnection(Obj, FindPinCI(C, UEdGraphSchema_K2::PN_ObjectToCast.ToString(), EGPD_Input));
+				Exec->MakeLinkTo(FindPinCI(C, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input));
+				Exec = FindPinCI(C, UEdGraphSchema_K2::PN_CastSucceeded.ToString(), EGPD_Output);
+				OutFail = FindPinCI(C, UEdGraphSchema_K2::PN_CastFailed.ToString(), EGPD_Output);
+				for (UEdGraphPin* P : C->Pins)
+					if (P && P->Direction == EGPD_Output && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Object) return P;
+				check(false);
+				return nullptr;
+			};
+			auto NameHas = [&](UEdGraphPin* Obj, const TCHAR* Sub) -> UEdGraphPin* {
+				UK2Node_CallFunction* N = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetObjectName")));
+				Schema->TryCreateConnection(Obj, FindPinCI(N, TEXT("Object"), EGPD_Input));
+				UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Contains")));
+				Schema->TryCreateConnection(FindPinCI(N, TEXT("ReturnValue"), EGPD_Output), FindPinCI(C, TEXT("SearchIn"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("Substring"), EGPD_Input), Sub);
+				return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
+			};
+			// Slot's material, if it is a dynamic instance: UseTint (and the sea-map ships' UseTintint) back to 0.
+			auto Untint = [&](UEdGraphPin*& Exec, UEdGraphPin* SMC, int32 Slot) {
+				UK2Node_CallFunction* GetM = MakeCall(Graph, UPrimitiveComponent::StaticClass()->FindFunctionByName(TEXT("GetMaterial")));
+				Schema->TryCreateConnection(SMC, FindPinCI(GetM, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(GetM, TEXT("ElementIndex"), EGPD_Input), FString::FromInt(Slot));
+				UEdGraphPin* Fail = nullptr;
+				UEdGraphPin* Mid = CastTo(Exec, FindPinCI(GetM, TEXT("ReturnValue"), EGPD_Output), UMaterialInstanceDynamic::StaticClass(), Fail);
+				for (const TCHAR* Param : { TEXT("UseTint"), TEXT("UseTintint") })
+				{
+					UK2Node_CallFunction* SetSc = MakeCall(Graph, UMaterialInstanceDynamic::StaticClass()->FindFunctionByName(TEXT("SetScalarParameterValue")));
+					Schema->TryCreateConnection(Mid, FindPinCI(SetSc, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(SetSc, TEXT("ParameterName"), EGPD_Input), Param);
+					Schema->TrySetDefaultValue(*FindPinCI(SetSc, TEXT("Value"), EGPD_Input), TEXT("0.0"));
+					LinkExec(Exec, SetSc);
+				}
+				Exec = MergeExec({ Exec, Fail });
+			};
+			auto IfThen = [&](UEdGraphPin*& Exec, UEdGraphPin* Cond, TFunctionRef<void(UEdGraphPin*&)> Body) {
+				UK2Node_IfThenElse* Br = MakeBranch();
+				Schema->TryCreateConnection(Cond, Br->GetConditionPin());
+				Exec->MakeLinkTo(Br->GetExecPin());
+				UEdGraphPin* Yes = Br->GetThenPin();
+				Body(Yes);
+				Exec = MergeExec({ Yes, Br->GetElsePin() });
+			};
+			auto IsValidPin = [&](UEdGraphPin* Obj) -> UEdGraphPin* {
+				UK2Node_CallFunction* V = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
+				Schema->TryCreateConnection(Obj, FindPinCI(V, TEXT("Object"), EGPD_Input));
+				return FindPinCI(V, TEXT("ReturnValue"), EGPD_Output);
+			};
+
+			UK2Node_CallFunction* LockLe0 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("LessEqual_IntInt")));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("LiveryLockTicks")), FindPinCI(LockLe0, TEXT("A"), EGPD_Input));
+			Schema->TrySetDefaultValue(*FindPinCI(LockLe0, TEXT("B"), EGPD_Input), TEXT("0"));
+			IfThen(RExec, FindPinCI(LockLe0, TEXT("ReturnValue"), EGPD_Output), [&](UEdGraphPin*& LExec) {
+				for (int32 Part = 0; Part < 2; ++Part)
+				{
+					UClass* ActorCls = Part == 0 ? BoatClass : NauticalShipClass;
+					if (!ActorCls) continue;
+					UK2Node_CallFunction* GetAll = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetAllActorsOfClass")));
+					Schema->TryCreateConnection(SelfPin, FindPinCI(GetAll, TEXT("WorldContextObject"), EGPD_Input));
+					FindPinCI(GetAll, TEXT("ActorClass"), EGPD_Input)->DefaultObject = ActorCls;
+					LinkExec(LExec, GetAll);
+					UK2Node_VariableSet* SaveAll = MakeVarSet(TEXT("TempActors"));
+					Schema->TryCreateConnection(FindPinCI(GetAll, TEXT("OutActors"), EGPD_Output), FindPinCI(SaveAll, TEXT("TempActors"), EGPD_Input));
+					LinkExec(LExec, SaveAll);
+					EmitForEachVarArray(LExec, TEXT("TempActors"), TEXT("LoopIdxA"), [&](UEdGraphPin*& AExec, UEdGraphPin* ActorPin) {
+						UEdGraphPin* Want = Part == 0 ? NameHas(ActorPin, TEXT("TaxBarge")) : nullptr;
+						if (!Want)
+						{
+							UK2Node_CallFunction* Or = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanOR")));
+							Schema->TryCreateConnection(NameHas(ActorPin, TEXT("TaxCollector")), FindPinCI(Or, TEXT("A"), EGPD_Input));
+							Schema->TryCreateConnection(NameHas(ActorPin, TEXT("Claw")), FindPinCI(Or, TEXT("B"), EGPD_Input));
+							Want = FindPinCI(Or, TEXT("ReturnValue"), EGPD_Output);
+						}
+						IfThen(AExec, Want, [&](UEdGraphPin*& WExec) {
+							UK2Node_CallFunction* GetComps = MakeCall(Graph, AActor::StaticClass()->FindFunctionByName(TEXT("K2_GetComponentsByClass")));
+							Schema->TryCreateConnection(ActorPin, FindPinCI(GetComps, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+							FindPinCI(GetComps, TEXT("ComponentClass"), EGPD_Input)->DefaultObject = UStaticMeshComponent::StaticClass();
+							if (GetComps->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(WExec, GetComps);
+							UK2Node_VariableSet* SaveComps = MakeVarSet(TEXT("TempComps"));
+							Schema->TryCreateConnection(FindPinCI(GetComps, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveComps, TEXT("TempComps"), EGPD_Input));
+							LinkExec(WExec, SaveComps);
+							EmitForEachVarArray(WExec, TEXT("TempComps"), TEXT("LoopIdxC"), [&](UEdGraphPin*& CExec, UEdGraphPin* CompPin) {
+								UEdGraphPin* NotSmc = nullptr;
+								UEdGraphPin* Smc = CastTo(CExec, CompPin, UStaticMeshComponent::StaticClass(), NotSmc);
+								if (Part == 0)
+								{
+									for (int32 k = 0; k < 2; ++k)
+									{
+										const TCHAR* PartName = k == 0 ? TEXT("Boat2") : TEXT("Boat3");
+										const TCHAR* OrigVar = k == 0 ? TEXT("BargeOrigHullMat") : TEXT("BargeOrigSailMat");
+										IfThen(CExec, NameHas(Smc, PartName), [&](UEdGraphPin*& PExec) {
+											IfThen(PExec, IsValidPin(MakeVarGet(OrigVar)), [&](UEdGraphPin*& OExec) {
+												UK2Node_CallFunction* SetM = MakeCall(Graph, UPrimitiveComponent::StaticClass()->FindFunctionByName(TEXT("SetMaterial")));
+												Schema->TryCreateConnection(Smc, FindPinCI(SetM, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+												Schema->TrySetDefaultValue(*FindPinCI(SetM, TEXT("ElementIndex"), EGPD_Input), TEXT("0"));
+												Schema->TryCreateConnection(MakeVarGet(OrigVar), FindPinCI(SetM, TEXT("Material"), EGPD_Input));
+												LinkExec(OExec, SetM);
+											});
+											Untint(PExec, Smc, 0);
+										});
+									}
+								}
+								else
+								{
+									UK2Node_CallFunction* NumMats = MakeCall(Graph, UPrimitiveComponent::StaticClass()->FindFunctionByName(TEXT("GetNumMaterials")));
+									Schema->TryCreateConnection(Smc, FindPinCI(NumMats, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+									UK2Node_CallFunction* Ge2 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("GreaterEqual_IntInt")));
+									Schema->TryCreateConnection(FindPinCI(NumMats, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Ge2, TEXT("A"), EGPD_Input));
+									Schema->TrySetDefaultValue(*FindPinCI(Ge2, TEXT("B"), EGPD_Input), TEXT("2"));
+									IfThen(CExec, FindPinCI(Ge2, TEXT("ReturnValue"), EGPD_Output), [&](UEdGraphPin*& SExec) {
+										Untint(SExec, Smc, 0);
+										Untint(SExec, Smc, 1);
+									});
+								}
+								CExec = MergeExec({ CExec, NotSmc });
+							});
+						});
+					});
+				}
+			});
+		}();
 
 		// --- Wire UpdateDockMedallion: delegates to PatchClawPortraits so vanilla DockedShipSpatialNotif stays dock-only with active Claw portrait ---
 		{
@@ -5638,6 +5828,48 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					CheckNameExec->MakeLinkTo(PatchBr->GetExecPin());
 
 					UEdGraphPin* DoPatchExec = PatchBr->GetThenPin();
+					// 1.6.3: a tax screen image still showing a game portrait: keep that texture (once per image) for the
+					// Tax Collector's visit. Recorded before SetBrushFromTexture, while TexPin is still the game's.
+					{
+						UK2Node_CallArrayFunction* FindOrig = MakeArrayFn(TEXT("Array_Find"));
+						check(Schema->TryCreateConnection(MakeVarGet(TEXT("PortraitOrigImgs")), FindPinCI(FindOrig, TEXT("TargetArray"), EGPD_Input)));
+						check(Schema->TryCreateConnection(MakeToSoft(ImgPin), FindPinCI(FindOrig, TEXT("ItemToFind"), EGPD_Input)));
+						UK2Node_CallFunction* NotKept = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Less_IntInt")));
+						Schema->TryCreateConnection(FindPinCI(FindOrig, TEXT("ReturnValue"), EGPD_Output), FindPinCI(NotKept, TEXT("A"), EGPD_Input));
+						Schema->TrySetDefaultValue(*FindPinCI(NotKept, TEXT("B"), EGPD_Input), TEXT("0"));
+						UK2Node_CallFunction* NotCard = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+						Schema->TryCreateConnection(MakeVarGet(TEXT("bIsQuestCardWidget")), FindPinCI(NotCard, TEXT("A"), EGPD_Input));
+						UK2Node_CallFunction* KeepA = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+						Schema->TryCreateConnection(FindPinCI(IsVanCat, TEXT("ReturnValue"), EGPD_Output), FindPinCI(KeepA, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(FindPinCI(NotCard, TEXT("ReturnValue"), EGPD_Output), FindPinCI(KeepA, TEXT("B"), EGPD_Input));
+						UK2Node_CallFunction* KeepB = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+						Schema->TryCreateConnection(FindPinCI(KeepA, TEXT("ReturnValue"), EGPD_Output), FindPinCI(KeepB, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(FindPinCI(NotKept, TEXT("ReturnValue"), EGPD_Output), FindPinCI(KeepB, TEXT("B"), EGPD_Input));
+						// Only in the Tax Collector cycle: the other modes never need them, and stay as in 1.6.2.
+						UK2Node_CallFunction* InCollMode = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
+						Schema->TryCreateConnection(MakeVarGet(TEXT("LastModeOption")), FindPinCI(InCollMode, TEXT("A"), EGPD_Input));
+						Schema->TrySetDefaultValue(*FindPinCI(InCollMode, TEXT("B"), EGPD_Input), RcModeCollector);
+						UK2Node_CallFunction* KeepC = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+						Schema->TryCreateConnection(FindPinCI(KeepB, TEXT("ReturnValue"), EGPD_Output), FindPinCI(KeepC, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(FindPinCI(InCollMode, TEXT("ReturnValue"), EGPD_Output), FindPinCI(KeepC, TEXT("B"), EGPD_Input));
+						UK2Node_IfThenElse* KeepOrigBr = MakeBranch();
+						Schema->TryCreateConnection(FindPinCI(KeepC, TEXT("ReturnValue"), EGPD_Output), KeepOrigBr->GetConditionPin());
+						DoPatchExec->MakeLinkTo(KeepOrigBr->GetExecPin());
+						UEdGraphPin* KeepOrigExec = KeepOrigBr->GetThenPin();
+						UK2Node_CallArrayFunction* AddOrigImg = MakeArrayFn(TEXT("Array_Add"));
+						check(Schema->TryCreateConnection(MakeVarGet(TEXT("PortraitOrigImgs")), FindPinCI(AddOrigImg, TEXT("TargetArray"), EGPD_Input)));
+						check(Schema->TryCreateConnection(MakeToSoft(ImgPin), FindPinCI(AddOrigImg, TEXT("NewItem"), EGPD_Input)));
+						LinkExec(KeepOrigExec, AddOrigImg);
+						UK2Node_CallArrayFunction* AddOrigTex = MakeArrayFn(TEXT("Array_Add"));
+						check(Schema->TryCreateConnection(MakeVarGet(TEXT("PortraitOrigTex")), FindPinCI(AddOrigTex, TEXT("TargetArray"), EGPD_Input)));
+						check(Schema->TryCreateConnection(TexPin, FindPinCI(AddOrigTex, TEXT("NewItem"), EGPD_Input)));
+						LinkExec(KeepOrigExec, AddOrigTex);
+						UK2Node_VariableSet* MergeOrig = MakeMergeSink();
+						UEdGraphPin* MergeOrigIn = FindPinCI(MergeOrig, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+						KeepOrigExec->MakeLinkTo(MergeOrigIn);
+						KeepOrigBr->GetElsePin()->MakeLinkTo(MergeOrigIn);
+						DoPatchExec = FindPinCI(MergeOrig, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+					}
 					UK2Node_CallFunction* SetImgTex = MakeCall(Graph, UImage::StaticClass()->FindFunctionByName(TEXT("SetBrushFromTexture")));
 					Schema->TryCreateConnection(ImgPin, FindPinCI(SetImgTex, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
 					Schema->TryCreateConnection(MakeVarGet(TEXT("WidgetPortraitTex")), FindPinCI(SetImgTex, TEXT("Texture"), EGPD_Input));
@@ -7443,6 +7675,63 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			});
 		}
 
+		// --- Wire RestoreVanillaPortraits (1.6.3): the Tax Collector's visit starts, or his reward screen opens ---
+		// Each kept tax screen image that still shows a Claw portrait (T_Portrait_*) gets its game texture back. Then the
+		// kept list and the reassert cache are emptied: the next Claw's patch pass finds the game portraits again.
+		{
+			UEdGraphPin* VPExec = FindPinCI(RestorePortraitsEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			FProperty* BrushPropVP = UImage::StaticClass()->FindPropertyByName(TEXT("Brush"));
+			check(BrushPropVP);
+			EmitForEachVarArray(VPExec, TEXT("PortraitOrigImgs"), TEXT("VanPortIdx"), [&](UEdGraphPin*& VBodyExec, UEdGraphPin* VSoftPin) {
+				UEdGraphPin* GoneExec = nullptr;
+				UEdGraphPin* VImgPin = EmitResolveSoft(VBodyExec, VSoftPin, UImage::StaticClass(), GoneExec);
+				UK2Node_VariableGet* GetBrushVP = NewObject<UK2Node_VariableGet>(Graph);
+				GetBrushVP->VariableReference.SetFromField<FProperty>(BrushPropVP, false);
+				Graph->AddNode(GetBrushVP, false, false);
+				GetBrushVP->CreateNewGuid();
+				GetBrushVP->PostPlacedNewNode();
+				GetBrushVP->AllocateDefaultPins();
+				Schema->TryCreateConnection(VImgPin, FindPinCI(GetBrushVP, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				UK2Node_CallFunction* GetCurTexVP = MakeCall(Graph, UWidgetBlueprintLibrary::StaticClass()->FindFunctionByName(TEXT("GetBrushResourceAsTexture2D")));
+				Schema->TryCreateConnection(FindPinCI(GetBrushVP, TEXT("Brush"), EGPD_Output), FindPinCI(GetCurTexVP, TEXT("Brush"), EGPD_Input));
+				UK2Node_CallFunction* CurNameVP = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("GetObjectName")));
+				Schema->TryCreateConnection(FindPinCI(GetCurTexVP, TEXT("ReturnValue"), EGPD_Output), FindPinCI(CurNameVP, TEXT("Object"), EGPD_Input));
+				UK2Node_CallFunction* IsClawTexVP = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Contains")));
+				Schema->TryCreateConnection(FindPinCI(CurNameVP, TEXT("ReturnValue"), EGPD_Output), FindPinCI(IsClawTexVP, TEXT("SearchIn"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(IsClawTexVP, TEXT("Substring"), EGPD_Input), TEXT("T_Portrait_"));
+				UK2Node_CallArrayFunction* GetOrigVP = MakeArrayFn(TEXT("Array_Get"));
+				check(Schema->TryCreateConnection(MakeVarGet(TEXT("PortraitOrigTex")), FindPinCI(GetOrigVP, TEXT("TargetArray"), EGPD_Input)));
+				check(Schema->TryCreateConnection(MakeVarGet(TEXT("VanPortIdx")), FindPinCI(GetOrigVP, TEXT("Index"), EGPD_Input)));
+				UEdGraphPin* OrigTexVP = FindPinCI(GetOrigVP, TEXT("Item"), EGPD_Output);
+				UK2Node_CallFunction* OrigOkVP = MakeCall(Graph, UKismetSystemLibrary::StaticClass()->FindFunctionByName(TEXT("IsValid")));
+				Schema->TryCreateConnection(OrigTexVP, FindPinCI(OrigOkVP, TEXT("Object"), EGPD_Input));
+				UK2Node_CallFunction* DoVP = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+				Schema->TryCreateConnection(FindPinCI(IsClawTexVP, TEXT("ReturnValue"), EGPD_Output), FindPinCI(DoVP, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(FindPinCI(OrigOkVP, TEXT("ReturnValue"), EGPD_Output), FindPinCI(DoVP, TEXT("B"), EGPD_Input));
+				UK2Node_IfThenElse* VPBr = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(DoVP, TEXT("ReturnValue"), EGPD_Output), VPBr->GetConditionPin());
+				VBodyExec->MakeLinkTo(VPBr->GetExecPin());
+				UEdGraphPin* SetVPExec = VPBr->GetThenPin();
+				UK2Node_CallFunction* SetTexVP = MakeCall(Graph, UImage::StaticClass()->FindFunctionByName(TEXT("SetBrushFromTexture")));
+				Schema->TryCreateConnection(VImgPin, FindPinCI(SetTexVP, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input));
+				Schema->TryCreateConnection(OrigTexVP, FindPinCI(SetTexVP, TEXT("Texture"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(SetTexVP, TEXT("bMatchSize"), EGPD_Input), TEXT("false"));
+				LinkExec(SetVPExec, SetTexVP);
+				UK2Node_VariableSet* MergeVP = MakeMergeSink();
+				UEdGraphPin* MergeVPIn = FindPinCI(MergeVP, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				SetVPExec->MakeLinkTo(MergeVPIn);
+				VPBr->GetElsePin()->MakeLinkTo(MergeVPIn);
+				GoneExec->MakeLinkTo(MergeVPIn);
+				VBodyExec = FindPinCI(MergeVP, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			});
+			for (const TCHAR* Arr : { TEXT("PortraitOrigImgs"), TEXT("PortraitOrigTex"), TEXT("PatchedImages"), TEXT("PatchedImageTex") })
+			{
+				UK2Node_CallArrayFunction* ClrVP = MakeArrayFn(TEXT("Array_Clear"));
+				check(Schema->TryCreateConnection(MakeVarGet(Arr), FindPinCI(ClrVP, TEXT("TargetArray"), EGPD_Input)));
+				LinkExec(VPExec, ClrVP);
+			}
+		}
+
 		// --- Wire ApplyHouse0, ApplyHouse1, ApplyHouse2 (sets DisplayedHouse, ship colors, writes tables, logs live ReadDataTableValue proof!) ---
 		const FString HouseNames[3] = { TEXT("0 (Lady Persiana)"), TEXT("1 (Admiral Birman)"), TEXT("2 (Baron Maine)") };
 		const FLinearColor HouseSailColors[3] = {
@@ -7704,6 +7993,22 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				}
 			};
 			SetBool(CExec, TEXT("bCollectorVisit"), TEXT("true"));
+			// Nothing to write back if the startup read never happened (or its rows were lost): the Claw's values stay,
+			// never blanks. The visit itself still counts (no Claw features); a log line says so.
+			UEdGraphPin* NoKeptExec = nullptr;
+			{
+				UEdGraphPin* Kept = ReadKept(CExec, TEXT("rcv.done"));
+				UK2Node_CallFunction* IsKept = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
+				Schema->TryCreateConnection(Kept, FindPinCI(IsKept, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(IsKept, TEXT("B"), EGPD_Input), TEXT("1"));
+				UK2Node_IfThenElse* KeptBr = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(IsKept, TEXT("ReturnValue"), EGPD_Output), KeptBr->GetConditionPin());
+				CExec->MakeLinkTo(KeptBr->GetExecPin());
+				NoKeptExec = KeptBr->GetElsePin();
+				EmitLog(Graph, Schema, ModApiClass, NoKeptExec, ApiPin, SelfPin,
+					TEXT("[RoyalClaws] Tax Collector: the base game's values were not kept at startup, so the last Claw's values stay"));
+				CExec = KeptBr->GetThenPin();
+			}
 			RestoreCells(CExec, false);
 			{
 				UK2Node_IfThenElse* KeepBr = MakeBranch();
@@ -7778,6 +8083,15 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					LinkExec(CExec, AddStr);
 				}
 			}
+			{
+				UK2Node_VariableSet* MergeKeptV = MakeMergeSink();
+				UEdGraphPin* MergeKeptIn = FindPinCI(MergeKeptV, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				CExec->MakeLinkTo(MergeKeptIn);
+				NoKeptExec->MakeLinkTo(MergeKeptIn);
+				if (AfterStrExec) AfterStrExec->MakeLinkTo(MergeKeptIn);
+				CExec = FindPinCI(MergeKeptV, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				AfterStrExec = nullptr;
+			}
 			if (AfterStrExec)
 			{
 				UK2Node_VariableSet* MergeStr = MakeMergeSink();
@@ -7799,6 +8113,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TrySetDefaultValue(*FindPinCI(SaveColl, TEXT("Value"), EGPD_Input), TEXT("1"));
 			LinkExec(CExec, SaveColl);
 			EmitCallSelfEvt(CExec, TEXT("HideEnvoyCard"));
+			EmitCallSelfEvt(CExec, TEXT("RestoreShipLivery"));
 			UK2Node_CallFunction* ReadBack = MakeModApiCall(Graph, ModApiClass, TEXT("ReadDataTableValue"), ApiPin, SelfPin);
 			Schema->TrySetDefaultValue(*FindPinCI(ReadBack, TEXT("datatableName"), EGPD_Input), TEXT("ClawsGiftPools"));
 			Schema->TrySetDefaultValue(*FindPinCI(ReadBack, TEXT("rowId"), EGPD_Input), TEXT("pool_basic"));
@@ -8270,6 +8585,24 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				UK2Node_CallFunction* AnyV = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanOR")));
 				Schema->TryCreateConnection(FindPinCI(OnRew, TEXT("ReturnValue"), EGPD_Output), FindPinCI(AnyV, TEXT("A"), EGPD_Input));
 				Schema->TryCreateConnection(FindPinCI(OffRew, TEXT("ReturnValue"), EGPD_Output), FindPinCI(AnyV, TEXT("B"), EGPD_Input));
+				// Turning on: put back the game portraits a Claw's patch left on screens that stayed open.
+				{
+					UK2Node_CallFunction* WasOff = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("bVanillaPortraits")), FindPinCI(WasOff, TEXT("A"), EGPD_Input));
+					UK2Node_CallFunction* TurnsOn = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+					Schema->TryCreateConnection(FindPinCI(AnyV, TEXT("ReturnValue"), EGPD_Output), FindPinCI(TurnsOn, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(FindPinCI(WasOff, TEXT("ReturnValue"), EGPD_Output), FindPinCI(TurnsOn, TEXT("B"), EGPD_Input));
+					UK2Node_IfThenElse* OnBr = MakeBranch();
+					Schema->TryCreateConnection(FindPinCI(TurnsOn, TEXT("ReturnValue"), EGPD_Output), OnBr->GetConditionPin());
+					TExec->MakeLinkTo(OnBr->GetExecPin());
+					UEdGraphPin* OnExec = OnBr->GetThenPin();
+					EmitCallSelfEvt(OnExec, TEXT("RestoreVanillaPortraits"));
+					UK2Node_VariableSet* MergeOn = MakeMergeSink();
+					UEdGraphPin* MergeOnIn = FindPinCI(MergeOn, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+					OnExec->MakeLinkTo(MergeOnIn);
+					OnBr->GetElsePin()->MakeLinkTo(MergeOnIn);
+					TExec = FindPinCI(MergeOn, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				}
 				UK2Node_VariableSet* SetV = MakeVarSet(TEXT("bVanillaPortraits"));
 				Schema->TryCreateConnection(FindPinCI(AnyV, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetV, TEXT("bVanillaPortraits"), EGPD_Input));
 				LinkExec(TExec, SetV);
