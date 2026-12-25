@@ -144,6 +144,20 @@ namespace
 		return Result;
 	}
 
+	// 1.6.3: the RoyalClaws-Mode choice that adds the base game's own tax collector after Baron Maine. Added at the
+	// end of the list, so players' saved choices (stored as the text) keep their meaning.
+	static const TCHAR* const RcModeCollector = TEXT("Cycle (Persiana -> Birman -> Maine -> Tax Collector)");
+
+	// 1.6.3: the game's text table for a language id: "de" -> Loc_De, "es-mx" -> Loc_Es-Mx, "zh-tw" -> Loc_Zh-Tw.
+	FString RcLocTableFor(const FString& Lang)
+	{
+		if (Lang == TEXT("en")) return TEXT("Loc_En");
+		TArray<FString> Parts;
+		Lang.ParseIntoArray(Parts, TEXT("-"));
+		for (FString& Part : Parts) if (Part.Len()) Part = Part.Left(1).ToUpper() + Part.Mid(1);
+		return TEXT("Loc_") + FString::Join(Parts, TEXT("-"));
+	}
+
 	struct FTsvCommand
 	{
 		FString Op;
@@ -3442,6 +3456,45 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Rewards] house%d: %d gift choice writes held until docking, %d applied on rotation"),
 			h, GiftChoiceCmds[h].Num(), HouseRotateCmds[h].Num());
 	}
+	// 1.6.3: the base game's own tax collector. Every cell and string a Claw writes (the three house files write the
+	// same targets) is read at startup, before the mod's first write, and kept in Loc_En rows rcv.c.<i> and
+	// rcv.s.<lang>.<key>; his visit (ApplyTaxCollector) writes them back. Rows the mod adds itself (startup ADD_ROW,
+	// such as CommonIcons rc_face_resident) are left out: they have no vanilla value.
+	struct FRcVanillaCell { FString Table, Row, Col; bool bGiftChoice = false; };
+	TArray<FRcVanillaCell> VanillaCells;
+	TArray<FString> VanillaStrKeys, VanillaLangs;
+	{
+		TSet<FString> ModRows, SeenCells;
+		for (const FTsvCommand& Cmd : StartupCmds)
+			if (Cmd.Op == TEXT("ADD_ROW")) ModRows.Add(Cmd.TableOrLang + TEXT("|") + Cmd.Target);
+		for (int32 h = 0; h < 3; ++h)
+		{
+			for (const FTsvCommand& Cmd : HouseCmds[h])
+			{
+				FString RowId, ColName;
+				if (Cmd.Op == TEXT("WRITE") && Cmd.Target.Split(TEXT("|"), &RowId, &ColName))
+				{
+					if (ModRows.Contains(Cmd.TableOrLang + TEXT("|") + RowId)) continue;
+					const FString CellKey = Cmd.TableOrLang + TEXT("|") + Cmd.Target;
+					if (SeenCells.Contains(CellKey)) continue;
+					SeenCells.Add(CellKey);
+					FRcVanillaCell C;
+					C.Table = Cmd.TableOrLang; C.Row = RowId; C.Col = ColName;
+					C.bGiftChoice = Cmd.TableOrLang == TEXT("ClawsGiftPools") && (ColName == TEXT("generationOptions") || ColName.StartsWith(TEXT("choices_")));
+					VanillaCells.Add(C);
+				}
+				else if (Cmd.Op == TEXT("STRING"))
+				{
+					VanillaStrKeys.AddUnique(Cmd.Target);
+					VanillaLangs.AddUnique(Cmd.TableOrLang);
+				}
+			}
+		}
+		VanillaLangs.Remove(TEXT("en"));
+		VanillaLangs.Insert(TEXT("en"), 0);
+		UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Collector] base game's tax collector: %d cells, %d strings in %d languages kept at startup"),
+			VanillaCells.Num(), VanillaStrKeys.Num(), VanillaLangs.Num());
+	}
 	// strings_<code>.txt: the mod's own keys per language, added after the English set. A missing file is skipped:
 	// that language then falls back to English.
 	TArray<FTsvCommand> LocStringCmds;
@@ -3520,6 +3573,72 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		EmitGetModApi(Graph, ModApiClass, TailExec, SelfPin, ApiPin);
 
 		EmitRegisterAllFourTables(Graph, Schema, ModApiClass, TailExec, ApiPin, SelfPin);
+		// 1.6.3: keep the base game's own values before the mod's first write (see VanillaCells). Once per game launch:
+		// rcv.done marks it, so a second run of BP_Startup never keeps the mod's own values as the game's.
+		// Built inside a lambda, which compiles as its own function, so Main stays under the compiler's size limit (C4883).
+		[&]()
+		{
+			for (const FString& Lang : VanillaLangs)
+			{
+				if (Lang == TEXT("en")) continue;
+				const FString T = RcLocTableFor(Lang);
+				EmitRegisterDataTable(Graph, Schema, ModApiClass, TailExec, ApiPin, SelfPin, T, FString::Printf(TEXT("/Game/Data/TextDB/%s.%s"), *T, *T), true);
+			}
+			auto Read = [&](UEdGraphPin*& E, const FString& Table, const FString& Row, const FString& Col) -> UEdGraphPin* {
+				UK2Node_CallFunction* R = MakeModApiCall(Graph, ModApiClass, TEXT("ReadDataTableValue"), ApiPin, SelfPin);
+				Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("datatableName"), EGPD_Input), Table);
+				Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("rowId"), EGPD_Input), Row);
+				Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("ColumnName"), EGPD_Input), Col);
+				LinkExec(E, R);
+				return FindPinCI(R, TEXT("ReturnValue"), EGPD_Output);
+			};
+			auto Keep = [&](UEdGraphPin*& E, const FString& Key, UEdGraphPin* Val, const TCHAR* Lit) {
+				UK2Node_CallFunction* A = MakeModApiCall(Graph, ModApiClass, TEXT("AddDataTableRow"), ApiPin, SelfPin);
+				Schema->TrySetDefaultValue(*FindPinCI(A, TEXT("datatableName"), EGPD_Input), TEXT("Loc_En"));
+				Schema->TrySetDefaultValue(*FindPinCI(A, TEXT("rowId"), EGPD_Input), Key);
+				LinkExec(E, A);
+				UK2Node_CallFunction* W = MakeModApiCall(Graph, ModApiClass, TEXT("WriteDataTableValue"), ApiPin, SelfPin);
+				Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("datatableName"), EGPD_Input), TEXT("Loc_En"));
+				Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("rowId"), EGPD_Input), Key);
+				Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("ColumnName"), EGPD_Input), TEXT("Value"));
+				if (Val) Schema->TryCreateConnection(Val, FindPinCI(W, TEXT("valueStringified"), EGPD_Input));
+				else Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("valueStringified"), EGPD_Input), Lit);
+				LinkExec(E, W);
+			};
+			UEdGraphPin* DonePin = Read(TailExec, TEXT("Loc_En"), TEXT("rcv.done"), TEXT("Value"));
+			UK2Node_CallFunction* Len = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Len")));
+			Schema->TryCreateConnection(DonePin, FindPinCI(Len, TEXT("S"), EGPD_Input));
+			UK2Node_CallFunction* IsNone = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
+			Schema->TryCreateConnection(FindPinCI(Len, TEXT("ReturnValue"), EGPD_Output), FindPinCI(IsNone, TEXT("A"), EGPD_Input));
+			Schema->TrySetDefaultValue(*FindPinCI(IsNone, TEXT("B"), EGPD_Input), TEXT("0"));
+			UK2Node_IfThenElse* Br = NewObject<UK2Node_IfThenElse>(Graph);
+			Graph->AddNode(Br, false, false);
+			Br->CreateNewGuid();
+			Br->PostPlacedNewNode();
+			Br->AllocateDefaultPins();
+			Schema->TryCreateConnection(FindPinCI(IsNone, TEXT("ReturnValue"), EGPD_Output), Br->GetConditionPin());
+			TailExec->MakeLinkTo(Br->GetExecPin());
+			UEdGraphPin* CapExec = Br->GetThenPin();
+			for (int32 i = 0; i < VanillaCells.Num(); ++i)
+			{
+				const FRcVanillaCell& C = VanillaCells[i];
+				Keep(CapExec, FString::Printf(TEXT("rcv.c.%d"), i), Read(CapExec, C.Table, C.Row, C.Col), nullptr);
+			}
+			for (const FString& Lang : VanillaLangs)
+				for (const FString& Key : VanillaStrKeys)
+					Keep(CapExec, FString::Printf(TEXT("rcv.s.%s.%s"), *Lang, *Key), Read(CapExec, RcLocTableFor(Lang), Key, TEXT("Value")), nullptr);
+			Keep(CapExec, TEXT("rcv.done"), nullptr, TEXT("1"));
+			EmitLog(Graph, Schema, ModApiClass, CapExec, ApiPin, SelfPin, FString::Printf(
+				TEXT("[RoyalClaws] Kept the base game's tax collector: %d table cells, %d strings x %d languages"), VanillaCells.Num(), VanillaStrKeys.Num(), VanillaLangs.Num()));
+			UK2Node_ExecutionSequence* Join = NewObject<UK2Node_ExecutionSequence>(Graph);
+			Graph->AddNode(Join, false, false);
+			Join->CreateNewGuid();
+			Join->PostPlacedNewNode();
+			Join->AllocateDefaultPins();
+			CapExec->MakeLinkTo(Join->GetExecPin());
+			Br->GetElsePin()->MakeLinkTo(Join->GetExecPin());
+			TailExec = Join->GetThenPinGivenIndex(0);
+		}();
 		EmitTsvCommands(Graph, Schema, ModApiClass, TailExec, ApiPin, SelfPin, StartupCmds);
 		EmitTsvCommands(Graph, Schema, ModApiClass, TailExec, ApiPin, SelfPin, StringCmds);
 		EmitTsvCommands(Graph, Schema, ModApiClass, TailExec, ApiPin, SelfPin, LocStringCmds);
@@ -3588,7 +3707,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		Schema->TrySetDefaultValue(*FindPinCI(RegOpt, TEXT("optionDisplayName"), EGPD_Input), TEXT("Royal Claws: Rotation Order"));
 		Schema->TrySetDefaultValue(*FindPinCI(RegOpt, TEXT("DefaultValue"), EGPD_Input), TEXT("Cycle (Persiana -> Birman -> Maine)"));
 		Schema->TrySetDefaultValue(*FindPinCI(RegOpt, TEXT("optionDescription"), EGPD_Input),
-			TEXT("Controls how Lady Persiana, Admiral Birman, and Baron Maine visit your colony."));
+			TEXT("Controls how Lady Persiana, Admiral Birman, and Baron Maine visit your colony. The last choice adds the base game's Tax Collector after Baron Maine."));
 
 		UEdGraphPin* ValuesInPin = FindPinCI(RegOpt, TEXT("Values"), EGPD_Input);
 		UK2Node_MakeArray* MakeArr = NewObject<UK2Node_MakeArray>(Graph);
@@ -3605,6 +3724,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			TEXT("Always Lady Persiana"),
 			TEXT("Always Admiral Birman"),
 			TEXT("Always Baron Maine"),
+			RcModeCollector, // 1.6.3, last so saved choices keep their meaning
 		};
 		for (int32 i = 1; i < Modes.Num(); ++i) MakeArr->AddInputPin();
 
@@ -3753,6 +3873,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// 1.6.2: which Claw's gift choices ClawsGiftPools holds (-1 none yet), and whether Birman's are the pre-cannon ones.
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("GiftChoicesHouse"), IntType, TEXT("-1"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bBirmanEarlyGifts"), BoolType, TEXT("false"));
+		// 1.6.3: the base game's tax collector is the visitor (ActiveHouse stays at Baron Maine, 2, so every per-Claw
+		// array stays in range); whether the last docked ship was his; and whether the portrait passes stand down.
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bCollectorVisit"), BoolType, TEXT("false"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bLastPaidCollector"), BoolType, TEXT("false"));
+		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bVanillaPortraits"), BoolType, TEXT("false"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LiveryLockTicks"), IntType, TEXT("0"));
 		FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bSaveLoaded"), BoolType, TEXT("false"));
 		if (MailStyleNotifStruct)
@@ -4157,6 +4282,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			MakeCustomEvt(HouseEvtNames[2]),
 		};
 		UK2Node_CustomEvent* BirmanGiftEvt = MakeCustomEvt(TEXT("CheckBirmanGifts"));
+		UK2Node_CustomEvent* CollectorEvt = MakeCustomEvt(TEXT("ApplyTaxCollector"));
 		UK2Node_CustomEvent* HideCardEvt = MakeCustomEvt(TEXT("HideEnvoyCard"));
 		UK2Node_CustomEvent* ShowCardEvt = MakeCustomEvt(TEXT("ShowEnvoyCard"));
 		UK2Node_CustomEvent* UpdateTaxDossierEvt = MakeCustomEvt(TEXT("UpdateTaxDossier"));
@@ -4249,8 +4375,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UEdGraphPin* DExec = FindPinCI(UpdateTaxDossierEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 			UEdGraphPin* SelfPin = FindPinCI(MakeSelf(Graph), UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Output);
 
+			// 1.6.3: no Claw dossier for the base game's tax collector: treated as closed, so one already up is removed.
+			UK2Node_CallFunction* NotCollD = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("bCollectorVisit")), FindPinCI(NotCollD, TEXT("A"), EGPD_Input));
+			UK2Node_CallFunction* OpenAnd = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("bTaxViewOpen")), FindPinCI(OpenAnd, TEXT("A"), EGPD_Input));
+			Schema->TryCreateConnection(FindPinCI(NotCollD, TEXT("ReturnValue"), EGPD_Output), FindPinCI(OpenAnd, TEXT("B"), EGPD_Input));
 			UK2Node_IfThenElse* OpenBr = MakeBranch();
-			Schema->TryCreateConnection(MakeVarGet(TEXT("bTaxViewOpen")), OpenBr->GetConditionPin());
+			Schema->TryCreateConnection(FindPinCI(OpenAnd, TEXT("ReturnValue"), EGPD_Output), OpenBr->GetConditionPin());
 			DExec->MakeLinkTo(OpenBr->GetExecPin());
 
 			// Closed -> remove if valid
@@ -5020,8 +5152,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 			// Portrait Patching = Off: patch nothing, but close the tax dossier so it cannot stay stuck on screen.
 			{
+				// 1.6.3: the base game's tax collector keeps his own portrait (bVanillaPortraits), as with patching off.
+				UK2Node_CallFunction* NotVanP = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bVanillaPortraits")), FindPinCI(NotVanP, TEXT("A"), EGPD_Input));
+				UK2Node_CallFunction* PortOnAnd = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bPortraitsEnabled")), FindPinCI(PortOnAnd, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(FindPinCI(NotVanP, TEXT("ReturnValue"), EGPD_Output), FindPinCI(PortOnAnd, TEXT("B"), EGPD_Input));
 				UK2Node_IfThenElse* PortOnBr = MakeBranch();
-				Schema->TryCreateConnection(MakeVarGet(TEXT("bPortraitsEnabled")), PortOnBr->GetConditionPin());
+				Schema->TryCreateConnection(FindPinCI(PortOnAnd, TEXT("ReturnValue"), EGPD_Output), PortOnBr->GetConditionPin());
 				PExec->MakeLinkTo(PortOnBr->GetExecPin());
 				UEdGraphPin* PortOffExec = PortOnBr->GetElsePin();
 				UK2Node_VariableSet* OffTaxV = MakeVarSet(TEXT("bTaxViewOpen"));
@@ -6843,49 +6981,54 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					// ApplyHouseN last wrote there is kept as RcHdrOrig and put back when the Claw is Neutral.
 					if (bWords && GLocApi.CanReadActive())
 					{
-						UEdGraphPin* ClawW = Word(QExec, SelStr(HouseIs(0), Str(TEXT("rc.claw.p.name")), SelStr(HouseIs(1), Str(TEXT("rc.claw.b.name")), Str(TEXT("rc.claw.t.name")))));
-						UEdGraphPin* BandW2 = Word(QExec, Cat(Str(TEXT("rc.regard.band.")), IntStr(HouseBand)));
-						UEdGraphPin* PctV2 = IntStr(BandPct(HouseBand));
-						UEdGraphPin* Ours = Repl(Repl(Repl(Word(QExec, Str(TEXT("rc.regard.valhdr"))), TEXT("{claw}"), ClawW), TEXT("{pct}"), PctV2), TEXT("{band}"), BandW2);
-						auto CurHdr = [&](UEdGraphPin*& X) { return Word(X, Str(TEXT("debt.inventorydesc"))); };
-						IfB(QExec, Out([&]() { UK2Node_CallFunction* N = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
-								Schema->TryCreateConnection(CurHdr(QExec), FindPinCI(N, TEXT("A"), EGPD_Input));
-								Schema->TryCreateConnection(MakeVarGet(TEXT("RcHdrLast")), FindPinCI(N, TEXT("B"), EGPD_Input)); return N; }()),
-							[&](UEdGraphPin*& OExec) { SetI(OExec, TEXT("RcHdrOrig"), CurHdr(OExec)); });
-						SetI(QExec, TEXT("RcHdrLast"), SelStr(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 1), Ours, MakeVarGet(TEXT("RcHdrOrig"))));
-						UK2Node_CallFunction* Differs = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
-						Schema->TryCreateConnection(CurHdr(QExec), FindPinCI(Differs, TEXT("A"), EGPD_Input));
-						Schema->TryCreateConnection(MakeVarGet(TEXT("RcHdrLast")), FindPinCI(Differs, TEXT("B"), EGPD_Input));
-						IfB(QExec, Out(Differs), [&](UEdGraphPin*& HExec) {
-							UEdGraphPin* Lm = EmitGetLocManager(Graph, Schema, HExec, QSelf);
-							UK2Node_CallFunction* GetAct = EmitLocManagerCall(Graph, Schema, GLocApi.GetActiveLanguage, Lm, QSelf, HExec);
-							UEdGraphPin* ActRaw = FindFirstOutputDataPin(GetAct);
-							UEdGraphPin* ActStr = ConvertStringLike(Graph, Schema, ActRaw, UEdGraphSchema_K2::PC_String);
-							UK2Node_CallFunction* NotNone = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
-							Schema->TryCreateConnection(ActStr, FindPinCI(NotNone, TEXT("A"), EGPD_Input));
-							Schema->TrySetDefaultValue(*FindPinCI(NotNone, TEXT("B"), EGPD_Input), TEXT("None"));
-							UK2Node_CallFunction* NotEmpty = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
-							Schema->TryCreateConnection(ActStr, FindPinCI(NotEmpty, TEXT("A"), EGPD_Input));
-							Schema->TrySetDefaultValue(*FindPinCI(NotEmpty, TEXT("B"), EGPD_Input), TEXT(""));
-							UK2Node_CallFunction* Both = Math(TEXT("BooleanAND"));
-							Schema->TryCreateConnection(Out(NotNone), FindPinCI(Both, TEXT("A"), EGPD_Input));
-							Schema->TryCreateConnection(Out(NotEmpty), FindPinCI(Both, TEXT("B"), EGPD_Input));
-							IfB(HExec, Out(Both), [&](UEdGraphPin*& AExec) {
-								UK2Node_CallFunction* AddStr = MakeModApiCall(Graph, ModApiClass, TEXT("AddNewStrings"), QApi, QSelf);
-								UEdGraphPin* LangPin = FindPinCI(AddStr, TEXT("langId"), EGPD_Input);
-								UEdGraphPin* LangSrc = LangPin ? ConvertStringLike(Graph, Schema, ActRaw, LangPin->PinType.PinCategory) : nullptr;
-								if (!LangSrc || !Schema->TryCreateConnection(LangSrc, LangPin))
-								{
-									UE_LOG(LogRoyalClawsBuild, Error, TEXT("Regard header: active language did not connect; header not wired"));
-									return;
-								}
-								TArray<UEdGraphPin*> KeyPins, ValPins;
-								MakeStringMapInto(Graph, Schema, FindPinCI(AddStr, TEXT("idStringPairs"), EGPD_Input), 1, KeyPins, ValPins);
-								Schema->TrySetDefaultValue(*KeyPins[0], TEXT("debt.inventorydesc"));
-								Schema->TryCreateConnection(MakeVarGet(TEXT("RcHdrLast")), ValPins[0]);
-								LinkExec(AExec, AddStr);
+						// 1.6.3: never over the base game's tax collector's own payment screen text.
+						UK2Node_CallFunction* HdrNotColl = Math(TEXT("Not_PreBool"));
+						Schema->TryCreateConnection(MakeVarGet(TEXT("bCollectorVisit")), FindPinCI(HdrNotColl, TEXT("A"), EGPD_Input));
+						IfB(QExec, Out(HdrNotColl), [&](UEdGraphPin*& HdrQ) {
+							UEdGraphPin* ClawW = Word(HdrQ, SelStr(HouseIs(0), Str(TEXT("rc.claw.p.name")), SelStr(HouseIs(1), Str(TEXT("rc.claw.b.name")), Str(TEXT("rc.claw.t.name")))));
+							UEdGraphPin* BandW2 = Word(HdrQ, Cat(Str(TEXT("rc.regard.band.")), IntStr(HouseBand)));
+							UEdGraphPin* PctV2 = IntStr(BandPct(HouseBand));
+							UEdGraphPin* Ours = Repl(Repl(Repl(Word(HdrQ, Str(TEXT("rc.regard.valhdr"))), TEXT("{claw}"), ClawW), TEXT("{pct}"), PctV2), TEXT("{band}"), BandW2);
+							auto CurHdr = [&](UEdGraphPin*& X) { return Word(X, Str(TEXT("debt.inventorydesc"))); };
+							IfB(HdrQ, Out([&]() { UK2Node_CallFunction* N = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
+									Schema->TryCreateConnection(CurHdr(HdrQ), FindPinCI(N, TEXT("A"), EGPD_Input));
+									Schema->TryCreateConnection(MakeVarGet(TEXT("RcHdrLast")), FindPinCI(N, TEXT("B"), EGPD_Input)); return N; }()),
+								[&](UEdGraphPin*& OExec) { SetI(OExec, TEXT("RcHdrOrig"), CurHdr(OExec)); });
+							SetI(HdrQ, TEXT("RcHdrLast"), SelStr(IntOp(TEXT("GreaterEqual_IntInt"), HouseBand, nullptr, 1), Ours, MakeVarGet(TEXT("RcHdrOrig"))));
+							UK2Node_CallFunction* Differs = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
+							Schema->TryCreateConnection(CurHdr(HdrQ), FindPinCI(Differs, TEXT("A"), EGPD_Input));
+							Schema->TryCreateConnection(MakeVarGet(TEXT("RcHdrLast")), FindPinCI(Differs, TEXT("B"), EGPD_Input));
+							IfB(HdrQ, Out(Differs), [&](UEdGraphPin*& HExec) {
+								UEdGraphPin* Lm = EmitGetLocManager(Graph, Schema, HExec, QSelf);
+								UK2Node_CallFunction* GetAct = EmitLocManagerCall(Graph, Schema, GLocApi.GetActiveLanguage, Lm, QSelf, HExec);
+								UEdGraphPin* ActRaw = FindFirstOutputDataPin(GetAct);
+								UEdGraphPin* ActStr = ConvertStringLike(Graph, Schema, ActRaw, UEdGraphSchema_K2::PC_String);
+								UK2Node_CallFunction* NotNone = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
+								Schema->TryCreateConnection(ActStr, FindPinCI(NotNone, TEXT("A"), EGPD_Input));
+								Schema->TrySetDefaultValue(*FindPinCI(NotNone, TEXT("B"), EGPD_Input), TEXT("None"));
+								UK2Node_CallFunction* NotEmpty = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("NotEqual_StrStr")));
+								Schema->TryCreateConnection(ActStr, FindPinCI(NotEmpty, TEXT("A"), EGPD_Input));
+								Schema->TrySetDefaultValue(*FindPinCI(NotEmpty, TEXT("B"), EGPD_Input), TEXT(""));
+								UK2Node_CallFunction* Both = Math(TEXT("BooleanAND"));
+								Schema->TryCreateConnection(Out(NotNone), FindPinCI(Both, TEXT("A"), EGPD_Input));
+								Schema->TryCreateConnection(Out(NotEmpty), FindPinCI(Both, TEXT("B"), EGPD_Input));
+								IfB(HExec, Out(Both), [&](UEdGraphPin*& AExec) {
+									UK2Node_CallFunction* AddStr = MakeModApiCall(Graph, ModApiClass, TEXT("AddNewStrings"), QApi, QSelf);
+									UEdGraphPin* LangPin = FindPinCI(AddStr, TEXT("langId"), EGPD_Input);
+									UEdGraphPin* LangSrc = LangPin ? ConvertStringLike(Graph, Schema, ActRaw, LangPin->PinType.PinCategory) : nullptr;
+									if (!LangSrc || !Schema->TryCreateConnection(LangSrc, LangPin))
+									{
+										UE_LOG(LogRoyalClawsBuild, Error, TEXT("Regard header: active language did not connect; header not wired"));
+										return;
+									}
+									TArray<UEdGraphPin*> KeyPins, ValPins;
+									MakeStringMapInto(Graph, Schema, FindPinCI(AddStr, TEXT("idStringPairs"), EGPD_Input), 1, KeyPins, ValPins);
+									Schema->TrySetDefaultValue(*KeyPins[0], TEXT("debt.inventorydesc"));
+									Schema->TryCreateConnection(MakeVarGet(TEXT("RcHdrLast")), ValPins[0]);
+									LinkExec(AExec, AddStr);
+								});
 							});
-						});
+											});
 					}
 				}
 			}
@@ -7374,6 +7517,17 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TrySetDefaultValue(*FindPinCI(SaveNode, TEXT("Key"), EGPD_Input), TEXT("ActiveHouse"));
 			Schema->TrySetDefaultValue(*FindPinCI(SaveNode, TEXT("Value"), EGPD_Input), FString::FromInt(h));
 			LinkExec(HExec, SaveNode);
+			// 1.6.3: a Claw's visit ends the base game's tax collector's.
+			{
+				UK2Node_VariableSet* ClrColl = MakeVarSet(TEXT("bCollectorVisit"));
+				Schema->TrySetDefaultValue(*FindPinCI(ClrColl, TEXT("bCollectorVisit"), EGPD_Input), TEXT("false"));
+				LinkExec(HExec, ClrColl);
+				UK2Node_CallFunction* SaveColl = MakeModApiCall(Graph, ModApiClass, TEXT("WriteModSaveData"), ApiPin, SelfPin);
+				Schema->TrySetDefaultValue(*FindPinCI(SaveColl, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
+				Schema->TrySetDefaultValue(*FindPinCI(SaveColl, TEXT("Key"), EGPD_Input), TEXT("CollectorVisit"));
+				Schema->TrySetDefaultValue(*FindPinCI(SaveColl, TEXT("Value"), EGPD_Input), TEXT("0"));
+				LinkExec(HExec, SaveColl);
+			}
 
 			EmitCallSelfEvt(HExec, TEXT("UpdateShipLivery"));
 			EmitCallSelfEvt(HExec, TEXT("UpdateDockMedallion"));
@@ -7509,6 +7663,154 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			}
 		}();
 
+		// --- Wire ApplyTaxCollector (1.6.3): the base game's own tax collector visits ---
+		// Writes back what BP_Startup kept (rcv.c.<i>, rcv.s.<lang>.<key>): gift lists, payment thresholds, goods values,
+		// the pirate interval and gift scaling tunes, diplomacy costs and the dock, tax and reward text in every language.
+		// The gift choices follow the same rule as a Claw's: kept for the paid visitor's reward screen during a rotation.
+		// ActiveHouse and DisplayedHouse stay at Baron Maine, so nothing indexed by them goes out of range; what must not
+		// run on his visit is gated on bCollectorVisit (IsTaxShipPresent stays false, so no Claw sees a docked ship).
+		// Built inside a lambda, which compiles as its own function, so Main stays under the compiler's size limit (C4883).
+		[&]()
+		{
+			UEdGraphPin* CExec = FindPinCI(CollectorEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			UEdGraphPin* SelfPin = nullptr;
+			UEdGraphPin* ApiPin = nullptr;
+			EmitGetModApi(Graph, ModApiClass, CExec, SelfPin, ApiPin);
+			auto SetBool = [&](UEdGraphPin*& E, const TCHAR* Var, const TCHAR* Val) {
+				UK2Node_VariableSet* S = MakeVarSet(Var);
+				Schema->TrySetDefaultValue(*FindPinCI(S, Var, EGPD_Input), Val);
+				LinkExec(E, S);
+			};
+			auto ReadKept = [&](UEdGraphPin*& E, const FString& Key) -> UEdGraphPin* {
+				UK2Node_CallFunction* R = MakeModApiCall(Graph, ModApiClass, TEXT("ReadDataTableValue"), ApiPin, SelfPin);
+				Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("datatableName"), EGPD_Input), TEXT("Loc_En"));
+				Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("rowId"), EGPD_Input), Key);
+				Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("ColumnName"), EGPD_Input), TEXT("Value"));
+				LinkExec(E, R);
+				return FindPinCI(R, TEXT("ReturnValue"), EGPD_Output);
+			};
+			auto RestoreCells = [&](UEdGraphPin*& E, bool bChoice) {
+				for (int32 i = 0; i < VanillaCells.Num(); ++i)
+				{
+					const FRcVanillaCell& C = VanillaCells[i];
+					if (C.bGiftChoice != bChoice) continue;
+					UEdGraphPin* V = ReadKept(E, FString::Printf(TEXT("rcv.c.%d"), i));
+					UK2Node_CallFunction* W = MakeModApiCall(Graph, ModApiClass, TEXT("WriteDataTableValue"), ApiPin, SelfPin);
+					Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("datatableName"), EGPD_Input), C.Table);
+					Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("rowId"), EGPD_Input), C.Row);
+					Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("ColumnName"), EGPD_Input), C.Col);
+					Schema->TryCreateConnection(V, FindPinCI(W, TEXT("valueStringified"), EGPD_Input));
+					LinkExec(E, W);
+				}
+			};
+			SetBool(CExec, TEXT("bCollectorVisit"), TEXT("true"));
+			RestoreCells(CExec, false);
+			{
+				UK2Node_IfThenElse* KeepBr = MakeBranch();
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bKeepPaidGiftChoices")), KeepBr->GetConditionPin());
+				CExec->MakeLinkTo(KeepBr->GetExecPin());
+				UEdGraphPin* WriteChoicesExec = KeepBr->GetElsePin();
+				RestoreCells(WriteChoicesExec, true);
+				{
+					UK2Node_VariableSet* SetGch = MakeVarSet(TEXT("GiftChoicesHouse"));
+					Schema->TrySetDefaultValue(*FindPinCI(SetGch, TEXT("GiftChoicesHouse"), EGPD_Input), TEXT("-1"));
+					LinkExec(WriteChoicesExec, SetGch);
+				}
+				SetBool(WriteChoicesExec, TEXT("bBirmanEarlyGifts"), TEXT("false"));
+				UK2Node_VariableSet* MergeKeep = MakeMergeSink();
+				UEdGraphPin* MergeKeepIn = FindPinCI(MergeKeep, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				WriteChoicesExec->MakeLinkTo(MergeKeepIn);
+				KeepBr->GetThenPin()->MakeLinkTo(MergeKeepIn);
+				CExec = FindPinCI(MergeKeep, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			}
+			// Text: each language's own words, or the English ones where the game's table for it had no such key.
+			// Only when the English words were kept (a read that came back empty would blank the text): else a log line.
+			TMap<FString, UEdGraphPin*> English;
+			for (const FString& Key : VanillaStrKeys) English.Add(Key, ReadKept(CExec, FString::Printf(TEXT("rcv.s.en.%s"), *Key)));
+			UEdGraphPin* AfterStrExec = nullptr;
+			if (VanillaStrKeys.Num() > 0)
+			{
+				UK2Node_CallFunction* EnLen = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Len")));
+				Schema->TryCreateConnection(English[VanillaStrKeys[0]], FindPinCI(EnLen, TEXT("S"), EGPD_Input));
+				UK2Node_CallFunction* EnHas = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Greater_IntInt")));
+				Schema->TryCreateConnection(FindPinCI(EnLen, TEXT("ReturnValue"), EGPD_Output), FindPinCI(EnHas, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(EnHas, TEXT("B"), EGPD_Input), TEXT("0"));
+				UK2Node_IfThenElse* EnBr = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(EnHas, TEXT("ReturnValue"), EGPD_Output), EnBr->GetConditionPin());
+				CExec->MakeLinkTo(EnBr->GetExecPin());
+				AfterStrExec = EnBr->GetElsePin();
+				EmitLog(Graph, Schema, ModApiClass, AfterStrExec, ApiPin, SelfPin,
+					TEXT("[RoyalClaws] Tax Collector: the game's own text was not kept at startup, so the Claw's text stays"));
+				CExec = EnBr->GetThenPin();
+			}
+			for (const FString& Lang : VanillaLangs)
+			{
+				TArray<UEdGraphPin*> Vals;
+				for (const FString& Key : VanillaStrKeys)
+				{
+					if (Lang == TEXT("en")) { Vals.Add(English[Key]); continue; }
+					UEdGraphPin* Own = ReadKept(CExec, FString::Printf(TEXT("rcv.s.%s.%s"), *Lang, *Key));
+					UK2Node_CallFunction* Len = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Len")));
+					Schema->TryCreateConnection(Own, FindPinCI(Len, TEXT("S"), EGPD_Input));
+					UK2Node_CallFunction* Has = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Greater_IntInt")));
+					Schema->TryCreateConnection(FindPinCI(Len, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Has, TEXT("A"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(Has, TEXT("B"), EGPD_Input), TEXT("0"));
+					UK2Node_CallFunction* Sel = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("SelectString")));
+					Schema->TryCreateConnection(Own, FindPinCI(Sel, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(English[Key], FindPinCI(Sel, TEXT("B"), EGPD_Input));
+					Schema->TryCreateConnection(FindPinCI(Has, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Sel, TEXT("bPickA"), EGPD_Input));
+					Vals.Add(FindPinCI(Sel, TEXT("ReturnValue"), EGPD_Output));
+				}
+				TArray<FString> LangIds;
+				if (Lang == TEXT("en")) LangIds = { TEXT("dev"), TEXT("en") };
+				else LangIds = { Lang };
+				for (const FString& LangId : LangIds)
+				{
+					UK2Node_CallFunction* AddStr = MakeModApiCall(Graph, ModApiClass, TEXT("AddNewStrings"), ApiPin, SelfPin);
+					Schema->TrySetDefaultValue(*FindPinCI(AddStr, TEXT("langId"), EGPD_Input), LangId);
+					TArray<UEdGraphPin*> KeyPins, ValPins;
+					MakeStringMapInto(Graph, Schema, FindPinCI(AddStr, TEXT("idStringPairs"), EGPD_Input), VanillaStrKeys.Num(), KeyPins, ValPins);
+					for (int32 k = 0; k < VanillaStrKeys.Num(); ++k)
+					{
+						Schema->TrySetDefaultValue(*KeyPins[k], VanillaStrKeys[k]);
+						Schema->TryCreateConnection(Vals[k], ValPins[k]);
+					}
+					LinkExec(CExec, AddStr);
+				}
+			}
+			if (AfterStrExec)
+			{
+				UK2Node_VariableSet* MergeStr = MakeMergeSink();
+				UEdGraphPin* MergeStrIn = FindPinCI(MergeStr, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				CExec->MakeLinkTo(MergeStrIn);
+				AfterStrExec->MakeLinkTo(MergeStrIn);
+				CExec = FindPinCI(MergeStr, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			}
+			EmitCallSelfEvt(CExec, TEXT("ReaddActiveLanguage"));
+			// The goods values are the game's again: the next Claw's Regard pass writes its own afresh.
+			{
+				UK2Node_VariableSet* ClrOv = MakeVarSet(TEXT("RcOvKey"));
+				Schema->TrySetDefaultValue(*FindPinCI(ClrOv, TEXT("RcOvKey"), EGPD_Input), TEXT("-1"));
+				LinkExec(CExec, ClrOv);
+			}
+			UK2Node_CallFunction* SaveColl = MakeModApiCall(Graph, ModApiClass, TEXT("WriteModSaveData"), ApiPin, SelfPin);
+			Schema->TrySetDefaultValue(*FindPinCI(SaveColl, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
+			Schema->TrySetDefaultValue(*FindPinCI(SaveColl, TEXT("Key"), EGPD_Input), TEXT("CollectorVisit"));
+			Schema->TrySetDefaultValue(*FindPinCI(SaveColl, TEXT("Value"), EGPD_Input), TEXT("1"));
+			LinkExec(CExec, SaveColl);
+			EmitCallSelfEvt(CExec, TEXT("HideEnvoyCard"));
+			UK2Node_CallFunction* ReadBack = MakeModApiCall(Graph, ModApiClass, TEXT("ReadDataTableValue"), ApiPin, SelfPin);
+			Schema->TrySetDefaultValue(*FindPinCI(ReadBack, TEXT("datatableName"), EGPD_Input), TEXT("ClawsGiftPools"));
+			Schema->TrySetDefaultValue(*FindPinCI(ReadBack, TEXT("rowId"), EGPD_Input), TEXT("pool_basic"));
+			Schema->TrySetDefaultValue(*FindPinCI(ReadBack, TEXT("ColumnName"), EGPD_Input), TEXT("previewResources"));
+			LinkExec(CExec, ReadBack);
+			EmitLogPin(Graph, Schema, ModApiClass, CExec, ApiPin, SelfPin,
+				TEXT("[RoyalClaws] Applied the base game's tax collector | Verified pool_basic.previewResources="),
+				FindPinCI(ReadBack, TEXT("ReturnValue"), EGPD_Output));
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Collector] ApplyTaxCollector built: %d cells, %d strings x %d languages"),
+				VanillaCells.Num(), VanillaStrKeys.Num(), VanillaLangs.Num());
+		}();
+
 		// --- Wire DispatchActiveHouse ---
 		{
 			UEdGraphPin* DExec = FindPinCI(DispatchEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
@@ -7521,6 +7823,23 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TrySetDefaultValue(*FindPinCI(ReadOpt, TEXT("fallbackValue"), EGPD_Input), TEXT("Cycle (Persiana -> Birman -> Maine)"));
 			LinkExec(DExec, ReadOpt);
 			UEdGraphPin* OptValPin = FindPinCI(ReadOpt, TEXT("ReturnValue"), EGPD_Output);
+
+			// 1.6.3: in the collector cycle, while it is his visit, apply him instead of a Claw. In any other mode a
+			// leftover visit flag is dropped by the Claw that ApplyHouseN applies.
+			{
+				UK2Node_CallFunction* IsColl = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
+				Schema->TryCreateConnection(OptValPin, FindPinCI(IsColl, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(IsColl, TEXT("B"), EGPD_Input), RcModeCollector);
+				UK2Node_CallFunction* Both = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+				Schema->TryCreateConnection(FindPinCI(IsColl, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Both, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bCollectorVisit")), FindPinCI(Both, TEXT("B"), EGPD_Input));
+				UK2Node_IfThenElse* CollBr = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(Both, TEXT("ReturnValue"), EGPD_Output), CollBr->GetConditionPin());
+				DExec->MakeLinkTo(CollBr->GetExecPin());
+				UEdGraphPin* CollExec = CollBr->GetThenPin();
+				EmitCallSelfEvt(CollExec, TEXT("ApplyTaxCollector"));
+				DExec = CollBr->GetElsePin();
+			}
 
 			auto EmitOptCheck = [&](const FString& TargetStr, const FName& TargetHouseEvt, UEdGraphPin*& OutFalseExec) {
 				UK2Node_CallFunction* Eq = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
@@ -7776,6 +8095,23 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UK2Node_VariableSet* SetLoaded = MakeVarSet(TEXT("ActiveHouse"));
 			Schema->TryCreateConnection(FindPinCI(StrToInt, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetLoaded, TEXT("ActiveHouse"), EGPD_Input));
 			LinkExec(LExec, SetLoaded);
+			// 1.6.3: was the base game's tax collector the visitor? A save from before 1.6.3 has no key: a Claw.
+			{
+				UK2Node_CallFunction* ReadColl = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModSaveData"), ApiPin, SelfPin);
+				Schema->TrySetDefaultValue(*FindPinCI(ReadColl, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
+				Schema->TrySetDefaultValue(*FindPinCI(ReadColl, TEXT("Key"), EGPD_Input), TEXT("CollectorVisit"));
+				Schema->TrySetDefaultValue(*FindPinCI(ReadColl, TEXT("fallbackValue"), EGPD_Input), TEXT("0"));
+				LinkExec(LExec, ReadColl);
+				UK2Node_CallFunction* IsOne = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
+				Schema->TryCreateConnection(FindPinCI(ReadColl, TEXT("ReturnValue"), EGPD_Output), FindPinCI(IsOne, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(IsOne, TEXT("B"), EGPD_Input), TEXT("1"));
+				for (const TCHAR* Var : { TEXT("bCollectorVisit"), TEXT("bLastPaidCollector") })
+				{
+					UK2Node_VariableSet* S = MakeVarSet(Var);
+					Schema->TryCreateConnection(FindPinCI(IsOne, TEXT("ReturnValue"), EGPD_Output), FindPinCI(S, Var, EGPD_Input));
+					LinkExec(LExec, S);
+				}
+			}
 
 
 			UK2Node_CallFunction* ReadCurOpt = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModOptionValue"), ApiPin, SelfPin);
@@ -7920,6 +8256,24 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			// (about 5 minutes at normal game speed; the timer follows game speed).
 			EmitCallSelfEvt(TExec, TEXT("RefreshPortraitOption"));
 			EmitCallSelfEvt(TExec, TEXT("CheckBirmanGifts"));
+			// 1.6.3: the portrait passes stand down for the base game's tax collector: on his reward screen (the last
+			// docked ship was his), and otherwise while he is the visitor.
+			{
+				UK2Node_CallFunction* OnRew = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bRewardScreenOpen")), FindPinCI(OnRew, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bLastPaidCollector")), FindPinCI(OnRew, TEXT("B"), EGPD_Input));
+				UK2Node_CallFunction* NoRew = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bRewardScreenOpen")), FindPinCI(NoRew, TEXT("A"), EGPD_Input));
+				UK2Node_CallFunction* OffRew = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+				Schema->TryCreateConnection(FindPinCI(NoRew, TEXT("ReturnValue"), EGPD_Output), FindPinCI(OffRew, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bCollectorVisit")), FindPinCI(OffRew, TEXT("B"), EGPD_Input));
+				UK2Node_CallFunction* AnyV = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanOR")));
+				Schema->TryCreateConnection(FindPinCI(OnRew, TEXT("ReturnValue"), EGPD_Output), FindPinCI(AnyV, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(FindPinCI(OffRew, TEXT("ReturnValue"), EGPD_Output), FindPinCI(AnyV, TEXT("B"), EGPD_Input));
+				UK2Node_VariableSet* SetV = MakeVarSet(TEXT("bVanillaPortraits"));
+				Schema->TryCreateConnection(FindPinCI(AnyV, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetV, TEXT("bVanillaPortraits"), EGPD_Input));
+				LinkExec(TExec, SetV);
+			}
 			{
 				UK2Node_CallFunction* AddLog = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Add_IntInt")));
 				Schema->TryCreateConnection(MakeVarGet(TEXT("WidgetLogTicks")), FindPinCI(AddLog, TEXT("A"), EGPD_Input));
@@ -8065,9 +8419,43 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			Schema->TryCreateConnection(FindPinCI(Mod3, TEXT("ReturnValue"), EGPD_Output), FindPinCI(PickInt, TEXT("B"), EGPD_Input));
 			Schema->TryCreateConnection(FindPinCI(IsRand, TEXT("ReturnValue"), EGPD_Output), FindPinCI(PickInt, TEXT("bPickA"), EGPD_Input));
 
+			// 1.6.3: in the collector cycle, after Baron Maine comes the base game's tax collector (ActiveHouse stays 2,
+			// so the visit after his goes on to Lady Persiana, (2 + 1) % 3).
+			UK2Node_CallFunction* RotColl = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
+			Schema->TryCreateConnection(CurOptPin, FindPinCI(RotColl, TEXT("A"), EGPD_Input));
+			Schema->TrySetDefaultValue(*FindPinCI(RotColl, TEXT("B"), EGPD_Input), RcModeCollector);
+			UK2Node_CallFunction* RotMaine = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_IntInt")));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("ActiveHouse")), FindPinCI(RotMaine, TEXT("A"), EGPD_Input));
+			Schema->TrySetDefaultValue(*FindPinCI(RotMaine, TEXT("B"), EGPD_Input), TEXT("2"));
+			UK2Node_CallFunction* RotNotColl = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+			Schema->TryCreateConnection(MakeVarGet(TEXT("bCollectorVisit")), FindPinCI(RotNotColl, TEXT("A"), EGPD_Input));
+			UK2Node_CallFunction* RotAnd1 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+			Schema->TryCreateConnection(FindPinCI(RotColl, TEXT("ReturnValue"), EGPD_Output), FindPinCI(RotAnd1, TEXT("A"), EGPD_Input));
+			Schema->TryCreateConnection(FindPinCI(RotMaine, TEXT("ReturnValue"), EGPD_Output), FindPinCI(RotAnd1, TEXT("B"), EGPD_Input));
+			UK2Node_CallFunction* RotAnd2 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+			Schema->TryCreateConnection(FindPinCI(RotAnd1, TEXT("ReturnValue"), EGPD_Output), FindPinCI(RotAnd2, TEXT("A"), EGPD_Input));
+			Schema->TryCreateConnection(FindPinCI(RotNotColl, TEXT("ReturnValue"), EGPD_Output), FindPinCI(RotAnd2, TEXT("B"), EGPD_Input));
+			UK2Node_IfThenElse* RotCollBr = MakeBranch();
+			Schema->TryCreateConnection(FindPinCI(RotAnd2, TEXT("ReturnValue"), EGPD_Output), RotCollBr->GetConditionPin());
+			DoRotExec->MakeLinkTo(RotCollBr->GetExecPin());
+			UEdGraphPin* ToCollExec = RotCollBr->GetThenPin();
+			UK2Node_VariableSet* SetColl = MakeVarSet(TEXT("bCollectorVisit"));
+			Schema->TrySetDefaultValue(*FindPinCI(SetColl, TEXT("bCollectorVisit"), EGPD_Input), TEXT("true"));
+			LinkExec(ToCollExec, SetColl);
+			UEdGraphPin* ToClawExec = RotCollBr->GetElsePin();
+			UK2Node_VariableSet* ClrCollRot = MakeVarSet(TEXT("bCollectorVisit"));
+			Schema->TrySetDefaultValue(*FindPinCI(ClrCollRot, TEXT("bCollectorVisit"), EGPD_Input), TEXT("false"));
+			LinkExec(ToClawExec, ClrCollRot);
 			UK2Node_VariableSet* SetNextHouse = MakeVarSet(TEXT("ActiveHouse"));
 			Schema->TryCreateConnection(FindPinCI(PickInt, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SetNextHouse, TEXT("ActiveHouse"), EGPD_Input));
-			LinkExec(DoRotExec, SetNextHouse);
+			LinkExec(ToClawExec, SetNextHouse);
+			{
+				UK2Node_VariableSet* MergeRot = MakeMergeSink();
+				UEdGraphPin* MergeRotIn = FindPinCI(MergeRot, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				ToCollExec->MakeLinkTo(MergeRotIn);
+				ToClawExec->MakeLinkTo(MergeRotIn);
+				DoRotExec = FindPinCI(MergeRot, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			}
 			// The reward screen can open after this rotation (the next-Claw notice may come first), and its rerolls
 			// read ClawsGiftPools live: keep the paid Claw's gift choices until the next tax ship docks.
 			UK2Node_VariableSet* KeepGifts = MakeVarSet(TEXT("bKeepPaidGiftChoices"));
@@ -8189,8 +8577,17 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UEdGraphPin* DockedNowPin = FindPinCI(BothAnd, TEXT("ReturnValue"), EGPD_Output);
 
 			// Only mount the Custom Claw Medallion when the Tax Ship is actually AT_DOCK (matching vanilla DockedShipSpatialNotif)!
+			// 1.6.3: never while the base game's tax collector is the visitor, so no Claw's missions, quests, orders,
+			// survivors or Regard discount see a docked ship.
 			UK2Node_VariableSet* SaveTaxPres = MakeVarSet(TEXT("IsTaxShipPresent"));
-			Schema->TryCreateConnection(DockedNowPin, FindPinCI(SaveTaxPres, TEXT("IsTaxShipPresent"), EGPD_Input));
+			{
+				UK2Node_CallFunction* NotColl = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bCollectorVisit")), FindPinCI(NotColl, TEXT("A"), EGPD_Input));
+				UK2Node_CallFunction* ClawDocked = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+				Schema->TryCreateConnection(DockedNowPin, FindPinCI(ClawDocked, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(FindPinCI(NotColl, TEXT("ReturnValue"), EGPD_Output), FindPinCI(ClawDocked, TEXT("B"), EGPD_Input));
+				Schema->TryCreateConnection(FindPinCI(ClawDocked, TEXT("ReturnValue"), EGPD_Output), FindPinCI(SaveTaxPres, TEXT("IsTaxShipPresent"), EGPD_Input));
+			}
 			LinkExec(Step3Exec, SaveTaxPres);
 
 			// No per-second UpdateDockMedallion here any more: ReceiveTick already runs PatchClawPortraits every
@@ -8223,6 +8620,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UK2Node_VariableSet* SetLpArr = MakeVarSet(TEXT("LastPaidHouse"));
 			Schema->TryCreateConnection(MakeVarGet(TEXT("ActiveHouse")), FindPinCI(SetLpArr, TEXT("LastPaidHouse"), EGPD_Input));
 			LinkExec(ArrExec, SetLpArr);
+			{
+				UK2Node_VariableSet* SetLpColl = MakeVarSet(TEXT("bLastPaidCollector"));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bCollectorVisit")), FindPinCI(SetLpColl, TEXT("bLastPaidCollector"), EGPD_Input));
+				LinkExec(ArrExec, SetLpColl);
+			}
 			EmitCallSelfEvt(ArrExec, TEXT("DispatchActiveHouse"));
 			// No envoy notice on docking: the player already had it when this Claw was announced.
 			EmitLog(Graph, Schema, ModApiClass, ArrExec, ApiPin, SelfPin, TEXT("[RoyalClaws] TAX_SHIP docked at harbor — Ship Livery & Dock Medallion active!"));
@@ -8235,6 +8637,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UK2Node_VariableSet* SetLpDep = MakeVarSet(TEXT("LastPaidHouse"));
 			Schema->TryCreateConnection(MakeVarGet(TEXT("ActiveHouse")), FindPinCI(SetLpDep, TEXT("LastPaidHouse"), EGPD_Input));
 			LinkExec(DepExec, SetLpDep);
+			{
+				UK2Node_VariableSet* SetLpColl = MakeVarSet(TEXT("bLastPaidCollector"));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bCollectorVisit")), FindPinCI(SetLpColl, TEXT("bLastPaidCollector"), EGPD_Input));
+				LinkExec(DepExec, SetLpColl);
+			}
 			EmitCallSelfEvt(DepExec, TEXT("HideEnvoyCard"));
 			UK2Node_VariableSet* ClearTaxPres = MakeVarSet(TEXT("IsTaxShipPresent"));
 			Schema->TrySetDefaultValue(*FindPinCI(ClearTaxPres, TEXT("IsTaxShipPresent"), EGPD_Input), TEXT("false"));
@@ -11107,6 +11514,34 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		}();
 
 		// Safety net for the optional parts: trial compile; if BP_MapLoad has errors, log them and drop that part's nodes.
+		// 1.6.3: what stands down for the base game's tax collector. Each event gets a branch in front of its body:
+		// skipped while the flag is set. The envoy notice and the ship's colours on his visit; the portrait reassert
+		// and messages-list portrait passes on his visit and his reward screen (bVanillaPortraits; PatchClawPortraits and the dossier check their
+		// own flags, so a Claw portrait or dossier already up is put away); the Blood Tithe cards and Regard after his
+		// reward screen. ApplyMuralDiscount keeps running (Regard is still counted): its goods values need a Claw's ship
+		// at the dock (IsTaxShipPresent, never true on his visit) and its payment screen header checks bCollectorVisit.
+		{
+			auto GateEvt = [&](UK2Node_CustomEvent* E, const TCHAR* SkipVar, TArray<UEdGraphNode*>* Part) {
+				if (!E) return;
+				UEdGraphPin* Then = FindPinCI(E, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				if (!Then || Then->LinkedTo.Num() == 0) return;
+				TArray<UEdGraphPin*> Old = Then->LinkedTo;
+				Then->BreakAllPinLinks();
+				const int32 NB = Graph->Nodes.Num();
+				UK2Node_IfThenElse* Br = MakeBranch();
+				Schema->TryCreateConnection(MakeVarGet(SkipVar), Br->GetConditionPin());
+				Then->MakeLinkTo(Br->GetExecPin());
+				for (UEdGraphPin* P : Old) Br->GetElsePin()->MakeLinkTo(P);
+				if (Part) for (int32 i = NB; i < Graph->Nodes.Num(); ++i) Part->Add(Graph->Nodes[i]);
+			};
+			GateEvt(ShowCardEvt, TEXT("bCollectorVisit"), nullptr);
+			GateEvt(ShipLiveryEvt, TEXT("bCollectorVisit"), nullptr);
+			GateEvt(ReassertPortraitsEvt, TEXT("bVanillaPortraits"), nullptr);
+			GateEvt(EventQueueEvt, TEXT("bVanillaPortraits"), nullptr);
+			GateEvt(TitheEvt, TEXT("bLastPaidCollector"), &TitheNodes);
+			GateEvt(TitheLogEvt, TEXT("bLastPaidCollector"), &TitheLogNodes);
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Collector] gates: envoy, livery, portrait reassert, messages-list portraits, Blood Tithe"));
+		}
 		for (const TPair<const TCHAR*, TArray<UEdGraphNode*>*>& Part : { TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Claws' favour"), &FavourNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("placeholder tavern"), &TavernNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("survivor traits"), &TraitNodes),

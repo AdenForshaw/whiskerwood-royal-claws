@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates all data payloads for RoyalClaws v1.6.2:
+"""Generates all data payloads for RoyalClaws v1.6.3:
 Instead of AddDataTableRow on ClawsGiftPools (which UModAPI rejects on FClawsGiftPool),
 each House directly mutates the 3 existing rows in ClawsGiftPools:
   - Persiana: pool_basic (Full 1.0x), pool_medium (Bonus1 1.15x), pool_advanced (Bonus3 1.50x)
@@ -804,7 +804,7 @@ STATIC_STRINGS = {
     "rc.t.sendcantpay": "Double Blood Tithe!",
     "rc.t.insufficient": "CRITICAL: Baron Maine Will Seize 2 Whiskers!",
     "setting.RoyalClaws-Mode.name": "Royal Claws: Rotation Order",
-    "setting.RoyalClaws-Mode.description": "Controls how Lady Persiana, Admiral Birman, and Baron Maine rotate across tax visits.",
+    "setting.RoyalClaws-Mode.description": "Controls how Lady Persiana, Admiral Birman, and Baron Maine rotate across tax visits. The last choice adds the base game's Tax Collector after Baron Maine.",
     "rc.envoy.persiana.title": "Royal Envoy: Lady Persiana",
     "rc.envoy.persiana.body": "Lady Persiana, the Benevolent Patroness, collects the next tax. She prizes Trinkets, Gold Bars, Cotton and Flax, worth 40% more as tribute; other goods are worth 10% less. Pay 115% or more for two gifts. She forgives a shortfall.",
     "rc.envoy.birman.title": "Royal Envoy: Admiral Birman",
@@ -1505,4 +1505,4 @@ _tmpl = [
 _tmpl += [f"{k}\t{escape_loc(v)}" for k, v in LOC_TEMPLATE.items()]
 (LOC_DIR / "en.tsv").write_text("\n".join(_tmpl) + "\n", encoding="utf-8")
 
-print("Generated and validated RoyalClaws v1.6.2 data files (direct pool_basic/medium/advanced mutation)!")
+print("Generated and validated RoyalClaws v1.6.3 data files (direct pool_basic/medium/advanced mutation)!")
