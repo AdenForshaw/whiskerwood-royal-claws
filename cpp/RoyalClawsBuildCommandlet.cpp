@@ -7403,6 +7403,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// (ArcoSystems.HasUnlock("unlock.bronzecannons"), the island missions' gate): fish goods before, today's lists
 		// after. Runs from ApplyHouse1 (docking, save load, mode change) and every OnTimerTick (1 s), so a reload, a
 		// reroll (which reads the live table) and cannons unlocked mid-visit all see the right lists.
+		// Built inside a lambda, which compiles as its own function, so Main stays under the compiler's size limit (C4883).
+		[&]()
 		{
 			UEdGraphPin* GExec = FindPinCI(BirmanGiftEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 			UEdGraphPin* SelfPin = nullptr;
@@ -7505,7 +7507,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				}
 				EmitLog(Graph, Schema, ModApiClass, EarlyExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Birman gifts: no bronze cannons yet, fish lists"));
 			}
-		}
+		}();
 
 		// --- Wire DispatchActiveHouse ---
 		{
