@@ -7190,7 +7190,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UK2Node_CallFunction* Due = Math(TEXT("BooleanOR"));
 					Schema->TryCreateConnection(IntOp(TEXT("Greater_IntInt"), OvBand, nullptr, 0), FindPinCI(Due, TEXT("A"), EGPD_Input));
 					Schema->TryCreateConnection(IntOp(TEXT("NotEqual_IntInt"), OvKey, MakeVarGet(TEXT("RcOvKey"))), FindPinCI(Due, TEXT("B"), EGPD_Input));
-					IfB(QExec, Out(Due), [&](UEdGraphPin*& OExec) {
+					// 1.6.3: never on the base game's tax collector's visit: ApplyTaxCollector put the game's own goods values
+					// back and set RcOvKey to -1, so the next Claw's visit writes its values afresh.
+					UK2Node_CallFunction* OvNotColl = Math(TEXT("Not_PreBool"));
+					Schema->TryCreateConnection(MakeVarGet(TEXT("bCollectorVisit")), FindPinCI(OvNotColl, TEXT("A"), EGPD_Input));
+					UK2Node_CallFunction* DueClaw = Math(TEXT("BooleanAND"));
+					Schema->TryCreateConnection(Out(Due), FindPinCI(DueClaw, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(Out(OvNotColl), FindPinCI(DueClaw, TEXT("B"), EGPD_Input));
+					IfB(QExec, Out(DueClaw), [&](UEdGraphPin*& OExec) {
 						SetI(OExec, TEXT("RcOvPrev"), MakeVarGet(TEXT("RcOvKey")));
 						SetI(OExec, TEXT("RcOvKey"), OvKey);
 						for (const FOv& O : Ovs)
