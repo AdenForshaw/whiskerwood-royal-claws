@@ -4655,6 +4655,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 		// --- Wire UpdateShipLivery: paints both Harbor BP_TaxBarge (Sails + Hull) and Ocean BP_Ship_TaxCollector + Claw escorts ---
 		//     Skipped while LiveryLockTicks > 0 (25s after departure so departing ships keep their colors while sailing off)
+		[&]() // own function, so Main stays under the compiler size limit (C4883)
 		{
 			UEdGraphPin* LExec = FindPinCI(ShipLiveryEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 			UEdGraphPin* SelfPin = FindPinCI(MakeSelf(Graph), UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Output);
@@ -5054,7 +5055,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				TNaut->MakeLinkTo(MergeNIn);
 				NautExec = FindPinCI(MergeN, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 			});
-		}
+		}();
 
 		// --- Wire RestoreShipLivery (1.6.3): the Tax Collector's ships in the game's own colours ---
 		// The harbour barge's hull and sails get back the materials kept before the first Claw tint (BargeOrigHullMat,
@@ -5336,6 +5337,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 		// --- Wire PatchClawPortraits: replaces any Whiskerwood_Cats_* (or stale T_Portrait_*) UImage in live UI (Dock Medallion, Payment Screen, Gift Supplies, etc.) ---
 		// Walks TargetWidgets only (the few dozen widgets the last DiscoverPortraitWidgets pass matched), not every UUserWidget.
+		[&]() // own function, so Main stays under the compiler size limit (C4883)
 		{
 			UEdGraphPin* PExec = FindPinCI(PatchPortraitsEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 			UEdGraphPin* SelfPin = FindPinCI(MakeSelf(Graph), UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Output);
@@ -5942,7 +5944,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 			EmitCallSelfEvt(PExec, TEXT("PatchEventQueuePortraits"));
 			EmitCallSelfEvt(PExec, TEXT("UpdateTaxDossier"));
-		}
+		}();
 
 		// --- Wire ReceiveTick (TG_PostUpdateWork, also while paused) ---
 		// Portrait work is split so no frame walks the whole widget list in Blueprint:
@@ -6302,6 +6304,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// translated title, "Title" the Blood Tithe heading (one line) and "AgentLoss" that card's cost line
 		// (rc.tithe.<card>.cost), in parchment instead of magenta. The card's warning icon becomes Baron Maine's portrait,
 		// untinted, at card-icon size. Main removes these nodes if they fail.
+		[&]() // own function, so Main stays under the compiler size limit (C4883)
 		{
 			const int32 TitheStart = Graph->Nodes.Num();
 			UEdGraphPin* TExec = FindPinCI(TitheEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
@@ -6656,7 +6659,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			}
 			for (int32 i = TitheStart; i < Graph->Nodes.Num(); ++i) TitheNodes.Add(Graph->Nodes[i]);
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("Blood Tithe cards wired %d nodes"), TitheNodes.Num());
-		}
+		}();
 
 
 		// --- Wire TitheRegard (1.5) ---
@@ -6666,6 +6669,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// the screen opens with tithe cards, and when it closes it reads the tithe card marked Chosen and its count and
 		// grants Maine's Regard. Main removes these nodes if they fail.
 		if (bTitheLog)
+		[&]() // own function, so Main stays under the compiler size limit (C4883)
 		{
 			const int32 LogStart = Graph->Nodes.Num();
 			auto Str = [&](const FString& V) -> UEdGraphPin* {
@@ -6851,13 +6855,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			});
 			for (int32 i = LogStart; i < Graph->Nodes.Num(); ++i) TitheLogNodes.Add(Graph->Nodes[i]);
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("Blood Tithe Regard wired %d nodes"), TitheLogNodes.Num());
-		}
+		}();
 
 		// --- Wire ApplyMuralDiscount (1.5: Regard): each Claw's Regard comes from its standing murals (+1) and posters
 		// (+2), capped at +5, plus mission and Blood Tithe points from the save. While the collecting Claw is Cordial or
 		// better, the tax goods are worth more to them (see the Regard bonus block), and the payment screen's
 		// header and the dossier say so. Runs 0.2 s after ApplyHouseN and every 5 s, so building or demolishing a mural
 		// shows within seconds. Main removes these nodes if they fail to compile.
+		[&]() // own function, so Main stays under the compiler size limit (C4883)
 		{
 			const int32 DiscStart = Graph->Nodes.Num();
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("Regard: murals=%d,%d,%d posters=%d,%d,%d taverns=%d,%d,%d"),
@@ -7269,7 +7274,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				UE_LOG(LogRoyalClawsBuild, Warning, TEXT("Regard not wired: see the line above"));
 			}
 			for (int32 i = DiscStart; i < Graph->Nodes.Num(); ++i) DiscountNodes.Add(Graph->Nodes[i]);
-		}
+		}();
 
 		// --- Wire PatchEventQueuePortraits: Messages-list "Quest Complete" entries get their quest's Claw ---
 		// An EventNotif holds no quest key (only EventType, ToolTip and an eventIcon image), but the EventQueue's
@@ -7279,6 +7284,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// EventQueue rows in order and give the k-th "Quest Complete" entry the k-th pushed portrait. Other
 		// entries keep the old rule: a vanilla cat icon becomes the visiting Claw. Each set image is recorded in
 		// PatchedImages so ReassertClawPortraits holds it.
+		[&]() // own function, so Main stays under the compiler size limit (C4883)
 		{
 			UEdGraphPin* QExec = FindPinCI(EventQueueEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 			UFunction* EqFindDesc = NaviUiClass->FindFunctionByName(TEXT("FindDecendentsOfClasses"));
@@ -7609,7 +7615,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			SetVarPin(GoExec, TEXT("EQTrackerPanel"), nullptr, TEXT(""));
 			SetVarPin(GoExec, TEXT("EQEventPanel"), nullptr, TEXT(""));
 			SetVarPin(GoExec, TEXT("EQRowTex"), nullptr, TEXT(""));
-		}
+		}();
 
 		// --- Wire ReassertClawPortraits: cheap per-frame pass over PatchedImages only ---
 		{
