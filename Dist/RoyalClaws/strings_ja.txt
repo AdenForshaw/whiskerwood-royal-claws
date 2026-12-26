@@ -60,7 +60,7 @@ rc.t.sendingpartial	警告：メイン男爵が髭の民を1人連れ去る！
 rc.t.sendcantpay	血の徴収が倍に！
 rc.t.insufficient	危険：メイン男爵が髭の民を2人連れ去る！
 setting.RoyalClaws-Mode.name	Royal Claws：巡回順
-setting.RoyalClaws-Mode.description	レディ・ペルシアナ、バーマン提督、メイン男爵が徴税の訪問をどの順に巡回するかを設定します。最後の選択肢では、メイン男爵の次に本編の徴税人が来ます。
+setting.RoyalClaws-Mode.description	レディ・ペルシアナ、バーマン提督、メイン男爵が徴税の訪問をどの順に巡回するかを設定します。Base Gameは本編の徴税人です。メイン男爵の次に彼を加える選択肢と、彼だけが来る選択肢があります。
 rc.envoy.persiana.title	王室使節：レディ・ペルシアナ
 rc.envoy.persiana.body	慈悲深き後援者レディ・ペルシアナが次の税を徴収します。装身具、金地金、木綿、亜麻を好み、これらは献上品としての価値が40%上がります。その他の品は10%下がります。115%以上を納めると贈り物を二つ選べます。不足は許してくれます。
 rc.envoy.birman.title	王室使節：バーマン提督

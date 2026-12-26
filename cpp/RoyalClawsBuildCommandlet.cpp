@@ -144,9 +144,11 @@ namespace
 		return Result;
 	}
 
-	// 1.6.3: the RoyalClaws-Mode choice that adds the base game's own tax collector after Baron Maine. Added at the
-	// end of the list, so players' saved choices (stored as the text) keep their meaning.
-	static const TCHAR* const RcModeCollector = TEXT("Cycle (Persiana -> Birman -> Maine -> Tax Collector)");
+	// 1.6.3: the RoyalClaws-Mode choices with the base game's own tax collector ("Base Game": every Claw collects tax,
+	// so "Tax Collector" did not say which one): after Baron Maine in the cycle, or on every visit. Added at the end of
+	// the list, so players' saved choices (stored as the text) keep their meaning.
+	static const TCHAR* const RcModeCollector = TEXT("Cycle (Persiana -> Birman -> Maine -> Base Game)");
+	static const TCHAR* const RcModeAlwaysBase = TEXT("Always Base Game");
 
 	// 1.6.3: the game's text table for a language id: "de" -> Loc_De, "es-mx" -> Loc_Es-Mx, "zh-tw" -> Loc_Zh-Tw.
 	FString RcLocTableFor(const FString& Lang)
@@ -3716,7 +3718,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		Schema->TrySetDefaultValue(*FindPinCI(RegOpt, TEXT("optionDisplayName"), EGPD_Input), TEXT("Royal Claws: Rotation Order"));
 		Schema->TrySetDefaultValue(*FindPinCI(RegOpt, TEXT("DefaultValue"), EGPD_Input), TEXT("Cycle (Persiana -> Birman -> Maine)"));
 		Schema->TrySetDefaultValue(*FindPinCI(RegOpt, TEXT("optionDescription"), EGPD_Input),
-			TEXT("Controls how Lady Persiana, Admiral Birman, and Baron Maine visit your colony. The last choice adds the base game's Tax Collector after Baron Maine."));
+			TEXT("Controls how Lady Persiana, Admiral Birman, and Baron Maine visit your colony. Base Game is the game's own tax collector: one choice adds him after Baron Maine, another sends only him."));
 
 		UEdGraphPin* ValuesInPin = FindPinCI(RegOpt, TEXT("Values"), EGPD_Input);
 		UK2Node_MakeArray* MakeArr = NewObject<UK2Node_MakeArray>(Graph);
@@ -3734,6 +3736,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			TEXT("Always Admiral Birman"),
 			TEXT("Always Baron Maine"),
 			RcModeCollector, // 1.6.3, last so saved choices keep their meaning
+			RcModeAlwaysBase, // 1.6.3
 		};
 		for (int32 i = 1; i < Modes.Num(); ++i) MakeArr->AddInputPin();
 
@@ -5847,13 +5850,19 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						UK2Node_CallFunction* KeepB = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
 						Schema->TryCreateConnection(FindPinCI(KeepA, TEXT("ReturnValue"), EGPD_Output), FindPinCI(KeepB, TEXT("A"), EGPD_Input));
 						Schema->TryCreateConnection(FindPinCI(NotKept, TEXT("ReturnValue"), EGPD_Output), FindPinCI(KeepB, TEXT("B"), EGPD_Input));
-						// Only in the Tax Collector cycle: the other modes never need them, and stay as in 1.6.2.
+						// Only in the two Base Game modes: the other modes never need them, and stay as in 1.6.2.
 						UK2Node_CallFunction* InCollMode = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
 						Schema->TryCreateConnection(MakeVarGet(TEXT("LastModeOption")), FindPinCI(InCollMode, TEXT("A"), EGPD_Input));
 						Schema->TrySetDefaultValue(*FindPinCI(InCollMode, TEXT("B"), EGPD_Input), RcModeCollector);
+						UK2Node_CallFunction* InBaseMode = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
+						Schema->TryCreateConnection(MakeVarGet(TEXT("LastModeOption")), FindPinCI(InBaseMode, TEXT("A"), EGPD_Input));
+						Schema->TrySetDefaultValue(*FindPinCI(InBaseMode, TEXT("B"), EGPD_Input), RcModeAlwaysBase);
+						UK2Node_CallFunction* InEither = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanOR")));
+						Schema->TryCreateConnection(FindPinCI(InCollMode, TEXT("ReturnValue"), EGPD_Output), FindPinCI(InEither, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(FindPinCI(InBaseMode, TEXT("ReturnValue"), EGPD_Output), FindPinCI(InEither, TEXT("B"), EGPD_Input));
 						UK2Node_CallFunction* KeepC = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
 						Schema->TryCreateConnection(FindPinCI(KeepB, TEXT("ReturnValue"), EGPD_Output), FindPinCI(KeepC, TEXT("A"), EGPD_Input));
-						Schema->TryCreateConnection(FindPinCI(InCollMode, TEXT("ReturnValue"), EGPD_Output), FindPinCI(KeepC, TEXT("B"), EGPD_Input));
+						Schema->TryCreateConnection(FindPinCI(InEither, TEXT("ReturnValue"), EGPD_Output), FindPinCI(KeepC, TEXT("B"), EGPD_Input));
 						UK2Node_IfThenElse* KeepOrigBr = MakeBranch();
 						Schema->TryCreateConnection(FindPinCI(KeepC, TEXT("ReturnValue"), EGPD_Output), KeepOrigBr->GetConditionPin());
 						DoPatchExec->MakeLinkTo(KeepOrigBr->GetExecPin());
@@ -8145,8 +8154,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			LinkExec(DExec, ReadOpt);
 			UEdGraphPin* OptValPin = FindPinCI(ReadOpt, TEXT("ReturnValue"), EGPD_Output);
 
-			// 1.6.3: in the collector cycle, while it is his visit, apply him instead of a Claw. In any other mode a
-			// leftover visit flag is dropped by the Claw that ApplyHouseN applies.
+			// 1.6.3: in the collector cycle while it is his visit, or always in "Always Base Game", apply him instead of a
+			// Claw. In any other mode a leftover visit flag is dropped by the Claw that ApplyHouseN applies.
 			{
 				UK2Node_CallFunction* IsColl = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
 				Schema->TryCreateConnection(OptValPin, FindPinCI(IsColl, TEXT("A"), EGPD_Input));
@@ -8154,8 +8163,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				UK2Node_CallFunction* Both = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
 				Schema->TryCreateConnection(FindPinCI(IsColl, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Both, TEXT("A"), EGPD_Input));
 				Schema->TryCreateConnection(MakeVarGet(TEXT("bCollectorVisit")), FindPinCI(Both, TEXT("B"), EGPD_Input));
+				UK2Node_CallFunction* IsAlwaysBase = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
+				Schema->TryCreateConnection(OptValPin, FindPinCI(IsAlwaysBase, TEXT("A"), EGPD_Input));
+				Schema->TrySetDefaultValue(*FindPinCI(IsAlwaysBase, TEXT("B"), EGPD_Input), RcModeAlwaysBase);
+				UK2Node_CallFunction* AnyBase = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanOR")));
+				Schema->TryCreateConnection(FindPinCI(Both, TEXT("ReturnValue"), EGPD_Output), FindPinCI(AnyBase, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(FindPinCI(IsAlwaysBase, TEXT("ReturnValue"), EGPD_Output), FindPinCI(AnyBase, TEXT("B"), EGPD_Input));
 				UK2Node_IfThenElse* CollBr = MakeBranch();
-				Schema->TryCreateConnection(FindPinCI(Both, TEXT("ReturnValue"), EGPD_Output), CollBr->GetConditionPin());
+				Schema->TryCreateConnection(FindPinCI(AnyBase, TEXT("ReturnValue"), EGPD_Output), CollBr->GetConditionPin());
 				DExec->MakeLinkTo(CollBr->GetExecPin());
 				UEdGraphPin* CollExec = CollBr->GetThenPin();
 				EmitCallSelfEvt(CollExec, TEXT("ApplyTaxCollector"));
@@ -8774,8 +8789,15 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UK2Node_CallFunction* RotAnd2 = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
 			Schema->TryCreateConnection(FindPinCI(RotAnd1, TEXT("ReturnValue"), EGPD_Output), FindPinCI(RotAnd2, TEXT("A"), EGPD_Input));
 			Schema->TryCreateConnection(FindPinCI(RotNotColl, TEXT("ReturnValue"), EGPD_Output), FindPinCI(RotAnd2, TEXT("B"), EGPD_Input));
+			// "Always Base Game": every visit is his, and ActiveHouse stays where it was (the Claw a switch back starts from).
+			UK2Node_CallFunction* RotAlwaysBase = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("EqualEqual_StrStr")));
+			Schema->TryCreateConnection(CurOptPin, FindPinCI(RotAlwaysBase, TEXT("A"), EGPD_Input));
+			Schema->TrySetDefaultValue(*FindPinCI(RotAlwaysBase, TEXT("B"), EGPD_Input), RcModeAlwaysBase);
+			UK2Node_CallFunction* RotAny = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanOR")));
+			Schema->TryCreateConnection(FindPinCI(RotAnd2, TEXT("ReturnValue"), EGPD_Output), FindPinCI(RotAny, TEXT("A"), EGPD_Input));
+			Schema->TryCreateConnection(FindPinCI(RotAlwaysBase, TEXT("ReturnValue"), EGPD_Output), FindPinCI(RotAny, TEXT("B"), EGPD_Input));
 			UK2Node_IfThenElse* RotCollBr = MakeBranch();
-			Schema->TryCreateConnection(FindPinCI(RotAnd2, TEXT("ReturnValue"), EGPD_Output), RotCollBr->GetConditionPin());
+			Schema->TryCreateConnection(FindPinCI(RotAny, TEXT("ReturnValue"), EGPD_Output), RotCollBr->GetConditionPin());
 			DoRotExec->MakeLinkTo(RotCollBr->GetExecPin());
 			UEdGraphPin* ToCollExec = RotCollBr->GetThenPin();
 			UK2Node_VariableSet* SetColl = MakeVarSet(TEXT("bCollectorVisit"));

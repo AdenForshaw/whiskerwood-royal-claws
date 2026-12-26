@@ -3,8 +3,8 @@
 ## 1.6.3 (unreleased)
 
 ### Added
-- The base game's own Tax Collector can join the rotation. The Royal Claws mode setting has a new last choice, "Cycle (Persiana -> Birman -> Maine -> Tax Collector)": after Baron Maine's visit comes the Tax Collector as in the unmodded game, with his own ship colours, portrait, text, gifts, payment thresholds and goods values, then Lady Persiana again. The default is still the three Claws, and saved settings keep their meaning.
-- On the Tax Collector's visit the Claws stand aside: no envoy notice, Regard change or Regard discount, no island mission, gold quest, survivors offer or mural quest, and no Blood Tithe after he leaves. Owned islands, flags, taverns, murals and the supply weasel carry on as before.
+- The base game's own tax collector can visit again. The Royal Claws: Rotation Order setting has two new choices: "Cycle (Persiana -> Birman -> Maine -> Base Game)" brings him after Baron Maine, then Lady Persiana again, and "Always Base Game" sends only him, for as long as it is chosen. He comes as in the unmodded game, with his own ship colours, portrait, text, gifts, payment thresholds and goods values. The default is still the three Claws, and saved settings keep their meaning.
+- On his visit the Claws stand aside: no envoy notice or Regard discount, no new island mission, gold quest, survivors offer or mural quest, and no Blood Tithe after he leaves. Quests you have already accepted, owned islands, flags, taverns, murals, Regard and the supply weasel carry on as before.
 
 ## 1.6.2 (2026-12-27)
 
