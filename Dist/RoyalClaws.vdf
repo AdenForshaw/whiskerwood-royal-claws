@@ -2,12 +2,12 @@
 {
 	"appid"		"2489330"
 	"publishedfileid"		"3850353765"
-	"contentfolder"		"/Users/aden/general-admin/whiskerwood-royal-claws-release162/Dist/RoyalClaws"
-	"previewfile"		"/Users/aden/general-admin/whiskerwood-royal-claws-release162/Dist/WorkshopPreview_v4_A_wide.jpg"
-	"changenote"		"[h2]Royal Claws 1.6.2: gifts for Patch 35[/h2]
+	"contentfolder"		"/Users/aden/general-admin/whiskerwood-royal-claws-release163/Dist/RoyalClaws"
+	"previewfile"		"/Users/aden/general-admin/whiskerwood-royal-claws-release163/Dist/WorkshopPreview_v4_A_wide.jpg"
+	"changenote"		"[h2]Royal Claws 1.6.3: the Tax Collector returns (optional)[/h2]
 [list]
-[*]Admiral Birman's gifts suit a young colony. Until you have bronze cannons he offers smoked fish, fish skewers, canned food, fishing nets and building stores instead of cannonballs, steel and sailcloth. His naval gifts return once bronze cannons are researched.
-[*]All three of Patch 35's new tax gifts are back: Admiral Birman can offer Fish Seeding, Lady Persiana Mouldy Books, and Baron Maine Transferred Debtor (a rarer whisker card, never in the Blood Tithe).
-[*]The supply weasel is less generous early on: three goods per crate in a young colony (no iron shot, steel or bedding), fewer in a large one, and Warm Regard adds 15% instead of 30%.
+[*]The base game's own Tax Collector can join the rotation. In the mod settings, Royal Claws: Rotation Order has a new last choice, Cycle (Persiana -> Birman -> Maine -> Tax Collector): after Baron Maine comes the Tax Collector as in the unmodded game, with his own ship, portrait, text, gifts, payment thresholds and goods values, then Lady Persiana again.
+[*]On his visit the Claws stand aside: no envoy notice, Regard discount, Blood Tithe or Claw quests from his ship. Your islands, flags, taverns, murals and the supply weasel carry on as before.
+[*]The default is still the three Claws, and saved settings keep their meaning.
 [/list]"
 }
