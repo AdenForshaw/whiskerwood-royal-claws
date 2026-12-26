@@ -49,6 +49,8 @@ rc.t.sendcantpay	Doppelter Blutzehnt!
 rc.t.insufficient	KRITISCH: Baron Maine nimmt 2 Fiepser!
 setting.RoyalClaws-Mode.name	Royal Claws: Reihenfolge
 setting.RoyalClaws-Mode.description	Legt fest, wie sich Lady Persiana, Admiral Birman und Baron Maine bei den Steuerbesuchen abwechseln. Base Game ist der Steuereintreiber aus dem Grundspiel: Eine Wahl bringt ihn nach Baron Maine, eine andere schickt nur ihn.
+setting.RoyalClaws-Weasel.name	Royal Claws: Versorgungswiesel
+setting.RoyalClaws-Weasel.description	Die Kisten der Klauen und das Wiesel-Porträt auf dem Versorgungsschiff. Auf Aus kommt das Versorgungsschiff aus dem Grundspiel; Kisten, die für ein Schiff unterwegs schon feststehen, bleiben, wie sie sind.
 rc.envoy.persiana.title	Königliche Gesandte: Lady Persiana
 rc.envoy.persiana.body	Lady Persiana, die gütige Gönnerin, treibt die nächste Steuer ein. Sie schätzt Tand, Goldbarren, Baumwolle und Flachs, die als Tribut 40 % mehr wert sind; andere Waren sind 10 % weniger wert. Zahle 115 % oder mehr für zwei Geschenke. Einen Fehlbetrag verzeiht sie.
 rc.envoy.birman.title	Königlicher Gesandter: Admiral Birman

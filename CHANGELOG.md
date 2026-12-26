@@ -5,6 +5,10 @@
 ### Added
 - The base game's own tax collector can visit again. The Royal Claws: Rotation Order setting has two new choices: "Cycle (Persiana -> Birman -> Maine -> Base Game)" brings him after Baron Maine, then Lady Persiana again, and "Always Base Game" sends only him, for as long as it is chosen. He comes as in the unmodded game, with his own ship colours, portrait, text, gifts, payment thresholds and goods values. The default is still the three Claws, and saved settings keep their meaning.
 - On his visit the Claws stand aside: no envoy notice or Regard discount, no new island mission, gold quest, survivors offer or mural quest, and no Blood Tithe after he leaves. Quests you have already accepted, owned islands, flags, taverns, murals, Regard and the supply weasel carry on as before.
+- A new setting, Royal Claws: Supply Weasel (On by default). Off brings back the base game's own supply ship: its own crates and portrait, read from the game when it starts rather than written into the mod. It takes effect within ten seconds; a ship already on its way keeps the crates the game chose for it, and the next one follows the setting.
+
+### Fixed
+- On the base game's tax collector's visit, the goods values on his payment screen were the last Claw's, not the game's own.
 
 ## 1.6.2 (2026-12-27)
 

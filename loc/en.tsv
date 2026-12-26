@@ -62,6 +62,8 @@ rc.t.sendcantpay	Double Blood Tithe!
 rc.t.insufficient	CRITICAL: Baron Maine Will Seize 2 Whiskers!
 setting.RoyalClaws-Mode.name	Royal Claws: Rotation Order
 setting.RoyalClaws-Mode.description	Controls how Lady Persiana, Admiral Birman, and Baron Maine rotate across tax visits. Base Game is the game's own tax collector: one choice adds him after Baron Maine, another sends only him.
+setting.RoyalClaws-Weasel.name	Royal Claws: Supply Weasel
+setting.RoyalClaws-Weasel.description	The Claws' crates and the weasel's portrait on the supply ship. Turn Off for the base game's own supply ship; crates already chosen for a ship on its way stay as they are.
 rc.envoy.persiana.title	Royal Envoy: Lady Persiana
 rc.envoy.persiana.body	Lady Persiana, the Benevolent Patroness, collects the next tax. She prizes Trinkets, Gold Bars, Cotton and Flax, worth 40% more as tribute; other goods are worth 10% less. Pay 115% or more for two gifts. She forgives a shortfall.
 rc.envoy.birman.title	Royal Envoy: Admiral Birman

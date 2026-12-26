@@ -49,6 +49,8 @@ rc.t.sendcantpay	双倍血税！
 rc.t.insufficient	危急：缅因男爵将掳走 2 个鼠鼠！
 setting.RoyalClaws-Mode.name	Royal Claws：轮换顺序
 setting.RoyalClaws-Mode.description	控制佩尔西安娜夫人、伯曼上将和缅因男爵在各次收税访问中的轮换方式。Base Game 指原版游戏的税收官：可以让他在缅因男爵之后到来，也可以只让他来。
+setting.RoyalClaws-Weasel.name	Royal Claws：补给鼬
+setting.RoyalClaws-Weasel.description	补给船上的利爪货箱和鼬的头像。关闭后恢复原版游戏的补给船；已在途中的船只的货箱保持不变。
 rc.envoy.persiana.title	皇家使节：佩尔西安娜夫人
 rc.envoy.persiana.body	仁慈的赞助人佩尔西安娜夫人将收取下一笔税。她偏爱小玩意儿、金锭、棉花和亚麻，这些作为贡品价值提高 40%；其他货物价值降低 10%。缴纳 115% 或以上可获得两份礼物。她会宽恕短缺。
 rc.envoy.birman.title	皇家使节：伯曼上将

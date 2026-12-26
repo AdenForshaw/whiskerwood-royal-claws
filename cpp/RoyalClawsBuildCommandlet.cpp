@@ -3636,6 +3636,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			for (const FString& Lang : VanillaLangs)
 				for (const FString& Key : VanillaStrKeys)
 					Keep(CapExec, FString::Printf(TEXT("rcv.s.%s.%s"), *Lang, *Key), Read(CapExec, RcLocTableFor(Lang), Key, TEXT("Value")), nullptr);
+			// The supply weasel's own crates and portrait, for Royal Claws: Supply Weasel = Off (RcWeaselCheck). Its two
+			// ships have no portrait rows of their own in the game (startup.txt adds them), so they show portrait_weasels.
+			for (const TCHAR* Tier : { TEXT("tier2"), TEXT("tier3"), TEXT("tier4") })
+				Keep(CapExec, FString::Printf(TEXT("rcv.w.%s"), Tier), Read(CapExec, TEXT("SupplyShipOffers"), Tier, TEXT("Resources")), nullptr);
+			Keep(CapExec, TEXT("rcv.w.icon"), Read(CapExec, TEXT("CommonIcons"), TEXT("portrait_weasels"), TEXT("iconTexture")), nullptr);
+			Keep(CapExec, TEXT("rcv.w.color"), Read(CapExec, TEXT("CommonIcons"), TEXT("portrait_weasels"), TEXT("defaultColor")), nullptr);
 			Keep(CapExec, TEXT("rcv.done"), nullptr, TEXT("1"));
 			EmitLog(Graph, Schema, ModApiClass, CapExec, ApiPin, SelfPin, FString::Printf(
 				TEXT("[RoyalClaws] Kept the base game's tax collector: %d table cells, %d strings x %d languages"), VanillaCells.Num(), VanillaStrKeys.Num(), VanillaLangs.Num()));
@@ -3798,6 +3804,32 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				if (P && P->Direction == EGPD_Input && NIdx < 2) Schema->TrySetDefaultValue(*P, NoticeVals[NIdx++]);
 			}
 			LinkExec(TailExec, RegNotice);
+		}
+
+		// 1.6.3: player switch for the supply weasel's crates and portrait (RcWeaselCheck in BP_MapLoad). Off = the base
+		// game's own supply ship, as kept by BP_Startup before the mod's first write.
+		{
+			UK2Node_CallFunction* RegWeasel = MakeModApiCall(Graph, ModApiClass, TEXT("RegisterModOptions"), ApiPin, SelfPin);
+			Schema->TrySetDefaultValue(*FindPinCI(RegWeasel, TEXT("optionId"), EGPD_Input), TEXT("RoyalClaws-Weasel"));
+			Schema->TrySetDefaultValue(*FindPinCI(RegWeasel, TEXT("optionDisplayName"), EGPD_Input), TEXT("Royal Claws: Supply Weasel"));
+			Schema->TrySetDefaultValue(*FindPinCI(RegWeasel, TEXT("DefaultValue"), EGPD_Input), TEXT("On"));
+			Schema->TrySetDefaultValue(*FindPinCI(RegWeasel, TEXT("optionDescription"), EGPD_Input),
+				TEXT("The Claws' crates and the weasel's portrait on the supply ship. Turn Off for the base game's own supply ship; crates already chosen for a ship on its way stay as they are."));
+			UK2Node_MakeArray* WeaselArr = NewObject<UK2Node_MakeArray>(Graph);
+			WeaselArr->NumInputs = 1;
+			Graph->AddNode(WeaselArr, false, false);
+			WeaselArr->CreateNewGuid();
+			WeaselArr->PostPlacedNewNode();
+			WeaselArr->AllocateDefaultPins();
+			check(Schema->TryCreateConnection(WeaselArr->GetOutputPin(), FindPinCI(RegWeasel, TEXT("Values"), EGPD_Input)));
+			WeaselArr->AddInputPin();
+			const TCHAR* WeaselVals[2] = { TEXT("On"), TEXT("Off") };
+			int32 WIdx = 0;
+			for (UEdGraphPin* P : WeaselArr->Pins)
+			{
+				if (P && P->Direction == EGPD_Input && WIdx < 2) Schema->TrySetDefaultValue(*P, WeaselVals[WIdx++]);
+			}
+			LinkExec(TailExec, RegWeasel);
 		}
 
 		// Test switch for the Claws' island missions (BP_MapLoad, RcMissionPoll_<c>), dev builds only: "On" offers each
@@ -4100,6 +4132,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		{
 			for (const TCHAR* V : { TEXT("RcWFood"), TEXT("RcWTools"), TEXT("RcWPop"), TEXT("RcWCI"), TEXT("RcWK") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
 			for (const TCHAR* V : { TEXT("RcWSig"), TEXT("RcWLine"), TEXT("RcWLast") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType, TEXT(""));
+			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bRcWOff"), BoolType, TEXT("false")); // 1.6.3: Royal Claws: Supply Weasel = Off
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bRcWSecure"), BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcWKeys"), FEdGraphPinType(UEdGraphSchema_K2::PC_Name, NAME_None, nullptr, EPinContainerType::Array, false, FEdGraphTerminalType()));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcWVals"), FEdGraphPinType(UEdGraphSchema_K2::PC_Int, NAME_None, nullptr, EPinContainerType::Array, false, FEdGraphTerminalType()));
@@ -10728,10 +10761,36 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UEdGraphPin* Pts = SelI(IsPersiana(), MakeVarGet(TEXT("RcPts_0")), SelI(IntOp(TEXT("EqualEqual_IntInt"), House(), nullptr, TEXT("1")), MakeVarGet(TEXT("RcPts_1")), MakeVarGet(TEXT("RcPts_2"))));
 					return IntOp(TEXT("GreaterEqual_IntInt"), Pts, nullptr, TEXT("5"));
 				};
-				// What the rows should hold, as a short tag: "vanilla", or "secure A|B <house>" plus " warm".
-				UEdGraphPin* Sig = SelS(Secure(),
+				// 1.6.3: Royal Claws: Supply Weasel = Off: the base game's own crates and portrait, as BP_Startup kept them
+				// (rcv.w.*). A kept value that is missing falls back to the crates as shipped (Van2..4) or our weasel portrait.
+				UK2Node_CallFunction* ReadWOpt = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModOptionValue"), ApiPin, SelfPin);
+				Schema->TrySetDefaultValue(*FindPinCI(ReadWOpt, TEXT("optionId"), EGPD_Input), TEXT("RoyalClaws-Weasel"));
+				Schema->TrySetDefaultValue(*FindPinCI(ReadWOpt, TEXT("fallbackValue"), EGPD_Input), TEXT("On"));
+				LinkExec(Exec, ReadWOpt);
+				SetVarPin(Exec, TEXT("bRcWOff"), StrEq(Out(ReadWOpt), nullptr, TEXT("Off")));
+				auto WOff = [&]() { return MakeVarGet(TEXT("bRcWOff")); };
+				auto ReadKeptW = [&](const TCHAR* Key) -> UEdGraphPin* {
+					UK2Node_CallFunction* R = MakeModApiCall(Graph, ModApiClass, TEXT("ReadDataTableValue"), ApiPin, SelfPin);
+					Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("datatableName"), EGPD_Input), TEXT("Loc_En"));
+					Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("rowId"), EGPD_Input), Key);
+					Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("ColumnName"), EGPD_Input), TEXT("Value"));
+					LinkExec(Exec, R);
+					return Out(R);
+				};
+				auto HasText = [&](UEdGraphPin* P) { return IntOp(TEXT("Greater_IntInt"), Conv(UKismetStringLibrary::StaticClass(), TEXT("Len"), TEXT("S"), P), nullptr, TEXT("0")); };
+				UEdGraphPin* KeptW[3];
+				{
+					const TCHAR* Keys[3] = { TEXT("rcv.w.tier2"), TEXT("rcv.w.tier3"), TEXT("rcv.w.tier4") };
+					const FString* Shipped[3] = { &Van2, &Van3, &Van4 };
+					for (int32 r = 0; r < 3; ++r) { UEdGraphPin* K = ReadKeptW(Keys[r]); KeptW[r] = SelS(HasText(K), K, TEXT(""), nullptr, *Shipped[r]); }
+				}
+				UEdGraphPin* KeptIcon = ReadKeptW(TEXT("rcv.w.icon"));
+				UEdGraphPin* KeptColor = ReadKeptW(TEXT("rcv.w.color"));
+				// What the rows should hold, as a short tag: "off", "vanilla", or "secure A|B <house>" plus " warm".
+				UEdGraphPin* ClawSig = SelS(Secure(),
 					Line({ { TEXT("secure "), SelS(Big(), nullptr, TEXT("B"), nullptr, TEXT("A")) }, { TEXT(" "), IntS(House()) }, { TEXT(""), SelS(Warm(), nullptr, TEXT(" warm"), nullptr, TEXT("")) } }),
 					TEXT(""), nullptr, TEXT("vanilla"));
+				UEdGraphPin* Sig = SelS(WOff(), nullptr, TEXT("off"), ClawSig, TEXT(""));
 				IfThen(Exec, NotB(StrEq(Sig, MakeVarGet(TEXT("RcWSig")), nullptr)), [&](UEdGraphPin*& CExec) {
 					SetVarPin(CExec, TEXT("RcWSig"), Sig);
 					auto Crate = [&](bool bB) -> UEdGraphPin* {
@@ -10739,10 +10798,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						UEdGraphPin* Found = SelS(Warm(), nullptr, bB ? FoundB(RcWWarmK) : FoundA(RcWWarmK), nullptr, bB ? FoundB(1.f) : FoundA(1.f));
 						return SelS(IsPersiana(), Fine, TEXT(""), Found, TEXT(""));
 					};
+					auto Ours = [&](UEdGraphPin* Cond) { return BoolOp(TEXT("BooleanAND"), Cond, NotB(WOff())); };
 					UEdGraphPin* Rows[3] = {
-						SelS(BoolOp(TEXT("BooleanAND"), Secure(), NotB(Big())), nullptr, AdmA, nullptr, Van2),
-						SelS(Secure(), SelS(Big(), nullptr, AdmB, Crate(false), TEXT("")), TEXT(""), nullptr, Van3),
-						SelS(BoolOp(TEXT("BooleanAND"), Secure(), Big()), Crate(true), TEXT(""), nullptr, Van4) };
+						SelS(Ours(BoolOp(TEXT("BooleanAND"), Secure(), NotB(Big()))), nullptr, AdmA, KeptW[0], TEXT("")),
+						SelS(Ours(Secure()), SelS(Big(), nullptr, AdmB, Crate(false), TEXT("")), TEXT(""), KeptW[1], TEXT("")),
+						SelS(Ours(BoolOp(TEXT("BooleanAND"), Secure(), Big())), Crate(true), TEXT(""), KeptW[2], TEXT("")) };
 					const TCHAR* RowIds[3] = { TEXT("tier2"), TEXT("tier3"), TEXT("tier4") };
 					for (int32 r = 0; r < 3; ++r)
 					{
@@ -10752,6 +10812,24 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("ColumnName"), EGPD_Input), TEXT("Resources"));
 						Schema->TryCreateConnection(Rows[r], FindPinCI(W, TEXT("valueStringified"), EGPD_Input));
 						LinkExec(CExec, W);
+					}
+					// The supply ships' portrait: the game's own (portrait_weasels, kept) while Off, else our weasel.
+					{
+						UEdGraphPin* UseKept = BoolOp(TEXT("BooleanAND"), WOff(), HasText(KeptIcon));
+						UEdGraphPin* Icon = SelS(UseKept, KeptIcon, TEXT(""), nullptr, TEXT("/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Portraits/T_Supplier_Weasel.T_Supplier_Weasel'"));
+						UEdGraphPin* Color = SelS(BoolOp(TEXT("BooleanAND"), UseKept, HasText(KeptColor)), KeptColor, TEXT(""), nullptr, TEXT("(B=0,G=0,R=0,A=0)"));
+						for (const TCHAR* ShipRow : { TEXT("portrait_SUPPLY_SHIP_EMBARK"), TEXT("portrait_SUPPLY_SHIP_TRADE") })
+						{
+							for (int32 c = 0; c < 2; ++c)
+							{
+								UK2Node_CallFunction* W = MakeModApiCall(Graph, ModApiClass, TEXT("WriteDataTableValue"), ApiPin, SelfPin);
+								Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("datatableName"), EGPD_Input), TEXT("CommonIcons"));
+								Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("rowId"), EGPD_Input), ShipRow);
+								Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("ColumnName"), EGPD_Input), c == 0 ? TEXT("iconTexture") : TEXT("defaultColor"));
+								Schema->TryCreateConnection(c == 0 ? Icon : Color, FindPinCI(W, TEXT("valueStringified"), EGPD_Input));
+								LinkExec(CExec, W);
+							}
+						}
 					}
 					WLog(CExec, ApiPin, SelfPin, TEXT("crates: "), Line({ { TEXT(""), MakeVarGet(TEXT("RcWSig")) }, { TEXT(" (food="), IntS(Food()) },
 						{ TEXT(" machinery="), IntS(Tools()) }, { TEXT(" whiskers="), IntS(Pop()) },
