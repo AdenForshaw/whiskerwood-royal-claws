@@ -604,11 +604,11 @@ TAVERNS = [
 ]
 TAVERN_STRINGS = {
     "rc.tavern.name": "Maine's Alehouse",
-    "rc.tavern.desc": "Baron Maine's alehouse. It serves no food, only Mainer Beer, and it is the one place that pours it.",
+    "rc.tavern.desc": "Baron Maine's alehouse. It serves no food, only Mainer Beer, and it is the one place that pours it.\n\nWhiskers drink at the nearest place that pours one, so keep Tea and Fine Tea out of the Cafes and Dining Halls near it.",
     "rc.tavern_persiana.name": "Persiana's Wine Salon",
-    "rc.tavern_persiana.desc": "Lady Persiana's wine salon. It serves no food, only Persiana's Berry Wine, and it is the one place that pours it.",
+    "rc.tavern_persiana.desc": "Lady Persiana's wine salon. It serves no food, only Persiana's Berry Wine, and it is the one place that pours it.\n\nWhiskers drink at the nearest place that pours one, so keep Tea and Fine Tea out of the Cafes and Dining Halls near it.",
     "rc.tavern_birman.name": "Admiral's Gin House",
-    "rc.tavern_birman.desc": "Admiral Birman's gin house. It serves no food, only Admiralty Gin, and it is the one place that pours it.",
+    "rc.tavern_birman.desc": "Admiral Birman's gin house. It serves no food, only Admiralty Gin, and it is the one place that pours it.\n\nWhiskers drink at the nearest place that pours one, so keep Tea and Fine Tea out of the Cafes and Dining Halls near it.",
 }
 assert _BLD["fancyEatery"]["structureType"] == "vending", "fancyEatery is no longer an eatery"
 assert {d[0] for d in DRINKS} == {t[1] for t in TAVERNS}, "one tavern per Claw drink"

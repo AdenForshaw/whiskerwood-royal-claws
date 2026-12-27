@@ -7,6 +7,9 @@
 - On his visit the Claws stand aside: no envoy notice or Regard discount, no new island mission, gold quest, survivors offer or mural quest, and no Blood Tithe after he leaves. Quests you have already accepted, owned islands, flags, taverns, murals, Regard and the supply weasel carry on as before.
 - A new setting, Royal Claws: Supply Weasel (On by default). Off brings back the base game's own supply ship: its own crates and portrait, read from the game when it starts rather than written into the mod. It takes effect within ten seconds; a ship already on its way keeps the crates the game chose for it, and the next one follows the setting.
 
+### Changed
+- Each tavern's description now says where to build it: Whiskers drink at the nearest place that pours a drink, so keep Tea and Fine Tea out of the Cafes and Dining Halls near it. In all five languages.
+
 ### Fixed
 - On the base game's tax collector's visit, the goods values on his payment screen were the last Claw's, not the game's own.
 
