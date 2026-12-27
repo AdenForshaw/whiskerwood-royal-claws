@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.3 (unreleased)
+## 1.6.3 (2026-12-27)
 
 ### Added
 - The base game's own tax collector can visit again. The Royal Claws: Rotation Order setting has two new choices: "Cycle (Persiana -> Birman -> Maine -> Base Game)" brings him after Baron Maine, then Lady Persiana again, and "Always Base Game" sends only him, for as long as it is chosen. He comes as in the unmodded game, with his own ship colours, portrait, text, gifts, payment thresholds and goods values. The default is still the three Claws, and saved settings keep their meaning.
