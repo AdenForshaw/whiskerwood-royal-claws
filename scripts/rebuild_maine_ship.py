@@ -1,4 +1,4 @@
-"""Baron Maine's merchantman with its sails rebuilt in code (Aden 28 Dec: holes in the sails at the end of winter).
+"""Baron Maine's merchantman with its sails rebuilt in code, its cargo cleared and its colours deepened (Aden 28 Dec).
 
 The Meshy model's sails were one-sided, crumpled sheets: some patches faced the wrong way (so the game culled them and
 the sky showed through), some faces were missing, and the anvil emblems in the middle were folded over. This script
@@ -15,9 +15,16 @@ A face goes if it lies in a sail's volume and is either cloth-coloured in the co
 (all its corners within a few cm of the spar's axis). The spars' axes were measured from the model. The script refuses
 to write if the bounding box would change (RcShipPass fits the model to the tax ship by it) or a yard would lose faces.
 
+Second pass (Aden 28 Dec, build 2: "the red ... looks a little washed out", "the barrels on the deck look mangled"):
+  - the game's light lifts the colour map a long way (a mid red with green and blue near 60 came out pink, a mid-brown
+    deck near white), so the reds are now a deep blood crimson with almost no green or blue, the cream stripes are
+    softer, and the light wood (deck, masts, yards, crane) a weathered dark brown; the soot-black hull is untouched;
+  - all the deck cargo is gone (the midships pile and the barrels round the mizzen), the waist gets a clean deck of
+    planks, and one low cargo hatch sits midships, both built here in the hull group (slot 0).
+
 Reads the Meshy model and maps as committed at SOURCE_REV (so it can be run again), writes:
   Portraits/SM_RCShip_Maine.obj, Portraits/T_RCShip_Maine_D.png, _N.png, _MS.png
-usage: python3 scripts/rebuild_maine_sails.py [--out Portraits]
+usage: python3 scripts/rebuild_maine_ship.py [--out Portraits]
 """
 
 from __future__ import annotations
@@ -46,8 +53,25 @@ BOOM = ((-312.0, 312.5), (-505.0, 317.5))  # its foot spar
 
 # Sail canvas: a square of the 1024 colour map (pixels, x0, y0 from the top-left, size) that no kept face uses.
 PATCH = (825, 488, 94)
-CRIMSON = np.array([172.0, 58.0, 70.0])
-CREAM = np.array([232.0, 218.0, 196.0])
+# In game the colour map comes out roughly 0.9 x value + 52 on the sails (Aden's 28 Dec screenshots: the old crimson
+# (172, 58, 70) showed as (207, 104, 112), pink), and brighter still on faces turned to the sun (the deck, 138 -> 236).
+CRIMSON = np.array([112.0, 6.0, 12.0])  # shows near (153, 57, 63); was (172, 58, 70)
+CREAM = np.array([190.0, 176.0, 154.0])  # shows near (223, 210, 191); was (232, 218, 196), which clipped to white
+# Colour-map recolouring (second pass). Red texels (bands, gunport frames) keep their shading but take BLOOD; light
+# wood texels (deck, masts, yards, crane) take WOOD. Dark hull and grey iron texels are left alone.
+BLOOD = np.array([100.0, 6.0, 10.0])
+WOOD = np.array([76.0, 52.0, 34.0])
+
+# Deck cargo (second pass): every hull-group face in these boxes goes, except the masts' own faces.
+CARGO_BOXES = [  # (x0, x1, half width, z0, z1)
+    (-140.0, 191.5, 110.0, 168.0, 265.0),  # the waist: the midships pile, down to and including the old deck under it
+    (-468.0, -385.0, 75.0, 231.0, 280.0),  # the quarterdeck: the barrels round the mizzen
+]
+WAIST = (-140.0, 192.0, 116.0, 175.6, 179.0)  # new deck: x0, x1, half width (tucked under the bulwarks), z at x0, x1
+HATCH = (30.0, 45.0, 36.0, 10.0)  # centre x, half length, half width, height above the deck
+# Meshy left no deck under the barrels on the quarterdeck: a board laid 0.5 cm under its lowest plank shows only
+# through that hole, so it never fights the old deck for the same pixels.
+QUARTER = (-472.0, -390.0, 76.0, 227.4)  # x0, x1, half width, z
 STRIPES = 9  # crimson at both edges
 # Grid per sail (columns across, rows down) and the forward belly as a share of the sail's height.
 NU, NV = 8, 6
@@ -255,6 +279,134 @@ def paint(colour: Image.Image, normal: Image.Image, ms: Image.Image) -> None:
     ms.paste(Image.new("RGBA", (n, n), (0, 0, 0, 14)), (x0, y0))
 
 
+# --- Second pass: cargo, deck, hatch, colours -------------------------------------------------------------------
+def is_cargo(p: np.ndarray) -> bool:
+    c = p.mean(0)
+    for x0, x1, hw, z0, z1 in CARGO_BOXES:
+        if x0 <= c[0] <= x1 and abs(c[1]) <= hw and z0 <= c[2] <= z1:
+            return not any(np.all(np.hypot(p[:, 0] - mx, p[:, 1]) <= mr + 6) for mx, mr in MASTS.values())
+    return False
+
+
+def deck_z(x: float) -> float:
+    x0, x1, _, z0, z1 = WAIST
+    return z0 + (z1 - z0) * (x - x0) / (x1 - x0)
+
+
+class Props:
+    """Deck and hatch, one-sided (seen from above and outside only), with flat face normals."""
+
+    def __init__(self) -> None:
+        self.v: list[np.ndarray] = []
+        self.vt: list[tuple[float, float]] = []
+        self.vn: list[np.ndarray] = []
+        self.faces: list[list[tuple[int, int, int]]] = []
+
+    def quad(self, pts, uvs, out: np.ndarray) -> None:
+        """Four corners in order round the quad; out is the side it faces (the winding is chosen to match)."""
+        pts = [np.array(q, float) for q in pts]
+        n = np.cross(pts[1] - pts[0], pts[3] - pts[0])
+        if n @ out < 0:
+            pts, uvs = pts[::-1], uvs[::-1]
+            n = -n
+        n /= np.linalg.norm(n)
+        o = len(self.v)
+        self.v += pts
+        self.vt += list(uvs)
+        self.vn += [n] * 4
+        self.faces += [[(o + k, o + k, o + k) for k in t] for t in ((0, 1, 2), (0, 2, 3))]
+
+
+def uv_in(patch, s: float, t: float) -> tuple[float, float]:
+    x0, y0, n = patch
+    return (x0 + 2 + s * (n - 4)) / 1024.0, 1 - (y0 + 2 + (1 - t) * (n - 4)) / 1024.0
+
+
+def build_props(m: Props, deck_patch, hatch_patch) -> None:
+    x0, x1, hw, _, _ = WAIST
+    steps = 16
+    for i in range(steps):  # the deck in strips along the ship, following the waist's sheer
+        a, b = x0 + (x1 - x0) * i / steps, x0 + (x1 - x0) * (i + 1) / steps
+        za, zb = deck_z(a), deck_z(b)
+        sa, sb = i / steps, (i + 1) / steps
+        m.quad([(a, -hw, za), (b, -hw, zb), (b, hw, zb), (a, hw, za)],
+               [uv_in(deck_patch, sa, 0), uv_in(deck_patch, sb, 0), uv_in(deck_patch, sb, 1), uv_in(deck_patch, sa, 1)], np.array([0, 0, 1.0]))
+    x0, x1, hw, z = QUARTER
+    m.quad([(x0, -hw, z), (x1, -hw, z), (x1, hw, z), (x0, hw, z)],
+           [uv_in(deck_patch, 0, 0), uv_in(deck_patch, 1, 0), uv_in(deck_patch, 1, 1), uv_in(deck_patch, 0, 1)], np.array([0, 0, 1.0]))
+    cx, hl, hwid, h = HATCH
+    lo_z = min(deck_z(cx - hl), deck_z(cx + hl)) - 1.0  # sunk 1 cm into the deck so no gap shows
+    top = max(deck_z(cx - hl), deck_z(cx + hl)) + h
+    xa, xb, ya, yb = cx - hl, cx + hl, -hwid, hwid
+    m.quad([(xa, ya, top), (xb, ya, top), (xb, yb, top), (xa, yb, top)],
+           [uv_in(hatch_patch, 0, 0), uv_in(hatch_patch, 1, 0), uv_in(hatch_patch, 1, 1), uv_in(hatch_patch, 0, 1)], np.array([0, 0, 1.0]))
+    rim = [uv_in(hatch_patch, 0, 0), uv_in(hatch_patch, 1, 0), uv_in(hatch_patch, 1, 0.08), uv_in(hatch_patch, 0, 0.08)]
+    for (pa, pb), out in ((((xa, ya), (xb, ya)), (0, -1, 0)), (((xb, ya), (xb, yb)), (1, 0, 0)),
+                          (((xb, yb), (xa, yb)), (0, 1, 0)), (((xa, yb), (xa, ya)), (-1, 0, 0))):
+        m.quad([(pa[0], pa[1], lo_z), (pb[0], pb[1], lo_z), (pb[0], pb[1], top), (pa[0], pa[1], top)], rim, np.array(out, float))
+
+
+def free_squares(mask: np.ndarray, sizes: list[int]) -> list[tuple[int, int, int]]:
+    found = []
+    taken = mask.copy()
+    for n in sizes:
+        for y in range(8, 1024 - n - 8, 8):
+            hit = next((x for x in range(8, 1024 - n - 8, 8) if not taken[y:y + n, x:x + n].any()), None)
+            if hit is not None:
+                found.append((hit, y, n))
+                taken[y:y + n, hit:hit + n] = True
+                break
+        else:
+            raise SystemExit(f"no room in the colour map for a {n} px square")
+    return found
+
+
+def recolour(colour: Image.Image) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Reds to BLOOD and light wood to WOOD, keeping each texel's shading relative to its group. Returns the old and
+    new medians of the two groups."""
+    a = np.asarray(colour).astype(float)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    lum = 0.3 * r + 0.59 * g + 0.11 * b
+    red = (r - g > 40) & (b > g - 4)  # the painted reds lean to magenta; reddish wood has less blue than green
+    wood = ~red & (r > 95) & (r - b > 12) & (r - b < 90) & (g >= b - 4) & (r >= g)
+    x0, y0, n = PATCH
+    red[y0:y0 + n, x0:x0 + n] = False
+    wood[y0:y0 + n, x0:x0 + n] = False
+    old_red, old_wood = np.median(a[red], 0), np.median(a[wood], 0)
+    for m, target, k in ((red, BLOOD, 0.8), (wood, WOOD, 0.6)):
+        rel = lum[m] / np.median(lum[m])
+        a[m] = target * (1 + k * (rel - 1))[:, None]
+    colour.paste(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)))
+    return old_red, np.median(a[red], 0), old_wood, np.median(a[wood], 0)
+
+
+def paint_props(colour: Image.Image, normal: Image.Image, ms: Image.Image, deck_patch, hatch_patch) -> None:
+    rng = np.random.default_rng(29)
+    x0, y0, n = deck_patch  # planks along the ship (s across the patch is along x), 12 across the beam
+    a = np.zeros((n, n, 3))
+    for py in range(n):
+        t = py / n
+        plank = int(t * 12)
+        tone = 0.92 + 0.16 * ((plank * 37) % 7) / 6
+        for px in range(n):
+            seam = 0.7 if (t * 12 - plank) < 0.06 else 1.0
+            butt = 0.8 if ((px + plank * 23) % 48) < 1 else 1.0
+            a[py, px] = WOOD * tone * seam * butt
+    a *= (1 + rng.normal(0, 0.03, (n, n)))[..., None]
+    colour.paste(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), (x0, y0))
+    x0, y0, n = hatch_patch  # a dark coaming round a grating
+    a = np.zeros((n, n, 3))
+    for py in range(n):
+        for px in range(n):
+            edge = min(px, py, n - 1 - px, n - 1 - py) < n * 0.14
+            grid = (px % 8 < 2) or (py % 8 < 2)
+            a[py, px] = WOOD * (0.62 if edge else (0.75 if grid else 0.32))
+    colour.paste(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), (x0, y0))
+    for x0, y0, n in (deck_patch, hatch_patch):
+        normal.paste(Image.new("RGB", (n, n), (128, 128, 255)), (x0, y0))
+        ms.paste(Image.new("RGBA", (n, n), (0, 0, 0, 14)), (x0, y0))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=REPO / "Portraits")
@@ -267,7 +419,7 @@ def main() -> None:
     is_cloth = make_is_cloth(VT, np.asarray(colour).astype(float))
 
     kept: dict[str, list] = {}
-    removed = 0
+    removed = cleared = 0
     for g, faces in groups.items():
         kept[g] = []
         for f in faces:
@@ -280,7 +432,10 @@ def main() -> None:
                 gone = is_cloth(f) or not on_spanker_spar(p)
             else:
                 gone = False
-            if gone:
+            cargo = g == "RCShipHull" and not gone and is_cargo(p)
+            if cargo:
+                cleared += 1
+            elif gone:
                 removed += 1
             else:
                 kept[g].append(f)
@@ -305,7 +460,13 @@ def main() -> None:
             uv = VT[np.array(f)[:, 1] - 1]
             d.polygon([(u * 1024, (1 - v) * 1024) for u, v in uv], fill=255, outline=255)
     x0, y0, n = PATCH
-    assert not np.asarray(mask.filter(ImageFilter.MaxFilter(5)))[y0:y0 + n, x0:x0 + n].any(), "canvas square is in use"
+    taken = np.asarray(mask.filter(ImageFilter.MaxFilter(5))) > 0
+    assert not taken[y0:y0 + n, x0:x0 + n].any(), "canvas square is in use"
+    taken = taken.copy()
+    taken[y0:y0 + n, x0:x0 + n] = True
+    deck_patch, hatch_patch = free_squares(taken, [96, 48])
+    props = Props()
+    build_props(props, deck_patch, hatch_patch)
 
     sails = SailMesh()
     for mast in YARDS:
@@ -333,27 +494,32 @@ def main() -> None:
                     out_n.append(VN[c - 1])
                 corner.append(f"{vmap[a]}/{tmap[b]}/{nmap[c]}")
             lines.append("f " + " ".join(corner))
-        if g == "RCShipSails":
-            bv, bt, bn = len(out_v), len(out_t), len(out_n)
-            out_v += sails.v
-            out_t += sails.vt
-            out_n += sails.vn
-            for f in sails.faces:
-                lines.append("f " + " ".join(f"{a + 1 + bv}/{b + 1 + bt}/{c + 1 + bn}" for a, b, c in f))
-    text = ["# Royal Claws RCShip Maine (scripts/convert_meshy_model.py from maine_ship2.obj; sails by scripts/rebuild_maine_sails.py)",
+        extra = {"RCShipHull": props, "RCShipSails": sails}[g]
+        bv, bt, bn = len(out_v), len(out_t), len(out_n)
+        out_v += extra.v
+        out_t += extra.vt
+        out_n += extra.vn
+        for f in extra.faces:
+            lines.append("f " + " ".join(f"{a + 1 + bv}/{b + 1 + bt}/{c + 1 + bn}" for a, b, c in f))
+    text = ["# Royal Claws RCShip Maine (scripts/convert_meshy_model.py from maine_ship2.obj; sails, deck and colours by scripts/rebuild_maine_ship.py)",
             "o RCShipMaine"]
     text += [f"v {x:.3f} {y:.3f} {z:.3f}" for x, y, z in out_v]
     text += [f"vt {u:.6f} {v:.6f}" for u, v in out_t]
     text += [f"vn {x:.4f} {y:.4f} {z:.4f}" for x, y, z in out_n]
     (args.out / "SM_RCShip_Maine.obj").write_text("\n".join(text + lines) + "\n")
 
+    old_red, new_red, old_wood, new_wood = recolour(colour)
     paint(colour, normal, ms)
+    paint_props(colour, normal, ms, deck_patch, hatch_patch)
     colour.save(args.out / "T_RCShip_Maine_D.png")
     normal.save(args.out / "T_RCShip_Maine_N.png")
     ms.save(args.out / "T_RCShip_Maine_MS.png")
-    tris = sum(len(fs) for fs in kept.values()) + len(sails.faces)
-    print(f"SM_RCShip_Maine.obj: {tris} triangles ({removed} sail faces removed, {len(sails.faces)} new), "
-          f"hull {len(kept['RCShipHull'])}, sails group {len(kept['RCShipSails']) + len(sails.faces)}, bounds {lo.round(1)} .. {hi.round(1)}")
+    tris = sum(len(fs) for fs in kept.values()) + len(sails.faces) + len(props.faces)
+    print(f"colour map: reds {old_red.round()} -> {new_red.round()}, light wood {old_wood.round()} -> {new_wood.round()}; "
+          f"deck patch {deck_patch}, hatch patch {hatch_patch}")
+    print(f"SM_RCShip_Maine.obj: {tris} triangles ({removed} sail faces removed, {len(sails.faces)} new; {cleared} cargo faces "
+          f"removed, {len(props.faces)} deck and hatch faces new), "
+          f"hull {len(kept['RCShipHull']) + len(props.faces)}, sails group {len(kept['RCShipSails']) + len(sails.faces)}, bounds {lo.round(1)} .. {hi.round(1)}")
 
 
 if __name__ == "__main__":
