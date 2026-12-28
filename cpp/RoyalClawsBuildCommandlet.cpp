@@ -3638,8 +3638,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					Keep(CapExec, FString::Printf(TEXT("rcv.s.%s.%s"), *Lang, *Key), Read(CapExec, RcLocTableFor(Lang), Key, TEXT("Value")), nullptr);
 			// The supply weasel's own crates and portrait, for Royal Claws: Supply Weasel = Off (RcWeaselCheck). Its two
 			// ships have no portrait rows of their own in the game (startup.txt adds them), so they show portrait_weasels.
-			for (const TCHAR* Tier : { TEXT("tier2"), TEXT("tier3"), TEXT("tier4") })
+			// 1.6.4: all four crates, since the tiers rewrite tier1 too, and the premium crate's price growth.
+			for (const TCHAR* Tier : { TEXT("tier1"), TEXT("tier2"), TEXT("tier3"), TEXT("tier4") })
 				Keep(CapExec, FString::Printf(TEXT("rcv.w.%s"), Tier), Read(CapExec, TEXT("SupplyShipOffers"), Tier, TEXT("Resources")), nullptr);
+			Keep(CapExec, TEXT("rcv.w.tier4mult"), Read(CapExec, TEXT("SupplyShipOffers"), TEXT("tier4"), TEXT("costAddMultiplier")), nullptr);
 			Keep(CapExec, TEXT("rcv.w.icon"), Read(CapExec, TEXT("CommonIcons"), TEXT("portrait_weasels"), TEXT("iconTexture")), nullptr);
 			Keep(CapExec, TEXT("rcv.w.color"), Read(CapExec, TEXT("CommonIcons"), TEXT("portrait_weasels"), TEXT("defaultColor")), nullptr);
 			Keep(CapExec, TEXT("rcv.done"), nullptr, TEXT("1"));
@@ -4130,8 +4132,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		}
 		// The supply weasel's crates (1.5), see RcWeaselCheck.
 		{
-			for (const TCHAR* V : { TEXT("RcWFood"), TEXT("RcWTools"), TEXT("RcWPop"), TEXT("RcWCI"), TEXT("RcWK") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
-			for (const TCHAR* V : { TEXT("RcWSig"), TEXT("RcWLine"), TEXT("RcWLast") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType, TEXT(""));
+			for (const TCHAR* V : { TEXT("RcWFood"), TEXT("RcWTools"), TEXT("RcWPop"), TEXT("RcWCI"), TEXT("RcWK"), TEXT("RcWBand"), TEXT("RcWVar"), TEXT("RcWVisits") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
+			for (const TCHAR* V : { TEXT("RcWSig"), TEXT("RcWLine"), TEXT("RcWLast"), TEXT("RcWDesc") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType, TEXT(""));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bRcWOff"), BoolType, TEXT("false")); // 1.6.3: Royal Claws: Supply Weasel = Off
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bRcWSecure"), BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RcWKeys"), FEdGraphPinType(UEdGraphSchema_K2::PC_Name, NAME_None, nullptr, EPinContainerType::Array, false, FEdGraphTerminalType()));
@@ -10487,12 +10489,15 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// choice the game adds: tier1 (below 55 Whiskers), tier2 (any), tier3 (21 or more), tier4 (55 or more). Its
 		// cost is the row's base plus (population * 3 + day) * multiplier / divisor, so it never depends on the goods.
 		// RcWeaselCheck runs every 10 s from the save load: it counts every food, Machinery (Tools) and the Whiskers.
-		// The colony is secure from 8 food per Whisker and 1 Machinery per 5 Whiskers, and stays secure until it drops
-		// below 6 food per Whisker or 1 Machinery per 7. While secure, the second crate becomes the Admiralty Stores
-		// (shot, sail, rope) and the third the next Claw's crate (DisplayedHouse: Lady Persiana's Fine Goods, or the
-		// Foundry Crate for Admiral Birman and Baron Maine), with 15% more of everything at Warm Regard or better (30% before 1.7)
-		// (RcPts_<c> >= 5). Below 55 Whiskers those are tier2 and tier3; from 55 they are tier3 and tier4, so the
-		// first crate (tier1, or tier2 from 55) always stays the game's own emergency crate. Not secure: all vanilla.
+		// 1.6.4, tiered crates, from day one while Royal Claws: Supply Weasel is On: tier1 the Settler's Basket (exactly
+		// one Machinery), tier2 the Builder's Stores or the Ore Barge, tier3 the Provisioner's Hold or Foundry Ore, tier4
+		// Merchant's Luxuries or the Apothecary at half the game's price growth; the version alternates with every weasel
+		// that leaves (WeaselVisits in the save). The goods are in RcWGoods below. The colony is secure from 8 food per
+		// Whisker and 1 Machinery per 5 Whiskers, and stays secure until it drops below 6 food per Whisker or 1 Machinery
+		// per 7. While secure, the visiting Claw's crate (DisplayedHouse: Lady Persiana's Fine Goods, Admiral Birman's
+		// Admiralty Stores, Baron Maine's Foundry Crate) takes the premium slot, tier3 below 55 Whiskers and tier4 from
+		// 55, with 15% more of everything but Machinery at Warm Regard or better (RcPts_<c> >= 5). Off: the game's own
+		// four crates and price, as BP_Startup kept them.
 		// The rows are written only when that choice changes (RcWSig). While a weasel is docked, its offers are logged
 		// whenever they change (arrival and every reroll). The game rolls a ship's crates when it is scheduled, a few
 		// days before it docks, so a change reaches the next weasel after that. Log prefix "[RoyalClaws] Weasel".
@@ -10528,41 +10533,106 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 				// One crate as the SupplyShipOffers resources text: { resource, minCount, MaxCount, popScaleHalves }.
 				struct FRcWItem { const TCHAR* Res; int32 Min; int32 Max; int32 Psh; };
-				// PshScale scales only popScaleHalves (how fast the crate grows with population).
-				auto CrateText = [](std::initializer_list<FRcWItem> Items, float Scale, float PshScale = 1.f) -> FString {
+				auto CrateText = [](std::initializer_list<FRcWItem> Items) -> FString {
 					FString T = TEXT("(");
 					bool bFirst = true;
 					for (const FRcWItem& I : Items)
 					{
-						auto S = [Scale](int32 V) { return FMath::Max(1, FMath::RoundToInt(V * Scale)); };
-						T += FString::Printf(TEXT("%s(Resource=\"%s\",minCount=%d,MaxCount=%d,popScaleHalves=%d)"), bFirst ? TEXT("") : TEXT(","), I.Res, S(I.Min), S(I.Max), FMath::Max(1, FMath::RoundToInt(I.Psh * Scale * PshScale)));
+						T += FString::Printf(TEXT("%s(Resource=\"%s\",minCount=%d,MaxCount=%d,popScaleHalves=%d)"), bFirst ? TEXT("") : TEXT(","), I.Res, I.Min, I.Max, I.Psh);
 						bFirst = false;
 					}
 					return T + TEXT(")");
 				};
-				// The game's own crates (SupplyShipOffers as shipped), written back whenever the colony is not secure.
-				const FString Van2 = CrateText({ { TEXT("basicRations"), 8, 13, 2 }, { TEXT("wood"), 8, 13, 2 }, { TEXT("planks"), 13, 21, 6 }, { TEXT("simpleclothes"), 3, 5, 4 } }, 1.f);
-				const FString Van3 = CrateText({ { TEXT("Tools"), 2, 3, 1 }, { TEXT("basicRations"), 13, 21, 6 }, { TEXT("finetea"), 8, 13, 4 }, { TEXT("clothes"), 5, 5, 4 } }, 1.f);
-				const FString Van4 = CrateText({ { TEXT("tea"), 8, 13, 10 }, { TEXT("finetea"), 8, 13, 6 }, { TEXT("clothes"), 13, 8, 6 }, { TEXT("Tools"), 5, 8, 2 } }, 1.f);
-				// Sized for 3 to 5 times the crate's cost (base trade values: iron shot 50, stone shot 12, sail 19, rope 12,
-				// iron bars 19, bronze 12, steel 31, nails 12, fine tea 31, tea 12, bedding 31, spice 31). "A" sizes sit in
-				// tier2/tier3 (below 55 Whiskers), "B" sizes in tier3/tier4 (55 or more), whose costs grow faster.
-				// 1.5: the replaced crates grow with population at half the rate written below: they carry far more value than the vanilla crates.
-				const float RcWPshHalf = 0.5f;
-				// 1.7 leaner crates (Aden 24 Dec, "still feels a bit generous"): in his 1.6.1 colony the early crates were worth 3 to
-				// 5.7 times their price (Foundry A 4.5x logged at 36 Whiskers), while the price's day term brought the late ones
-				// near vanilla (Foundry B 1.7x logged at 296). Now three goods in the A crates (no iron shot, steel or bedding),
-				// smaller B crates and Warm Regard +15% (RcWWarmK, was +30%). Expected goods value / price, at base trade values
-				// and assumed arrival days 30/100/250/500: 30 Whiskers Admiralty 1.8, Foundry 2.4 (2.7 Warm), Fine 2.2 (2.5);
-				// 60: 2.1, 2.3 (2.7), 2.4 (2.7); 120: 1.6, 1.6 (1.9), 1.6 (1.8); 250: 1.3, 1.3 (1.5), 1.2 (1.4).
-				// popScaleHalves below are written before RcWPshHalf, so the game sees half of each.
-				const float RcWWarmK = 1.15f;
-				const FString AdmA = CrateText({ { TEXT("stone_cannonball"), 5, 8, 4 }, { TEXT("sail"), 3, 5, 2 }, { TEXT("rope"), 5, 8, 2 } }, 1.f, RcWPshHalf);
-				const FString AdmB = CrateText({ { TEXT("stone_cannonball"), 13, 21, 12 }, { TEXT("sail"), 8, 13, 8 }, { TEXT("rope"), 13, 21, 8 } }, 1.f, RcWPshHalf);
-				auto FoundA = [&](float K) { return CrateText({ { TEXT("ironbar"), 13, 21, 4 }, { TEXT("bronze"), 8, 13, 4 }, { TEXT("nails"), 8, 13, 4 } }, K, RcWPshHalf); };
-				auto FoundB = [&](float K) { return CrateText({ { TEXT("ironbar"), 21, 34, 20 }, { TEXT("bronze"), 21, 34, 20 }, { TEXT("steel"), 21, 34, 20 }, { TEXT("nails"), 21, 34, 20 } }, K, RcWPshHalf); };
-				auto FineA = [&](float K) { return CrateText({ { TEXT("tea"), 13, 21, 4 }, { TEXT("finetea"), 5, 8, 2 }, { TEXT("spice"), 3, 5, 2 } }, K, RcWPshHalf); };
-				auto FineB = [&](float K) { return CrateText({ { TEXT("finetea"), 21, 34, 16 }, { TEXT("tea"), 21, 34, 16 }, { TEXT("bedding"), 13, 21, 10 }, { TEXT("spice"), 13, 21, 10 } }, K, RcWPshHalf); };
+				// The game's own crates (SupplyShipOffers as shipped): the fallback for Supply Weasel = Off when BP_Startup
+				// kept nothing (rcv.w.*).
+				const FString Van1 = CrateText({ { TEXT("Tools"), 1, 1, 1 }, { TEXT("basicRations"), 3, 8, 6 }, { TEXT("tea"), 5, 5, 4 } });
+				const FString Van2 = CrateText({ { TEXT("basicRations"), 8, 13, 2 }, { TEXT("wood"), 8, 13, 2 }, { TEXT("planks"), 13, 21, 6 }, { TEXT("simpleclothes"), 3, 5, 4 } });
+				const FString Van3 = CrateText({ { TEXT("Tools"), 2, 3, 1 }, { TEXT("basicRations"), 13, 21, 6 }, { TEXT("finetea"), 8, 13, 4 }, { TEXT("clothes"), 5, 5, 4 } });
+				const FString Van4 = CrateText({ { TEXT("tea"), 8, 13, 10 }, { TEXT("finetea"), 8, 13, 6 }, { TEXT("clothes"), 13, 8, 6 }, { TEXT("Tools"), 5, 8, 2 } });
+				// 1.6.4: the tiered crates. Every good's count is (A10 + B10 x Band) / 1000, at least 1, where Band is the
+				// Whiskers rounded down to a ten (at most 400). The crate then holds count to count + count / 5 of it, chosen
+				// by the game (popScaleHalves 0, so the population adds nothing more); Machinery (Tools) and the Settler's
+				// Basket hold exactly the count. Claw crates hold 15% more of everything but Machinery at Warm Regard.
+				// A crate id ends in A (below 55 Whiskers) or B (55 or more). Tag "stone"/"nails": the Builder's Stores'
+				// Cut Stone, or the Bronze Nails it replaces at equal value (bRcWCutStone). Sized for 1.2 to 2 times the slot's
+				// price at base trade values (Settler's Basket excepted, for its Machinery): scripts/weasel_crates.py reads
+				// this table and prints the crates, prices and ratios at 20, 40, 55, 120 and 250 Whiskers.
+				// Slots: tier1 Settler's Basket (below 55); tier2 Builder's Stores or Ore Barge; tier3 Provisioner's Hold or
+				// Foundry Ore (21 or more); tier4 Merchant's Luxuries or Apothecary (55 or more), at half the game's price
+				// growth. Once the colony is secure, the visiting Claw's crate takes the premium slot (tier3 below 55, tier4
+				// from 55): Persiana's Fine Goods, Birman's Admiralty Stores, Maine's Foundry Crate.
+				const bool bRcWCutStone = true; // 1.6.4: Cut Stone in the Builder's Stores from 55 Whiskers; false = Bronze Nails
+				struct FRcWGood { const TCHAR* Crate; const TCHAR* Tag; const TCHAR* Res; int32 A10; int32 B10; };
+				static const FRcWGood RcWGoods[] = {
+					// RCW-TABLE-BEGIN
+					{ TEXT("T0A"), TEXT(""), TEXT("Tools"), 1000, 0 },
+					{ TEXT("T0A"), TEXT(""), TEXT("basicRations"), 1000, 100 },
+					{ TEXT("T0A"), TEXT(""), TEXT("simpleclothes"), 1000, 50 },
+					{ TEXT("T0A"), TEXT(""), TEXT("wood"), 2000, 100 },
+					{ TEXT("T1aA"), TEXT(""), TEXT("planks"), 3000, 150 },
+					{ TEXT("T1aA"), TEXT(""), TEXT("nails"), 3000, 150 },
+					{ TEXT("T1aA"), TEXT(""), TEXT("rope"), 2000, 100 },
+					{ TEXT("T1aA"), TEXT(""), TEXT("Bread"), 4000, 200 },
+					{ TEXT("T1aB"), TEXT(""), TEXT("Tools"), 1000, 0 },
+					{ TEXT("T1aB"), TEXT("stone"), TEXT("bricks"), 1895, 82 },
+					{ TEXT("T1aB"), TEXT("nails"), TEXT("nails"), 3000, 130 },
+					{ TEXT("T1aB"), TEXT(""), TEXT("rope"), 2000, 65 },
+					{ TEXT("T1aB"), TEXT(""), TEXT("planks"), 3000, 130 },
+					{ TEXT("T1bA"), TEXT(""), TEXT("copperore"), 2000, 100 },
+					{ TEXT("T1bA"), TEXT(""), TEXT("tinore"), 3000, 100 },
+					{ TEXT("T1bA"), TEXT(""), TEXT("smokedfish"), 5000, 250 },
+					{ TEXT("T1bB"), TEXT(""), TEXT("Tools"), 1000, 0 },
+					{ TEXT("T1bB"), TEXT(""), TEXT("copperore"), 2000, 80 },
+					{ TEXT("T1bB"), TEXT(""), TEXT("tinore"), 3000, 90 },
+					{ TEXT("T1bB"), TEXT(""), TEXT("smokedfish"), 3000, 130 },
+					{ TEXT("T2aA"), TEXT(""), TEXT("Tools"), 1000, 0 },
+					{ TEXT("T2aA"), TEXT(""), TEXT("fishskewers"), 0, 200 },
+					{ TEXT("T2aA"), TEXT(""), TEXT("jampastry"), 0, 150 },
+					{ TEXT("T2aA"), TEXT(""), TEXT("cannedfood"), 0, 250 },
+					{ TEXT("T2aB"), TEXT(""), TEXT("Tools"), 1000, 20 },
+					{ TEXT("T2aB"), TEXT(""), TEXT("fishskewers"), 5000, 100 },
+					{ TEXT("T2aB"), TEXT(""), TEXT("jampastry"), 3000, 85 },
+					{ TEXT("T2aB"), TEXT(""), TEXT("cannedfood"), 3000, 150 },
+					{ TEXT("T2bA"), TEXT(""), TEXT("Tools"), 1000, 0 },
+					{ TEXT("T2bA"), TEXT(""), TEXT("ironore"), 0, 200 },
+					{ TEXT("T2bA"), TEXT(""), TEXT("tinore"), 0, 200 },
+					{ TEXT("T2bA"), TEXT(""), TEXT("potash"), 0, 250 },
+					{ TEXT("T2bB"), TEXT(""), TEXT("Tools"), 1000, 20 },
+					{ TEXT("T2bB"), TEXT(""), TEXT("ironore"), 2000, 130 },
+					{ TEXT("T2bB"), TEXT(""), TEXT("tinore"), 2000, 100 },
+					{ TEXT("T2bB"), TEXT(""), TEXT("potash"), 3000, 130 },
+					{ TEXT("T3aB"), TEXT(""), TEXT("Tools"), 0, 22 },
+					{ TEXT("T3aB"), TEXT(""), TEXT("furniture"), 2000, 120 },
+					{ TEXT("T3aB"), TEXT(""), TEXT("bedding"), 2000, 110 },
+					{ TEXT("T3aB"), TEXT(""), TEXT("simplemeal"), 2000, 140 },
+					{ TEXT("T3aB"), TEXT(""), TEXT("spice"), 2000, 40 },
+					{ TEXT("T3bB"), TEXT(""), TEXT("medicine"), 1000, 55 },
+					{ TEXT("T3bB"), TEXT(""), TEXT("soap"), 8000, 200 },
+					{ TEXT("T3bB"), TEXT(""), TEXT("oil"), 6000, 170 },
+					{ TEXT("T3bB"), TEXT(""), TEXT("fuel"), 10000, 360 },
+					{ TEXT("FineA"), TEXT(""), TEXT("tea"), 2100, 315 },
+					{ TEXT("FineA"), TEXT(""), TEXT("finetea"), 0, 158 },
+					{ TEXT("FineA"), TEXT(""), TEXT("spice"), 0, 84 },
+					{ TEXT("FineB"), TEXT(""), TEXT("finetea"), 4500, 180 },
+					{ TEXT("FineB"), TEXT(""), TEXT("tea"), 4500, 180 },
+					{ TEXT("FineB"), TEXT(""), TEXT("bedding"), 1500, 120 },
+					{ TEXT("FineB"), TEXT(""), TEXT("spice"), 1500, 120 },
+					{ TEXT("AdmA"), TEXT(""), TEXT("stone_cannonball"), 0, 400 },
+					{ TEXT("AdmA"), TEXT(""), TEXT("sail"), 0, 160 },
+					{ TEXT("AdmA"), TEXT(""), TEXT("rope"), 0, 320 },
+					{ TEXT("AdmB"), TEXT(""), TEXT("stone_cannonball"), 9000, 360 },
+					{ TEXT("AdmB"), TEXT(""), TEXT("sail"), 5400, 216 },
+					{ TEXT("AdmB"), TEXT(""), TEXT("rope"), 5400, 288 },
+					{ TEXT("AdmB"), TEXT(""), TEXT("Tools"), 0, 18 },
+					{ TEXT("FoundA"), TEXT(""), TEXT("ironbar"), 0, 270 },
+					{ TEXT("FoundA"), TEXT(""), TEXT("bronze"), 0, 270 },
+					{ TEXT("FoundA"), TEXT(""), TEXT("nails"), 0, 270 },
+					{ TEXT("FoundB"), TEXT(""), TEXT("ironbar"), 6600, 220 },
+					{ TEXT("FoundB"), TEXT(""), TEXT("bronze"), 6600, 220 },
+					{ TEXT("FoundB"), TEXT(""), TEXT("steel"), 2200, 132 },
+					{ TEXT("FoundB"), TEXT(""), TEXT("nails"), 6600, 220 },
+					// RCW-TABLE-END
+				};
 				const TCHAR* FoodRes[] = { TEXT("berries"), TEXT("Bread"), TEXT("platter"), TEXT("stew"), TEXT("basicRations"), TEXT("mushroom"), TEXT("smokedfish"),
 					TEXT("rawfish"), TEXT("berrysoup"), TEXT("jampastry"), TEXT("fishskewers"), TEXT("simplemeal"), TEXT("heartymeal"), TEXT("cannedfood"), TEXT("advancedRations") };
 
@@ -10757,12 +10827,39 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				auto Big = [&]() { return IntOp(TEXT("GreaterEqual_IntInt"), Pop(), nullptr, TEXT("55")); };
 				auto House = [&]() { return MakeVarGet(TEXT("DisplayedHouse")); };
 				auto IsPersiana = [&]() { return IntOp(TEXT("EqualEqual_IntInt"), House(), nullptr, TEXT("0")); };
+				auto IsBirman = [&]() { return IntOp(TEXT("EqualEqual_IntInt"), House(), nullptr, TEXT("1")); };
 				auto Warm = [&]() {
-					UEdGraphPin* Pts = SelI(IsPersiana(), MakeVarGet(TEXT("RcPts_0")), SelI(IntOp(TEXT("EqualEqual_IntInt"), House(), nullptr, TEXT("1")), MakeVarGet(TEXT("RcPts_1")), MakeVarGet(TEXT("RcPts_2"))));
+					UEdGraphPin* Pts = SelI(IsPersiana(), MakeVarGet(TEXT("RcPts_0")), SelI(IsBirman(), MakeVarGet(TEXT("RcPts_1")), MakeVarGet(TEXT("RcPts_2"))));
 					return IntOp(TEXT("GreaterEqual_IntInt"), Pts, nullptr, TEXT("5"));
 				};
+				// 1.6.4: the Whisker band the crates are sized for (Whiskers rounded down to a ten, at most 400).
+				SetVarPin(Exec, TEXT("RcWBand"), IntOp(TEXT("Multiply_IntInt"), IntOp(TEXT("Min"), IntOp(TEXT("Divide_IntInt"), Pop(), nullptr, TEXT("10")), nullptr, TEXT("40")), nullptr, TEXT("10")));
+				auto Band = [&]() { return MakeVarGet(TEXT("RcWBand")); };
+				// 1.6.4: which version of each tier (Builder's Stores or Ore Barge, and so on): the number of weasels that have
+				// left the harbour, kept in the save (WeaselVisits), so a reload brings the same version back. No random number:
+				// the game rolls the crates from these rows with its own.
+				auto SaveRead = [&](UEdGraphPin*& E, const TCHAR* Key, const TCHAR* Fallback) -> UEdGraphPin* {
+					UK2Node_CallFunction* R = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModSaveData"), ApiPin, SelfPin);
+					Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
+					Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("Key"), EGPD_Input), Key);
+					Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("fallbackValue"), EGPD_Input), Fallback);
+					LinkExec(E, R);
+					return Out(R);
+				};
+				auto SaveWrite = [&](UEdGraphPin*& E, const TCHAR* Key, UEdGraphPin* Val, const TCHAR* ValLit) {
+					UK2Node_CallFunction* W = MakeModApiCall(Graph, ModApiClass, TEXT("WriteModSaveData"), ApiPin, SelfPin);
+					Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
+					Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("Key"), EGPD_Input), Key);
+					if (Val) Schema->TryCreateConnection(Val, FindPinCI(W, TEXT("Value"), EGPD_Input));
+					else Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("Value"), EGPD_Input), ValLit);
+					LinkExec(E, W);
+				};
+				SetVarPin(Exec, TEXT("RcWVisits"), Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_StringToInt"), TEXT("InString"), SaveRead(Exec, TEXT("WeaselVisits"), TEXT("0"))));
+				SetVarPin(Exec, TEXT("RcWVar"), IntOp(TEXT("Percent_IntInt"), MakeVarGet(TEXT("RcWVisits")), nullptr, TEXT("2")));
+				auto V0 = [&]() { return IntOp(TEXT("EqualEqual_IntInt"), MakeVarGet(TEXT("RcWVar")), nullptr, TEXT("0")); };
 				// 1.6.3: Royal Claws: Supply Weasel = Off: the base game's own crates and portrait, as BP_Startup kept them
-				// (rcv.w.*). A kept value that is missing falls back to the crates as shipped (Van2..4) or our weasel portrait.
+				// (rcv.w.*). A kept value that is missing falls back to the crates as shipped (Van1..4) or our weasel portrait.
+				// 1.6.4: all four crates, and the premium crate's price growth (tier4 costAddMultiplier, the game's 4).
 				UK2Node_CallFunction* ReadWOpt = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModOptionValue"), ApiPin, SelfPin);
 				Schema->TrySetDefaultValue(*FindPinCI(ReadWOpt, TEXT("optionId"), EGPD_Input), TEXT("RoyalClaws-Weasel"));
 				Schema->TrySetDefaultValue(*FindPinCI(ReadWOpt, TEXT("fallbackValue"), EGPD_Input), TEXT("On"));
@@ -10778,41 +10875,91 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					return Out(R);
 				};
 				auto HasText = [&](UEdGraphPin* P) { return IntOp(TEXT("Greater_IntInt"), Conv(UKismetStringLibrary::StaticClass(), TEXT("Len"), TEXT("S"), P), nullptr, TEXT("0")); };
-				UEdGraphPin* KeptW[3];
+				UEdGraphPin* KeptW[4];
 				{
-					const TCHAR* Keys[3] = { TEXT("rcv.w.tier2"), TEXT("rcv.w.tier3"), TEXT("rcv.w.tier4") };
-					const FString* Shipped[3] = { &Van2, &Van3, &Van4 };
-					for (int32 r = 0; r < 3; ++r) { UEdGraphPin* K = ReadKeptW(Keys[r]); KeptW[r] = SelS(HasText(K), K, TEXT(""), nullptr, *Shipped[r]); }
+					const TCHAR* Keys[4] = { TEXT("rcv.w.tier1"), TEXT("rcv.w.tier2"), TEXT("rcv.w.tier3"), TEXT("rcv.w.tier4") };
+					const FString* Shipped[4] = { &Van1, &Van2, &Van3, &Van4 };
+					for (int32 r = 0; r < 4; ++r) { UEdGraphPin* K = ReadKeptW(Keys[r]); KeptW[r] = SelS(HasText(K), K, TEXT(""), nullptr, *Shipped[r]); }
+				}
+				UEdGraphPin* KeptMult = nullptr;
+				{
+					UEdGraphPin* K = ReadKeptW(TEXT("rcv.w.tier4mult"));
+					KeptMult = SelS(HasText(K), K, TEXT(""), nullptr, TEXT("4"));
 				}
 				UEdGraphPin* KeptIcon = ReadKeptW(TEXT("rcv.w.icon"));
 				UEdGraphPin* KeptColor = ReadKeptW(TEXT("rcv.w.color"));
-				// What the rows should hold, as a short tag: "off", "vanilla", or "secure A|B <house>" plus " warm".
-				UEdGraphPin* ClawSig = SelS(Secure(),
-					Line({ { TEXT("secure "), SelS(Big(), nullptr, TEXT("B"), nullptr, TEXT("A")) }, { TEXT(" "), IntS(House()) }, { TEXT(""), SelS(Warm(), nullptr, TEXT(" warm"), nullptr, TEXT("")) } }),
-					TEXT(""), nullptr, TEXT("vanilla"));
-				UEdGraphPin* Sig = SelS(WOff(), nullptr, TEXT("off"), ClawSig, TEXT(""));
+				// One tiered crate as the rows' text, from RcWGoods at the current band. bClaw: 15% more but Machinery at Warm.
+				auto CrateExpr = [&](const TCHAR* Id, bool bExact, bool bClaw) -> UEdGraphPin* {
+					UEdGraphPin* T = nullptr;
+					for (const FRcWGood& G : RcWGoods)
+					{
+						if (FCString::Strcmp(G.Crate, Id) != 0) continue;
+						if (FCString::Strcmp(G.Tag, TEXT("stone")) == 0 && !bRcWCutStone) continue;
+						if (FCString::Strcmp(G.Tag, TEXT("nails")) == 0 && bRcWCutStone) continue;
+						const bool bTools = FCString::Strcmp(G.Res, TEXT("Tools")) == 0;
+						UEdGraphPin* N = IntOp(TEXT("Max"), IntOp(TEXT("Divide_IntInt"), IntOp(TEXT("Add_IntInt"),
+							IntOp(TEXT("Multiply_IntInt"), Band(), nullptr, *FString::FromInt(G.B10)), nullptr, *FString::FromInt(G.A10)), nullptr, TEXT("1000")), nullptr, TEXT("1"));
+						if (bClaw && !bTools)
+						{
+							UEdGraphPin* WarmI = Conv(UKismetMathLibrary::StaticClass(), TEXT("Conv_BoolToInt"), TEXT("InBool"), Warm());
+							N = IntOp(TEXT("Add_IntInt"), N, IntOp(TEXT("Divide_IntInt"), IntOp(TEXT("Multiply_IntInt"), IntOp(TEXT("Multiply_IntInt"), N, nullptr, TEXT("15")), WarmI, nullptr), nullptr, TEXT("100")), nullptr);
+						}
+						UEdGraphPin* Hi = (bExact || bTools) ? N : IntOp(TEXT("Add_IntInt"), N, IntOp(TEXT("Divide_IntInt"), N, nullptr, TEXT("5")), nullptr);
+						const FString Pre = FString::Printf(TEXT("%s(Resource=\"%s\",minCount="), T ? TEXT(",") : TEXT("("), G.Res);
+						UEdGraphPin* Piece = Line({ { *Pre, IntS(N) }, { TEXT(",MaxCount="), IntS(Hi) }, { TEXT(",popScaleHalves=0)"), Lit(TEXT("")) } });
+						T = T ? Cat(T, Piece) : Piece;
+					}
+					check(T);
+					return Cat(T, Lit(TEXT(")")));
+				};
+				auto Pick2 = [&](UEdGraphPin* Cond, UEdGraphPin* A, UEdGraphPin* B) { return SelS(Cond, A, TEXT(""), B, TEXT("")); };
+				auto PickLit = [&](UEdGraphPin* Cond, const TCHAR* A, const TCHAR* B) { return SelS(Cond, nullptr, A, nullptr, B); };
+				auto Claw = [&](bool bB) {
+					return Pick2(IsPersiana(), CrateExpr(bB ? TEXT("FineB") : TEXT("FineA"), false, true),
+						Pick2(IsBirman(), CrateExpr(bB ? TEXT("AdmB") : TEXT("AdmA"), false, true), CrateExpr(bB ? TEXT("FoundB") : TEXT("FoundA"), false, true)));
+				};
+				auto ClawSlotA = [&]() { return BoolOp(TEXT("BooleanAND"), Secure(), NotB(Big())); };
+				auto ClawSlotB = [&]() { return BoolOp(TEXT("BooleanAND"), Secure(), Big()); };
+				// What the rows should hold, as a short tag: "off", or "tiers b<band> v<version>" plus " big" from 55 Whiskers
+				// and " secure <house>" (" warm") once the colony is secure.
+				UEdGraphPin* TierSig = Line({ { TEXT("tiers b"), IntS(Band()) }, { TEXT(" v"), IntS(MakeVarGet(TEXT("RcWVar"))) },
+					{ TEXT(""), PickLit(Big(), TEXT(" big"), TEXT("")) },
+					{ TEXT(""), Pick2(Secure(), Line({ { TEXT(" secure "), IntS(House()) }, { TEXT(""), PickLit(Warm(), TEXT(" warm"), TEXT("")) } }), Lit(TEXT(""))) } });
+				UEdGraphPin* Sig = SelS(WOff(), nullptr, TEXT("off"), TierSig, TEXT(""));
 				IfThen(Exec, NotB(StrEq(Sig, MakeVarGet(TEXT("RcWSig")), nullptr)), [&](UEdGraphPin*& CExec) {
 					SetVarPin(CExec, TEXT("RcWSig"), Sig);
-					auto Crate = [&](bool bB) -> UEdGraphPin* {
-						UEdGraphPin* Fine = SelS(Warm(), nullptr, bB ? FineB(RcWWarmK) : FineA(RcWWarmK), nullptr, bB ? FineB(1.f) : FineA(1.f));
-						UEdGraphPin* Found = SelS(Warm(), nullptr, bB ? FoundB(RcWWarmK) : FoundA(RcWWarmK), nullptr, bB ? FoundB(1.f) : FoundA(1.f));
-						return SelS(IsPersiana(), Fine, TEXT(""), Found, TEXT(""));
-					};
-					auto Ours = [&](UEdGraphPin* Cond) { return BoolOp(TEXT("BooleanAND"), Cond, NotB(WOff())); };
-					UEdGraphPin* Rows[3] = {
-						SelS(Ours(BoolOp(TEXT("BooleanAND"), Secure(), NotB(Big()))), nullptr, AdmA, KeptW[0], TEXT("")),
-						SelS(Ours(Secure()), SelS(Big(), nullptr, AdmB, Crate(false), TEXT("")), TEXT(""), KeptW[1], TEXT("")),
-						SelS(Ours(BoolOp(TEXT("BooleanAND"), Secure(), Big())), Crate(true), TEXT(""), KeptW[2], TEXT("")) };
-					const TCHAR* RowIds[3] = { TEXT("tier2"), TEXT("tier3"), TEXT("tier4") };
-					for (int32 r = 0; r < 3; ++r)
-					{
+					// Which crate each row now holds, for the log: version 0 or 1 of each tier, or the Claw's crate.
+					UEdGraphPin* ClawName = Line({ { TEXT(""), PickLit(IsPersiana(), TEXT("Fine Goods (Persiana)"), TEXT("")) },
+						{ TEXT(""), PickLit(BoolOp(TEXT("BooleanAND"), NotB(IsPersiana()), IsBirman()), TEXT("Admiralty Stores (Birman)"), TEXT("")) },
+						{ TEXT(""), PickLit(BoolOp(TEXT("BooleanAND"), NotB(IsPersiana()), NotB(IsBirman())), TEXT("Foundry Crate (Maine)"), TEXT("")) },
+						{ TEXT(""), PickLit(Warm(), TEXT(" warm"), TEXT("")) } });
+					UEdGraphPin* Desc = Line({ { TEXT("tier1 Settler's Basket; tier2 "), Pick2(V0(), Lit(TEXT("Builder's Stores v0")), Lit(TEXT("Ore Barge v1"))) },
+						{ TEXT("; tier3 "), Pick2(ClawSlotA(), ClawName, Pick2(V0(), Lit(TEXT("Provisioner's Hold v0")), Lit(TEXT("Foundry Ore v1")))) },
+						{ TEXT("; tier4 "), Pick2(ClawSlotB(), ClawName, Pick2(V0(), Lit(TEXT("Merchant's Luxuries v0")), Lit(TEXT("Apothecary v1")))) },
+						{ TEXT(" at half price growth"), Lit(TEXT("")) } });
+					SetVarPin(CExec, TEXT("RcWDesc"), SelS(WOff(), nullptr, TEXT("the base game's own crates and prices"), Desc, TEXT("")));
+					UEdGraphPin* T1 = Pick2(Big(), Pick2(V0(), CrateExpr(TEXT("T1aB"), false, false), CrateExpr(TEXT("T1bB"), false, false)),
+						Pick2(V0(), CrateExpr(TEXT("T1aA"), false, false), CrateExpr(TEXT("T1bA"), false, false)));
+					UEdGraphPin* T2 = Pick2(Big(), Pick2(V0(), CrateExpr(TEXT("T2aB"), false, false), CrateExpr(TEXT("T2bB"), false, false)),
+						Pick2(V0(), CrateExpr(TEXT("T2aA"), false, false), CrateExpr(TEXT("T2bA"), false, false)));
+					UEdGraphPin* T3 = Pick2(V0(), CrateExpr(TEXT("T3aB"), false, false), CrateExpr(TEXT("T3bB"), false, false));
+					UEdGraphPin* Rows[4] = {
+						Pick2(WOff(), KeptW[0], CrateExpr(TEXT("T0A"), true, false)),
+						Pick2(WOff(), KeptW[1], T1),
+						Pick2(WOff(), KeptW[2], Pick2(ClawSlotA(), Claw(false), T2)),
+						Pick2(WOff(), KeptW[3], Pick2(ClawSlotB(), Claw(true), T3)) };
+					const TCHAR* RowIds[4] = { TEXT("tier1"), TEXT("tier2"), TEXT("tier3"), TEXT("tier4") };
+					auto WriteRow = [&](const TCHAR* RowId, const TCHAR* Col, UEdGraphPin* Val) {
 						UK2Node_CallFunction* W = MakeModApiCall(Graph, ModApiClass, TEXT("WriteDataTableValue"), ApiPin, SelfPin);
 						Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("datatableName"), EGPD_Input), TEXT("SupplyShipOffers"));
-						Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("rowId"), EGPD_Input), RowIds[r]);
-						Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("ColumnName"), EGPD_Input), TEXT("Resources"));
-						Schema->TryCreateConnection(Rows[r], FindPinCI(W, TEXT("valueStringified"), EGPD_Input));
+						Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("rowId"), EGPD_Input), RowId);
+						Schema->TrySetDefaultValue(*FindPinCI(W, TEXT("ColumnName"), EGPD_Input), Col);
+						Schema->TryCreateConnection(Val, FindPinCI(W, TEXT("valueStringified"), EGPD_Input));
 						LinkExec(CExec, W);
-					}
+					};
+					for (int32 r = 0; r < 4; ++r) WriteRow(RowIds[r], TEXT("Resources"), Rows[r]);
+					// The premium crate's price: tune + (3 x Whiskers + day) x 2 instead of the game's x 4. Off: the kept value.
+					WriteRow(TEXT("tier4"), TEXT("costAddMultiplier"), SelS(WOff(), KeptMult, TEXT(""), nullptr, TEXT("2")));
 					// The supply ships' portrait: the game's own (portrait_weasels, kept) while Off, else our weasel.
 					{
 						UEdGraphPin* UseKept = BoolOp(TEXT("BooleanAND"), WOff(), HasText(KeptIcon));
@@ -10831,19 +10978,21 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							}
 						}
 					}
-					WLog(CExec, ApiPin, SelfPin, TEXT("crates: "), Line({ { TEXT(""), MakeVarGet(TEXT("RcWSig")) }, { TEXT(" (food="), IntS(Food()) },
-						{ TEXT(" machinery="), IntS(Tools()) }, { TEXT(" whiskers="), IntS(Pop()) },
+					WLog(CExec, ApiPin, SelfPin, TEXT("crates: "), Line({ { TEXT(""), MakeVarGet(TEXT("RcWSig")) }, { TEXT(" = "), MakeVarGet(TEXT("RcWDesc")) },
+						{ TEXT(" (food="), IntS(Food()) }, { TEXT(" machinery="), IntS(Tools()) }, { TEXT(" whiskers="), IntS(Pop()) },
+						{ TEXT(" weasels so far="), IntS(MakeVarGet(TEXT("RcWVisits"))) },
 						{ TEXT("; secure from 8 food and 1 machinery per 5 whiskers, stays secure down to 6 and 1 per 7)"), Lit(TEXT("")) } }));
 					// Read the rows back from the live table, so the log proves the swap took.
-					for (int32 r = 0; r < 3; ++r)
-					{
+					auto ReadBack = [&](const TCHAR* RowId, const TCHAR* Col) {
 						UK2Node_CallFunction* R = MakeModApiCall(Graph, ModApiClass, TEXT("ReadDataTableValue"), ApiPin, SelfPin);
 						Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("datatableName"), EGPD_Input), TEXT("SupplyShipOffers"));
-						Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("rowId"), EGPD_Input), RowIds[r]);
-						Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("ColumnName"), EGPD_Input), TEXT("Resources"));
+						Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("rowId"), EGPD_Input), RowId);
+						Schema->TrySetDefaultValue(*FindPinCI(R, TEXT("ColumnName"), EGPD_Input), Col);
 						LinkExec(CExec, R);
-						WLog(CExec, ApiPin, SelfPin, *FString::Printf(TEXT("row %s now: "), RowIds[r]), Out(R));
-					}
+						WLog(CExec, ApiPin, SelfPin, *FString::Printf(TEXT("row %s %s now: "), RowId, Col), Out(R));
+					};
+					for (int32 r = 0; r < 4; ++r) ReadBack(RowIds[r], TEXT("Resources"));
+					ReadBack(TEXT("tier4"), TEXT("costAddMultiplier"));
 				}, NoOp);
 				for (int32 i = WB; i < Graph->Nodes.Num(); ++i) WeaselNodes.Add(Graph->Nodes[i]);
 
@@ -10876,6 +11025,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					Schema->TryCreateConnection(MakeVarGet(TEXT("RcWChoices")), FindPinCI(NChoices, TEXT("TargetArray"), EGPD_Input));
 					UEdGraphPin* WeaselHere = BoolOp(TEXT("BooleanAND"), AtDockOut, IntOp(TEXT("Greater_IntInt"), Out(NChoices), nullptr, TEXT("0")));
 					IfThen(Exec, WeaselHere, [&](UEdGraphPin*& DExec) {
+						// 1.6.4: a weasel in the harbour, noted in the save (WeaselDocked), so its departure is counted once.
+						IfThen(DExec, NotB(StrEq(SaveRead(DExec, TEXT("WeaselDocked"), TEXT("0")), nullptr, TEXT("1"))), [&](UEdGraphPin*& AExec) {
+							SaveWrite(AExec, TEXT("WeaselDocked"), nullptr, TEXT("1"));
+						}, NoOp);
 						SetVarLit(DExec, TEXT("RcWLine"), TEXT(""));
 						EmitForEachVarArray(DExec, TEXT("RcWChoices"), TEXT("RcWCI"), [&](UEdGraphPin*& CExec, UEdGraphPin* Choice) {
 							UK2Node_BreakStruct* Ch = BreakOf(SsChoiceStruct, Choice);
@@ -10905,11 +11058,21 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						});
 						IfThen(DExec, NotB(StrEq(MakeVarGet(TEXT("RcWLine")), MakeVarGet(TEXT("RcWLast")), nullptr)), [&](UEdGraphPin*& NExec) {
 							SetVarPin(NExec, TEXT("RcWLast"), MakeVarGet(TEXT("RcWLine")));
+							// One line per ship (and per reroll): every crate's goods, amounts and price, then which tier and
+							// version each row held when this line was written (the game rolled the crates a few days earlier).
 							WLog(NExec, ApiPin, SelfPin, TEXT("offers: "), Line({ { TEXT(""), MakeVarGet(TEXT("RcWLine")) }, { TEXT("(crates "), MakeVarGet(TEXT("RcWSig")) },
-								{ TEXT(", food="), IntS(Food()) }, { TEXT(" machinery="), IntS(Tools()) }, { TEXT(" whiskers="), IntS(Pop()) }, { TEXT(")"), Lit(TEXT("")) } }));
+								{ TEXT(" = "), MakeVarGet(TEXT("RcWDesc")) }, { TEXT(", food="), IntS(Food()) }, { TEXT(" machinery="), IntS(Tools()) }, { TEXT(" whiskers="), IntS(Pop()) },
+								{ TEXT(" weasels so far="), IntS(MakeVarGet(TEXT("RcWVisits"))) }, { TEXT(")"), Lit(TEXT("")) } }));
 						}, NoOp);
 					}, [&](UEdGraphPin*& GExec) {
 						SetVarLit(GExec, TEXT("RcWLast"), TEXT(""));
+						// 1.6.4: the weasel has left: count it, so the next ship brings the other version of each tier.
+						IfThen(GExec, StrEq(SaveRead(GExec, TEXT("WeaselDocked"), TEXT("0")), nullptr, TEXT("1")), [&](UEdGraphPin*& LExec) {
+							UEdGraphPin* Next = IntS(IntOp(TEXT("Add_IntInt"), MakeVarGet(TEXT("RcWVisits")), nullptr, TEXT("1")));
+							SaveWrite(LExec, TEXT("WeaselDocked"), nullptr, TEXT("0"));
+							SaveWrite(LExec, TEXT("WeaselVisits"), Next, nullptr);
+							WLog(LExec, ApiPin, SelfPin, TEXT("left the harbour; weasels so far: "), IntS(IntOp(TEXT("Add_IntInt"), MakeVarGet(TEXT("RcWVisits")), nullptr, TEXT("1"))));
+						}, NoOp);
 					});
 					for (int32 i = LB; i < Graph->Nodes.Num(); ++i) { WeaselLogNodes.Add(Graph->Nodes[i]); WeaselNodes.Remove(Graph->Nodes[i]); }
 				}
