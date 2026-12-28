@@ -1,9 +1,13 @@
 # Changelog
 
-## 1.6.4 (unreleased)
+## 1.7.0 (unreleased)
+
+### Added
+- Each Claw now sails her or his own tax ship in place of the base game's: Lady Persiana's fast tea clipper, Admiral Birman's ship of the line and Baron Maine's armed merchantman, in the harbour and on the sea map. The escorts keep the game's ships in the visiting Claw's colours.
+- The base game's tax collector keeps his own ship on his visits, and it changes back to the Claw's ship when a Claw's visit starts, after a change in the mod settings and after a reload.
 
 ### Changed
-- The supply weasel brings tiered crates from the first day, with the Royal Claws: Supply Weasel setting On: a cheap Settler's Basket below 55 Whiskers (Hardtack, Woven Cloaks, Logs and always exactly one Machinery), the Builder's Stores or the Ore Barge, the Provisioner's Hold or Foundry Ore from 21 Whiskers, and Merchant's Luxuries or the Apothecary from 55. Each tier has two versions, and they take turns with every weasel that leaves the harbour. From 55 Whiskers the cheapest crate carries exactly one Machinery. Every crate is sized at 1.2 to 2 times its price at the game's base trade values; the Settler's Basket is more generous because of its Machinery.
+- The supply weasel brings tiered crates from the first day, with the Royal Claws: Supply Weasel setting On: a cheap Settler's Basket below 55 Whiskers (Hardtack, Woven Cloaks, Logs and always exactly one Machinery), the Builder's Stores or the Ore Barge, the Provisioner's Hold or Foundry Ore from 21 Whiskers, and Merchant's Luxuries or the Apothecary from 55. Each tier has two versions, and they take turns with every weasel. From 55 Whiskers the cheapest crate carries exactly one Machinery. Every crate is sized at 1.2 to 2 times its price at the game's base trade values; the Settler's Basket is more generous because of its Machinery.
 - The supply weasel brings less Machinery to larger colonies, so the Claws' crates now need 1 Machinery per 10 Whiskers to appear (was 1 per 5), and a colony keeps them down to 1 per 14 (was 1 per 7).
 - The premium crate's price grows half as fast with the colony as the base game's.
 - Once the colony is secure, the visiting Claw's own crate takes the premium slot: Lady Persiana's Fine Goods, Admiral Birman's Admiralty Stores or Baron Maine's Foundry Crate, with 15% more at Warm Regard. The Admiralty Stores is now Admiral Birman's crate, not a crate of its own.

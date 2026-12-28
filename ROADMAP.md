@@ -4,9 +4,9 @@
 
 ---
 
-## Next: `v1.7` Claw ships
+## Next: `v1.7` Claw ships (branch `release/1.7.0`, unreleased)
 
-Released so far: up to **1.6.1** (2026-12-22, the Taverns update). See `CHANGELOG.md`.
+Released so far: up to **1.6.3** (2026-12-27). 1.7.0 also carries the 1.6.4 work (tiered supply weasel crates, Birman and Persiana gift balance), which was not released on its own. See `CHANGELOG.md`.
 
 Each Claw's tax ship gets its own model in place of the vanilla tax ship. The art and models so far are in `~/general-admin/royalclaws-archive/2026-12-21_v1.7_claw-ships/` (see that archive's `INDEX.md`).
 
@@ -20,13 +20,13 @@ Aden's brief for the three ships (20 Dec): **Persiana's ships are fast, Birman's
     - `RcShipVis` runs every 0.05 s and keeps the clipper hidden whenever the game hides its hull.
   - Test builds: shipprobe1 worked, but the clipper first appeared at sea-map size over the colony until a zoom. shipprobe2 adds the visibility fix. Confirm in game that the oversized flash is gone.
   - Aden (21 Dec): "I like the ship", held back from 1.6 so the taverns could ship first.
-- [ ] **Admiral Birman: ship of the line.** Heavily armed: two gun decks, navy and brass, white sails, in the same style as the clipper. Same pipeline: Gemini concepts (about 5), Aden picks, a turnaround, then Meshy at about 4,000 to 8,000 triangles with 1K maps, split hull and sails.
-- [ ] **Baron Maine: armed cargo ship.** Big, broad and armed, in iron and red, with cargo on deck. Same pipeline.
-- [ ] **One ship pass for all three.** Generalise `RcShipPass`/`RcShipVis` from Persiana to a model per Claw. Remove the shipprobe-only logging before release.
-- [ ] **Known risks to check for each ship.**
+- [x] **Admiral Birman: ship of the line.** In 1.7: built in code by `scripts/make_birman_ship.py` (Aden 24 Dec: flat like the base ship, detail in the texture), closed gunports. Original plan: Heavily armed: two gun decks, navy and brass, white sails, in the same style as the clipper. Same pipeline: Gemini concepts (about 5), Aden picks, a turnaround, then Meshy at about 4,000 to 8,000 triangles with 1K maps, split hull and sails.
+- [x] **Baron Maine: armed cargo ship.** In 1.7: Meshy model rebuilt with closed gunports (23 Dec). Original plan: Big, broad and armed, in iron and red, with cargo on deck. Same pipeline.
+- [x] **One ship pass for all three.** `RcShipPass`/`RcShipVis` fit a model per Claw (ships3). 1.7: the base game's tax collector keeps his own ship. The shipprobe logging is still in, logged once per ship or per change; trim it after the 1.7 test.
+- [ ] **Known risks to check for each ship** (in the 1.7 test).
   - Gangplanks must meet the main deck. Keep a long flat deck amidships at a steady height.
   - No swap flash when the Claw changes or the ship docks.
-  - Pak size against the 100 MB limit: 1.6.1 is 89 MB, so keep 1K maps and lower triangle counts.
+  - Pak size against the 124,000,000 byte limit: 1.6.4 is 93.6 MB.
   - Sea-map scale and visibility (the shipprobe1 bug).
 - [ ] **Idea (Aden, 22 Dec): earn a Claw's ship design.** A mission per Claw, offered only at high Regard with that Claw (for example Devoted or Exalted), whose reward is that Claw's ship design, so the player can build the ship themselves.
   - Research first: whether a mod can add a buildable ship type to the game's shipyard (data rows or a new ship Blueprint), how a design or blueprint unlock is granted (research unlock key, like the drinks), and whether the player's ship can take the Claw model while keeping vanilla stats or get its own.

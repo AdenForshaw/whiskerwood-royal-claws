@@ -2,10 +2,11 @@
 {
 	"appid"		"2489330"
 	"publishedfileid"		"3850353765"
-	"contentfolder"		"/Users/aden/general-admin/whiskerwood-royal-claws-release164/Dist/RoyalClaws"
-	"previewfile"		"/Users/aden/general-admin/whiskerwood-royal-claws-release164/Dist/WorkshopPreview_v4_A_wide.jpg"
-	"changenote"		"[h2]Royal Claws 1.6.4: a supply weasel with cheap, middle and premium crates[/h2]
+	"contentfolder"		"/Users/aden/general-admin/whiskerwood-royal-claws-release170/Dist/RoyalClaws"
+	"previewfile"		"/Users/aden/general-admin/whiskerwood-royal-claws-release170/Dist/WorkshopPreview_v4_A_wide.jpg"
+	"changenote"		"[h2]Royal Claws 1.7: the Claws' own ships, and a supply weasel with cheap, middle and premium crates[/h2]
 [list]
+[*]Each Claw now arrives in her or his own ship: Lady Persiana's fast tea clipper, Admiral Birman's ship of the line and Baron Maine's armed merchantman, in the harbour and on the sea map. The base game's tax collector keeps his own ship.
 [*]From the first day the supply weasel offers tiered crates: a cheap Settler's Basket while the colony is small (always exactly one Machinery), the Builder's Stores or the Ore Barge, the Provisioner's Hold or Foundry Ore, and from 55 Whiskers Merchant's Luxuries or the Apothecary. Two versions per tier take turns with every weasel.
 [*]From 55 Whiskers the cheapest crate carries exactly one Machinery.
 [*]The weasel brings less Machinery to larger colonies, so the Claws' crates now need only 1 Machinery per 10 Whiskers.
