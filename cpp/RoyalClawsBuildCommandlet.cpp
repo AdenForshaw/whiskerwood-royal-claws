@@ -8227,6 +8227,33 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			LinkExec(CExec, SaveColl);
 			EmitCallSelfEvt(CExec, TEXT("HideEnvoyCard"));
 			EmitCallSelfEvt(CExec, TEXT("RestoreShipLivery"));
+			// 1.7: hand the portraits back to the game now, not on the next 1s timer tick. The timer picks up
+			// bCollectorVisit one tick late (its portrait step runs before the mode watcher), and it stops while the game
+			// is paused, while ReceiveTick's patch pass does not: switching to the base game mid-visit and pausing kept
+			// the Claw's face on his dock marker (Aden's 21:48 screenshot). Same rule as the timer's: not while a reward
+			// screen is open (that one keeps the paid visitor's face), and only if the game's portraits are not back yet.
+			{
+				UK2Node_CallFunction* NoRew = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bRewardScreenOpen")), FindPinCI(NoRew, TEXT("A"), EGPD_Input));
+				UK2Node_CallFunction* NotYet = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Not_PreBool")));
+				Schema->TryCreateConnection(MakeVarGet(TEXT("bVanillaPortraits")), FindPinCI(NotYet, TEXT("A"), EGPD_Input));
+				UK2Node_CallFunction* Both = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("BooleanAND")));
+				Schema->TryCreateConnection(FindPinCI(NoRew, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Both, TEXT("A"), EGPD_Input));
+				Schema->TryCreateConnection(FindPinCI(NotYet, TEXT("ReturnValue"), EGPD_Output), FindPinCI(Both, TEXT("B"), EGPD_Input));
+				UK2Node_IfThenElse* VanBr = MakeBranch();
+				Schema->TryCreateConnection(FindPinCI(Both, TEXT("ReturnValue"), EGPD_Output), VanBr->GetConditionPin());
+				CExec->MakeLinkTo(VanBr->GetExecPin());
+				UEdGraphPin* VanExec = VanBr->GetThenPin();
+				UK2Node_VariableSet* SetVan = MakeVarSet(TEXT("bVanillaPortraits"));
+				Schema->TrySetDefaultValue(*FindPinCI(SetVan, TEXT("bVanillaPortraits"), EGPD_Input), TEXT("true"));
+				LinkExec(VanExec, SetVan);
+				EmitCallSelfEvt(VanExec, TEXT("RestoreVanillaPortraits"));
+				UK2Node_VariableSet* MergeVan = MakeMergeSink();
+				UEdGraphPin* MergeVanIn = FindPinCI(MergeVan, UEdGraphSchema_K2::PN_Execute.ToString(), EGPD_Input);
+				VanExec->MakeLinkTo(MergeVanIn);
+				VanBr->GetElsePin()->MakeLinkTo(MergeVanIn);
+				CExec = FindPinCI(MergeVan, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+			}
 			UK2Node_CallFunction* ReadBack = MakeModApiCall(Graph, ModApiClass, TEXT("ReadDataTableValue"), ApiPin, SelfPin);
 			Schema->TrySetDefaultValue(*FindPinCI(ReadBack, TEXT("datatableName"), EGPD_Input), TEXT("ClawsGiftPools"));
 			Schema->TrySetDefaultValue(*FindPinCI(ReadBack, TEXT("rowId"), EGPD_Input), TEXT("pool_basic"));
