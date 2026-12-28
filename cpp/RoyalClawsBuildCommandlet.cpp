@@ -11128,13 +11128,14 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						// 1.6.4: a weasel has arrived (WeaselDocked in the save, so it is counted once, reloads included). It is
 						// counted now, not when it leaves: the game rolls the next weasel's crates the moment this one leaves
 						// (1.6.4 test, 28 Dec: rows written 15 s after a departure reached the weasel after next), so the rows
-						// must already hold the next version by then. This weasel's own crates were rolled before it came.
+						// must already hold the next version by then. 1.7.0 test (28 Dec, weasels 8 to 10): each weasel carried
+						// the version the rows switched to on its own arrival, so the log lines say that; the switch is unchanged.
 						IfThen(DExec, NotB(StrEq(SaveRead(DExec, TEXT("WeaselDocked"), TEXT("0")), nullptr, TEXT("1"))), [&](UEdGraphPin*& AExec) {
 							UEdGraphPin* Next = IntS(IntOp(TEXT("Add_IntInt"), MakeVarGet(TEXT("RcWVisits")), nullptr, TEXT("1")));
 							SaveWrite(AExec, TEXT("WeaselDocked"), nullptr, TEXT("1"));
 							SaveWrite(AExec, TEXT("WeaselVisits"), Next, nullptr);
 							WLog(AExec, ApiPin, SelfPin, TEXT("arrived; weasels so far: "), Line({ { TEXT(""), IntS(IntOp(TEXT("Add_IntInt"), MakeVarGet(TEXT("RcWVisits")), nullptr, TEXT("1"))) },
-								{ TEXT(" (the rows change to the other version now, for the weasel after this one)"), Lit(TEXT("")) } }));
+								{ TEXT(" (the rows switch to the other version now; this weasel's crates match it)"), Lit(TEXT("")) } }));
 						}, NoOp);
 						SetVarLit(DExec, TEXT("RcWLine"), TEXT(""));
 						EmitForEachVarArray(DExec, TEXT("RcWChoices"), TEXT("RcWCI"), [&](UEdGraphPin*& CExec, UEdGraphPin* Choice) {
@@ -11175,10 +11176,11 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						}, NoOp);
 					}, [&](UEdGraphPin*& GExec) {
 						SetVarLit(GExec, TEXT("RcWLast"), TEXT(""));
-						// 1.6.4: the weasel has left; the next one is rolled now from the rows as they stand.
+						// 1.6.4: the weasel has left. The next one carries the version the rows switch to when it arrives.
 						IfThen(GExec, StrEq(SaveRead(GExec, TEXT("WeaselDocked"), TEXT("0")), nullptr, TEXT("1")), [&](UEdGraphPin*& LExec) {
 							SaveWrite(LExec, TEXT("WeaselDocked"), nullptr, TEXT("0"));
-							WLog(LExec, ApiPin, SelfPin, TEXT("left the harbour; the next weasel is rolled from: "), MakeVarGet(TEXT("RcWDesc")));
+							WLog(LExec, ApiPin, SelfPin, TEXT("left the harbour; the next weasel carries the other version, as the rows switch on its arrival (rows now: "),
+								Cat(MakeVarGet(TEXT("RcWDesc")), Lit(TEXT(")"))));
 						}, NoOp);
 					});
 					for (int32 i = LB; i < Graph->Nodes.Num(); ++i) { WeaselLogNodes.Add(Graph->Nodes[i]); WeaselNodes.Remove(Graph->Nodes[i]); }
