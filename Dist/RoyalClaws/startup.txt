@@ -3045,7 +3045,7 @@ WRITE	unlocks	unlock.rc.mainerbeer|giftable	false
 WRITE	unlocks	unlock.rc.mainerbeer|giftPool	0
 WRITE	unlocks	unlock.rc.mainerbeer|researchable	true
 WRITE	unlocks	unlock.rc.mainerbeer|scienceCost	55
-WRITE	unlocks	unlock.rc.mainerbeer|researchTier	2
+WRITE	unlocks	unlock.rc.mainerbeer|researchTier	1
 WRITE	unlocks	unlock.rc.mainerbeer|unlockedByDefault	false
 WRITE	unlocks	unlock.rc.mainerbeer|childUnlocks	()
 WRITE	unlocks	unlock.rc.mainerbeer|associatedGridActor	stewery
@@ -3140,8 +3140,8 @@ WRITE	unlocks	unlock.rc.persianawine|giftableInDemo	false
 WRITE	unlocks	unlock.rc.persianawine|giftable	false
 WRITE	unlocks	unlock.rc.persianawine|giftPool	0
 WRITE	unlocks	unlock.rc.persianawine|researchable	true
-WRITE	unlocks	unlock.rc.persianawine|scienceCost	89
-WRITE	unlocks	unlock.rc.persianawine|researchTier	2
+WRITE	unlocks	unlock.rc.persianawine|scienceCost	55
+WRITE	unlocks	unlock.rc.persianawine|researchTier	1
 WRITE	unlocks	unlock.rc.persianawine|unlockedByDefault	false
 WRITE	unlocks	unlock.rc.persianawine|childUnlocks	()
 WRITE	unlocks	unlock.rc.persianawine|associatedGridActor	stewery
@@ -3236,12 +3236,12 @@ WRITE	unlocks	unlock.rc.admiraltygin|giftableInDemo	false
 WRITE	unlocks	unlock.rc.admiraltygin|giftable	false
 WRITE	unlocks	unlock.rc.admiraltygin|giftPool	0
 WRITE	unlocks	unlock.rc.admiraltygin|researchable	true
-WRITE	unlocks	unlock.rc.admiraltygin|scienceCost	144
-WRITE	unlocks	unlock.rc.admiraltygin|researchTier	3
+WRITE	unlocks	unlock.rc.admiraltygin|scienceCost	89
+WRITE	unlocks	unlock.rc.admiraltygin|researchTier	2
 WRITE	unlocks	unlock.rc.admiraltygin|unlockedByDefault	false
 WRITE	unlocks	unlock.rc.admiraltygin|childUnlocks	()
 WRITE	unlocks	unlock.rc.admiraltygin|associatedGridActor	stewery
-WRITE	unlocks	unlock.rc.admiraltygin|prerequisiteUnlocks	("unlock.stewery","unlock.spice","unlock.flaxspinner")
+WRITE	unlocks	unlock.rc.admiraltygin|prerequisiteUnlocks	("unlock.stewery","unlock.flaxspinner")
 WRITE	unlocks	unlock.rc.admiraltygin|tierSortOrder	74
 WRITE	unlocks	unlock.rc.admiraltygin|associatedRecipe	recipe.rc.admiraltygin
 WRITE	unlocks	unlock.rc.admiraltygin|isQuestRelated	false
@@ -3329,7 +3329,7 @@ WRITE	GridActors	rc_tavern|cost3	None
 WRITE	GridActors	rc_tavern|ct3	0
 WRITE	GridActors	rc_tavern|cost4	None
 WRITE	GridActors	rc_tavern|ct4	0
-WRITE	GridActors	rc_tavern|unlockPrerequisite	unlock.fancyeatery
+WRITE	GridActors	rc_tavern|unlockPrerequisite	unlock.rc.mainerbeer
 WRITE	GridActors	rc_tavern|toolbarGroup	service_food
 WRITE	GridActors	rc_tavern|toolbarGroupSort	55
 WRITE	GridActors	rc_tavern|useCustomIcon	true
@@ -3374,7 +3374,7 @@ WRITE	GridActors	rc_tavern_persiana|cost3	None
 WRITE	GridActors	rc_tavern_persiana|ct3	0
 WRITE	GridActors	rc_tavern_persiana|cost4	None
 WRITE	GridActors	rc_tavern_persiana|ct4	0
-WRITE	GridActors	rc_tavern_persiana|unlockPrerequisite	unlock.fancyeatery
+WRITE	GridActors	rc_tavern_persiana|unlockPrerequisite	unlock.rc.persianawine
 WRITE	GridActors	rc_tavern_persiana|toolbarGroup	service_food
 WRITE	GridActors	rc_tavern_persiana|toolbarGroupSort	56
 WRITE	GridActors	rc_tavern_persiana|useCustomIcon	true
@@ -3419,7 +3419,7 @@ WRITE	GridActors	rc_tavern_birman|cost3	None
 WRITE	GridActors	rc_tavern_birman|ct3	0
 WRITE	GridActors	rc_tavern_birman|cost4	None
 WRITE	GridActors	rc_tavern_birman|ct4	0
-WRITE	GridActors	rc_tavern_birman|unlockPrerequisite	unlock.fancyeatery
+WRITE	GridActors	rc_tavern_birman|unlockPrerequisite	unlock.rc.admiraltygin
 WRITE	GridActors	rc_tavern_birman|toolbarGroup	service_food
 WRITE	GridActors	rc_tavern_birman|toolbarGroupSort	57
 WRITE	GridActors	rc_tavern_birman|useCustomIcon	true

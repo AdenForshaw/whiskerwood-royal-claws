@@ -501,12 +501,16 @@ DRINKS = [
     #  unlock prerequisites, research tier, science cost, trade value, drink quality order, approval,
     #  work buff as (productivity %, speed %, carry) or None)
     ("rc_mainerbeer", 2, "T_Drink_MainerBeer", "stewery", [("wheat", 2), ("fuel", 1), ("fluid_water", 5)], 8, 144,
-     "recipe.stewery", ["unlock.stewery", "unlock.mill"], 2, 55, 13, 28, (4, 4, 2, 1), (0, 0, 1)),
+     "recipe.stewery", ["unlock.stewery", "unlock.mill"], 1, 55, 13, 28, (4, 4, 2, 1), (0, 0, 1)),
     ("rc_persianawine", 0, "T_Drink_PersianaWine", "stewery", [("berries", 3), ("fuel", 1)], 8, 144,
-     "recipe.stewery", ["unlock.stewery"], 2, 89, 21, 33, (6, 5, 3, 2), (0, 0, 0)),
+     "recipe.stewery", ["unlock.stewery"], 1, 55, 21, 33, (6, 5, 3, 2), (0, 0, 0)),
     ("rc_admiraltygin", 1, "T_Drink_AdmiraltyGin", "stewery", [("flax", 2), ("spice", 1), ("fuel", 1)], 8, 144,
-     "recipe.stewery", ["unlock.stewery", "unlock.spice", "unlock.flaxspinner"], 3, 144, 34, 30, (5, 4, 3, 1), (0, 15, 0)),
+     "recipe.stewery", ["unlock.stewery", "unlock.flaxspinner"], 2, 89, 34, 30, (5, 4, 3, 1), (0, 15, 0)),
 ]
+# 1.7 (Aden 28 Dec, new game: tea got there first and outcompeted the tavern drinks): Maine's beer and Persiana's wine
+# research sit in Soup's tier (1, the Soup Kitchen's own 55 science), Birman's gin one tier after (2, 89). The gin no
+# longer waits for Spice (a tier 3 farm research); it still needs spice to brew, so it is brewed once Spice is grown.
+# Each drink's research also unlocks its Claw's tavern (TAVERNS below), so the taverns come with their drinks.
 DRINK_STRINGS = {
     "subcat.rc_mainerbeer": "Baron Maine's Drink",
     "subcat.rc_persianawine": "Lady Persiana's Drink",
@@ -590,7 +594,7 @@ for _res, _house, _icon, *_rest in DRINKS:
 # Claw's drink. The game cannot stock two drinks it does not know: UFoodDistributor::GetSupplyDeficits ranks an eatery's
 # shortages with a fixed list of the vanilla foods, tea and fine tea, and crashes on any other resource once two drinks
 # are short (tavern8, 17 Dec), and food shortages are ranked with them. With one item there is nothing to rank. So each
-# tavern row copies the vanilla fancyEatery row (same research), and the commandlet's BP_RCTavern_<house> construction
+# tavern row copies the vanilla fancyEatery row (1.7: but unlocks with its Claw's drink research, not the Dining Hall's), and the commandlet's BP_RCTavern_<house> construction
 # script empties its FoodDistributor's subcategories and adds only that Claw's drink (Whisker Church's method).
 # rc_tavern stays Maine's, so saves holding a tavern8 Tavern load into the alehouse. Each tavern's Blueprint carries its
 # Claw's own Meshy model (tavern12 Maine, tavern16 Persiana and Birman); BP_MapLoad's RcTavernPass only falls back to the
@@ -627,11 +631,11 @@ for _row, _drink, _icon, _sort in TAVERNS:
     _extra = {"Variants": f'("{_variant}")'} if TAVERN_VARIANTS else {}
     startup_lines += _copied_row("GridActors", _row, _BLD["fancyEatery"], {
         "stringKey": f"{_key}.name", "Description": f"{_key}.desc", "toolbarGroupSort": str(_sort),
-        "useCustomIcon": "true", "Icon": _ico, **_extra})
+        "useCustomIcon": "true", "Icon": _ico, "unlockPrerequisite": f"unlock.rc.{_drink[3:]}", **_extra})
     if TAVERN_VARIANTS:
         startup_lines += _copied_row("GridActors", _variant, _BLD["fancyEatery"], {
             "stringKey": f"{_key}.name", "Description": f"{_key}.desc", "toolbarGroupSort": str(_sort),
-            "useCustomIcon": "true", "Icon": _ico, "toolbarGroup": "None"})
+            "useCustomIcon": "true", "Icon": _ico, "unlockPrerequisite": f"unlock.rc.{_drink[3:]}", "toolbarGroup": "None"})
     for _r in (_row, _variant) if TAVERN_VARIANTS else (_row,):
         startup_lines.append(f"ADD_ROW\tBuildingIcons\t{_r}")
         startup_lines.append(f"WRITE\tBuildingIcons\t{_r}|Icon\t{_ico}")
