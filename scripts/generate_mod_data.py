@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates all data payloads for RoyalClaws v1.6.3:
+"""Generates all data payloads for RoyalClaws v1.6.4:
 Instead of AddDataTableRow on ClawsGiftPools (which UModAPI rejects on FClawsGiftPool),
 each House directly mutates the 3 existing rows in ClawsGiftPools:
   - Persiana: pool_basic (Full 1.0x), pool_medium (Bonus1 1.15x), pool_advanced (Bonus3 1.50x)
@@ -1232,15 +1232,18 @@ for slot, h_idx, q_idx in FIXED_QUEST_SLOTS:
 
 
 # --- HOUSE 0: LADY PERSIANA ---
+# 1.6.4: smaller gifts, about 1.5 times the base game's average card at the top tier (was 1.9) and 2.1 to 2.3 times
+# below it (was 2.7 to 3.9), mainly less Medicine and Fertiliser in Care. She keeps three picks at the top tier.
+# Measured against the base game's own pools (scratch_probe/gift_balance/PROPOSAL.md).
 persiana_pools = (
     pool_write_ops(
         "pool_basic", n_options=3, tech_chance=0.45, min_tech=0, max_tech=1, eff_chance=0.25, min_eff=0, max_eff=1,
         preview_res=["finetea", "jampastry", "clothes"],
         bundles=[
             fmt_agent_choice("reward.persian.master", "AgentReward", 1, [("Master", "")]),
-            fmt_bundle_choice("reward.persian.tea", {"finetea": 8, "soap": 4}),
+            fmt_bundle_choice("reward.persian.tea", {"finetea": 6, "soap": 4}),
             fmt_bundle_choice("reward.persian.banquet", {"jampastry": 12, "Bread": 10}),
-            fmt_bundle_choice("reward.persian.wardrobe", {"clothes": 8, "soap": 6}),
+            fmt_bundle_choice("reward.persian.wardrobe", {"clothes": 5, "soap": 6}),
         ],
         effects=["pleasantWeather"],
     )
@@ -1249,10 +1252,10 @@ persiana_pools = (
         preview_res=["finetea", "jampastry", "clothes", "medicine"],
         bundles=[
             fmt_agent_choice("reward.persian.master", "AgentReward", 1, [("Master", "")]),
-            fmt_bundle_choice("reward.persian.tea", {"finetea": 13, "tea": 3, "soap": 5}),
-            fmt_bundle_choice("reward.persian.banquet", {"jampastry": 18, "heartymeal": 10, "spice": 10}),
-            fmt_bundle_choice("reward.persian.wardrobe", {"clothes": 15, "bedding": 10, "soap": 10}),
-            fmt_bundle_choice("reward.persian.care", {"medicine": 10, "fertilizer": 15}),
+            fmt_bundle_choice("reward.persian.tea", {"finetea": 10, "tea": 3, "soap": 5}),
+            fmt_bundle_choice("reward.persian.banquet", {"jampastry": 12, "heartymeal": 6, "spice": 5}),
+            fmt_bundle_choice("reward.persian.wardrobe", {"clothes": 8, "bedding": 6, "soap": 10}),
+            fmt_bundle_choice("reward.persian.care", {"medicine": 4, "fertilizer": 12}),
         ],
         effects=["pleasantWeather", "worldeffect.goodwill", "worldeffect.researchBooks"],
     )
@@ -1263,9 +1266,9 @@ persiana_pools = (
             fmt_agent_choice("reward.persian.grandmaster", "AgentReward", 1, [("EducatedMaster", "guild_engineering")]),
             fmt_bundle_choice("reward.persian.tea", {"finetea": 21, "tea": 5, "soap": 8}),
             fmt_bundle_choice("reward.persian.banquet", {"jampastry": 25, "heartymeal": 15, "spice": 15}),
-            fmt_bundle_choice("reward.persian.wardrobe", {"clothes": 21, "bedding": 15, "furniture": 8}),
+            fmt_bundle_choice("reward.persian.wardrobe", {"clothes": 16, "bedding": 15, "furniture": 8}),
             fmt_bundle_choice("reward.persian.gems", {"trinkets": 10, "goldore": 2}),
-            fmt_bundle_choice("reward.persian.care", {"medicine": 16, "fertilizer": 21}),
+            fmt_bundle_choice("reward.persian.care", {"medicine": 8, "fertilizer": 15}),
         ],
         # Patch 35's Mouldy Books (cheaper research for a few days) suits the scholarly Lady.
         effects=["pleasantWeather", "worldeffect.goodwill", "worldeffect.researchBooks"],
@@ -1302,6 +1305,10 @@ write_house_file(
 )
 
 # --- HOUSE 1: ADMIRAL BIRMAN ---
+# 1.6.4: his gifts once the colony has bronze cannons were worth about half the base game's at the top tier. Now about
+# 1.3 to 1.5 times at the top tier, 1.4 to 1.65 in the middle (three even cards instead of one carrying Medicine) and
+# 1.3 to 1.5 at the bottom, still naval: shot, sails, rope, steel, bronze, nets, scales. The top tier's fourth card
+# reuses the Rations title. The lists before bronze cannons (below) are unchanged.
 birman_pools = (
     pool_write_ops(
         "pool_basic", n_options=3, tech_chance=0.40, min_tech=0, max_tech=1, eff_chance=0.0, min_eff=0, max_eff=0,
@@ -1309,8 +1316,8 @@ birman_pools = (
         bundles=[
             fmt_agent_choice("reward.birman.sailors", "AgentReward", 1, [("Sailor", "guild_explorers")]),
             fmt_bundle_choice("reward.birman.rigging", {"rope": 6, "nails": 6, "planks": 12}),
-            fmt_bundle_choice("reward.birman.rations", {"cannedfood": 13, "smokedfish": 10}),
-            fmt_bundle_choice("reward.birman.sailcloth", {"sail": 4, "rope": 4}),
+            fmt_bundle_choice("reward.birman.rations", {"cannedfood": 18, "smokedfish": 15}),
+            fmt_bundle_choice("reward.birman.sailcloth", {"sail": 6, "rope": 5}),
         ],
         effects=[],
     )
@@ -1319,9 +1326,9 @@ birman_pools = (
         preview_res=["sail", "steel", "cannedfood", "medicine"],
         bundles=[
             fmt_agent_choice("reward.birman.sailors", "AgentReward", 1, [("Sailor", "guild_explorers")]),
-            fmt_bundle_choice("reward.birman.rigging", {"sail": 5, "rope": 10, "nails": 6}),
-            fmt_bundle_choice("reward.birman.armory", {"steel": 6, "bronze": 8}),
-            fmt_bundle_choice("reward.birman.rations", {"cannedfood": 21, "smokedfish": 15, "medicine": 6}),
+            fmt_bundle_choice("reward.birman.rigging", {"sail": 8, "rope": 12, "nails": 6}),
+            fmt_bundle_choice("reward.birman.armory", {"steel": 8, "bronze": 10}),
+            fmt_bundle_choice("reward.birman.rations", {"cannedfood": 21, "smokedfish": 15, "medicine": 3}),
         ],
         # Patch 35's Fish Seeding (fish stocks recover faster for a few days) suits the Admiral.
         effects=["worldeffect.qualityMachinery", "pleasantWeather", "worldeffect.fishStocking"],
@@ -1332,11 +1339,12 @@ birman_pools = (
         bundles=[
             fmt_agent_choice("reward.birman.officers", "AgentReward", 1, [("Officer", "guild_engineering")]),
             # Cannon Tower Plans (an unlock) may replace this card once a probe finds the tower's unlock key.
-            fmt_bundle_choice("reward.birman.armory", {"steel": 10, "stone_cannonball": 10}),
-            fmt_bundle_choice("reward.birman.rigging", {"sail": 8, "rope": 12, "steelplates": 5}),
+            fmt_bundle_choice("reward.birman.armory", {"steel": 18, "bronze": 14, "stone_cannonball": 24}),
+            fmt_bundle_choice("reward.birman.rigging", {"sail": 22, "rope": 22, "steelplates": 9}),
             # 1.5.2: no Letters of Recommendation here. The game multiplies every resource in a gift card by its population
             # bonus and rounds up (1 + (population - 21) / gift_populationPerDouble), so 1 Letter became 6 at 249 whiskers.
-            fmt_bundle_choice("reward.birman.commendation", {"precisionscales": 4, "fishingnet": 4}),
+            fmt_bundle_choice("reward.birman.commendation", {"precisionscales": 16, "fishingnet": 16}),
+            fmt_bundle_choice("reward.birman.rations", {"cannedfood": 40, "fishskewers": 24, "medicine": 2}),
         ],
         effects=["worldeffect.qualityMachinery", "pleasantWeather", "worldeffect.goodwill", "worldeffect.fishStocking"],
     )
@@ -1507,4 +1515,4 @@ _tmpl = [
 _tmpl += [f"{k}\t{escape_loc(v)}" for k, v in LOC_TEMPLATE.items()]
 (LOC_DIR / "en.tsv").write_text("\n".join(_tmpl) + "\n", encoding="utf-8")
 
-print("Generated and validated RoyalClaws v1.6.3 data files (direct pool_basic/medium/advanced mutation)!")
+print("Generated and validated RoyalClaws v1.6.4 data files (direct pool_basic/medium/advanced mutation)!")
