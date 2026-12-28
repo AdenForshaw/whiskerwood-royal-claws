@@ -3167,7 +3167,7 @@ ADD_ROW	AgentModifiers	mod.drink.rc_persianawine
 WRITE	AgentModifiers	mod.drink.rc_persianawine|Icon	None
 WRITE	AgentModifiers	mod.drink.rc_persianawine|DisplayName	None
 WRITE	AgentModifiers	mod.drink.rc_persianawine|Description	None
-WRITE	AgentModifiers	mod.drink.rc_persianawine|productivityMod	0
+WRITE	AgentModifiers	mod.drink.rc_persianawine|productivityMod	10
 WRITE	AgentModifiers	mod.drink.rc_persianawine|speedMod	0
 WRITE	AgentModifiers	mod.drink.rc_persianawine|carryMod	0
 WRITE	AgentModifiers	mod.drink.rc_persianawine|additionalStacks	0
@@ -3176,7 +3176,7 @@ WRITE	AgentModifiers	mod.drink.rc_persianawine|expires	true
 WRITE	AgentModifiers	mod.drink.rc_persianawine|Category	Health
 WRITE	AgentModifiers	mod.drink.rc_persianawine|severity_mastersync	None
 WRITE	AgentModifiers	mod.drink.rc_persianawine|useResourceData	true
-WRITE	AgentModifiers	mod.drink.rc_persianawine|hiddenMod	true
+WRITE	AgentModifiers	mod.drink.rc_persianawine|hiddenMod	false
 ADD_ROW	Drinks_Lookup	drink_rc_persianawine
 WRITE	Drinks_Lookup	drink_rc_persianawine|mealTierGroup	0
 WRITE	Drinks_Lookup	drink_rc_persianawine|qualityOrder	33

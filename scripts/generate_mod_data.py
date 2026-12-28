@@ -492,8 +492,10 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
 # Keys start rc_ so they never meet Whisker Church's "berrywine".
 # Step 2: a drink with a work buff gets its own AgentModifiers row (copied from the bread meal's, so it expires the way
 # meal buffs do and shows the drink's name and icon), named in its Drinks_Lookup row. Aden 17 Dec: beer +1 carry, gin
-# +15% speed, wine none (it gives the most mood). Wine still gets a modifier row, all zeros and hidden (tavern11): the
-# class favour below finds who has drunk a Claw's drink by that drink's active modifier.
+# +15% speed, wine none (it gives the most mood). Every drink keeps a modifier row (tavern11): the class favour below
+# finds who has drunk a Claw's drink by that drink's active modifier. 1.7 (Aden 28 Dec, "a little extra, just to make it
+# slightly better than tea"): wine +10 productivityMod, the game's Work Speed (as stew, smoked fish, basic rations and the
+# Inspired and Diligent bonuses), so its row is visible now too.
 # Approval per difficulty is (Cozy, Default, Hard, Dire); tea is (3, 3, 2, 1), Fine tea (6, 5, 3, 2).
 # Each drink has its own subcategory (subcat.<resource>), and each Claw's tavern stocks only its own (see the taverns below).
 DRINKS = [
@@ -503,7 +505,7 @@ DRINKS = [
     ("rc_mainerbeer", 2, "T_Drink_MainerBeer", "stewery", [("wheat", 2), ("fuel", 1), ("fluid_water", 5)], 8, 144,
      "recipe.stewery", ["unlock.stewery", "unlock.mill"], 1, 55, 13, 28, (4, 4, 2, 1), (0, 0, 1)),
     ("rc_persianawine", 0, "T_Drink_PersianaWine", "stewery", [("berries", 3), ("fuel", 1)], 8, 144,
-     "recipe.stewery", ["unlock.stewery"], 1, 55, 21, 33, (6, 5, 3, 2), (0, 0, 0)),
+     "recipe.stewery", ["unlock.stewery"], 1, 55, 21, 33, (6, 5, 3, 2), (10, 0, 0)),
     ("rc_admiraltygin", 1, "T_Drink_AdmiraltyGin", "stewery", [("flax", 2), ("spice", 1), ("fuel", 1)], 8, 144,
      "recipe.stewery", ["unlock.stewery", "unlock.flaxspinner"], 2, 89, 34, 30, (5, 4, 3, 1), (0, 15, 0)),
 ]
@@ -518,7 +520,7 @@ DRINK_STRINGS = {
     "resource.rc_mainerbeer": "Mainer Beer",
     "resource.desc.rc_mainerbeer": "Baron Maine's foundry beer, brewed from wheat at the Soup Kitchen. A pint lifts a Whisker's mood and lets them carry 1 more for a while.",
     "resource.rc_persianawine": "Persiana's Berry Wine",
-    "resource.desc.rc_persianawine": "Lady Persiana's favourite, pressed from berries at the Soup Kitchen and served in her salon. Lifts a Whisker's mood as much as Fine Tea.",
+    "resource.desc.rc_persianawine": "Lady Persiana's favourite, pressed from berries at the Soup Kitchen and served in her salon. Lifts a Whisker's mood as much as Fine Tea and makes them work 10% faster for a while.",
     "resource.rc_admiraltygin": "Admiralty Gin",
     "resource.desc.rc_admiraltygin": "Admiral Birman's navy gin, distilled from flax and spice at the Soup Kitchen. Lifts a Whisker's mood and makes them 15% faster for a while.",
 }

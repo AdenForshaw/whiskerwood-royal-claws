@@ -209,7 +209,7 @@ subcat.rc_admiraltygin	Admiral Birman's Drink
 resource.rc_mainerbeer	Mainer Beer
 resource.desc.rc_mainerbeer	Baron Maine's foundry beer, brewed from wheat at the Soup Kitchen. A pint lifts a Whisker's mood and lets them carry 1 more for a while.
 resource.rc_persianawine	Persiana's Berry Wine
-resource.desc.rc_persianawine	Lady Persiana's favourite, pressed from berries at the Soup Kitchen and served in her salon. Lifts a Whisker's mood as much as Fine Tea.
+resource.desc.rc_persianawine	Lady Persiana's favourite, pressed from berries at the Soup Kitchen and served in her salon. Lifts a Whisker's mood as much as Fine Tea and makes them work 10% faster for a while.
 resource.rc_admiraltygin	Admiralty Gin
 resource.desc.rc_admiraltygin	Admiral Birman's navy gin, distilled from flax and spice at the Soup Kitchen. Lifts a Whisker's mood and makes them 15% faster for a while.
 rc.tavern.name	Maine's Alehouse

@@ -14,6 +14,7 @@
 - Supply Weasel Off still brings back the base game's own crates and prices, all four of them.
 - Admiral Birman's gifts once you have bronze cannons are worth more: bigger Armory, Rigging and Commendation cards and a fourth Rations card at the top tier, more even cards in the middle, slightly larger Standard gifts. They are now about 1.3 to 1.5 times the base game's gifts, from about half.
 - The taverns and their drinks come earlier, so Tea no longer gets there first. Baron Maine's Mainer Beer and Lady Persiana's Berry Wine are now researched in the same tier as Soup (55 science each, was tier 2 at 55 and 89), and Admiral Birman's Admiralty Gin one tier later (89, was tier 3 at 144). The gin research no longer waits for Spice, but it still needs spice to brew. Each drink's research now also unlocks its Claw's tavern, in place of the Dining Hall research. Taverns already standing are kept.
+- Persiana's Berry Wine now also makes a Whisker work 10% faster for a while (the game's Work Speed, as a bowl of stew gives), so it is a little better than Fine Tea as well as lifting mood as much. Its bonus shows on the Whisker like the beer's and gin's. Mood, favour, recipe and cost are unchanged.
 - Lady Persiana's gifts are smaller, mainly less Medicine and Fertiliser in her Care card: about 1.5 times the base game's at the top tier (from 1.9) and about 2.2 below it (from up to 3.9). She still gives three picks for a large overpayment.
 
 ## 1.6.3 (2026-12-27)

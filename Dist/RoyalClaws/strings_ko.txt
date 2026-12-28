@@ -208,7 +208,7 @@ subcat.rc_admiraltygin	버만 제독의 술
 resource.rc_mainerbeer	메인 맥주
 resource.desc.rc_mainerbeer	메인 남작의 주조소 맥주. 국밥집에서 밀로 빚는다. 한 잔이면 위스커의 기분이 좋아지고 한동안 1개 더 나를 수 있다.
 resource.rc_persianawine	페르시아나의 열매 와인
-resource.desc.rc_persianawine	레이디 페르시아나가 가장 아끼는 술. 국밥집에서 열매로 담가 그녀의 살롱에서 내놓는다. 고급 차만큼 위스커의 기분을 좋게 한다.
+resource.desc.rc_persianawine	레이디 페르시아나가 가장 아끼는 술. 국밥집에서 열매로 담가 그녀의 살롱에서 내놓는다. 고급 차만큼 위스커의 기분을 좋게 하고, 한동안 10% 더 빨리 일하게 한다.
 resource.rc_admiraltygin	제독의 진
 resource.desc.rc_admiraltygin	버만 제독의 해군 진. 국밥집에서 린넨과 향신료로 증류한다. 위스커의 기분이 좋아지고 한동안 15% 빨라진다.
 rc.tavern.name	메인의 에일하우스
