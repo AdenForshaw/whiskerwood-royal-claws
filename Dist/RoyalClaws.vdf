@@ -2,14 +2,15 @@
 {
 	"appid"		"2489330"
 	"publishedfileid"		"3850353765"
-	"contentfolder"		"/Users/aden/general-admin/whiskerwood-royal-claws-release163/Dist/RoyalClaws"
-	"previewfile"		"/Users/aden/general-admin/whiskerwood-royal-claws-release163/Dist/WorkshopPreview_v4_A_wide.jpg"
-	"changenote"		"[h2]Royal Claws 1.6.3: the base game's tax collector, if you want him[/h2]
+	"contentfolder"		"/Users/aden/general-admin/whiskerwood-royal-claws-release164/Dist/RoyalClaws"
+	"previewfile"		"/Users/aden/general-admin/whiskerwood-royal-claws-release164/Dist/WorkshopPreview_v4_A_wide.jpg"
+	"changenote"		"[h2]Royal Claws 1.6.4: a supply weasel with cheap, middle and premium crates[/h2]
 [list]
-[*]Two new choices in the mod settings, under Royal Claws: Rotation Order. Cycle (Persiana -> Birman -> Maine -> Base Game) brings the base game's own tax collector after Baron Maine, then Lady Persiana again. Always Base Game sends only him, for as long as it is chosen.
-[*]He comes as in the unmodded game: his own ship, portrait, text, gifts, payment thresholds and goods values. On his visit the Claws stand aside: no envoy notice, Regard discount, Blood Tithe or new Claw quests. Accepted quests, your islands, flags, taverns, murals and the supply weasel carry on as before.
-[*]New setting, Royal Claws: Supply Weasel (On by default). Turn it Off for the base game's own supply ship, crates and portrait.
-[*]Each tavern's description now says where to build it: Whiskers drink at the nearest place that pours a drink, so keep Tea and Fine Tea out of the Cafes and Dining Halls near it.
-[*]The default is still the three Claws, and saved settings keep their meaning.
+[*]From the first day the supply weasel offers tiered crates: a cheap Settler's Basket while the colony is small (always exactly one Machinery), the Builder's Stores or the Ore Barge, the Provisioner's Hold or Foundry Ore, and from 55 Whiskers Merchant's Luxuries or the Apothecary. Two versions per tier take turns with every weasel.
+[*]From 55 Whiskers the cheapest crate carries exactly one Machinery, and the Builder's Stores brings Cut Stone.
+[*]The premium crate's price grows half as fast as the base game's.
+[*]Once your colony is secure, the visiting Claw's own crate takes the premium slot, with more at Warm Regard. The Admiralty Stores is now Admiral Birman's crate.
+[*]Royal Claws: Supply Weasel Off still brings back the base game's own crates and prices.
+[*]Admiral Birman's gifts after bronze cannons are worth more, and Lady Persiana's are a little smaller.
 [/list]"
 }

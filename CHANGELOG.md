@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.4 (unreleased)
+
+### Changed
+- The supply weasel brings tiered crates from the first day, with the Royal Claws: Supply Weasel setting On: a cheap Settler's Basket below 55 Whiskers (Hardtack, Woven Cloaks, Logs and always exactly one Machinery), the Builder's Stores or the Ore Barge, the Provisioner's Hold or Foundry Ore from 21 Whiskers, and Merchant's Luxuries or the Apothecary from 55. Each tier has two versions, and they take turns with every weasel that leaves the harbour. From 55 Whiskers the cheapest crate carries exactly one Machinery, and the Builder's Stores carries Cut Stone instead of Bronze Nails. Every crate is sized at 1.2 to 2 times its price at the game's base trade values; the Settler's Basket is more generous because of its Machinery.
+- The premium crate's price grows half as fast with the colony as the base game's.
+- Once the colony is secure, the visiting Claw's own crate takes the premium slot: Lady Persiana's Fine Goods, Admiral Birman's Admiralty Stores or Baron Maine's Foundry Crate, with 15% more at Warm Regard. The Admiralty Stores is now Admiral Birman's crate, not a crate of its own.
+- Supply Weasel Off still brings back the base game's own crates and prices, all four of them.
+- Admiral Birman's gifts once you have bronze cannons are worth more: bigger Armory, Rigging and Commendation cards and a fourth Rations card at the top tier, more even cards in the middle, slightly larger Standard gifts. They are now about 1.3 to 1.5 times the base game's gifts, from about half.
+- Lady Persiana's gifts are smaller, mainly less Medicine and Fertiliser in her Care card: about 1.5 times the base game's at the top tier (from 1.9) and about 2.2 below it (from up to 3.9). She still gives three picks for a large overpayment.
+
 ## 1.6.3 (2026-12-27)
 
 ### Added
