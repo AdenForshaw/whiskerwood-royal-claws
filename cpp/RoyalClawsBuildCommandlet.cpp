@@ -4194,7 +4194,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// shipprobe1: Persiana's clipper, see RcShipPass.
 		{
 			for (const TCHAR* V : { TEXT("RcShI"), TEXT("RcShJ") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
-			for (const TCHAR* V : { TEXT("RcShStr") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType, TEXT(""));
+			for (const TCHAR* V : { TEXT("RcShStr"), TEXT("RcShVisOnWho"), TEXT("RcShVisOffWho") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, StrType, TEXT(""));
+			// 1.7: RcShipVis counts the ships it shows and hides in a pass, for its one log line.
+			for (const TCHAR* V : { TEXT("RcShVisOnN"), TEXT("RcShVisOffN") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, IntType, TEXT("0"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("bRcShWant"), BoolType, TEXT("false"));
 			const FEdGraphPinType DblType(UEdGraphSchema_K2::PC_Real, UEdGraphSchema_K2::PC_Double, nullptr, EPinContainerType::None, false, FEdGraphTerminalType());
 			for (const TCHAR* V : { TEXT("RcShS"), TEXT("RcShYaw"), TEXT("RcShZk"), TEXT("RcShZg"), TEXT("RcShZ"), TEXT("RcShL") }) FBlueprintEditorUtils::AddMemberVariable(BP, V, DblType, TEXT("0.0"));
@@ -12044,7 +12046,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// vanilla hull and sails (Boat2 and Boat3; at sea the two-slot mesh) are hidden and the clipper shown; when another
 		// Claw is displayed, a ship that has the clipper gets its vanilla parts back and the clipper hidden. The gangplanks
 		// (Boat4, Boat5) and the escorts are never touched. Logs each ship's static meshes once ("[RoyalClaws] Ship
-		// vanilla (harbour|ocean)") and the fit once ("[RoyalClaws] Ship model: Persiana clipper applied (harbour|ocean)").
+		// vanilla (harbour|ocean)") and the fit once ("[RoyalClaws] Ship model: Persiana clipper applied (harbour|ocean)"). 1.7: those
+		// lines are gone; RcShipVis writes one "[RoyalClaws] Ship visibility:" line per change, and a failed fit still logs.
 		// Built inside a lambda, which compiles as its own function, so Main stays under the compiler's size limit (C4883).
 		[&]()
 		{
@@ -12245,7 +12248,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				return Out(C);
 			};
 			auto Var = [&](const TCHAR* V) { return MakeVarGet(V); };
-			UFunction* FnGetMesh = UStaticMeshComponent::StaticClass()->FindFunctionByName(TEXT("GetStaticMesh"));
 			// ships3: one model per Claw, indexed as DisplayedHouse (0 Persiana, 1 Birman, 2 Maine). A Claw whose model did
 			// not import keeps the vanilla ship.
 			UStaticMesh* const ShipMeshes[3] = { ShipMeshPersiana, ShipMeshBirman, ShipMeshMaine };
@@ -12303,34 +12305,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						UK2Node_CallFunction* Comps = CallOn(TExec, AActor::StaticClass(), TEXT("K2_GetComponentsByClass"), A());
 						if (UEdGraphPin* CP = FindPinCI(Comps, TEXT("ComponentClass"), EGPD_Input)) CP->DefaultObject = UStaticMeshComponent::StaticClass();
 						SetVarPin(TExec, TEXT("RcShComps"), Out(Comps));
-
-						// First sight of this ship: its static meshes, for fitting by hand if need be.
-						IfThen(TExec, NotB(HasTag(A(), AActor::StaticClass(), TEXT("ActorHasTag"), TEXT("RcShSeen"))), [&](UEdGraphPin*& SExec) {
-							AddTag(SExec, A(), TagsP, AActor::StaticClass(), TEXT("RcShSeen"));
-							SetVarLit(SExec, TEXT("RcShStr"), TEXT(""));
-							EmitForEachVarArray(SExec, TEXT("RcShComps"), TEXT("RcShJ"), [&](UEdGraphPin*& CExec, UEdGraphPin* Comp) {
-								UK2Node_CallFunction* LB = Call1(CExec, UKismetSystemLibrary::StaticClass(), TEXT("GetComponentBounds"), TEXT("Component"), CastPure(Comp, USceneComponent::StaticClass()));
-								UEdGraphPin* MeshNm = nullptr;
-								if (FnGetMesh)
-								{
-									UK2Node_CallFunction* GM = CallOn(NoExec, UStaticMeshComponent::StaticClass(), TEXT("GetStaticMesh"), CastPure(Comp, UStaticMeshComponent::StaticClass()));
-									MeshNm = GM ? ObjName(Out(GM)) : nullptr;
-								}
-								UK2Node_CallFunction* WLoc = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("K2_GetComponentLocation"), CastPure(Comp, USceneComponent::StaticClass()));
-								UK2Node_CallFunction* WScl = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("K2_GetComponentScale"), CastPure(Comp, USceneComponent::StaticClass()));
-								UK2Node_CallFunction* NMat = CallOn(NoExec, UPrimitiveComponent::StaticClass(), TEXT("GetNumMaterials"), CastPure(Comp, UPrimitiveComponent::StaticClass()));
-								SetVarPin(CExec, TEXT("RcShStr"), Cat(Var(TEXT("RcShStr")), Line({ { TEXT(""), ObjName(Comp) }, { TEXT(" (mesh "), MeshNm }, { TEXT(", materials "), IntS(Out(NMat)) },
-									{ TEXT(", world bounds centre "), VecS(FindPinCI(LB, TEXT("Origin"), EGPD_Output)) }, { TEXT(" half size "), VecS(FindPinCI(LB, TEXT("BoxExtent"), EGPD_Output)) },
-									{ TEXT(", world location "), VecS(Out(WLoc)) }, { TEXT(" scale "), VecS(Out(WScl)) }, { TEXT("); "), static_cast<UEdGraphPin*>(nullptr) } })));
-							});
-							UK2Node_CallFunction* Rot = CallOn(SExec, AActor::StaticClass(), TEXT("K2_GetActorRotation"), A());
-							UK2Node_CallFunction* BrkR = Call1(SExec, UKismetMathLibrary::StaticClass(), TEXT("BreakRotator"), TEXT("InRot"), Out(Rot));
-							SLog(SExec, FString::Printf(TEXT("Ship vanilla (%s): "), *Where), Line({ { TEXT(""), ObjName(A()) },
-								{ TEXT(" at "), VecS(Out(CallOn(SExec, AActor::StaticClass(), TEXT("K2_GetActorLocation"), A()))) },
-								{ TEXT(" yaw "), DblS(FindPinCI(BrkR, TEXT("Yaw"), EGPD_Output)) },
-								{ TEXT(" scale "), VecS(Out(CallOn(SExec, AActor::StaticClass(), TEXT("GetActorScale3D"), A()))) },
-								{ TEXT(" static meshes: "), Var(TEXT("RcShStr")) } }));
-						}, NoOp);
 
 						// ships3: for each Claw with a model, while that Claw is displayed and this ship has no model of theirs yet:
 						// find the hull, fit the Claw's ship to it (the first was Persiana's clipper, shipprobe1). The ship also
@@ -12505,31 +12479,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 												SetPin(SetX, TEXT("ParameterName"), X.Key);
 												if (UEdGraphPin* VP = FindPinCI(SetX, TEXT("Value"), EGPD_Input)) VP->DefaultObject = X.Value;
 											}
-											// shipsnow (23-24 Dec): M_BaseShader lays the game's seasonal snow on anything facing up. Aden's winter
-											// screenshots show the docks and crates around the ships under the same snow, so the ships keep it; the
-											// shader's snow settings are only logged, once per ship (slot 0).
-											static const TCHAR* SnowZero[] = { TEXT("AllowSnow"), TEXT("ForceTotalSnow"), TEXT("SnowMultiplier"), TEXT("SnowMaskMultiplier") };
-											if (Slot == 0)
-											{
-												UEdGraphPin* SnowV[4] = {};
-												for (int32 Si = 0; Si < 4; ++Si)
-												{
-													UK2Node_CallFunction* GetS = CallOn(NoExec, UMaterialInstanceDynamic::StaticClass(), TEXT("K2_GetScalarParameterValue"), Out(Dmi));
-													SetPin(GetS, TEXT("ParameterName"), SnowZero[Si]);
-													SnowV[Si] = DblS(Out(GetS));
-												}
-												SLog(MExec, FString::Printf(TEXT("Ship snow defaults: %s (%s): "), ShipWho[H], *Where), Line({ { TEXT("AllowSnow="), SnowV[0] },
-													{ TEXT(" ForceTotalSnow="), SnowV[1] }, { TEXT(" SnowMultiplier="), SnowV[2] }, { TEXT(" SnowMaskMultiplier="), SnowV[3] } }));
-											}
 										}
 									}, NoOp);
-									SLog(KExec2, FString::Printf(TEXT("Ship model: %s applied (%s) "), ShipWho[H], *Where), Line({ { TEXT("to "), ObjName(A()) },
-										{ TEXT(" on hull "), ObjName(Var(TEXT("RcShHull"))) }, { TEXT(" hull local bounds min "), VecS(Var(TEXT("RcShMin"))) }, { TEXT(" max "), VecS(Var(TEXT("RcShMax"))) },
-										{ TEXT(" length "), DblS(Var(TEXT("RcShL"))) }, { TEXT(" yaw "), DblS(Var(TEXT("RcShYaw"))) }, { TEXT(" scale "), DblS(Var(TEXT("RcShS"))) },
-										{ TEXT(" keel z "), DblS(Var(TEXT("RcShZk"))) }, { TEXT(" gangplank "), ObjName(Var(TEXT("RcShGang"))) }, { TEXT(" top (hull space) "), VecS(Var(TEXT("RcShGTop"))) },
-										{ TEXT(" deck-fit z "), DblS(Var(TEXT("RcShZg"))) }, { TEXT(" used z "), DblS(Var(TEXT("RcShZ"))) },
-										{ TEXT(" hull hidden in game "), Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"), GetMember(Var(TEXT("RcShHull")), HidGameP, USceneComponent::StaticClass())) },
-										{ *FString::Printf(TEXT("; %s"), *ClipInfo), static_cast<UEdGraphPin*>(nullptr) } }));
 								}, [&](UEdGraphPin*& FExec) {
 									SLog(FExec, FString::Printf(TEXT("Ship model: could not add the %s (%s) to "), ShipWho[H], *Where), ObjName(A()));
 								});
@@ -12564,8 +12515,6 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 										UK2Node_CallFunction* SetV = CallOn(SvExec, USceneComponent::StaticClass(), TEXT("SetVisibility"), CastPure(Comp, USceneComponent::StaticClass()));
 										Wire(NotB(Var(TEXT("bRcShWant"))), SetV, TEXT("bNewVisibility"));
 										SetPin(SetV, TEXT("bPropagateToChildren"), TEXT("false"));
-										SLog(SvExec, FString::Printf(TEXT("Ship vanilla part (%s) "), *Where), Line({ { TEXT(""), ObjName(Comp) }, { TEXT(" on "), ObjName(A()) },
-											{ TEXT(" set visible "), Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"), NotB(Var(TEXT("bRcShWant")))) } }));
 									}, NoOp);
 								}, NoOp);
 							});
@@ -12581,13 +12530,17 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			// the harbour ship on the sea map) with the hidden-in-game flag, passed down to what is attached to the hull;
 			// shipprobe1 forced only the clipper's own visibility flag, so a clipper made while its ship was hidden showed
 			// at sea-map size over the colony until the next zoom. Both of the clipper's flags are set here from the hull's
-			// hidden-in-game flag, and each change is logged.
+			// hidden-in-game flag; 1.7: each pass that changes any logs one line, with every ship named.
 			{
 				UK2Node_CustomEvent* VisEvt = MakeCustomEvt(TEXT("RcShipVis"));
 				UEdGraphPin* VExec = FindPinCI(VisEvt, UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
 				UEdGraphPin* VSelf = nullptr;
 				UEdGraphPin* VApi = nullptr;
 				EmitGetModApi(Graph, ModApiClass, VExec, VSelf, VApi);
+				SetVarLit(VExec, TEXT("RcShVisOnN"), TEXT("0"));
+				SetVarLit(VExec, TEXT("RcShVisOffN"), TEXT("0"));
+				SetVarLit(VExec, TEXT("RcShVisOnWho"), TEXT("none"));
+				SetVarLit(VExec, TEXT("RcShVisOffWho"), TEXT("none"));
 				EmitForEachVarArray(VExec, TEXT("RcShSkins"), TEXT("RcShK"), [&](UEdGraphPin*& SkExec, UEdGraphPin* Sk) {
 					IfThen(SkExec, Valid(Sk), [&](UEdGraphPin*& OkExec) {
 						UK2Node_CallFunction* Par = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("GetAttachParent"), Sk);
@@ -12612,18 +12565,32 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 							UK2Node_CallFunction* SetV = CallOn(ChExec, USceneComponent::StaticClass(), TEXT("SetVisibility"), Sk);
 							Wire(Var(TEXT("bRcShV")), SetV, TEXT("bNewVisibility"));
 							SetPin(SetV, TEXT("bPropagateToChildren"), TEXT("false"));
-							UK2Node_CallFunction* Own = CallOn(NoExec, UActorComponent::StaticClass(), TEXT("GetOwner"), Sk);
-							auto BoolS = [&](UEdGraphPin* B) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"), B); };
-							UK2Node_CallFunction* Par2 = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("GetAttachParent"), Sk);
-							UK2Node_CallFunction* ParVis = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("IsVisible"), Out(Par2));
-							EmitLogPin(Graph, Schema, ModApiClass, ChExec, VApi, VSelf, TEXT("[RoyalClaws] Ship visibility: "), Line({ { TEXT("clipper on "), ObjName(Out(Own)) },
-								{ TEXT(" shown "), BoolS(Var(TEXT("bRcShV"))) }, { TEXT(" (hull "), ObjName(Out(Par2)) },
-								{ TEXT(" hidden in game "), BoolS(GetMember(Out(Par2), HidGameP, USceneComponent::StaticClass())) },
-								{ TEXT(", hull drawn "), BoolS(Out(ParVis)) }, { TEXT(", displayed Claw "), IntS(Var(TEXT("DisplayedHouse"))) },
-								{ TEXT(", base game collector "), BoolS(Var(TEXT("bCollectorVisit"))) }, { TEXT(")"), static_cast<UEdGraphPin*>(nullptr) } }));
+							// Counted, with the ship's own name (its Claw's tag RcShipH<n>), for the one line after the pass.
+							IfThen(ChExec, Var(TEXT("bRcShV")), [&](UEdGraphPin*& OnExec) {
+								SetVarPin(OnExec, TEXT("RcShVisOnN"), Math2(TEXT("Add_IntInt"), Var(TEXT("RcShVisOnN")), nullptr, TEXT("1")));
+								for (int32 H = 0; H < 3; ++H)
+									if (ShipMeshes[H])
+										IfThen(OnExec, HasTag(Sk, UActorComponent::StaticClass(), TEXT("ComponentHasTag"), *FString::Printf(TEXT("RcShipH%d"), H)),
+											[&](UEdGraphPin*& WExec) { SetVarLit(WExec, TEXT("RcShVisOnWho"), ShipWho[H]); }, NoOp);
+							}, [&](UEdGraphPin*& OffExec) {
+								SetVarPin(OffExec, TEXT("RcShVisOffN"), Math2(TEXT("Add_IntInt"), Var(TEXT("RcShVisOffN")), nullptr, TEXT("1")));
+								for (int32 H = 0; H < 3; ++H)
+									if (ShipMeshes[H])
+										IfThen(OffExec, HasTag(Sk, UActorComponent::StaticClass(), TEXT("ComponentHasTag"), *FString::Printf(TEXT("RcShipH%d"), H)),
+											[&](UEdGraphPin*& WExec) { SetVarLit(WExec, TEXT("RcShVisOffWho"), ShipWho[H]); }, NoOp);
+							});
 						}, NoOp);
 					}, NoOp);
 				});
+				// 1.7: one line per change, naming each Claw's ship (it said "clipper" for all three, one line per ship).
+				IfThen(VExec, Math2(TEXT("Greater_IntInt"), Math2(TEXT("Add_IntInt"), Var(TEXT("RcShVisOnN")), Var(TEXT("RcShVisOffN")), nullptr), nullptr, TEXT("0")), [&](UEdGraphPin*& LExec) {
+					auto BoolS = [&](UEdGraphPin* B) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_BoolToString"), TEXT("InBool"), B); };
+					EmitLogPin(Graph, Schema, ModApiClass, LExec, VApi, VSelf, TEXT("[RoyalClaws] Ship visibility: "), Line({
+						{ TEXT("shown "), IntS(Var(TEXT("RcShVisOnN"))) }, { TEXT(" ("), Var(TEXT("RcShVisOnWho")) },
+						{ TEXT("), hidden "), IntS(Var(TEXT("RcShVisOffN"))) }, { TEXT(" ("), Var(TEXT("RcShVisOffWho")) },
+						{ TEXT("); displayed Claw "), IntS(Var(TEXT("DisplayedHouse"))) },
+						{ TEXT(", base game collector "), BoolS(Var(TEXT("bCollectorVisit"))) } }));
+				}, NoOp);
 			}
 
 			for (int32 i = NB; i < Graph->Nodes.Num(); ++i) ShipNodes.Add(Graph->Nodes[i]);
