@@ -8,7 +8,7 @@
 
 ### Changed
 - The supply weasel brings tiered crates from the first day, with the Royal Claws: Supply Weasel setting On: a cheap Settler's Basket below 55 Whiskers (Hardtack, Woven Cloaks, Logs and always exactly one Machinery), the Builder's Stores or the Ore Barge, the Provisioner's Hold or Foundry Ore from 21 Whiskers, and Merchant's Luxuries or the Apothecary from 55. Each tier has two versions, and they take turns with every weasel. From 55 Whiskers the cheapest crate carries exactly one Machinery. Every crate is sized at 1.2 to 2 times its price at the game's base trade values; the Settler's Basket is more generous because of its Machinery.
-- The supply weasel brings less Machinery to larger colonies, so the Claws' crates now need 1 Machinery per 10 Whiskers to appear (was 1 per 5), and a colony keeps them down to 1 per 14 (was 1 per 7).
+- Machinery from the supply weasel: always exactly one in the cheapest crate; 3 in the middle crate below 55 Whiskers, then 4 at 55, 7 at 120 and 12 at 250; 3, 5 and 8 in the premium crate and the Claws' own crates from 55. That is a little less than the base game's, so the Claws' crates now need 1 Machinery per 10 Whiskers to appear (was 1 per 5), and a colony keeps them down to 1 per 14 (was 1 per 7).
 - The premium crate's price grows half as fast with the colony as the base game's.
 - Once the colony is secure, the visiting Claw's own crate takes the premium slot: Lady Persiana's Fine Goods, Admiral Birman's Admiralty Stores or Baron Maine's Foundry Crate, with 15% more at Warm Regard. The Admiralty Stores is now Admiral Birman's crate, not a crate of its own.
 - Supply Weasel Off still brings back the base game's own crates and prices, all four of them.
