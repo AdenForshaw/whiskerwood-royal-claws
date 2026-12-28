@@ -10493,8 +10493,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// one Machinery), tier2 the Builder's Stores or the Ore Barge, tier3 the Provisioner's Hold or Foundry Ore, tier4
 		// Merchant's Luxuries or the Apothecary at half the game's price growth; the version alternates with every weasel
 		// that leaves (WeaselVisits in the save). The goods are in RcWGoods below. The colony is secure from 8 food per
-		// Whisker and 1 Machinery per 5 Whiskers, and stays secure until it drops below 6 food per Whisker or 1 Machinery
-		// per 7. While secure, the visiting Claw's crate (DisplayedHouse: Lady Persiana's Fine Goods, Admiral Birman's
+		// Whisker and 1 Machinery per 10 Whiskers, and stays secure until it drops below 6 food per Whisker or 1 Machinery
+		// per 14 (1.6.4; was 1 per 5 and 1 per 7, since the tiered crates bring far less Machinery). While secure, the visiting Claw's crate (DisplayedHouse: Lady Persiana's Fine Goods, Admiral Birman's
 		// Admiralty Stores, Baron Maine's Foundry Crate) takes the premium slot, tier3 below 55 Whiskers and tier4 from
 		// 55, with 15% more of everything but Machinery at Warm Regard or better (RcPts_<c> >= 5). Off: the game's own
 		// four crates and price, as BP_Startup kept them.
@@ -10814,7 +10814,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				auto Food = [&]() { return MakeVarGet(TEXT("RcWFood")); };
 				auto Tools = [&]() { return MakeVarGet(TEXT("RcWTools")); };
 				auto Pop = [&]() { return MakeVarGet(TEXT("RcWPop")); };
-				// Secure with hysteresis: in from 8 food per Whisker and 1 Machinery per 5, out below 6 and 1 per 7.
+				// Secure with hysteresis: in from 8 food per Whisker and 1 Machinery per 10, out below 6 and 1 per 14.
+				// 1.6.4: was 1 per 5 and 1 per 7; halved because the tiered crates bring far less Machinery, so a colony
+				// secure under 1.6.3 stays secure.
 				auto Enough = [&](const TCHAR* FoodPer, const TCHAR* PerTool) -> UEdGraphPin* {
 					return BoolOp(TEXT("BooleanAND"),
 						IntOp(TEXT("GreaterEqual_IntInt"), Food(), IntOp(TEXT("Multiply_IntInt"), Pop(), nullptr, FoodPer), nullptr),
@@ -10822,8 +10824,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				};
 				UEdGraphPin* Was = MakeVarGet(TEXT("bRcWSecure"));
 				UEdGraphPin* NowSecure = BoolOp(TEXT("BooleanAND"), IntOp(TEXT("Greater_IntInt"), Pop(), nullptr, TEXT("0")),
-					BoolOp(TEXT("BooleanOR"), BoolOp(TEXT("BooleanAND"), Was, Enough(TEXT("6"), TEXT("7"))),
-						BoolOp(TEXT("BooleanAND"), NotB(MakeVarGet(TEXT("bRcWSecure"))), Enough(TEXT("8"), TEXT("5")))));
+					BoolOp(TEXT("BooleanOR"), BoolOp(TEXT("BooleanAND"), Was, Enough(TEXT("6"), TEXT("14"))),
+						BoolOp(TEXT("BooleanAND"), NotB(MakeVarGet(TEXT("bRcWSecure"))), Enough(TEXT("8"), TEXT("10")))));
 				SetVarPin(Exec, TEXT("bRcWSecure"), NowSecure);
 
 				auto Secure = [&]() { return MakeVarGet(TEXT("bRcWSecure")); };
@@ -10984,7 +10986,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					WLog(CExec, ApiPin, SelfPin, TEXT("crates: "), Line({ { TEXT(""), MakeVarGet(TEXT("RcWSig")) }, { TEXT(" = "), MakeVarGet(TEXT("RcWDesc")) },
 						{ TEXT(" (food="), IntS(Food()) }, { TEXT(" machinery="), IntS(Tools()) }, { TEXT(" whiskers="), IntS(Pop()) },
 						{ TEXT(" weasels so far="), IntS(MakeVarGet(TEXT("RcWVisits"))) },
-						{ TEXT("; secure from 8 food and 1 machinery per 5 whiskers, stays secure down to 6 and 1 per 7)"), Lit(TEXT("")) } }));
+						{ TEXT("; secure from 8 food and 1 machinery per 10 whiskers, stays secure down to 6 and 1 per 14)"), Lit(TEXT("")) } }));
 					// Read the rows back from the live table, so the log proves the swap took.
 					auto ReadBack = [&](const TCHAR* RowId, const TCHAR* Col) {
 						UK2Node_CallFunction* R = MakeModApiCall(Graph, ModApiClass, TEXT("ReadDataTableValue"), ApiPin, SelfPin);
@@ -11061,10 +11063,12 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						});
 						IfThen(DExec, NotB(StrEq(MakeVarGet(TEXT("RcWLine")), MakeVarGet(TEXT("RcWLast")), nullptr)), [&](UEdGraphPin*& NExec) {
 							SetVarPin(NExec, TEXT("RcWLast"), MakeVarGet(TEXT("RcWLine")));
-							// One line per ship (and per reroll): every crate's goods, amounts and price, then which tier and
-							// version each row held when this line was written (the game rolled the crates a few days earlier).
-							WLog(NExec, ApiPin, SelfPin, TEXT("offers: "), Line({ { TEXT(""), MakeVarGet(TEXT("RcWLine")) }, { TEXT("(crates "), MakeVarGet(TEXT("RcWSig")) },
-								{ TEXT(" = "), MakeVarGet(TEXT("RcWDesc")) }, { TEXT(", food="), IntS(Food()) }, { TEXT(" machinery="), IntS(Tools()) }, { TEXT(" whiskers="), IntS(Pop()) },
+							// One line per ship (and per reroll): every crate's goods, amounts and price as this ship carries
+							// them, then which crates the rows hold now. The game rolls a ship's crates when it is scheduled,
+							// so a ship scheduled before the rows last changed (a 1.6.3 save, a new band or version) can
+							// carry older crates than the rows name.
+							WLog(NExec, ApiPin, SelfPin, TEXT("offers: "), Line({ { TEXT(""), MakeVarGet(TEXT("RcWLine")) }, { TEXT("(rows now "), MakeVarGet(TEXT("RcWSig")) },
+								{ TEXT(" = "), MakeVarGet(TEXT("RcWDesc")) }, { TEXT("; this ship's crates were rolled when it was scheduled and may predate them"), Lit(TEXT("")) }, { TEXT(", food="), IntS(Food()) }, { TEXT(" machinery="), IntS(Tools()) }, { TEXT(" whiskers="), IntS(Pop()) },
 								{ TEXT(" weasels so far="), IntS(MakeVarGet(TEXT("RcWVisits"))) }, { TEXT(")"), Lit(TEXT("")) } }));
 						}, NoOp);
 					}, [&](UEdGraphPin*& GExec) {
