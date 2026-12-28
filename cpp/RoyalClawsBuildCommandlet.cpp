@@ -8637,8 +8637,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				TavernNodes.Add(TTimer);
 				TavernNodes.Add(TSeq);
 			}
-			// shipprobe1: RcShipPass every second from a second after the load, on its own branch, so a tax ship that has
-			// just appeared shows Persiana's clipper within a second (the livery repaint runs every 5 s).
+			// 1.7 Claw ships: RcShipPass every second from a second after the load, on its own branch, so a tax ship that has
+			// just appeared shows its Claw's ship within a second (the livery repaint runs every 5 s). In a lambda (C4883).
+			[&]()
 			{
 				UK2Node_ExecutionSequence* SSeq = NewObject<UK2Node_ExecutionSequence>(Graph);
 				Graph->AddNode(SSeq, false, false);
@@ -8665,7 +8666,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				ShipNodes.Add(STimer);
 				ShipNodes.Add(VTimer);
 				ShipNodes.Add(SSeq);
-			}
+			}();
 			// The Claws' favour: RcFavourPass every 30 s from 30 s after the load, on its own branch. In a lambda (C4883).
 			[&]()
 			{
@@ -10577,9 +10578,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// 1.6.4, tiered crates, from day one while Royal Claws: Supply Weasel is On: tier1 the Settler's Basket (exactly
 		// one Machinery), tier2 the Builder's Stores or the Ore Barge, tier3 the Provisioner's Hold or Foundry Ore, tier4
 		// Merchant's Luxuries or the Apothecary at half the game's price growth; the version alternates with every weasel
-		// that leaves (WeaselVisits in the save). The goods are in RcWGoods below. The colony is secure from 8 food per
-		// Whisker and 1 Machinery per 10 Whiskers, and stays secure until it drops below 6 food per Whisker or 1 Machinery
-		// per 14 (1.6.4; was 1 per 5 and 1 per 7, since the tiered crates bring far less Machinery). While secure, the visiting Claw's crate (DisplayedHouse: Lady Persiana's Fine Goods, Admiral Birman's
+		// that arrives (WeaselVisits in the save; the game rolls the next weasel's crates when one leaves). The goods are
+		// in RcWGoods below. The colony is secure from 8 food per Whisker and 1 Machinery per 10 Whiskers, and stays
+		// secure until it drops below 6 food per Whisker or 1 Machinery per 14 (1.6.4; was 1 per 5 and 1 per 7, since the
+		// tiered crates bring far less Machinery). While secure, the visiting Claw's crate (DisplayedHouse: Lady Persiana's Fine Goods, Admiral Birman's
 		// Admiralty Stores, Baron Maine's Foundry Crate) takes the premium slot, tier3 below 55 Whiskers and tier4 from
 		// 55, with 15% more of everything but Machinery at Warm Regard or better (RcPts_<c> >= 5). Off: the game's own
 		// four crates and price, as BP_Startup kept them.
@@ -10926,7 +10928,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				SetVarPin(Exec, TEXT("RcWBand"), IntOp(TEXT("Multiply_IntInt"), IntOp(TEXT("Min"), IntOp(TEXT("Divide_IntInt"), Pop(), nullptr, TEXT("10")), nullptr, TEXT("40")), nullptr, TEXT("10")));
 				auto Band = [&]() { return MakeVarGet(TEXT("RcWBand")); };
 				// 1.6.4: which version of each tier (Builder's Stores or Ore Barge, and so on): the number of weasels that have
-				// left the harbour, kept in the save (WeaselVisits), so a reload brings the same version back. No random number:
+				// arrived, kept in the save (WeaselVisits), so a reload brings the same version back. No random number:
 				// the game rolls the crates from these rows with its own.
 				auto SaveRead = [&](UEdGraphPin*& E, const TCHAR* Key, const TCHAR* Fallback) -> UEdGraphPin* {
 					UK2Node_CallFunction* R = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModSaveData"), ApiPin, SelfPin);
@@ -11115,9 +11117,16 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					Schema->TryCreateConnection(MakeVarGet(TEXT("RcWChoices")), FindPinCI(NChoices, TEXT("TargetArray"), EGPD_Input));
 					UEdGraphPin* WeaselHere = BoolOp(TEXT("BooleanAND"), AtDockOut, IntOp(TEXT("Greater_IntInt"), Out(NChoices), nullptr, TEXT("0")));
 					IfThen(Exec, WeaselHere, [&](UEdGraphPin*& DExec) {
-						// 1.6.4: a weasel in the harbour, noted in the save (WeaselDocked), so its departure is counted once.
+						// 1.6.4: a weasel has arrived (WeaselDocked in the save, so it is counted once, reloads included). It is
+						// counted now, not when it leaves: the game rolls the next weasel's crates the moment this one leaves
+						// (1.6.4 test, 28 Dec: rows written 15 s after a departure reached the weasel after next), so the rows
+						// must already hold the next version by then. This weasel's own crates were rolled before it came.
 						IfThen(DExec, NotB(StrEq(SaveRead(DExec, TEXT("WeaselDocked"), TEXT("0")), nullptr, TEXT("1"))), [&](UEdGraphPin*& AExec) {
+							UEdGraphPin* Next = IntS(IntOp(TEXT("Add_IntInt"), MakeVarGet(TEXT("RcWVisits")), nullptr, TEXT("1")));
 							SaveWrite(AExec, TEXT("WeaselDocked"), nullptr, TEXT("1"));
+							SaveWrite(AExec, TEXT("WeaselVisits"), Next, nullptr);
+							WLog(AExec, ApiPin, SelfPin, TEXT("arrived; weasels so far: "), Line({ { TEXT(""), IntS(IntOp(TEXT("Add_IntInt"), MakeVarGet(TEXT("RcWVisits")), nullptr, TEXT("1"))) },
+								{ TEXT(" (the rows change to the other version now, for the weasel after this one)"), Lit(TEXT("")) } }));
 						}, NoOp);
 						SetVarLit(DExec, TEXT("RcWLine"), TEXT(""));
 						EmitForEachVarArray(DExec, TEXT("RcWChoices"), TEXT("RcWCI"), [&](UEdGraphPin*& CExec, UEdGraphPin* Choice) {
@@ -11158,12 +11167,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						}, NoOp);
 					}, [&](UEdGraphPin*& GExec) {
 						SetVarLit(GExec, TEXT("RcWLast"), TEXT(""));
-						// 1.6.4: the weasel has left: count it, so the next ship brings the other version of each tier.
+						// 1.6.4: the weasel has left; the next one is rolled now from the rows as they stand.
 						IfThen(GExec, StrEq(SaveRead(GExec, TEXT("WeaselDocked"), TEXT("0")), nullptr, TEXT("1")), [&](UEdGraphPin*& LExec) {
-							UEdGraphPin* Next = IntS(IntOp(TEXT("Add_IntInt"), MakeVarGet(TEXT("RcWVisits")), nullptr, TEXT("1")));
 							SaveWrite(LExec, TEXT("WeaselDocked"), nullptr, TEXT("0"));
-							SaveWrite(LExec, TEXT("WeaselVisits"), Next, nullptr);
-							WLog(LExec, ApiPin, SelfPin, TEXT("left the harbour; weasels so far: "), IntS(IntOp(TEXT("Add_IntInt"), MakeVarGet(TEXT("RcWVisits")), nullptr, TEXT("1"))));
+							WLog(LExec, ApiPin, SelfPin, TEXT("left the harbour; the next weasel is rolled from: "), MakeVarGet(TEXT("RcWDesc")));
 						}, NoOp);
 					});
 					for (int32 i = LB; i < Graph->Nodes.Num(); ++i) { WeaselLogNodes.Add(Graph->Nodes[i]); WeaselNodes.Remove(Graph->Nodes[i]); }
@@ -11985,7 +11992,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] placeholder tavern wired %d nodes (mesh %s)"), TavernNodes.Num(), *MeshInfo);
 		}();
 
-		// --- shipprobe1: Lady Persiana's tea clipper in place of the vanilla tax ship ---
+		// --- 1.7 Claw ships (shipprobe1, shipprobe2, ships3): each Claw's own tax ship in place of the vanilla one ---
+		// 1.7: on the base game's tax collector's visit (bCollectorVisit) no Claw ship is wanted, so his ships keep, or
+		// get back within a second, their own hull and sails (RestoreShipLivery puts back their materials), and every
+		// Claw model is hidden within 0.05 s; a Claw's next visit, a mode change or a reload brings the Claw ship back.
 		// RcShipPass (every second after a load): while the displayed Claw is Persiana (DisplayedHouse 0), every harbour
 		// tax ship (ABoat named *TaxBarge*) and every sea-map tax ship (ANauticalShip named *TaxCollector*, not an escort)
 		// shows the clipper. The first time, a StaticMeshComponent with SM_RCShip_Persiana is attached to the vanilla hull
@@ -12235,7 +12245,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UEdGraphPin* Is = Math2(TEXT("EqualEqual_IntInt"), Var(TEXT("DisplayedHouse")), nullptr, *FString::FromInt(H));
 					WantAny = WantAny ? Math2(TEXT("BooleanOR"), WantAny, Is, nullptr) : Is;
 				}
-				SetVarPin(Exec, TEXT("bRcShWant"), WantAny);
+				// 1.7: never on the base game's tax collector's visit (bCollectorVisit; DisplayedHouse stays at Baron Maine
+				// then): his ship stays the game's own, in harbour and at sea, and a Claw's model on it is hidden.
+				SetVarPin(Exec, TEXT("bRcShWant"), Math2(TEXT("BooleanAND"), WantAny, NotB(Var(TEXT("bCollectorVisit"))), nullptr));
 			}
 
 			auto EmitKind = [&](UEdGraphPin*& KExec, UClass* Cls, bool bHarbour) {
@@ -12293,7 +12305,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 						const FString SkinTag = FString::Printf(TEXT("RcShipH%d"), H);
 						const double ClipLen = FMath::Max(1.0, ShipBoxes[H].GetSize().X);
 						const double ClipMinZ = ShipBoxes[H].Min.Z;
-						IfThen(TExec, Math2(TEXT("BooleanAND"), Math2(TEXT("EqualEqual_IntInt"), Var(TEXT("DisplayedHouse")), nullptr, *FString::FromInt(H)),
+						IfThen(TExec, Math2(TEXT("BooleanAND"), Math2(TEXT("BooleanAND"), Math2(TEXT("EqualEqual_IntInt"), Var(TEXT("DisplayedHouse")), nullptr, *FString::FromInt(H)),
+							NotB(Var(TEXT("bCollectorVisit"))), nullptr),
 							NotB(HasTag(A(), AActor::StaticClass(), TEXT("ActorHasTag"), *BuiltTag)), nullptr), [&](UEdGraphPin*& BExec) {
 							AddTag(BExec, A(), TagsP, AActor::StaticClass(), *BuiltTag);
 							AddTag(BExec, A(), TagsP, AActor::StaticClass(), TEXT("RcShBuilt"));
@@ -12542,7 +12555,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					IfThen(SkExec, Valid(Sk), [&](UEdGraphPin*& OkExec) {
 						UK2Node_CallFunction* Par = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("GetAttachParent"), Sk);
 						UEdGraphPin* ParHid = GetMember(Out(Par), HidGameP, USceneComponent::StaticClass());
-						// ships3: shown only while its own Claw (component tag RcShipH<n>) is the displayed one.
+						// ships3: shown only while its own Claw (component tag RcShipH<n>) is the displayed one; 1.7: never on the
+						// base game's tax collector's visit.
 						UEdGraphPin* Mine = nullptr;
 						for (int32 H = 0; H < 3; ++H)
 						{
@@ -12551,6 +12565,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								Math2(TEXT("EqualEqual_IntInt"), Var(TEXT("DisplayedHouse")), nullptr, *FString::FromInt(H)), nullptr);
 							Mine = Mine ? Math2(TEXT("BooleanOR"), Mine, M, nullptr) : M;
 						}
+						Mine = Math2(TEXT("BooleanAND"), Mine, NotB(Var(TEXT("bCollectorVisit"))), nullptr);
 						SetVarPin(OkExec, TEXT("bRcShV"), Math2(TEXT("BooleanAND"), Mine, Math2(TEXT("BooleanAND"), Valid(Out(Par)), NotB(ParHid), nullptr), nullptr));
 						UK2Node_CallFunction* SkVis = CallOn(NoExec, USceneComponent::StaticClass(), TEXT("IsVisible"), Sk);
 						IfThen(OkExec, Math2(TEXT("NotEqual_BoolBool"), Out(SkVis), Var(TEXT("bRcShV")), nullptr), [&](UEdGraphPin*& ChExec) {
@@ -12568,7 +12583,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 								{ TEXT(" shown "), BoolS(Var(TEXT("bRcShV"))) }, { TEXT(" (hull "), ObjName(Out(Par2)) },
 								{ TEXT(" hidden in game "), BoolS(GetMember(Out(Par2), HidGameP, USceneComponent::StaticClass())) },
 								{ TEXT(", hull drawn "), BoolS(Out(ParVis)) }, { TEXT(", displayed Claw "), IntS(Var(TEXT("DisplayedHouse"))) },
-								{ TEXT(")"), static_cast<UEdGraphPin*>(nullptr) } }));
+								{ TEXT(", base game collector "), BoolS(Var(TEXT("bCollectorVisit"))) }, { TEXT(")"), static_cast<UEdGraphPin*>(nullptr) } }));
 						}, NoOp);
 					}, NoOp);
 				});
