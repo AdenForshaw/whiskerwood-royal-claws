@@ -67,11 +67,27 @@ CARGO_BOXES = [  # (x0, x1, half width, z0, z1)
     (-140.0, 191.5, 110.0, 168.0, 265.0),  # the waist: the midships pile, down to and including the old deck under it
     (-468.0, -385.0, 75.0, 231.0, 280.0),  # the quarterdeck: the barrels round the mizzen
 ]
-WAIST = (-140.0, 192.0, 116.0, 175.6, 179.0)  # new deck: x0, x1, half width (tucked under the bulwarks), z at x0, x1
-HATCH = (30.0, 45.0, 36.0, 10.0)  # centre x, half length, half width, height above the deck
-# Meshy left no deck under the barrels on the quarterdeck: a board laid 0.5 cm under its lowest plank shows only
-# through that hole, so it never fights the old deck for the same pixels.
-QUARTER = (-472.0, -390.0, 76.0, 227.4)  # x0, x1, half width, z
+# Third pass (Aden 28 Dec, build 3 screenshots): the old fore and quarter decks and the aft end of the waist were lumpy
+# Meshy surfaces with scraps on them, so every deck level gets coded planks. Each deck: x range, (x, z) points of its
+# height, how far below and above that height an old face may lie and still be taken as deck, and boxes whose faces
+# stay (x0, x1, y0, y1): the aft stairs and the cabin bulkhead. The width follows the old deck at each station.
+DECKS = {
+    "waist": ((-276.0, 192.0), [(-276.0, 175.6), (-140.0, 175.6), (192.0, 179.0)], (5.0, 4.0),
+              [(-300.0, -205.0, 56.0, 200.0), (-300.0, -256.0, -200.0, 200.0)]),
+    "quarter": ((-472.0, -268.0), [(-472.0, 229.4), (-268.0, 229.4)], (6.0, 3.5), []),
+    "fore": ((215.0, 432.0), [(215.0, 208.0), (432.0, 208.0)], (6.0, 4.0),
+             [(312.0, 388.0, -38.0, 38.0)]),  # the crane's foot
+}
+# The pale grey painted round the crane's foot and the mast feet shows as snow in game: those faces take the planks.
+FEET = [(312.0, 388.0, -38.0, 38.0, 200.0, 235.0)] + [  # x0, x1, y0, y1, z0, z1
+    (mx - mr - 15, mx + mr + 15, -mr - 15, mr + 15, z - 3, z + 15)
+    for (mx, mr), z in ((MASTS["fore"], 179.0), (MASTS["main"], 175.0), (MASTS["mizzen"], 229.4))]
+DECK_MIN = {"waist": 116.0}  # the waist runs full width under the aft stairs, where Meshy left only a strip
+DECK_TUCK = 2.0  # cm the planks run on under the bulwarks beyond the old deck's edge
+STRIP = 20.75  # cm of deck per strip of planks
+# Meshy's main mast stops 7 cm above the waist (its foot sat in the cargo pile): a wooden step carries it to the deck.
+MAST_STEP = (-100.6, 0.6, 12.5, 188.0)  # x, y, radius, top
+HATCH = (30.0, 45.0, 36.0, 10.0)  # centre x, half length, half width, height above the waist deck
 STRIPES = 9  # crimson at both edges
 # Grid per sail (columns across, rows down) and the forward belly as a share of the sail's height.
 NU, NV = 8, 6
@@ -282,15 +298,66 @@ def paint(colour: Image.Image, normal: Image.Image, ms: Image.Image) -> None:
 # --- Second pass: cargo, deck, hatch, colours -------------------------------------------------------------------
 def is_cargo(p: np.ndarray) -> bool:
     c = p.mean(0)
+    # Scraps of the pile left standing against the waist's bulwarks (Aden's build 3 screenshot: dark spikes by the rail):
+    # any face there that is neither the bulwark's inner wall nor lying flat.
+    if -140.0 <= c[0] <= 192.0 and 100.0 <= abs(c[1]) <= 116.0 and 174.0 <= c[2] <= 226.0:
+        n = np.cross(p[1] - p[0], p[2] - p[0])
+        n = n / max(np.linalg.norm(n), 1e-9)
+        if n[1] * np.sign(c[1]) > -0.6 and abs(n[2]) < 0.9:
+            return True
     for x0, x1, hw, z0, z1 in CARGO_BOXES:
         if x0 <= c[0] <= x1 and abs(c[1]) <= hw and z0 <= c[2] <= z1:
             return not any(np.all(np.hypot(p[:, 0] - mx, p[:, 1]) <= mr + 6) for mx, mr in MASTS.values())
     return False
 
 
-def deck_z(x: float) -> float:
-    x0, x1, _, z0, z1 = WAIST
-    return z0 + (z1 - z0) * (x - x0) / (x1 - x0)
+def deck_z(x: float, deck: str = "waist") -> float:
+    xs, zs = zip(*DECKS[deck][1])
+    return float(np.interp(x, xs, zs))
+
+
+def deck_widths(V: np.ndarray, faces: list) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+    """Half width of each old deck at stations STRIP apart: the widest old deck face in each slice, then the narrower
+    of each pair of neighbours so a strip never runs out past the hull where it curves in."""
+    P = V[np.array(faces)[:, :, 0] - 1]
+    C = P.mean(1)
+    n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    up = n[:, 2] > 0.8 * np.linalg.norm(n, axis=1)
+    out = {}
+    for name, ((x0, x1), _, (below, above), _) in DECKS.items():
+        z = np.array([deck_z(c, name) for c in C[:, 0]])
+        flat = up & np.all(np.abs(P[:, :, 2] - z[:, None]) <= np.array([below, above]).max(), axis=1)
+        flat &= (P[:, :, 2].min(1) >= z - below) & (P[:, :, 2].max(1) <= z + above)
+        k = max(1, round((x1 - x0) / STRIP))
+        edges = np.linspace(x0, x1, k + 1)
+        w = np.full(k, np.nan)
+        for i in range(k):
+            m = flat & (C[:, 0] >= edges[i] - 4) & (C[:, 0] < edges[i + 1] + 4)
+            if m.any():
+                w[i] = np.abs(P[m][:, :, 1]).max()
+        good = ~np.isnan(w)
+        assert good.sum() >= 2, f"{name}: no old deck found"
+        w = np.interp(np.arange(k), np.where(good)[0], w[good])
+        w = np.maximum(w, DECK_MIN.get(name, 0.0))
+        st = np.concatenate([[w[0]], np.minimum(w[:-1], w[1:]), [w[-1]]]) + DECK_TUCK
+        out[name] = (edges, st)
+    return out
+
+
+def is_old_deck(p: np.ndarray, widths) -> bool:
+    c = p.mean(0)
+    for name, ((x0, x1), _, (below, above), keep) in DECKS.items():
+        if not x0 <= c[0] <= x1:
+            continue
+        if any(a <= c[0] <= b and lo <= c[1] <= hi for a, b, lo, hi in keep):
+            return False
+        if any(np.all(np.hypot(p[:, 0] - mx, p[:, 1]) <= mr + 2) for mx, mr in MASTS.values()):
+            return False
+        z = np.array([deck_z(x, name) for x in p[:, 0]])
+        edges, st = widths[name]
+        if abs(c[1]) <= np.interp(c[0], edges, st) + 1 and np.all((p[:, 2] >= z - below) & (p[:, 2] <= z + above)):
+            return True
+    return False
 
 
 class Props:
@@ -322,18 +389,28 @@ def uv_in(patch, s: float, t: float) -> tuple[float, float]:
     return (x0 + 2 + s * (n - 4)) / 1024.0, 1 - (y0 + 2 + (1 - t) * (n - 4)) / 1024.0
 
 
-def build_props(m: Props, deck_patch, hatch_patch) -> None:
-    x0, x1, hw, _, _ = WAIST
-    steps = 16
-    for i in range(steps):  # the deck in strips along the ship, following the waist's sheer
-        a, b = x0 + (x1 - x0) * i / steps, x0 + (x1 - x0) * (i + 1) / steps
-        za, zb = deck_z(a), deck_z(b)
-        sa, sb = i / steps, (i + 1) / steps
-        m.quad([(a, -hw, za), (b, -hw, zb), (b, hw, zb), (a, hw, za)],
-               [uv_in(deck_patch, sa, 0), uv_in(deck_patch, sb, 0), uv_in(deck_patch, sb, 1), uv_in(deck_patch, sa, 1)], np.array([0, 0, 1.0]))
-    x0, x1, hw, z = QUARTER
-    m.quad([(x0, -hw, z), (x1, -hw, z), (x1, hw, z), (x0, hw, z)],
-           [uv_in(deck_patch, 0, 0), uv_in(deck_patch, 1, 0), uv_in(deck_patch, 1, 1), uv_in(deck_patch, 0, 1)], np.array([0, 0, 1.0]))
+def build_props(m: Props, deck_patch, hatch_patch, widths) -> None:
+    span = 118.0  # planks keep one width on every deck: t runs across a fixed beam
+    for name in DECKS:
+        edges, st = widths[name]
+        for i in range(len(edges) - 1):  # strips along the ship, each the patch once, following the deck's sheer
+            a, b = edges[i], edges[i + 1]
+            za, zb = deck_z(a, name), deck_z(b, name)
+            wa, wb = st[i], st[i + 1]
+            t = lambda y: (y + span) / (2 * span)
+            m.quad([(a, -wa, za), (b, -wb, zb), (b, wb, zb), (a, wa, za)],
+                   [uv_in(deck_patch, 0, t(-wa)), uv_in(deck_patch, 1, t(-wb)), uv_in(deck_patch, 1, t(wb)), uv_in(deck_patch, 0, t(wa))],
+                   np.array([0, 0, 1.0]))
+    sx, sy, sr, stop = MAST_STEP
+    sbot = deck_z(sx) - 1.0
+    for k in range(8):
+        a0, a1 = 2 * np.pi * k / 8, 2 * np.pi * (k + 1) / 8
+        p0 = (sx + sr * np.cos(a0), sy + sr * np.sin(a0))
+        p1 = (sx + sr * np.cos(a1), sy + sr * np.sin(a1))
+        mid = (a0 + a1) / 2
+        m.quad([(p0[0], p0[1], sbot), (p1[0], p1[1], sbot), (p1[0], p1[1], stop), (p0[0], p0[1], stop)],
+               [uv_in(hatch_patch, 0.1 * k, 0.02), uv_in(hatch_patch, 0.1 * k + 0.1, 0.02), uv_in(hatch_patch, 0.1 * k + 0.1, 0.1),
+                uv_in(hatch_patch, 0.1 * k, 0.1)], np.array([np.cos(mid), np.sin(mid), 0.0]))
     cx, hl, hwid, h = HATCH
     lo_z = min(deck_z(cx - hl), deck_z(cx + hl)) - 1.0  # sunk 1 cm into the deck so no gap shows
     top = max(deck_z(cx - hl), deck_z(cx + hl)) + h
@@ -418,6 +495,7 @@ def main() -> None:
     ms = Image.open(io.BytesIO(git_blob("Portraits/T_RCShip_Maine_MS.png"))).convert("RGBA")
     is_cloth = make_is_cloth(VT, np.asarray(colour).astype(float))
 
+    widths = deck_widths(V, groups["RCShipHull"])
     kept: dict[str, list] = {}
     removed = cleared = 0
     for g, faces in groups.items():
@@ -432,7 +510,7 @@ def main() -> None:
                 gone = is_cloth(f) or not on_spanker_spar(p)
             else:
                 gone = False
-            cargo = g == "RCShipHull" and not gone and is_cargo(p)
+            cargo = g == "RCShipHull" and not gone and (is_cargo(p) or is_old_deck(p, widths))
             if cargo:
                 cleared += 1
             elif gone:
@@ -466,7 +544,22 @@ def main() -> None:
     taken[y0:y0 + n, x0:x0 + n] = True
     deck_patch, hatch_patch = free_squares(taken, [96, 48])
     props = Props()
-    build_props(props, deck_patch, hatch_patch)
+    build_props(props, deck_patch, hatch_patch, widths)
+
+    # Snow-grey feet: point those faces' UVs at the plank patch.
+    d0 = np.asarray(colour).astype(float)
+    feet = 0
+    for i, f in enumerate(kept["RCShipHull"]):
+        c = V[np.array(f)[:, 0] - 1].mean(0)
+        if not any(a <= c[0] <= b and lo <= c[1] <= hi and z0 <= c[2] <= z1 for a, b, lo, hi, z0, z1 in FEET):
+            continue
+        uv = VT[np.array(f)[:, 1] - 1]
+        r, g, b = d0[np.clip(((1 - uv[:, 1]) * 1024).astype(int), 0, 1023), np.clip((uv[:, 0] * 1024).astype(int), 0, 1023)].mean(0)
+        if b >= g - 12 and r - b < 45:
+            base = len(VT)
+            VT = np.vstack([VT, [uv_in(deck_patch, 0.3 + 0.2 * k, 0.5) for k in range(3)]])
+            kept["RCShipHull"][i] = [(a, base + 1 + k, nn) for k, (a, _, nn) in enumerate(f)]
+            feet += 1
 
     sails = SailMesh()
     for mast in YARDS:
@@ -518,7 +611,7 @@ def main() -> None:
     print(f"colour map: reds {old_red.round()} -> {new_red.round()}, light wood {old_wood.round()} -> {new_wood.round()}; "
           f"deck patch {deck_patch}, hatch patch {hatch_patch}")
     print(f"SM_RCShip_Maine.obj: {tris} triangles ({removed} sail faces removed, {len(sails.faces)} new; {cleared} cargo faces "
-          f"removed, {len(props.faces)} deck and hatch faces new), "
+          f"removed, {len(props.faces)} deck and hatch faces new, {feet} snow-grey feet repainted), "
           f"hull {len(kept['RCShipHull']) + len(props.faces)}, sails group {len(kept['RCShipSails']) + len(sails.faces)}, bounds {lo.round(1)} .. {hi.round(1)}")
 
 
