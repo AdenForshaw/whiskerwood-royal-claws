@@ -10561,7 +10561,10 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				// Foundry Ore (21 or more); tier4 Merchant's Luxuries or Apothecary (55 or more), at half the game's price
 				// growth. Once the colony is secure, the visiting Claw's crate takes the premium slot (tier3 below 55, tier4
 				// from 55): Persiana's Fine Goods, Birman's Admiralty Stores, Maine's Foundry Crate.
-				const bool bRcWCutStone = true; // 1.6.4: Cut Stone in the Builder's Stores from 55 Whiskers; false = Bronze Nails
+				// 1.6.4: false: Cut Stone is the resource "bricks", which crashes the game when anything hands it out
+				// (MODDING_LEARNINGS.md, MISSING_RESOURCES in generate_mod_data.py), so the Builder's Stores keeps Bronze Nails.
+				// Set true only once a test shows a crate can carry it.
+				const bool bRcWCutStone = false;
 				struct FRcWGood { const TCHAR* Crate; const TCHAR* Tag; const TCHAR* Res; int32 A10; int32 B10; };
 				static const FRcWGood RcWGoods[] = {
 					// RCW-TABLE-BEGIN
