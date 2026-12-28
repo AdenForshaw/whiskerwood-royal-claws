@@ -8546,6 +8546,74 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UEdGraphPin* ApiPin = nullptr;
 			EmitGetModApi(Graph, ModApiClass, LExec, SelfPin, ApiPin);
 
+			// 1.7 (28 Dec): one line per colony load with the buildings standing, as evidence that an update loses
+			// none: every building (GridActor, construction sites included), Cafes, Dining Halls (the vanilla class
+			// only: the taverns are its children, so they are taken off) and each Claw's tavern. Read only. A class
+			// the builder cannot load is left out of the line.
+			{
+				auto CountCls = [&](UClass* Cls) -> UEdGraphPin* {
+					UK2Node_CallFunction* All = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("GetAllActorsOfClass")));
+					Schema->TryCreateConnection(SelfPin, FindPinCI(All, TEXT("WorldContextObject"), EGPD_Input));
+					FindPinCI(All, TEXT("ActorClass"), EGPD_Input)->DefaultObject = Cls;
+					LinkExec(LExec, All);
+					UK2Node_CallArrayFunction* Len = MakeArrayFn(TEXT("Array_Length"));
+					Schema->TryCreateConnection(FindPinCI(All, TEXT("OutActors"), EGPD_Output), FindPinCI(Len, TEXT("TargetArray"), EGPD_Input));
+					Len->PinConnectionListChanged(FindPinCI(Len, TEXT("TargetArray"), EGPD_Input));
+					return FindPinCI(Len, TEXT("ReturnValue"), EGPD_Output);
+				};
+				auto IntStr = [&](UEdGraphPin* I) -> UEdGraphPin* {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_IntToString")));
+					Schema->TryCreateConnection(I, FindPinCI(C, TEXT("InInt"), EGPD_Input));
+					return FindPinCI(C, TEXT("ReturnValue"), EGPD_Output);
+				};
+				UEdGraphPin* Line = nullptr;
+				auto Append = [&](const FString& Label, UEdGraphPin* I) {
+					UK2Node_CallFunction* C = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+					if (Line) Schema->TryCreateConnection(Line, FindPinCI(C, TEXT("A"), EGPD_Input));
+					Schema->TrySetDefaultValue(*FindPinCI(C, TEXT("B"), EGPD_Input), Label);
+					UK2Node_CallFunction* C2 = MakeCall(Graph, UKismetStringLibrary::StaticClass()->FindFunctionByName(TEXT("Concat_StrStr")));
+					Schema->TryCreateConnection(FindPinCI(C, TEXT("ReturnValue"), EGPD_Output), FindPinCI(C2, TEXT("A"), EGPD_Input));
+					Schema->TryCreateConnection(IntStr(I), FindPinCI(C2, TEXT("B"), EGPD_Input));
+					Line = FindPinCI(C2, TEXT("ReturnValue"), EGPD_Output);
+				};
+				UClass* GridCls = FindObject<UClass>(nullptr, TEXT("/Script/ProjectArco.GridActor"));
+				UClass* CafeCls = LoadObject<UClass>(nullptr, TEXT("/Game/GridActors/slimActors/FoodVending.FoodVending_C"));
+				UClass* HallCls = LoadObject<UClass>(nullptr, TEXT("/Game/GridActors/fancyVending.fancyVending_C"));
+				if (GridCls) Append(TEXT("buildings="), CountCls(GridCls));
+				if (CafeCls) Append(TEXT(" cafes="), CountCls(CafeCls));
+				UEdGraphPin* TavSum = nullptr;
+				const TCHAR* TavLabel[3] = { TEXT(" taverns Persiana="), TEXT(" Birman="), TEXT(" Maine=") };
+				for (int32 c = 0; c < 3; ++c)
+				{
+					if (!TavernClasses[c]) continue;
+					UEdGraphPin* N = CountCls(TavernClasses[c]);
+					Append(TavLabel[c], N);
+					if (!TavSum) TavSum = N;
+					else
+					{
+						UK2Node_CallFunction* Add = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Add_IntInt")));
+						Schema->TryCreateConnection(TavSum, FindPinCI(Add, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(N, FindPinCI(Add, TEXT("B"), EGPD_Input));
+						TavSum = FindPinCI(Add, TEXT("ReturnValue"), EGPD_Output);
+					}
+				}
+				if (HallCls)
+				{
+					UEdGraphPin* Halls = CountCls(HallCls);
+					if (TavSum)
+					{
+						UK2Node_CallFunction* Sub = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Subtract_IntInt")));
+						Schema->TryCreateConnection(Halls, FindPinCI(Sub, TEXT("A"), EGPD_Input));
+						Schema->TryCreateConnection(TavSum, FindPinCI(Sub, TEXT("B"), EGPD_Input));
+						Halls = FindPinCI(Sub, TEXT("ReturnValue"), EGPD_Output);
+					}
+					Append(TEXT(" dining halls="), Halls);
+				}
+				if (Line) EmitLogPin(Graph, Schema, ModApiClass, LExec, ApiPin, SelfPin, TEXT("[RoyalClaws] Colony loaded: "), Line);
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Census] colony-load line: grid=%d cafe=%d hall=%d taverns=%d/%d/%d"),
+					GridCls != nullptr, CafeCls != nullptr, HallCls != nullptr, TavernClasses[0] != nullptr, TavernClasses[1] != nullptr, TavernClasses[2] != nullptr);
+			}
+
 			UK2Node_CallFunction* ReadSave = MakeModApiCall(Graph, ModApiClass, TEXT("ReadModSaveData"), ApiPin, SelfPin);
 			Schema->TrySetDefaultValue(*FindPinCI(ReadSave, TEXT("modId"), EGPD_Input), TEXT("RoyalClaws"));
 			Schema->TrySetDefaultValue(*FindPinCI(ReadSave, TEXT("Key"), EGPD_Input), TEXT("ActiveHouse"));
