@@ -68,19 +68,28 @@ R_SAILM = (0.21, 0.0, 0.40, 0.33)
 R_SAIL = (0.41, 0.0, 0.58, 0.33)
 R_JIB = (0.59, 0.0, 0.70, 0.33)
 R_BULK = (0.71, 0.12, 0.84, 0.33)
-R_FLAG = (0.71, 0.0, 0.78, 0.11)
+R_FLAG = (0.71, 0.0, 0.745, 0.11)
+R_LID = (0.75, 0.0, 0.785, 0.11)
 R_HATCH = (0.79, 0.0, 0.84, 0.11)
-R_MAST = (0.85, 0.0, 0.88, 0.33)
-R_YARD = (0.88, 0.0, 0.91, 0.33)
-R_ROPE = (0.91, 0.0, 0.93, 0.33)
-R_GOLD = (0.93, 0.0, 0.95, 0.33)
-R_NAVY = (0.95, 0.0, 0.97, 0.33)
-R_CREAM = (0.97, 0.0, 0.985, 0.33)
-R_DARK = (0.985, 0.0, 1.0, 0.33)
+
+
+def _cell(c: int, r: int) -> tuple:
+    return (0.85 + 0.05 * c, 0.047 * r, 0.85 + 0.05 * (c + 1), 0.047 * (r + 1))
+
+
+# Solid colours: 100-pixel cells, always sampled at their centre, so mip levels never bleed a neighbour in.
+R_MAST, R_YARD, R_ROPE = _cell(0, 0), _cell(1, 0), _cell(2, 0)
+R_GOLD, R_NAVY, R_CREAM = _cell(0, 1), _cell(1, 1), _cell(2, 1)
+R_DARK, R_TREAD, R_IRON = _cell(0, 2), _cell(1, 2), _cell(2, 2)
+R_WALE, R_LAMP, R_NAVYD = _cell(0, 3), _cell(1, 3), _cell(2, 3)
+SOLIDS = {R_MAST, R_YARD, R_ROPE, R_GOLD, R_NAVY, R_CREAM, R_DARK, R_TREAD, R_IRON, R_WALE, R_LAMP, R_NAVYD}
 
 # --- Colours, painted for the game's lift (shown ~ 0.9 x + 52) ----------------------------------------------------
-NAVY = (8, 15, 64)  # shows near (59, 66, 110)
-NAVY_DARK = (2, 5, 30)
+NAVY = (3, 12, 40)  # build 6's (8, 15, 64) showed a bright royal blue in full sun; deeper and less purple now
+NAVY_DARK = (1, 4, 20)
+WALE_C = (12, 10, 9)  # tarred black, so the wales stand out from the navy
+IRON = (28, 28, 30)
+LAMP = (236, 190, 100)
 CREAM = (176, 160, 118)  # near (210, 196, 158)
 GOLD = (170, 120, 24)  # near (205, 160, 74)
 TAR = (20, 15, 12)
@@ -151,11 +160,23 @@ def y_in(x: float) -> float:
     return max(0.0, y_top(x) - BULWARK)
 
 
+SHROUD_DX = (-32.0, -14.0, 4.0, 22.0)
+
+
+def channel(mx: float) -> tuple[float, float, float]:
+    """(top z, hull half beam there, outer edge) of the channel at mast x: just under the rail, 8 cm proud."""
+    zc = rail_z(mx) - 13.0
+    ya = half_at(mx, zc)
+    return zc, ya, ya + 8.0
+
+
 def in_gap(x0: float, x1: float) -> bool:
     return x0 >= GAP[0] - 0.01 and x1 <= GAP[1] + 0.01
 
 
 def region_uv(r: tuple, a: float, b: float) -> tuple[float, float]:
+    if r in SOLIDS:
+        a = b = 0.5
     u = r[0] + (r[2] - r[0]) * min(max(a, 0.0), 1.0)
     v = r[1] + (r[3] - r[1]) * min(max(b, 0.0), 1.0)
     return (min(max(u, 0.0005), 0.9995), min(max(v, 0.0005), 0.9995))
@@ -419,7 +440,8 @@ def build_decks(m: Mesh) -> None:
         for sg in (1, -1):
             yc = sg * (y_top(x) - 4)
             xc = x + (3 if h[0] > 0 else -3)
-            box(m, (xc - 3, yc - 3, DECK_W), (xc + 3, yc + 3, r + 24), R_GOLD, skip_bottom=True)
+            box(m, (xc - 3, yc - 3, DECK_W), (xc + 3, yc + 3, r + 22), R_DARK, skip_bottom=True)
+            box(m, (xc - 4, yc - 4, r + 22), (xc + 4, yc + 4, r + 25), R_GOLD, skip_bottom=True)
     # stern: inner face of the transom bulwark, and its cap
     xi = tr_x(DECK_Q) + BULWARK
     rt = rail_z(-430.0)
@@ -433,7 +455,7 @@ def build_decks(m: Mesh) -> None:
         r = rail_z(x) + 5
         for sg in (1, -1):
             yc = sg * (y_top(x) + y_in(x)) / 2
-            box(m, (x - 3, yc - 3, r), (x + 3, yc + 3, r + 8), R_DARK, skip_bottom=True)
+            box(m, (x - 2.5, yc - 2.5, r), (x + 2.5, yc + 2.5, r + 4), R_DARK, skip_bottom=True)
 
 
 def build_fittings(m: Mesh) -> None:
@@ -446,7 +468,9 @@ def build_fittings(m: Mesh) -> None:
                 k = nsteps - 1 - j  # j = 0 is the bottom step, furthest out
                 xa = xb + sign * 14 * k
                 xb2 = xb + sign * 14 * (k + 1)
-                box(m, (min(xa, xb2), yc - 17, DECK_W), (max(xa, xb2), yc + 17, DECK_W + rise * (j + 1)), R_DARK, skip_bottom=True)
+                box(m, (min(xa, xb2), yc - 17, DECK_W), (max(xa, xb2), yc + 17, DECK_W + rise * (j + 1)), R_TREAD, skip_bottom=True)
+                xn = xa + sign * 1.5
+                box(m, (min(xa, xn), yc - 17.5, DECK_W + rise * (j + 1) - 1.5), (max(xa, xn), yc + 17.5, DECK_W + rise * (j + 1) + 0.3), R_DARK, skip_bottom=True)
         # breast rail along the break, open over the stairs
         zr = z_hi
         posts = [y for y in np.linspace(-w + 4, w - 4, 11) if abs(abs(y) - (w - 26)) > 20]
@@ -458,30 +482,44 @@ def build_fittings(m: Mesh) -> None:
     box(m, (35, -30, DECK_W), (95, 30, DECK_W + 8), R_DARK, skip_bottom=True)
     m.quad("RCShipHull", [(37, -28, DECK_W + 8.2), (93, -28, DECK_W + 8.2), (93, 28, DECK_W + 8.2), (37, 28, DECK_W + 8.2)],
            [region_uv(R_HATCH, 0, 0), region_uv(R_HATCH, 1, 0), region_uv(R_HATCH, 1, 1), region_uv(R_HATCH, 0, 1)], (0, 0, 1))
-    # capstan
-    cx = -175.0
-    cylinder(m, (cx, 0, DECK_W), (cx, 0, DECK_W + 24), 15, 12, 8, R_DARK)
-    cylinder(m, (cx, 0, DECK_W + 24), (cx, 0, DECK_W + 30), 18, 18, 8, R_YARD)
-    for ang in (0, 45, 90, 135):
-        a = math.radians(ang)
-        d = np.array([math.cos(a), math.sin(a), 0]) * 34
-        cylinder(m, np.array([cx, 0, DECK_W + 27]) - d, np.array([cx, 0, DECK_W + 27]) + d, 1.8, 1.8, 4, R_YARD, caps=False)
-    # ship's wheel on the quarterdeck, facing aft
-    wx, wz, wr = -392.0, DECK_Q + 34, 20.0
-    box(m, (wx - 4, -5, DECK_Q), (wx + 4, 5, wz - 2), R_DARK, skip_bottom=True)
-    ring = [np.array([wx, wr * math.cos(2 * math.pi * i / 12), wz + wr * math.sin(2 * math.pi * i / 12)]) for i in range(13)]
-    for a, b in zip(ring, ring[1:]):
-        cylinder(m, a, b, 1.6, 1.6, 4, R_YARD, caps=False)
-    for i in range(6):
+    # capstan: a drum with whelps, a cap, and eight short bars
+    cx, z0 = -175.0, DECK_W
+    cylinder(m, (cx, 0, z0), (cx, 0, z0 + 4), 19, 19, 12, R_DARK)  # foot
+    cylinder(m, (cx, 0, z0 + 4), (cx, 0, z0 + 22), 12, 10, 12, R_TREAD)  # drum
+    for i in range(6):  # whelps
         a = 2 * math.pi * i / 6
+        d = np.array([math.cos(a), math.sin(a), 0])
+        c = np.array([cx, 0, 0]) + d * 11
+        box(m, (c[0] - 2, c[1] - 2, z0 + 4), (c[0] + 2, c[1] + 2, z0 + 20), R_DARK, skip_bottom=True)
+    cylinder(m, (cx, 0, z0 + 22), (cx, 0, z0 + 29), 16, 16, 12, R_DARK)  # drumhead
+    for i in range(8):
+        a = 2 * math.pi * (i + 0.5) / 8
+        d = np.array([math.cos(a), math.sin(a), 0])
+        cylinder(m, np.array([cx, 0, z0 + 25.5]) + d * 15, np.array([cx, 0, z0 + 25.5]) + d * 30, 1.6, 1.4, 5, R_YARD)
+    # ship's wheel on the quarterdeck, facing aft: rim, eight spokes with handles, hub, two stanchions
+    wx, wz, wr = -392.0, DECK_Q + 36, 19.0
+    for yy in (-9.0, 9.0):
+        box(m, (wx - 3, yy - 2.5, DECK_Q), (wx + 3, yy + 2.5, wz + 4), R_DARK, skip_bottom=True)
+    cylinder(m, (wx, -11, wz), (wx, 11, wz), 2.2, 2.2, 6, R_DARK)  # axle
+    rim = [np.array([wx - 6, wr * math.cos(2 * math.pi * i / 16), wz + wr * math.sin(2 * math.pi * i / 16)]) for i in range(17)]
+    for p0, p1 in zip(rim, rim[1:]):
+        cylinder(m, p0, p1, 1.8, 1.8, 5, R_TREAD, caps=False)
+    for i in range(8):
+        a = 2 * math.pi * i / 8
         d = np.array([0, math.cos(a), math.sin(a)])
-        cylinder(m, np.array([wx, 0, wz]), np.array([wx, 0, wz]) + d * (wr + 6), 1.1, 1.0, 4, R_GOLD, caps=False)
-    cylinder(m, (wx - 6, 0, wz), (wx + 4, 0, wz), 3, 3, 6, R_GOLD)
-    # channels (chain wales) at each mast, outside the hull
+        c = np.array([wx - 6, 0, wz])
+        cylinder(m, c, c + d * wr, 1.1, 1.1, 4, R_TREAD, caps=False)
+        cylinder(m, c + d * wr, c + d * (wr + 7), 1.6, 1.0, 5, R_GOLD)
+    cylinder(m, (wx - 9, 0, wz), (wx - 3, 0, wz), 4, 4, 8, R_GOLD)  # hub
+    # channels: slim dark planks tight under the rail, iron chain plates below each shroud
     for name, (mx, _, _) in MASTS.items():
+        zc, ya, yo = channel(mx)
         for sg in (1, -1):
-            ya = half_at(mx, 175.0)
-            box(m, (mx - 42, sg * (ya - 2) if sg > 0 else -(ya + 13), 168), (mx + 36, (ya + 13) if sg > 0 else -(ya - 2), 174), R_DARK)
+            y0, y1 = sorted((sg * (ya - 3), sg * yo))
+            box(m, (mx - 44, y0, zc - 3), (mx + 26, y1, zc), R_DARK)
+            for dx in SHROUD_DX + (-40.0,):
+                yb = sg * (half_at(mx + dx, zc - 28) + 0.8)
+                cylinder(m, (mx + dx, sg * (yo - 1.5), zc - 3), (mx + dx, yb, zc - 30), 0.9, 0.9, 4, R_IRON, caps=False)
     # rudder
     box(m, (tr_x(60) - 14, -5, 3), (-412.0, 5, 200), R_NAVY)  # hugs the sternpost; its fore part is inside the hull
     # stern gallery sill and cornice
@@ -489,12 +527,21 @@ def build_fittings(m: Mesh) -> None:
         wv = half_at(-428.0, z1) - 4
         x = tr_x(z0)
         box(m, (x - dx, -wv, z0), (x + 1, wv, z1), R_GOLD)
-    # stern lantern on the taffrail
+    # stern lantern on the taffrail: bracket, base, six glazed sides between dark posts, roof, finial
     rt = rail_z(-430.0) + 5
-    lx = tr_x(rt) + 4
-    cylinder(m, (lx, 0, rt), (lx, 0, rt + 10), 2.5, 2.5, 6, R_DARK)
-    cylinder(m, (lx, 0, rt + 10), (lx, 0, rt + 26), 6, 8, 6, R_GOLD)
-    cylinder(m, (lx, 0, rt + 26), (lx, 0, rt + 34), 9, 1.5, 6, R_DARK)
+    lx = tr_x(rt) + 3
+    cylinder(m, (lx, 0, rt), (lx - 4, 0, rt + 14), 2.2, 2.2, 6, R_DARK)
+    zb = rt + 14
+    cylinder(m, (lx - 4, 0, zb), (lx - 4, 0, zb + 3), 9, 9, 6, R_DARK)
+    cylinder(m, (lx - 4, 0, zb + 3), (lx - 4, 0, zb + 19), 7, 8.5, 6, R_LAMP)
+    for i in range(6):
+        a = 2 * math.pi * i / 6 + math.pi / 6
+        dy, dx = 8.2 * math.sin(a), 8.2 * math.cos(a)
+        r0 = np.array([lx - 4 + dx * 0.85, dy * 0.85, zb + 3]); r1 = np.array([lx - 4 + dx, dy, zb + 19])
+        cylinder(m, r0, r1, 0.9, 0.9, 4, R_DARK, caps=False)
+    cylinder(m, (lx - 4, 0, zb + 19), (lx - 4, 0, zb + 21), 10.5, 10.5, 6, R_GOLD)
+    cylinder(m, (lx - 4, 0, zb + 21), (lx - 4, 0, zb + 30), 10, 1.5, 6, R_DARK)
+    cylinder(m, (lx - 4, 0, zb + 30), (lx - 4, 0, zb + 34), 1.8, 0.6, 5, R_GOLD)
     # cutwater and knee of the head: a thin navy blade along the stem, gilded on its leading edge
     zs = np.linspace(12, 214, 14)
     front = [(stem_x(z) + 4 + 36 * smoothstep(90, 205, z), z) for z in zs]
@@ -510,6 +557,98 @@ def build_fittings(m: Mesh) -> None:
         for z, k in ((196.0, 0.0), (176.0, 10.0)):
             xb = 300.0 - k
             cylinder(m, (xb, sg * half_at(xb, z), z), (ft - 8 - k, sg * 4.5, zt - 6 - k), 2.2, 2.0, 5, R_GOLD, caps=False)
+
+
+LOWER_PORTS = np.arange(-385.0, 262.0, 40.0)
+LOWER_Z = 95.0
+UPPER_PORTS = [x for x in np.arange(-245.0, 170.0, 40.0) if not (GAP[0] - 14 < x < GAP[1] + 14)]
+UPPER_Z = 137.5
+WALES = ((119.0, 124.0), (151.0, 156.0))  # above the gun band, following it
+
+
+def obox(m: Mesh, c, t, n, ht: float, hz: float, hn: float, r) -> None:
+    """A box at c with half sizes ht along t (horizontal), hz up, hn along n (outward); the back face is left off."""
+    c, t, n = (np.asarray(q, float) for q in (c, t, n))
+    u = np.array([0.0, 0.0, 1.0])
+    P = lambda a, b, d: c + a * ht * t + b * hz * u + d * hn * n  # noqa: E731
+    uv = [region_uv(r, 0, 0), region_uv(r, 1, 0), region_uv(r, 1, 1), region_uv(r, 0, 1)]
+    m.quad("RCShipHull", [P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)], uv, n)
+    m.quad("RCShipHull", [P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1)], [mid(R_NAVYD)] * 4, -u)
+    m.quad("RCShipHull", [P(-1, 1, -1), P(1, 1, -1), P(1, 1, 1), P(-1, 1, 1)], [mid(R_NAVYD)] * 4, u)
+    m.quad("RCShipHull", [P(-1, -1, -1), P(-1, 1, -1), P(-1, 1, 1), P(-1, -1, 1)], [mid(R_NAVYD)] * 4, -t)
+    m.quad("RCShipHull", [P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), P(1, -1, 1)], [mid(R_NAVYD)] * 4, t)
+
+
+def hull_frame(x: float, z: float, sg: int):
+    """Point on the hull at (x, z) on side sg, its horizontal tangent and outward normal."""
+    y = half_at(x, z)
+    dy = (half_at(x + 2, z) - half_at(x - 2, z)) / 4.0
+    t = np.array([1.0, sg * dy, 0.0]); t /= np.linalg.norm(t)
+    n = np.array([-dy, 1.0, 0.0]) * (1, sg, 1); n /= np.linalg.norm(n)
+    if sg < 0:
+        n = np.array([-dy, -1.0, 0.0]) / math.hypot(dy, 1.0)
+    return np.array([x, sg * y, z]), t, n
+
+
+def build_hull_detail(m: Mesh) -> None:
+    # raised wales: two thin dark strakes standing 2.5 cm proud, following the gun band's sheer
+    from_x = [x for x in STATIONS if x != X_TR] + []
+    for z0r, z1r in WALES:
+        for sg in (1, -1):
+            pts = []
+            for x in from_x:
+                o = band_off(x)
+                z0, z1 = z0r + o, z1r + o
+                y0, y1 = half_at(x, z0), half_at(x, z1)
+                if min(y0, y1) < 8:
+                    break
+                pts.append((x, y0, y1, z0, z1))
+            for (xa, a0, a1, za0, za1), (xb, b0, b1, zb0, zb1) in zip(pts, pts[1:]):
+                out = lambda x, y, z: (x, sg * (y + 2.5), z)  # noqa: E731
+                inn = lambda x, y, z: (x, sg * (y - 0.5), z)  # noqa: E731
+                m.quad("RCShipHull", [out(xa, a0, za0), out(xb, b0, zb0), out(xb, b1, zb1), out(xa, a1, za1)], [mid(R_WALE)] * 4, (0, sg, 0))
+                m.quad("RCShipHull", [inn(xa, a1, za1), inn(xb, b1, zb1), out(xb, b1, zb1), out(xa, a1, za1)], [mid(R_WALE)] * 4, (0, 0, 1))
+                m.quad("RCShipHull", [inn(xa, a0, za0), inn(xb, b0, zb0), out(xb, b0, zb0), out(xa, a0, za0)], [mid(R_WALE)] * 4, (0, 0, -1))
+    # raised gunport lids on the cream band, hinged at the top
+    for x in LOWER_PORTS:
+        z = LOWER_Z + band_off(x)
+        for sg in (1, -1):
+            p, t, n = hull_frame(x, z, sg)
+            obox(m, p + n * 0.7, t, n, 8.0, 8.0, 1.2, R_LID)
+    # catheads at the bow, each with a small anchor hanging from it
+    for sg in (1, -1):
+        xc = 280.0
+        zc = rail_z(xc) - 5
+        a = np.array([xc - 6, sg * (y_in(xc) - 2), zc])
+        b = np.array([xc + 14, sg * (y_top(xc) + 30), zc + 3])
+        cylinder(m, a, b, 4.2, 4.0, 4, R_DARK)
+        cylinder(m, b, b + (b - a) / np.linalg.norm(b - a) * 1.5, 4.6, 4.6, 4, R_GOLD)
+        anchor_model(m, b + np.array([0, -sg * 2, -6]), sg)
+
+
+def anchor_model(m: Mesh, top, sg: int) -> None:
+    """A small iron anchor hanging from a ring: shank, wooden stock, two arms with flukes."""
+    top = np.asarray(top, float)
+    ring_c = top + np.array([0, 0, -4])
+    for i in range(8):
+        a0, a1 = 2 * math.pi * i / 8, 2 * math.pi * (i + 1) / 8
+        p0 = ring_c + np.array([4 * math.cos(a0), 0, 4 * math.sin(a0)])
+        p1 = ring_c + np.array([4 * math.cos(a1), 0, 4 * math.sin(a1)])
+        cylinder(m, p0, p1, 0.9, 0.9, 4, R_IRON, caps=False)
+    s0 = ring_c + np.array([0, 0, -4])
+    s1 = s0 + np.array([0, 0, -52])
+    cylinder(m, s0, s1, 1.8, 2.2, 6, R_IRON)
+    st = s0 + np.array([0, 0, -6])
+    cylinder(m, st + np.array([-17, 0, 0]), st + np.array([17, 0, 0]), 2.4, 2.4, 4, R_DARK)
+    for side in (-1, 1):
+        tip = s1 + np.array([side * 17, 0, 13])
+        cylinder(m, s1, tip, 2.0, 1.6, 5, R_IRON)
+        d = (tip - s1) / np.linalg.norm(tip - s1)
+        f0 = tip - d * 7
+        m.tri("RCShipHull", [f0 + np.array([0, 3, 0]), tip + d * 2, f0 + np.array([side * 5, 0, -4])], [mid(R_IRON)] * 3, (0, 1, 0))
+        m.tri("RCShipHull", [f0 + np.array([0, -3, 0]), tip + d * 2, f0 + np.array([side * 5, 0, -4])], [mid(R_IRON)] * 3, (0, -1, 0))
+        m.tri("RCShipHull", [f0 + np.array([0, 3, 0]), f0 + np.array([0, -3, 0]), tip + d * 2], [mid(R_IRON)] * 3, (-side, 0, 0.5))
+    del sg
 
 
 def build_rig(m: Mesh) -> None:
@@ -562,13 +701,22 @@ def build_rig(m: Mesh) -> None:
     # standing rigging: shrouds from the channels to the tops, topmast shrouds to the crosstrees, backstays, stays
     for name, (mx, z0, top) in MASTS.items():
         zt, zx = tops[name]
-        ya = half_at(mx, 175.0) + 12
+        zc, _, yo = channel(mx)
         for sg in (1, -1):
-            for dx in (-32.0, -14.0, 4.0, 22.0):
-                rope(m, (mx + dx, sg * ya, 172.0), (mx + dx * 0.25, sg * 25.0, zt))
+            low = [np.array([mx + dx, sg * (yo - 1.5), zc]) for dx in SHROUD_DX]
+            high = [np.array([mx + dx * 0.25, sg * 25.0, zt]) for dx in SHROUD_DX]
+            for a, b in zip(low, high):
+                rope(m, a, b)
+            # ratlines: rungs across the four shrouds every 30 cm
+            n = int((zt - zc) / 30)
+            for k in range(1, n):
+                t = k / n
+                pts = [a + (b - a) * t for a, b in zip(low, high)]
+                for p0, p1 in zip(pts, pts[1:]):
+                    cylinder(m, p0, p1, 0.7, 0.7, 3, R_ROPE, caps=False)
             for dy in (14.0, 24.0):
                 rope(m, (mx - 6, sg * dy, zt + 5), (mx + 3, sg * 5.0, zx), 1.2)
-            rope(m, (mx - 40, sg * ya, 172.0), (mx + 3, sg * 5.0, zx + 2), 1.3)  # backstay
+            rope(m, (mx - 40, sg * (yo - 1.5), zc), (mx + 3, sg * 5.0, zx + 2), 1.3)  # backstay
     mzx_, mz0, _ = MASTS["mizzen"]
     stays = [
         ((fx, 0, fzt + 2), at(395.0)),  # fore stay to the bowsprit
@@ -715,14 +863,12 @@ def paint(s_len: float) -> Image.Image:
         if edge:
             dr.line([a - half_px, y0 + 3, a + half_px, y0 + 3], fill=edge, width=2)
 
-    for x in np.arange(-385.0, 262.0, 40.0):
-        lid(x, 95 + band_off(x), 17, NAVY_DARK, NAVY, GOLD)
-    for x in np.arange(-225.0, 160.0, 40.0):
-        if GAP[0] - 12 < x < GAP[1] + 12:
-            continue
-        lid(x, 162 + band_off(x) * 0.6, 13, NAVY_DARK, (5, 10, 46))
-    for x in (-415.0, -385.0):  # quarter windows
-        lid(x, 216 + band_off(x) * 0.5, 15, GOLD, GLASS)
+    for x in LOWER_PORTS:  # the port's dark surround; the raised lid sits on it
+        lid(x, LOWER_Z + band_off(x), 18, NAVY_DARK, NAVY_DARK)
+    for x in UPPER_PORTS:  # the upper tier: closed navy lids in thin gold frames, between the two wales
+        lid(x, UPPER_Z + band_off(x), 13, GOLD, NAVY_DARK)
+    for x in (-415.0, -388.0):  # quarter windows, framed whole, clear of the gold line under the rail
+        lid(x, 214.0, 14, GOLD, GLASS)
     # plank seams following the band
     arr = np.asarray(img).astype(np.float32)
     for col in range(x0p, x1p, 2):
@@ -731,7 +877,7 @@ def paint(s_len: float) -> Image.Image:
         for z in np.arange(60.0, 250.0, 9.0):
             y = zpix(z + o)
             if ytop <= y < ybot:
-                arr[y:y + 1, col:col + 2] *= 0.86
+                arr[y:y + 1, col:col + 2] *= 0.74
     img = Image.fromarray(arr.clip(0, 255).astype(np.uint8))
     dr = ImageDraw.Draw(img)
     # inner bulwarks: dark red-brown boards, a darker waterway at the foot; cap: dark wood
@@ -815,6 +961,17 @@ def paint(s_len: float) -> Image.Image:
     rect(dr, R_NAVY, 0, 0, 1, 1, NAVY)
     rect(dr, R_CREAM, 0, 0, 1, 1, CREAM)
     rect(dr, R_DARK, 0, 0, 1, 1, WOOD_DARK)
+    rect(dr, R_TREAD, 0, 0, 1, 1, WOOD)
+    rect(dr, R_IRON, 0, 0, 1, 1, IRON)
+    rect(dr, R_WALE, 0, 0, 1, 1, WALE_C)
+    rect(dr, R_LAMP, 0, 0, 1, 1, LAMP)
+    rect(dr, R_NAVYD, 0, 0, 1, 1, NAVY_DARK)
+    # raised gunport lid: navy, a dark edge, two gold hinge straps from the top edge's hinges
+    rect(dr, R_LID, 0, 0, 1, 1, NAVY_DARK)
+    rect(dr, R_LID, 0.1, 0.1, 0.9, 0.9, NAVY)
+    for v0 in (0.62, 0.3):
+        rect(dr, R_LID, 0.12, v0, 0.78, v0 + 0.09, GOLD)
+        rect(dr, R_LID, 0.74, v0 - 0.02, 0.86, v0 + 0.11, GOLD)
     return img
 
 
@@ -856,6 +1013,7 @@ def main() -> None:
     s_len = build_hull(m)
     build_decks(m)
     build_fittings(m)
+    build_hull_detail(m)
     build_rig(m)
     tris = m.write(args.out / "SM_RCShip_Birman.obj", "Royal Claws RCShip Birman (scripts/make_birman_ship.py)")
     shade(paint(s_len)).save(args.out / "T_RCShip_Birman_D.png")
