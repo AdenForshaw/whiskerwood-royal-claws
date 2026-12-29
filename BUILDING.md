@@ -20,7 +20,7 @@ The commandlet reads the `.txt` files at build time and bakes them into the Blue
 python3 scripts/generate_mod_data.py
 ```
 
-Translations come from `loc/<code>.tsv` (see `TRANSLATING.md`). For each language in `VO_LANGS` the script also needs `Audio/VO_<line>_<code>.wav` for every letter line. All four languages have real recordings in `Audio/` (made with `scripts/generate_vo.py`, see `VOICE_IDS.md`). For a language on `STAND_IN_VO_LANGS` it copies the English WAVs to those names when they are missing, so run the script before bundling, as the bundle step below does not.
+Translations come from `loc/<code>.tsv` (see `TRANSLATING.md`). For each language in `VO_LANGS` the script also needs `Audio/VO_<line>_<code>.wav` for every letter line. All four languages have real recordings in `Audio/`. For a language on `STAND_IN_VO_LANGS` it copies the English WAVs to those names when they are missing, so run the script before bundling, as the bundle step below does not.
 
 The script reads the game's own data from JSON dumps in `~/Library/Application Support/Epic/Whiskerwood/Saved/logs/` (`Resources.json`, `WorldEffects.json` and others). The game rewrites those dumps every time it starts, so launch Whiskerwood once on the Mac before running the script on a new machine or after a game update. The path is set by `LOGS_DIR` at the top of the script.
 
@@ -142,7 +142,7 @@ The game only ever spawns `quest.radient.claw.1` to `.5`, and a save stores just
 | 4 | Admiral Birman | 15 Sails | `VO_Birman_Slot4` |
 | 5 | Baron Maine | 40 Coal | `VO_Tama_Slot5` |
 
-The letter for slot N is the vanilla `MailManLetters` row `radient.claw.N`: the script rewrites its `p2_key` to the Claw's letter text and its `voiceover` to the slot's recording. If you change a slot's quest or letter text, re-record its line (see `VOICE_IDS.md`). The commandlet refuses to build if a slot has no owner or two.
+The letter for slot N is the vanilla `MailManLetters` row `radient.claw.N`: the script rewrites its `p2_key` to the Claw's letter text and its `voiceover` to the slot's recording. If you change a slot's quest or letter text, re-record its line. The commandlet refuses to build if a slot has no owner or two.
 
 ## Mod Options
 

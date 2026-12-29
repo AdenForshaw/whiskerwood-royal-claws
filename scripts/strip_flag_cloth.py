@@ -1,11 +1,11 @@
-"""Drop the plain red cloth from Maine's Meshy flag (frameflag1), keeping the pole, rings, anvil finial and base.
+"""Drop the plain red cloth from Maine's flag (frameflag1), keeping the pole, rings, anvil finial and base.
 
-The flag was modelled with a flat blank banner on its rings so Meshy would place the rings; in the game our own portrait
-banner flies instead. The cloth is the flat slab (|z| < 0.06, -0.74 < y < 0.86 in Meshy's Y-up units) off the pole's
+The flag was modelled with a flat blank banner on its rings to place the rings; in the game our own portrait
+banner flies instead. The cloth is the flat slab (|z| < 0.06, -0.74 < y < 0.86 in the export's Y-up units) off the pole's
 -X side: a face goes if its centre is past x = --x-cut, or is cloth-red in the base colour map and within 0.2 of it.
 Unused vertices, UVs and normals are dropped and the faces renumbered, so the converter's bounding box is the pole's.
 
-  python3 scripts/strip_meshy_flag_cloth.py <meshy>/model.obj <meshy>/base_color.png <out>.obj 0.012
+  python3 scripts/strip_flag_cloth.py <model>/model.obj <model>/base_color.png <out>.obj 0.012
 
 frameflag2 adds options for other cloths (the Maine defaults are unchanged): --z-slab (half-thickness of the cloth slab),
 --near (how far past the cut a cloth-coloured face still goes) and --cloth red|plum|lightblue (the colour test).
@@ -75,6 +75,6 @@ inv = [sorted(m, key=m.get) for m in maps]
 vlines = [[l for l in lines if l.startswith("v ")][o - 1] for o in inv[0]]
 tlines = [[l for l in lines if l.startswith("vt ")][o - 1] for o in inv[1]]
 nlines = [N[o - 1] for o in inv[2]]
-out = ["# Flag pole, cloth stripped by scripts/strip_meshy_flag_cloth.py", "o model"] + vlines + tlines + nlines + out_f
+out = ["# Flag pole, cloth stripped by scripts/strip_flag_cloth.py", "o model"] + vlines + tlines + nlines + out_f
 open(dst, "w").write("\n".join(out) + "\n")
 print(f"kept {len(faces)} faces, dropped {dropped}; {len(vlines)} vertices")

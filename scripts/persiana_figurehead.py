@@ -1,8 +1,8 @@
 """Lady Persiana's clipper without the teapot figurehead (Aden 29 Dec: "not in love with the teapot ... it doesn't look great").
 
-The Meshy teapot sat in front of the stem, fused to it, with no proper hull behind it. This script:
+The teapot sat in front of the stem, fused to it, with no proper hull behind it. This script:
   - takes out every hull face in front of the stem line under the bowsprit (the teapot, its gold bracket and the shards
-    Meshy left behind it), keeping long faces (the bowsprit, stays) and the far-forward rigging;
+    the model left behind it), keeping long faces (the bowsprit, stays) and the far-forward rigging;
   - lays a new cutwater over the bow front in her hull colour, from the forefoot up to the rail, so the stem is closed;
   - adds the head ornament, gilded with the same pixels as her gold hull stripe:
       A  a gilded crescent moon (her topsails' emblem) rising from a carved scroll at the head of the stem;

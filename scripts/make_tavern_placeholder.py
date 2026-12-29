@@ -1,13 +1,13 @@
 """Draw the placeholder tavern model and its texture (tavern step 3).
 
-A stand-in for the Meshy model, made the same way a Meshy export arrives (one OBJ mesh plus one colour texture), so the
-import, the in-game swap and the scale can all be tested before any money is spent on Meshy.
+A stand-in for the final model, made the same way an export arrives (one OBJ mesh plus one colour texture), so the
+import, the in-game swap and the scale can all be tested before the final model is made.
 
   Portraits/SM_RCTavern_Placeholder.obj  a timber-framed inn: plaster walls, a door, windows, a thatched gable roof
                                          and a stone chimney. 200 x 200 cm footprint centred on the origin, base at
                                          0, ridge at 200 cm, chimney to 235 cm. Written Z-up: the builder's OBJ
                                          import (Interchange, UE 5.8) does not turn a Y-up file upright, it only
-                                         mirrors Y (the 17 Dec cook put the height along -Y). A Y-up Meshy
+                                         mirrors Y (the 17 Dec cook put the height along -Y). A Y-up
                                          export must be turned Z-up before it goes in Portraits/.
   Portraits/T_RCTavern_Placeholder.png   1024 x 1024 atlas: wall (top left), front wall with door (top right),
                                          thatch (bottom left), stone (bottom right).

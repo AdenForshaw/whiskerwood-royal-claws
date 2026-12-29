@@ -1,6 +1,6 @@
 """Tidy pass on Lady Persiana's clipper, run by persiana_figurehead.py after the figurehead is fitted.
 
-  - see-through gaps: Meshy left some hull and yard faces wound inwards, so the game culls them and you see through the
+  - see-through gaps: the source model left some hull and yard faces wound inwards, so the game culls them and you see through the
     ship. Faces seen only (or mostly) from behind, from outside, are turned round; faces seen from both sides get a
     matching back face, as on her sails. A back face is the same triangle wound the other way, so only one of the two is
     ever drawn and nothing can flicker.

@@ -1607,7 +1607,7 @@ namespace
 	}
 
 	struct FMuralLit { FString Path; TArray<FString> Params; TArray<TPair<FString, UTexture2D*>> Extra; };
-	// frameflag1: a Meshy model in place of a mural's basic-shape frame or a flag's pole and finial, textured at BeginPlay
+	// frameflag1: a custom model in place of a mural's basic-shape frame or a flag's pole and finial, textured at BeginPlay
 	// with a dynamic instance of the game's building shader (M_BaseShader) carrying its own maps, as the tavern model is.
 	// frameflag2: each model carries where its portrait panel sits (a frame: square side, thickness and centre height, in
 	// cm) or where its banner hangs (a pole: the BannerPivot location), measured from the converted OBJ.
@@ -1685,14 +1685,14 @@ namespace
 		const bool bModel = Model && Model->Mesh;
 		if (bModel)
 		{
-			// frameflag1, Maine's portrait: the Meshy iron frame (Portraits/SM_RCMuralFrame_Maine.obj, 72 x 20 cm and 100 cm
+			// frameflag1, Maine's portrait: the iron frame (Portraits/SM_RCMuralFrame_Maine.obj, 72 x 20 cm and 100 cm
 			// tall, base at z 0, both faces a recessed panel 49 x 58 cm whose centre is 54 cm up) stands on the face's
 			// centre line, 14 cm in so its plinth stays inside the cell. The portrait panel, 46 cm square and 1.2 cm thick,
 			// sits in the recess (the iron panel is at the frame's mid-plane, the lip 2.9 cm proud), so both faces show it.
 			// frameflag2: Persiana's and Birman's frames do the same with their own panel (see the imports).
 			AddMesh(TEXT("MuralFrame"), FVector(25.0, 14.0, 0.0), FVector(1.0, 1.0, 1.0), Model->Mesh);
 			AddMesh(TEXT("MuralLit"), FVector(25.0, 14.0, Model->PanelZ), FVector(Model->PanelSide / 100.0, Model->PanelThick / 100.0, Model->PanelSide / 100.0));
-			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[RoyalClaws] FrameFlag mural %s: Meshy frame %s (%d triangles), portrait panel %.0f cm at %.1f cm in its recess"),
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[RoyalClaws] FrameFlag mural %s: frame %s (%d triangles), portrait panel %.0f cm at %.1f cm in its recess"),
 				*AssetName, *Model->Mesh->GetName(), Model->Mesh->GetNumTriangles(0), Model->PanelSide, Model->PanelZ);
 		}
 		else
@@ -1910,14 +1910,14 @@ namespace
 		const bool bModel = Model && Model->Mesh;
 		if (bModel)
 		{
-			// frameflag1, Maine: the Meshy pole (Portraits/SM_RCFlag_Maine.obj: iron pole with brass bands, anvil finial,
+			// frameflag1, Maine: the custom pole (Portraits/SM_RCFlag_Maine.obj: iron pole with brass bands, anvil finial,
 			// seven rings on +X from 5,100 to 11,000 and a riveted round base 2,450 across, 12,400 tall with its axis on the
 			// origin) replaces the cylinder and the gold ball, in its own textures. The banner hangs on the rings: its
 			// pivot moves out to their outer edge (X 600) and down to their upper middle (Z 9,300).
 			Part(TEXT("FlagPole"), Model->Mesh, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.0, 1.0, 1.0), nullptr, PoleColour);
 			// frameflag2: Persiana's and Birman's poles carry their own pivot (see the imports).
 			CastChecked<USceneComponent>(PivotNode->ComponentTemplate)->SetRelativeLocation(Model->Pivot);
-			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[RoyalClaws] FrameFlag flag %s: Meshy pole %s (%d triangles), banner pivot %s"),
+			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[RoyalClaws] FrameFlag flag %s: pole %s (%d triangles), banner pivot %s"),
 				*AssetName, *Model->Mesh->GetName(), Model->Mesh->GetNumTriangles(0), *Model->Pivot.ToString());
 		}
 		else
@@ -2164,7 +2164,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 
 	// AArcoSystems::m_pendingMailNotifs is BlueprintReadOnly on the builder's Suzie stand-in, which makes the
 	// Blueprint compiler refuse Array_Add on it. The flag is an editor-time rule only: the cooked graph adds to
-	// the array through a plain property reference, which the game runs fine (Gemini's 4 Dec build, which had no
+	// the array through a plain property reference, which the game runs fine (the 4 Dec build, which had no
 	// read-only check, showed the pre-arrival modal in game). Clear it on the stand-in so the notices compile.
 	if (FProperty* MailQueueProp = ArcoSystemsClass->FindPropertyByName(TEXT("m_pendingMailNotifs")))
 	{
@@ -2502,7 +2502,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	UTexture2D* TavernTexMaine = nullptr;
 	TArray<TPair<FString, UTexture2D*>> TavernMapsMaine;
 	FBox TavernBoxMaine(ForceInit);
-	// tavern16: Persiana's Wine Salon and the Admiral's Gin House have their own Meshy models too, converted the same way.
+	// tavern16: Persiana's Wine Salon and the Admiral's Gin House have their own models too, converted the same way.
 	UStaticMesh* TavernMeshPersiana = nullptr;
 	UTexture2D* TavernTexPersiana = nullptr;
 	TArray<TPair<FString, UTexture2D*>> TavernMapsPersiana;
@@ -2511,8 +2511,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	UTexture2D* TavernTexBirman = nullptr;
 	TArray<TPair<FString, UTexture2D*>> TavernMapsBirman;
 	FBox TavernBoxBirman(ForceInit);
-	// shipprobe1: Lady Persiana's own tax ship (the tea clipper, Meshy, Portraits/SM_RCShip_Persiana.obj from
-	// scripts/convert_meshy_model.py --prefix RCShip --width 1000 --yaw 180 --mirror-y, split into a hull group and a sails
+	// shipprobe1: Lady Persiana's own tax ship (the tea clipper, Portraits/SM_RCShip_Persiana.obj from
+	// scripts/convert_model.py --prefix RCShip --width 1000 --yaw 180 --mirror-y, split into a hull group and a sails
 	// group so the two can be tinted apart later). Bow on +X, keel at z = 0, main deck about 139 cm up. Shown by BP_MapLoad's
 	// RcShipPass in place of the vanilla ship while Persiana is the displayed Claw; null if the import failed.
 	UStaticMesh* ShipMeshPersiana = nullptr;
@@ -2521,7 +2521,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 	FBox ShipBoxPersiana(ForceInit);
 	constexpr double ShipDeckZPersiana = 138.9;
 	// ships3 (Aden 23 Dec): Admiral Birman's two-decker and Baron Maine's armed merchantman, made and converted the same
-	// way (scripts/convert_meshy_model.py --prefix RCShip --width 1000 --yaw 180 --mirror-y, maps at 1K, then split into
+	// way (scripts/convert_model.py --prefix RCShip --width 1000 --yaw 180 --mirror-y, maps at 1K, then split into
 	// hull and sails). Bow on +X, keel at z = 0; main deck amidships about 143 cm (Birman) and 174 cm (Maine) up (rebuilt closed-port models).
 	UStaticMesh* ShipMeshBirman = nullptr;
 	UTexture2D* ShipTexBirman = nullptr;
@@ -2615,8 +2615,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		};
 
 		// 2c2. The tavern models: the placeholder (tavern step 3, Portraits/SM_RCTavern_Placeholder.obj and its colour
-		// texture from scripts/make_tavern_placeholder.py) for every tavern, and Maine's Meshy model (tavern12,
-		// Portraits/SM_RCTavern_Maine.obj and its T_RCTavern_Maine_D/_N/_MS maps from scripts/convert_meshy_model.py) for
+		// texture from scripts/make_tavern_placeholder.py) for every tavern, and Maine's own model (tavern12,
+		// Portraits/SM_RCTavern_Maine.obj and its T_RCTavern_Maine_D/_N/_MS maps from scripts/convert_model.py) for
 		// Maine's Alehouse (rc_tavern). Nothing here fails the build: a failed mesh import leaves that model's mesh null,
 		// and RcTavernPass falls back to the placeholder (then the engine cube). The mesh's own material slots get the
 		// engine default material (an OBJ import may make materials of its own); the lit banner shader goes on at runtime,
@@ -2785,7 +2785,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			}
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Tavern] hidden mesh for merged: %s"), TavernMeshHidden ? *TavernMeshHidden->GetPathName() : TEXT("FAILED"));
 		}();
-		// frameflag1: Maine's Meshy mural frame and flag pole (scripts/convert_meshy_model.py --prefix RCMuralFrame / RCFlag).
+		// frameflag1: Maine's mural frame and flag pole (scripts/convert_model.py --prefix RCMuralFrame / RCFlag).
 		// frameflag2 adds Persiana's and Birman's, indexed as the flags are (0 Persiana, 1 Birman, 2 Maine). A failed
 		// import leaves the mesh null and that prop keeps its basic shapes.
 		//   Persiana: carved birch frame with plum velvet, recess about 33 x 40 cm centred 54 cm up with a quilted panel
@@ -3107,7 +3107,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			UTexture2D* TvTex = bTvV2 ? TavernTexV2[TvClaw] : TvClaw == 0 ? TavernTexMaine : TvClaw == 1 ? TavernTexPersiana : TavernTexBirman;
 			const TArray<TPair<FString, UTexture2D*>>& TvMaps = bTvV2 ? TavernMapsV2[TvClaw] : TvClaw == 0 ? TavernMapsMaine : TvClaw == 1 ? TavernMapsPersiana : TavernMapsBirman;
 			const FBox TvBox = bTvV2 ? TavernBoxV2[TvClaw] : TvClaw == 0 ? TavernBoxMaine : TvClaw == 1 ? TavernBoxPersiana : TavernBoxBirman;
-			// tavern18: the model's lamp spots (convert_meshy_model.py --lights, game space, cm): the eatery's point lights
+			// tavern18: the model's lamp spots (convert_model.py --lights, game space, cm): the eatery's point lights
 			// move onto them, in order, and any light left over is switched off.
 			TArray<FVector> TvLamps;
 			// tavern24: a third brighter on every tavern; tavern25 (Aden: the Gin House is the darkest at night): half again on it.
@@ -3211,7 +3211,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					}
 				}
 			}();
-			// tavern14 (Maine's Alehouse), tavern16 (all three taverns): the Meshy model is a component of the building itself (RcTavernModel, tagged
+			// tavern14 (Maine's Alehouse), tavern16 (all three taverns): the source model is a component of the building itself (RcTavernModel, tagged
 			// RcTavern, no collision), so the placement preview, which spawns the class and recolours its meshes, shows it
 			// too. The game's building shader (M_BaseShader) only exists in the game, so the construction script loads it,
 			// as the murals' BeginPlay does, and puts a dynamic instance of it with the model's maps on the component.
@@ -11649,7 +11649,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// GridActors row rc_tavern copies the vanilla fancyEatery row onto the same Blueprint class (fancyVending_C), so a
 		// tavern works exactly like that eatery. RcTavernPass (every 5 s after a load) finds the placed eateries whose
 		// PrefabInfo.prefabKey is rc_tavern, and on each one, once:
-		//   logs its size (actor bounds, rotation, scale) and its components, which is what the Meshy model is sized from;
+		//   logs its size (actor bounds, rotation, scale) and its components, which is what the source model is sized from;
 		//   adds a StaticMeshComponent with the placeholder tavern mesh (TavernMesh, or the engine cube if the import
 		//   failed), fitted to the eatery's footprint, base on the ground, no collision, with the murals' lit banner shader
 		//   carrying the tavern texture; and tags the actor and the component "RcTavern".
@@ -11692,7 +11692,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			};
 			const FTvSkin PlaceholderSkin = MakeSkin(TavernMesh, TavernTex, TavernMaps, TavernBox);
 			FTvSkin MaineSkin = TavernMeshMaine ? MakeSkin(TavernMeshMaine, TavernTexMaine, TavernMapsMaine, TavernBoxMaine) : PlaceholderSkin;
-			// tavern14 (tavern17: 5 x 3, --centre 0,50, widths in convert_meshy_model.py): Maine's model is converted already turned, sized and placed for its 3 x 2 plot (convert_meshy_model.py
+			// tavern14 (tavern17: 5 x 3, --centre 0,50, widths in convert_model.py): Maine's model is converted already turned, sized and placed for its 3 x 2 plot (convert_model.py
 			// --width 150 --yaw 0 --centre 0,25) and is a component of BP_RCTavern_Maine itself (RcTavernModel, textured by
 			// its construction script), so the placement preview shows it too. This pass adds nothing to Maine's Alehouse:
 			// it logs it, and its every-pass step keeps RcTavernModel (tagged RcTavern) shown and the rest hidden.

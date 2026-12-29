@@ -1,5 +1,5 @@
 # Pools are written directly onto pool_basic/pool_medium/pool_advanced per active House
-# Override Claw mission voiceovers in MailManLetters with custom RoyalClaws TTS audio
+# Override Claw mission voiceovers in MailManLetters with custom RoyalClaws audio
 WRITE	MailManLetters	letter.38|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Mission.VO_Birman_Mission
 WRITE	MailManLetters	letter.39|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Mission.VO_Birman_Mission
 WRITE	MailManLetters	letter.40|voiceover	/Game/Mods/RoyalClaws/Audio/VO_Birman_Q1.VO_Birman_Q1

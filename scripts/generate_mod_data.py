@@ -170,7 +170,7 @@ TAMA_LETTERS = [
 
 startup_lines = [
     "# Pools are written directly onto pool_basic/pool_medium/pool_advanced per active House",
-    "# Override Claw mission voiceovers in MailManLetters with custom RoyalClaws TTS audio",
+    "# Override Claw mission voiceovers in MailManLetters with custom RoyalClaws audio",
 ]
 # Fixed Claw quest slots. The radiant spawner only ever uses quest.radient.claw.1..5, and a save stores just
 # that key, rebuilding the quest from Quests_Lookup on load. So each slot belongs to one Claw permanently and
@@ -201,7 +201,7 @@ for row in BIRMAN_LETTERS:
         # The VO_<Name>_Q1..5 recordings are generic combat/tribute lines that do not match the live slots' goals
         # (e.g. VO_Persiana_Q1 says "sink a pirate ship" while slot 1 asks for Fine Tea). Each live slot has its
         # own recording, VO_<Name>_Slot<N>, which speaks its rc.quest.{h}.{q}.body above word for word.
-        # Voices and styles: VOICE_IDS.md. Re-record a slot whenever its body text changes.
+        # Re-record a slot whenever its body text changes.
         slot_vo = f"VO_{CLAW_VO_NAMES[owner]}_Slot{slot}"
         startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover\t/Game/Mods/RoyalClaws/Audio/{slot_vo}.{slot_vo}")
         startup_lines.append(f"WRITE\tMailManLetters\t{row}|voiceover_extra\tNone")
@@ -599,7 +599,7 @@ for _res, _house, _icon, *_rest in DRINKS:
 # tavern row copies the vanilla fancyEatery row (1.7: but unlocks with its Claw's drink research, not the Dining Hall's), and the commandlet's BP_RCTavern_<house> construction
 # script empties its FoodDistributor's subcategories and adds only that Claw's drink (Whisker Church's method).
 # rc_tavern stays Maine's, so saves holding a tavern8 Tavern load into the alehouse. Each tavern's Blueprint carries its
-# Claw's own Meshy model (tavern12 Maine, tavern16 Persiana and Birman); BP_MapLoad's RcTavernPass only falls back to the
+# Claw's own model (tavern12 Maine, tavern16 Persiana and Birman); BP_MapLoad's RcTavernPass only falls back to the
 # placeholder model for a tavern whose model did not import.
 TAVERN_ICON = "/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Drinks/{icon}.{icon}'"
 TAVERNS = [
@@ -714,7 +714,7 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
 VO_LANGS = ("de", "ja", "ko", "zh")
 # Stand-in recordings: copies of the English WAVs under a language's names, made here when missing, so a first test of
 # a new language proves the switch before its recordings exist. Git-ignore them (Audio/*_<code>.wav) while in use.
-# Real recordings come from scripts/generate_vo.py (see VOICE_IDS.md).
+# Real recordings go in Audio/.
 STAND_IN_VO_LANGS: set[str] = set()
 AUDIO_DIR = MOD_ROOT / "Audio"
 VO_PREFIX = "/Game/Mods/RoyalClaws/Audio/"

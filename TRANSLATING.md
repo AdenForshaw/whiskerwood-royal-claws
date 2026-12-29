@@ -102,4 +102,4 @@ Watch the length. German runs longest; dossier bullets and button labels should 
 
 ## Voice-over
 
-Each Claw letter's recording is switched by language at save load. The recordings for a language are `Audio/VO_<line>_<code>.wav`, one per line in `Dist/RoyalClaws/vo_en.txt` (13 files), and all four languages have them. What each recording says is in `loc/vo_lines.tsv`; the slot letters read the voiced `rc.quest.*.body` entries above. When a voiced letter's text changes, re-record that line with `scripts/generate_vo.py`. Voices, styles and checks are in `VOICE_IDS.md`.
+Each Claw letter's recording is switched by language at save load. The recordings for a language are `Audio/VO_<line>_<code>.wav`, one per line in `Dist/RoyalClaws/vo_en.txt` (13 files), and all four languages have them. What each recording says is in `loc/vo_lines.tsv`; the slot letters read the voiced `rc.quest.*.body` entries above. When a voiced letter's text changes, re-record that line.

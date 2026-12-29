@@ -1,4 +1,4 @@
-# What each letter recording says, per language. scripts/generate_vo.py reads this file.
+# What each letter recording says, per language.
 # source "mod": our own line, written for the recording (the letters these play on show vanilla text).
 # source story.quest.*: the game's own letter text, from its Loc_<Code> tables, so the recording matches the letter.
 # source rc.quest.*: the script reads the letter from loc/<code>.tsv. A text cell, if filled, is spoken instead: the same

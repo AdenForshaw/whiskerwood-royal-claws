@@ -1,6 +1,6 @@
-"""Turn a Meshy OBJ export into the tavern model files the commandlet imports (tavern12).
+"""Turn an OBJ export into the tavern model files the commandlet imports (tavern12).
 
-Meshy writes a Y-up OBJ with its front facing +Z, sized about 2 units across, plus PBR maps as PNGs. The builder's OBJ
+The export is a Y-up OBJ with its front facing +Z, sized about 2 units across, plus PBR maps as PNGs. The builder's OBJ
 import (Interchange, UE 5.8) does not turn a Y-up file upright (see scripts/make_tavern_placeholder.py), so this writes
 the model Z-up the way the placeholder is written: the front (the door) faces -Y, the base sits at z = 0 and the
 footprint is centred on the origin, scaled so the longer side of the footprint is --width cm. UVs and normals are kept.
@@ -24,7 +24,7 @@ so each model is fitted inside 240 x 135 cm and lifted onto it: --fit 240,135 --
 Y -10 here, +10 cm in the game, behind the step). --shade multiplies the base colour by baked ambient occlusion and adds
 a little contrast (Aden: Persiana looked flat), and --lights writes the lamp spots the commandlet puts the eatery's
 point lights on (the glowing windows, the door). Both are in scripts/tavern_bake.py and need trimesh and embreex:
-  uv run --python 3.12 --with pillow --with numpy --with trimesh --with embreex python3 scripts/convert_meshy_model.py ...
+  uv run --python 3.12 --with pillow --with numpy --with trimesh --with embreex python3 scripts/convert_model.py ...
 The themed variants (tavern18, Aden 19 Dec) use --prefix RCTavernV2: SM_RCTavernV2_Maine and so on.
 
 frameflag1 adds --prefix (other props: SM_RCMuralFrame_Maine, SM_RCFlag_Maine), --height (scale to a total height in cm
@@ -36,19 +36,19 @@ frameflag2: Persiana's and Birman's frames and poles use the same flags with --n
 
   Portraits/SM_RCTavern_<Name>.obj    the mesh, one material, Z-up, centimetres
   Portraits/T_RCTavern_<Name>_D.png   base colour (sRGB); with --roof-tint the roof is recoloured (see tint_roof)
-  Portraits/T_RCTavern_<Name>_N.png   normal map with the green channel flipped: Meshy's maps are glTF (OpenGL, +Y),
+  Portraits/T_RCTavern_<Name>_N.png   normal map with the green channel flipped: the source maps are glTF (OpenGL, +Y),
                                       Unreal's are DirectX (-Y)
   Portraits/T_RCTavern_<Name>_MS.png  M_BaseShader's MetallicSmoothness: metallic in RGB, smoothness (1 - roughness)
                                       in alpha, as T_Mural_MatteMS (0, 0, 0, 51) is
 
-Ambient occlusion: Meshy gives none, so the commandlet uses the murals' flat white T_Mural_WhiteAO.
+Ambient occlusion: the export has none, so the commandlet uses the murals' flat white T_Mural_WhiteAO.
 
 tavern15: --roof-tint R,G,B recolours the roof in the base colour map so its average is that sRGB colour, keeping the
 texture's light and shade (see tint_roof). Needs numpy as well as Pillow.
 
 Run from the repo root:
-  uv run --with pillow --with numpy python3 scripts/convert_meshy_model.py --name Maine --obj <meshy>/model.obj --base-color <meshy>/base_color.png \
-      --normal <meshy>/normal.png --metallic <meshy>/metallic.png --roughness <meshy>/roughness.png
+  uv run --with pillow --with numpy python3 scripts/convert_model.py --name Maine --obj <model>/model.obj --base-color <model>/base_color.png \
+      --normal <model>/normal.png --metallic <model>/metallic.png --roughness <model>/roughness.png
 """
 
 from __future__ import annotations
@@ -151,12 +151,12 @@ def convert_mesh(
     normals = [turn(n, yaw_deg) for n in normals]
     if mirror_y:
         # frameflag1: Unreal's OBJ import negates Y (a mirror), so write the mirror image and the game shows the model
-        # as Meshy made it, not flipped. The face winding is reversed with it so the faces still point outwards.
+        # as exported, not flipped. The face winding is reversed with it so the faces still point outwards.
         placed = [(x, -y, z) for x, y, z in placed]
         normals = [(x, -y, z) for x, y, z in normals]
         faces = ["f " + " ".join(reversed(f.split()[1:])) for f in faces]
 
-    lines = [f"# Royal Claws {label} {name} (scripts/convert_meshy_model.py from {src.name})", f"o {label}{name}"]
+    lines = [f"# Royal Claws {label} {name} (scripts/convert_model.py from {src.name})", f"o {label}{name}"]
     lines += [f"v {x:.3f} {y:.3f} {z:.3f}" for x, y, z in placed]
     lines += uvs
     lines += [f"vn {x:.4f} {y:.4f} {z:.4f}" for x, y, z in normals]

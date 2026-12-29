@@ -56,8 +56,7 @@ Report problems on the Workshop page with your `modlog.txt` (see `BUILDING.md` f
 - `Dist/`: the files shipped to players, plus Workshop images and the upload config.
 - `MODDING_LEARNINGS.md`: what we learned about the game's internals.
 - `BUILDING.md`: how to build and cook the mod.
-- `VOICE_IDS.md`: the text-to-speech voices used for each Claw.
 
 ## Credits
 
-Made by Aden. Claw voice lines are generated with Gemini text-to-speech using custom voices (see `VOICE_IDS.md`).
+Made by Aden.

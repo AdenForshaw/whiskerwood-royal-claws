@@ -1,6 +1,6 @@
 """Baron Maine's merchantman with its sails rebuilt in code, its cargo cleared and its colours deepened (Aden 28 Dec).
 
-The Meshy model's sails were one-sided, crumpled sheets: some patches faced the wrong way (so the game culled them and
+The source model's sails were one-sided, crumpled sheets: some patches faced the wrong way (so the game culled them and
 the sky showed through), some faces were missing, and the anvil emblems in the middle were folded over. This script
 keeps the hull, masts, yards, gaff, boom, crane, cargo and gunports exactly as they are, removes only the sail cloth,
 and hangs clean two-sided sails in their place, as scripts/make_birman_ship.py does for Birman's ship:
@@ -22,7 +22,7 @@ Second pass (Aden 28 Dec, build 2: "the red ... looks a little washed out", "the
   - all the deck cargo is gone (the midships pile and the barrels round the mizzen), the waist gets a clean deck of
     planks, and one low cargo hatch sits midships, both built here in the hull group (slot 0).
 
-Reads the Meshy model and maps as committed at SOURCE_REV (so it can be run again), writes:
+Reads the source model and maps as committed at SOURCE_REV (so it can be run again), writes:
   Portraits/SM_RCShip_Maine.obj, Portraits/T_RCShip_Maine_D.png, _N.png, _MS.png
 usage: python3 scripts/rebuild_maine_ship.py [--out Portraits]
 """
@@ -38,7 +38,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-SOURCE_REV = "b73db3d"  # the closed-gunport Meshy model (Aden 23 Dec)
+SOURCE_REV = "b73db3d"  # the closed-gunport model (Aden 23 Dec)
 REPO = Path(__file__).resolve().parent.parent
 
 # Spars, measured from the source model (cm, Z-up, bow on +X).
@@ -68,7 +68,7 @@ CARGO_BOXES = [  # (x0, x1, half width, z0, z1)
     (-468.0, -385.0, 75.0, 231.0, 280.0),  # the quarterdeck: the barrels round the mizzen
 ]
 # Third pass (Aden 28 Dec, build 3 screenshots): the old fore and quarter decks and the aft end of the waist were lumpy
-# Meshy surfaces with scraps on them, so every deck level gets coded planks. Each deck: x range, (x, z) points of its
+# source surfaces with scraps on them, so every deck level gets coded planks. Each deck: x range, (x, z) points of its
 # height, how far below and above that height an old face may lie and still be taken as deck, and boxes whose faces
 # stay (x0, x1, y0, y1): the aft stairs and the cabin bulkhead. The width follows the old deck at each station.
 DECKS = {
@@ -82,10 +82,10 @@ DECKS = {
 FEET = [(312.0, 388.0, -38.0, 38.0, 200.0, 235.0)] + [  # x0, x1, y0, y1, z0, z1
     (mx - mr - 15, mx + mr + 15, -mr - 15, mr + 15, z - 3, z + 15)
     for (mx, mr), z in ((MASTS["fore"], 179.0), (MASTS["main"], 175.0), (MASTS["mizzen"], 229.4))]
-DECK_MIN = {"waist": 116.0}  # the waist runs full width under the aft stairs, where Meshy left only a strip
+DECK_MIN = {"waist": 116.0}  # the waist runs full width under the aft stairs, where the source model left only a strip
 DECK_TUCK = 2.0  # cm the planks run on under the bulwarks beyond the old deck's edge
 STRIP = 20.75  # cm of deck per strip of planks
-# Meshy's main mast stops 7 cm above the waist (its foot sat in the cargo pile): a wooden step carries it to the deck.
+# The source model's main mast stops 7 cm above the waist (its foot sat in the cargo pile): a wooden step carries it to the deck.
 MAST_STEP = (-100.6, 0.6, 12.5, 188.0)  # x, y, radius, top
 HATCH = (30.0, 45.0, 36.0, 10.0)  # centre x, half length, half width, height above the waist deck
 STRIPES = 9  # crimson at both edges
@@ -594,7 +594,7 @@ def main() -> None:
         out_n += extra.vn
         for f in extra.faces:
             lines.append("f " + " ".join(f"{a + 1 + bv}/{b + 1 + bt}/{c + 1 + bn}" for a, b, c in f))
-    text = ["# Royal Claws RCShip Maine (scripts/convert_meshy_model.py from maine_ship2.obj; sails, deck and colours by scripts/rebuild_maine_ship.py)",
+    text = ["# Royal Claws RCShip Maine (scripts/convert_model.py from maine_ship2.obj; sails, deck and colours by scripts/rebuild_maine_ship.py)",
             "o RCShipMaine"]
     text += [f"v {x:.3f} {y:.3f} {z:.3f}" for x, y, z in out_v]
     text += [f"vt {u:.6f} {v:.6f}" for u, v in out_t]

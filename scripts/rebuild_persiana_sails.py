@@ -1,6 +1,6 @@
 """Lady Persiana's tea clipper with her square sails rebuilt in code (28 Dec, after Maine's sails showed holes).
 
-Seen from behind and from high over the stern, the Meshy square sails showed sky: half their cloth faced one way only
+Seen from behind and from high over the stern, the source model's square sails showed sky: half their cloth faced one way only
 (the game culls it from the other side), and the sheets stop short of the yards, leaving slits between the tiers.
 Giving the cloth back faces closed the first; patching the slits from the crumpled sheets made stepped walls, so the
 square sails are replaced instead, keeping the ship's look:
@@ -18,7 +18,7 @@ A face goes only if it is cloth-coloured in the colour map, lies in a square sai
 sail (thin across the ship and facing sideways). The spars' axes were measured from the model. The script refuses to
 write if the bounding box would change (RcShipPass fits the model to the tax ship by it) or a yard would lose faces.
 
-Reads the Meshy model and maps as committed at SOURCE_REV (so it can be run again), writes:
+Reads the source model and maps as committed at SOURCE_REV (so it can be run again), writes:
   Portraits/SM_RCShip_Persiana.obj, Portraits/T_RCShip_Persiana_D.png, _N.png, _MS.png
 usage: python3 scripts/rebuild_persiana_sails.py [--out Portraits]
 """
@@ -330,7 +330,7 @@ def main() -> None:
             out_n += sails.vn
             for f in sails.faces:
                 lines.append("f " + " ".join(f"{a + 1 + bv}/{b + 1 + bt}/{c + 1 + bn}" for a, b, c in f))
-    text = ["# Royal Claws RCShip Persiana (scripts/convert_meshy_model.py from persiana_ship.obj; square sails by "
+    text = ["# Royal Claws RCShip Persiana (scripts/convert_model.py from persiana_ship.obj; square sails by "
             "scripts/rebuild_persiana_sails.py)", "o RCShipPersiana"]
     text += [f"v {x:.3f} {y:.3f} {z:.3f}" for x, y, z in out_v]
     text += [f"vt {u:.6f} {v:.6f}" for u, v in out_t]

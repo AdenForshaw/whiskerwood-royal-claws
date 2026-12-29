@@ -14,14 +14,14 @@ Aden's brief for the three ships (20 Dec): **Persiana's ships are fast, Birman's
 
 - [x] **Lady Persiana: tea clipper** (concept 2 of 5, picked 20 Dec because it looks fast).
   - Concepts: `persiana/ship_1..5.jpg` (galleon, clipper, state barge, xebec, yacht). The prompts, picks and costs are in `persiana/PROMPTS.md`.
-  - Model: Meshy multi-image-to-3d from the Gemini front, side, back and 3/4 views, 7,000 triangles, 1K maps. It was split into hull (5,543) and sails (1,457) material groups. As a game asset it is `SM_RCShip_Persiana` plus `T_RCShip_Persiana_D/N/MS`, 1000 x 271 x 667 cm, bow on +X, main deck at z 138.9.
+  - Model: 7,000 triangles, 1K maps. It was split into hull (5,543) and sails (1,457) material groups. As a game asset it is `SM_RCShip_Persiana` plus `T_RCShip_Persiana_D/N/MS`, 1000 x 271 x 667 cm, bow on +X, main deck at z 138.9.
   - Code: branch `probe/claw-ship-persiana` (2 commits on top of the 1.6 tavern work).
     - `RcShipPass` runs every second. While Persiana is the displayed Claw, it attaches the clipper to the harbour `BP_TaxBarge` hull (`Boat2`) and to the sea-map tax collector's hull, fitted from the hull's bounds with the deck at the gangplank's top. It hides `Boat2`/`Boat3`, and swaps back for the other Claws.
     - `RcShipVis` runs every 0.05 s and keeps the clipper hidden whenever the game hides its hull.
   - Test builds: shipprobe1 worked, but the clipper first appeared at sea-map size over the colony until a zoom. shipprobe2 adds the visibility fix. Confirm in game that the oversized flash is gone.
   - Aden (21 Dec): "I like the ship", held back from 1.6 so the taverns could ship first.
-- [x] **Admiral Birman: ship of the line.** In 1.7: built in code by `scripts/make_birman_ship.py` (Aden 24 Dec: flat like the base ship, detail in the texture), closed gunports. Original plan: Heavily armed: two gun decks, navy and brass, white sails, in the same style as the clipper. Same pipeline: Gemini concepts (about 5), Aden picks, a turnaround, then Meshy at about 4,000 to 8,000 triangles with 1K maps, split hull and sails.
-- [x] **Baron Maine: armed cargo ship.** In 1.7: Meshy model rebuilt with closed gunports (23 Dec). Original plan: Big, broad and armed, in iron and red, with cargo on deck. Same pipeline.
+- [x] **Admiral Birman: ship of the line.** In 1.7: built in code by `scripts/make_birman_ship.py` (Aden 24 Dec: flat like the base ship, detail in the texture), closed gunports. Original plan: Heavily armed: two gun decks, navy and brass, white sails, in the same style as the clipper. Same pipeline: concepts (about 5), Aden picks, a turnaround, then a model of about 4,000 to 8,000 triangles with 1K maps, split hull and sails.
+- [x] **Baron Maine: armed cargo ship.** In 1.7: Model rebuilt with closed gunports (23 Dec). Original plan: Big, broad and armed, in iron and red, with cargo on deck. Same pipeline.
 - [x] **One ship pass for all three.** `RcShipPass`/`RcShipVis` fit a model per Claw (ships3). 1.7: the base game's tax collector keeps his own ship. The shipprobe logging is still in, logged once per ship or per change; trim it after the 1.7 test.
 - [ ] **Known risks to check for each ship** (in the 1.7 test).
   - Gangplanks must meet the main deck. Keep a long flat deck amidships at a steady height.
@@ -78,7 +78,7 @@ See `CHANGELOG.md` for the full list.
   - [x] Quest-card portraits match the translated Claw names. House overrides written in English for the game's 12 untranslated languages.
   - [x] Translated build cooked and tested in all four languages (2026-12-07): text renders and fits, quest cards show the Claw portraits, letters play the English recordings as expected.
   - [x] Messages portraits outside English: the pass matches the game's own word for `event.questComplete` in the active language (built 2026-12-07, to be cooked and tested).
-  - [x] Voice: 13 recordings per language with the Gemini voices in `VOICE_IDS.md`, from the draft text (2026-12-07, to be cooked and tested). Line texts in `loc/vo_lines.tsv`, recorded with `scripts/generate_vo.py`.
+  - [x] Voice: 13 recordings per language from the draft text (2026-12-07, to be cooked and tested). Line texts in `loc/vo_lines.tsv`.
   - [ ] Native-speaker review of each language (`loc/REVIEW.md`), then re-record any voiced line whose text changes.
   - [ ] Mod Settings option names and values are still English (the mode value is compared as a string, so they need option IDs first).
   - [ ] Release: changelog, version, Workshop upload (see `BUILDING.md`).

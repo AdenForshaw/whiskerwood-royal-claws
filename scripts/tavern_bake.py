@@ -1,17 +1,17 @@
-"""Ambient occlusion and lamp spots for the tavern models (tavern18), called by convert_meshy_model.py.
+"""Ambient occlusion and lamp spots for the tavern models (tavern18), called by convert_model.py.
 
-Aden (19 Dec) found Persiana's Wine Salon flat in the game: Meshy's base colour has no shading of its own, and the game
+Aden (19 Dec) found Persiana's Wine Salon flat in the game: the source base colour has no shading of its own, and the game
 lights a building with one sun and a flat sky. So --shade bakes ambient occlusion into the base colour, from the model as
 it stands on its base (a ground plane at z = 0 counts too), and adds a little contrast. Glow is not painted in: the base
 colour is lit like any other surface, so painted glow would shine at noon too.
 
---lights finds the model's lamps instead: texels whose base colour is a warm window glow (Meshy paints the lit windows
+--lights finds the model's lamps instead: texels whose base colour is a warm window glow (the texture paints the lit windows
 and lanterns that way), grouped into lamps by position, plus one at the door. The commandlet moves the eatery's own point
 lights (they keep the eatery's night switching) to the first five of these spots. The file is in the game's axes (Y is
 negated by Unreal's OBJ import): one line per lamp, "X Y Z label", in cm in the building's own space.
 
 Needs trimesh with embreex, which has wheels for Python 3.12:
-  uv run --python 3.12 --with pillow --with numpy --with trimesh --with embreex python3 scripts/convert_meshy_model.py ...
+  uv run --python 3.12 --with pillow --with numpy --with trimesh --with embreex python3 scripts/convert_model.py ...
 """
 
 from __future__ import annotations
