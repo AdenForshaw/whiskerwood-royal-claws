@@ -651,6 +651,77 @@ def anchor_model(m: Mesh, top, sg: int) -> None:
     del sg
 
 
+# ---- Meshy parts: optional pieces that sit on top of the coded ship. Each has one switch; off, the ship is exactly
+# the coded one. Hull, decks, masts and sails are never Meshy.
+USE_MESHY_BOAT = True
+PARTS = Path(__file__).resolve().parent / "meshy_parts"
+R_MESHY_BOAT = (0.862, 0.197, 0.993, 0.323)  # free corner of the atlas the boat's texture is packed into
+BOAT = dict(x=94.0, length=146.0, z=DECK_W + 9.0)  # stowed on chocks over the waist hatch, clear of the gangplank
+
+
+def load_meshy(path: Path):
+    """Meshy OBJ (Y up, metres-ish) -> lists of Z-up positions, uvs, normals and triangle corner indices."""
+    V, T, N, F = [], [], [], []
+    for line in open(path):
+        k = line.split()
+        if not k:
+            continue
+        if k[0] == "v":
+            x, y, z = map(float, k[1:4]); V.append((x, -z, y))
+        elif k[0] == "vt":
+            T.append(tuple(map(float, k[1:3])))
+        elif k[0] == "vn":
+            x, y, z = map(float, k[1:4]); N.append((x, -z, y))
+        elif k[0] == "f":
+            c = [tuple(int(i) - 1 if i else -1 for i in q.split("/")) for q in k[1:]]
+            for j in range(1, len(c) - 1):
+                F.append((c[0], c[j], c[j + 1]))
+    return np.array(V), np.array(T), np.array(N), F
+
+
+def build_meshy_boat(m: Mesh) -> None:
+    V, T, N, F = load_meshy(PARTS / "birman_jolly_boat.obj")
+    lo, hi = V.min(0), V.max(0)
+    s = BOAT["length"] / (hi[0] - lo[0])
+    P = (V - [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]]) * s + [BOAT["x"], 0.0, BOAT["z"]]
+    r = R_MESHY_BOAT
+    for f in F:
+        p = [P[c[0]] for c in f]
+        uv = [(r[0] + (r[2] - r[0]) * T[c[1]][0], r[1] + (r[3] - r[1]) * T[c[1]][1]) for c in f]
+        n = [N[c[2]] for c in f]
+        # two-sided: Meshy leaves some rim faces one-sided, and the game culls back faces
+        m.tri("RCShipHull", p, uv, n=n)
+        m.tri("RCShipHull", [p[0], p[2], p[1]], [uv[0], uv[2], uv[1]], n=[-np.asarray(q) for q in (n[0], n[2], n[1])])
+    # two chocks under it
+    for dx in (-40.0, 40.0):
+        box(m, (BOAT["x"] + dx - 4, -16, DECK_W), (BOAT["x"] + dx + 4, 16, BOAT["z"] + 4), R_DARK, skip_bottom=True)
+
+
+def pack_meshy_boat(img: Image.Image) -> None:
+    """Packs the boat's own map into R_MESHY_BOAT, with its islands grown outwards so mip levels don't show seams."""
+    _, T, _, F = load_meshy(PARTS / "birman_jolly_boat.obj")
+    x0, y0 = px(R_MESHY_BOAT, 0, 1); x1, y1 = px(R_MESHY_BOAT, 1, 0)
+    w, h = x1 - x0, y1 - y0
+    src = Image.open(PARTS / "birman_jolly_boat_D.png").convert("RGB").resize((w, h), Image.LANCZOS)
+    mask = Image.new("L", (w, h), 0)
+    md = ImageDraw.Draw(mask)
+    for f in F:
+        md.polygon([(T[c[1]][0] * w, (1 - T[c[1]][1]) * h) for c in f], fill=255)
+    a = np.asarray(src).astype(np.float32); k = np.asarray(mask) > 0
+    # Meshy's blue paint runs teal: put it on the ship's navy, keeping its light and dark
+    blue = (a[..., 2] > a[..., 0] + 12) & (a[..., 2] > a[..., 1])
+    lum = a.mean(-1, keepdims=True) / max(np.mean(NAVY), 1.0)
+    a = np.where(blue[..., None], (np.asarray(NAVY, np.float32) * np.clip(lum * 0.6, 0.6, 2.2)), a)
+    for _ in range(12):  # grow the islands into the gaps
+        grow = np.zeros_like(k); acc = np.zeros_like(a); cnt = np.zeros(k.shape, np.float32)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            ks = np.roll(k, (dy, dx), (0, 1)); as_ = np.roll(a, (dy, dx), (0, 1))
+            acc += as_ * ks[..., None]; cnt += ks
+        new = (~k) & (cnt > 0)
+        a[new] = acc[new] / cnt[new][:, None]; k = k | new
+    img.paste(Image.fromarray(a.clip(0, 255).astype(np.uint8)), (x0, y0))
+
+
 def build_rig(m: Mesh) -> None:
     S = "RCShipSails"
     tops = {}
@@ -1014,9 +1085,14 @@ def main() -> None:
     build_decks(m)
     build_fittings(m)
     build_hull_detail(m)
+    if USE_MESHY_BOAT:
+        build_meshy_boat(m)
     build_rig(m)
     tris = m.write(args.out / "SM_RCShip_Birman.obj", "Royal Claws RCShip Birman (scripts/make_birman_ship.py)")
-    shade(paint(s_len)).save(args.out / "T_RCShip_Birman_D.png")
+    img = shade(paint(s_len))
+    if USE_MESHY_BOAT:
+        pack_meshy_boat(img)
+    img.save(args.out / "T_RCShip_Birman_D.png")
     Image.new("RGB", (256, 256), (128, 128, 255)).save(args.out / "T_RCShip_Birman_N.png")
     Image.new("RGBA", (256, 256), (0, 0, 0, 30)).save(args.out / "T_RCShip_Birman_MS.png")
     v = np.array(m.v)
