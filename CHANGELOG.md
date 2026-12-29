@@ -17,6 +17,9 @@
 - Persiana's Berry Wine now also makes a Whisker work 10% faster for a while (the game's Work Speed, as a bowl of stew gives), so it is a little better than Fine Tea as well as lifting mood as much. Its bonus shows on the Whisker like the beer's and gin's. Mood, favour, recipe and cost are unchanged.
 - Lady Persiana's gifts are smaller, mainly less Medicine and Fertiliser in her Care card: about 1.5 times the base game's at the top tier (from 1.9) and about 2.2 below it (from up to 3.9). She still gives three picks for a large overpayment.
 
+### Fixed
+- Choosing the base game's tax collector in the Rotation Order setting while a Claw's ship is docked now gives him his own portrait on the dock marker at once, also with the game paused. Before, the Claw's face could stay there for as long as the game was paused.
+
 ## 1.6.3 (2026-12-27)
 
 ### Added

@@ -7,8 +7,7 @@
 	"changenote"		"[h2]Royal Claws 1.7: the Claws' own ships, and a supply weasel with cheap, middle and premium crates[/h2]
 [list]
 [*]Each Claw now arrives in her or his own ship: Lady Persiana's fast tea clipper, Admiral Birman's ship of the line and Baron Maine's armed merchantman, in the harbour and on the sea map. The base game's tax collector keeps his own ship.
-[*]From the first day the supply weasel offers tiered crates: a cheap Settler's Basket while the colony is small (always exactly one Machinery), the Builder's Stores or the Ore Barge, the Provisioner's Hold or Foundry Ore, and from 55 Whiskers Merchant's Luxuries or the Apothecary. Two versions per tier take turns with every weasel.
-[*]From 55 Whiskers the cheapest crate carries exactly one Machinery.
+[*]From the first day the supply weasel offers tiered crates: a cheap Settler's Basket while the colony is small, the Builder's Stores or the Ore Barge, the Provisioner's Hold or Foundry Ore, and from 55 Whiskers Merchant's Luxuries or the Apothecary. Two versions per tier take turns with every weasel.
 [*]Machinery: always exactly one in the cheapest crate, and more in the middle and premium crates as your colony grows, a little less than the base game's. The Claws' crates now need only 1 Machinery per 10 Whiskers.
 [*]The premium crate's price grows half as fast as the base game's.
 [*]Once your colony is secure, the visiting Claw's own crate takes the premium slot, with more at Warm Regard. The Admiralty Stores is now Admiral Birman's crate.
@@ -16,5 +15,6 @@
 [*]The taverns and their drinks come earlier: Mainer Beer and Persiana's Berry Wine in the same research tier as Soup, Admiralty Gin one tier later. Each drink's research now unlocks its Claw's tavern too.
 [*]Persiana's Berry Wine now also makes Whiskers work 10% faster for a while.
 [*]Admiral Birman's gifts after bronze cannons are worth more, and Lady Persiana's are a little smaller.
+[*]Fixed: choosing the base game's tax collector while a Claw's ship is docked now shows his own portrait at once.
 [/list]"
 }
