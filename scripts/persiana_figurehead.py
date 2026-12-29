@@ -10,7 +10,8 @@ The Meshy teapot sat in front of the stem, fused to it, with no proper hull behi
 Everything else in the model and the maps is unchanged, and the bounding box is kept (RcShipPass fits by it).
 
 Reads the clipper as committed at SOURCE_REV (after rebuild_persiana_sails.py), writes Portraits/SM_RCShip_Persiana.obj.
-usage: python3 scripts/persiana_figurehead.py [--option A|B|teapot] [--out Portraits]
+Then runs the tidy pass in persiana_tidy.py (see-through gaps closed, a clean gold stripe and bow rail cap) unless --no-tidy.
+usage: python3 scripts/persiana_figurehead.py [--option A|B|teapot] [--no-tidy] [--out Portraits]
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+
+import persiana_tidy as tidy
 
 SOURCE_REV = "09077a0"  # the clipper with the teapot, as in build 7
 REPO = Path(__file__).resolve().parent.parent
@@ -199,6 +202,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--option", default="A", choices=["A", "B", "teapot"])
     ap.add_argument("--out", type=Path, default=REPO / "Portraits")
+    ap.add_argument("--no-tidy", action="store_true", help="figurehead only, without the tidy pass")
     a = ap.parse_args()
     src = subprocess.run(["git", "show", f"{SOURCE_REV}:{OBJ}"], cwd=REPO, check=True, capture_output=True, text=True).stdout
     L = src.splitlines()
@@ -240,19 +244,29 @@ def main() -> None:
         scroll(add, 341.0, 157.0, 9.5, 1.3, 4.0)
         head_knee(add, 150.0)
         trailboards(add, H)
+    notes = []
+    if not a.no_tidy:
+        st = tidy.stripe(add, out, T)
+        uv_cream = tidy.find_uv(out, T, tidy.cream_mask, (250.0, 60.0, 175.0))
+        rc = tidy.rail_cap(add, out, T, uv_cream)
+        notes.append(f"stripe x {st}; rail cap {rc}, cream uv {uv_cream}")
 
     vlines = [f"v {p[0]:.3f} {p[1]:.3f} {p[2]:.3f}" for p in add.v]
-    vtl = [f"vt {UV_GOLD[0]} {UV_GOLD[1]}", f"vt {UV_HULL[0]} {UV_HULL[1]}"]
+    uvs = list(dict.fromkeys([UV_GOLD, UV_HULL] + [uv for _, _, uv in add.f]))
+    vtl = [f"vt {u[0]} {u[1]}" for u in uvs]
     vnl = [f"vn {n[0]:.4f} {n[1]:.4f} {n[2]:.4f}" for n in add.vn]
     fl = []
     for idx, ni, uv in add.f:
-        t = nvt + (1 if uv == UV_GOLD else 2)
+        t = nvt + uvs.index(uv) + 1
         fl.append("f " + " ".join(f"{nv + i + 1}/{t}/{nvn + ni + 1}" for i in idx))
     last_vn = max(i for i, l in enumerate(out) if l.startswith("vn "))
     out = out[:last_vn + 1] + vlines + vtl + vnl + out[last_vn + 1:]
     sails = next(i for i, l in enumerate(out) if l.startswith("usemtl RCShipSails"))
     out = out[:sails] + fl + out[sails:]
 
+    if not a.no_tidy:
+        out, flipped, backed = tidy.close_gaps(out)
+        notes.append(f"gaps: {flipped} faces turned round, {backed} back faces added")
     allv = np.vstack([V, np.array(add.v)])
     lo, hi = allv.min(0), allv.max(0)
     if not (np.allclose(lo, lo0, atol=0.05) and np.allclose(hi, hi0, atol=0.05)):
@@ -260,6 +274,8 @@ def main() -> None:
     (a.out / "SM_RCShip_Persiana.obj").write_text("\n".join(out) + "\n")
     tris = sum(len(l.split()) - 3 for l in out if l.startswith("f "))
     print(f"option {a.option}: removed {gone} teapot faces, added {len(add.f)}; {tris} triangles; bounds kept")
+    for n in notes:
+        print("  " + n)
 
 
 if __name__ == "__main__":
