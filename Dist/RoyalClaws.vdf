@@ -2,19 +2,11 @@
 {
 	"appid"		"2489330"
 	"publishedfileid"		"3850353765"
-	"contentfolder"		"/Users/aden/general-admin/whiskerwood-royal-claws-release170/Dist/RoyalClaws"
-	"previewfile"		"/Users/aden/general-admin/whiskerwood-royal-claws-release170/Dist/WorkshopPreview_v4_A_wide.jpg"
-	"changenote"		"[h2]Royal Claws 1.7: the Claws' own ships, and a supply weasel with cheap, middle and premium crates[/h2]
+	"contentfolder"		"/Users/aden/general-admin/whiskerwood-royal-claws-release171/Dist/RoyalClaws"
+	"previewfile"		"/Users/aden/general-admin/whiskerwood-royal-claws-release171/Dist/WorkshopPreview_v4_A_wide.jpg"
+	"changenote"		"[h2]Royal Claws 1.7.1: no more Tea Sets stuck in the hold[/h2]
 [list]
-[*]Each Claw now arrives in her or his own ship: Lady Persiana's fast tea clipper, Admiral Birman's ship of the line and Baron Maine's armed merchantman, in the harbour and on the sea map. The base game's tax collector keeps his own ship.
-[*]From the first day the supply weasel offers tiered crates: a cheap Settler's Basket while the colony is small, the Builder's Stores or the Ore Barge, the Provisioner's Hold or Foundry Ore, and from 55 Whiskers Merchant's Luxuries or the Apothecary. Two versions per tier take turns with every weasel.
-[*]Machinery: always exactly one in the cheapest crate, and more in the middle and premium crates as your colony grows, a little less than the base game's. The Claws' crates now need only 1 Machinery per 10 Whiskers.
-[*]The premium crate's price grows half as fast as the base game's.
-[*]Once your colony is secure, the visiting Claw's own crate takes the premium slot, with more at Warm Regard. The Admiralty Stores is now Admiral Birman's crate.
-[*]Royal Claws: Supply Weasel Off still brings back the base game's own crates and prices.
-[*]The taverns and their drinks come earlier: Mainer Beer and Persiana's Berry Wine in the same research tier as Soup, Admiralty Gin one tier later. Each drink's research now unlocks its Claw's tavern too, so in an existing colony a tavern may be missing from the build menu until its drink is researched. Taverns already built stay.
-[*]Persiana's Berry Wine now also makes Whiskers work 10% faster for a while.
-[*]Admiral Birman's gifts after bronze cannons are worth more, and Lady Persiana's are a little smaller.
-[*]Fixed: choosing the base game's tax collector while a Claw's ship is docked now shows his own portrait at once.
+[*]Fixed: Lady Persiana's port no longer sells Tea Sets and Admiral Birman's no longer sells Chain Shot. Warehouses could not store either, so a ship that bought some could not be unloaded.
+[*]Tea Sets and Chain Shot you already bought can now be stored like other dry goods, so a stuck ship can unload after you load your colony.
 [/list]"
 }
