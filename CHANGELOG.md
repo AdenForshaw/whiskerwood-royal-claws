@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.2 (unreleased, not built or tested yet)
+
+### Fixed
+- Ships now sail to your Claw ports and back. The islands had no dock on the sea map, so the game counted a trade voyage as arrived at once and the ship never left. Each port gets a dock when it is founded, and ports you already own get theirs the next time you load your colony.
+
 ## 1.7.1 (unreleased)
 
 ### Fixed

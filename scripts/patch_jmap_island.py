@@ -29,6 +29,10 @@ It adds UModAPI::AddThoughtToWhisker (Patch 34, read from the Mac executable 18 
 Last, it opens APrototype_Agent.m_characteristics and FAgentCharacteristics.traits for Blueprint writing: the survivor
 traits (RcTraitApply) edit the trait set of a whisker that has just arrived. Editor flags only again.
 
+The ports' docks (1.7.2, BP_MapLoad's RcPortDock) need more opened the same way: ANauticalDock's ocean, owningIsland and
+State, ANauticalOcean's config and State, ANauticalIsland's terrain and buildingSpots, ATiledVoxelTerrain's
+ImposterConfig, and the members of those structs.
+
   python3 patch_jmap_island.py <in.jmap[.gz]> <out.jmap.gz>
 """
 from __future__ import annotations
@@ -64,6 +68,16 @@ def func(flags, props, size, outer=CLS):
         "function_flags": flags, "func": "0x0",
     }
 
+
+DOCK = "/Script/NauticalKit.NauticalDock"
+OCEAN = "/Script/NauticalKit.NauticalOcean"
+TERRAIN = "/Script/SystemCore.TiledVoxelTerrain"
+PORT_DOCK = {
+    DOCK: ("ocean", "owningIsland", "State", "primeBerth"),
+    OCEAN: ("config", "State"),
+    CLS: ("terrain", "buildingSpots"),
+    TERRAIN: ("ImposterConfig",),
+}
 
 FUNCS = {
     "SetFaction": func(CALLABLE, [prop("faction", 0, 8, "NameProperty", NAME_PARM)], 8),
@@ -136,6 +150,15 @@ def main() -> None:
             if p["name"] == name:
                 p["flags"] = reflag(p["flags"], ["CPF_BlueprintVisible"], ["CPF_EditConst", "CPF_BlueprintReadOnly"])
                 opened.append(f"{owner.rsplit('.', 1)[1]}.{name}")
+    for owner, names in PORT_DOCK.items():
+        props = {p["name"]: p for p in objs[owner]["properties"]}
+        for name in names:
+            if name not in props:
+                raise SystemExit(f"{owner}.{name} missing from the dump")
+            members = objs[props[name]["struct"]]["properties"] if "struct" in props[name] else []
+            for p in [props[name], *members]:
+                p["flags"] = reflag(p["flags"], ["CPF_BlueprintVisible"], ["CPF_EditConst", "CPF_BlueprintReadOnly"])
+            opened.append(f"{owner.rsplit('.', 1)[1]}.{name}" + (f" (+{len(members)})" if members else ""))
     with gzip.open(dst, "wb") as out:
         out.write(json.dumps(root).encode("utf-8"))
     have = sorted(k.split(":", 1)[1] for k in objs if k.startswith(CLS + ":"))

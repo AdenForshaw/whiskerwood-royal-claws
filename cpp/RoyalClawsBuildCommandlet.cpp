@@ -4135,6 +4135,9 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), StrType, TEXT(""));
 			for (const TCHAR* V : { TEXT("bRcMDockSeen"), TEXT("bRcMActive"), TEXT("bRcMHit"), TEXT("bRcMTest") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("bRcMFirstPoll")), BoolType, TEXT("true"));
+			// The port's own dock (1.7.2), see RcPortDock_<c>.
+			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcPdDock")), ActorObjType);
+			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcPdId")), IntType, TEXT("0"));
 			// The portrait quest (1.5.1), see RcMissionPoll_<c>.
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcPCount")), IntType, TEXT("0"));
 			for (const TCHAR* V : { TEXT("RcPState"), TEXT("RcPKey") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), StrType, TEXT(""));
@@ -4425,6 +4428,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// The Claws' island missions (1.5): two optional parts, so a failing State write drops only the renames.
 		TArray<UEdGraphNode*> MissionNodes;
 		TArray<UEdGraphNode*> MissionNameNodes;
+		// The ports' docks (1.7.2): an optional part of its own, so a failing write drops only the docks.
+		TArray<UEdGraphNode*> PortDockNodes;
 		// The supply weasel's crates (1.5): the crate swap and the offers log are two optional parts.
 		TArray<UEdGraphNode*> WeaselNodes;
 		TArray<UEdGraphNode*> WeaselLogNodes;
@@ -4437,6 +4442,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		UK2Node_CustomEvent* MissionStartEvts[3];
 		UK2Node_CustomEvent* MissionPollEvts[3];
 		UK2Node_CustomEvent* MissionRenameEvts[3];
+		UK2Node_CustomEvent* PortDockEvts[3];
 		for (int32 MC = 0; MC < 3; ++MC)
 		{
 			MissionStartEvts[MC] = MakeCustomEvt(FName(*FString::Printf(TEXT("RcMissionStart_%d"), MC)));
@@ -4445,6 +4451,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			MissionNodes.Add(MissionStartEvts[MC]);
 			MissionNodes.Add(MissionPollEvts[MC]);
 			MissionNameNodes.Add(MissionRenameEvts[MC]);
+			PortDockEvts[MC] = MakeCustomEvt(FName(*FString::Printf(TEXT("RcPortDock_%d"), MC)));
+			PortDockNodes.Add(PortDockEvts[MC]);
 		}
 		UK2Node_CustomEvent* DispatchEvt = MakeCustomEvt(TEXT("DispatchActiveHouse"));
 		UK2Node_CustomEvent* ReaddLangEvt = MakeCustomEvt(TEXT("ReaddActiveLanguage"));
@@ -9784,6 +9792,8 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					UEdGraphPin* After = IslandLine(Exec, MakeVarGet(*VN(TEXT("RcMTarget"))));
 					MLog(Exec, ApiPin, SelfPin, *FString::Printf(TEXT("port (%s): SetTradePersonality(%s) returned "), Why, MCfg.Pers),
 						Line({ { TEXT(""), BoolS(FindPinCI(CallSw, TEXT("ReturnValue"), EGPD_Output)) }, { TEXT(", now "), After } }));
+					// Give the port a dock if it has none (after the rename, which writes the island's State back at 0.5 s).
+					SetTimerOn(Exec, SelfPin, *VN(TEXT("RcPortDock")), TEXT("1.5"), false);
 				};
 				// Map square size and flag scale (BP_RCFlag is modelled for a 10,000-unit square): the distance between the
 				// centres of the first island's cell and its neighbour.
@@ -10664,6 +10674,258 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				EmitLogPin(Graph, Schema, ModApiClass, YExec, ApiPin, SelfPin, FString::Printf(TEXT("[RoyalClaws] Mission %s renamed the port: "), MCfg.Name), MakeVarGet(*VN(TEXT("RcMNewName"))));
 			}
 			for (int32 i = RenameBegin; i < Graph->Nodes.Num(); ++i) MissionNameNodes.Add(Graph->Nodes[i]);
+
+			// RcPortDock_<c> (1.7.2): a dock for a port that has none, so ships sail there. The game builds sea docks only
+			// when it makes a world, and ReturnIslandToEmpty destroys a pirate island's docks as its last building falls. A
+			// trade voyage to an island without a dock gets no route, and the game takes that for an arrival. This does what
+			// ANauticalOcean::GenerateRandomOcean does for a whisker island's first dock: ocean.config.dockClass, collision
+			// off, at the island's first dock spot, scale 10, then id, ocean and island on the dock, and the dock in the
+			// ocean's map, the ids in use and the island's set. The ocean saves every dock in its map and builds them again
+			// itself on load, so the dock is made once per port and stays without the mod. An island's save lists its docks'
+			// ids, and an id the ocean does not hold loads as an empty entry, so all three lists are checked and a dock that
+			// is not in every one is taken out again.
+			[&]()
+			{
+				const int32 DockBegin = Graph->Nodes.Num();
+				UClass* DockClass = nullptr;
+				UClass* TerrainClass = nullptr;
+				for (TObjectIterator<UClass> It; It; ++It)
+				{
+					if (It->GetName() == TEXT("NauticalDock")) DockClass = *It;
+					else if (It->GetName() == TEXT("TiledVoxelTerrain")) TerrainClass = *It;
+				}
+				// Opened for the Blueprint compiler; patch_jmap_island.py carries the same flags into the cook.
+				bool bProps = DockClass && TerrainClass;
+				auto Open = [&](UClass* Cls, const TCHAR* Name) -> FProperty* {
+					FProperty* P = Cls ? FindFProperty<FProperty>(Cls, Name) : nullptr;
+					if (!P) { bProps = false; UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[PortDock] no property %s"), Name); return nullptr; }
+					P->SetPropertyFlags(CPF_BlueprintVisible);
+					P->ClearPropertyFlags(CPF_BlueprintReadOnly | CPF_EditConst);
+					if (FStructProperty* SP = CastField<FStructProperty>(P))
+					{
+						SP->Struct->SetMetaData(TEXT("BlueprintType"), TEXT("true"));
+						for (TFieldIterator<FProperty> It(SP->Struct); It; ++It)
+						{
+							It->SetPropertyFlags(CPF_BlueprintVisible);
+							It->ClearPropertyFlags(CPF_BlueprintReadOnly | CPF_EditConst);
+						}
+					}
+					return P;
+				};
+				FProperty* DockOceanP = Open(DockClass, TEXT("ocean"));
+				FProperty* DockIslandP = Open(DockClass, TEXT("owningIsland"));
+				FProperty* DockStateP = Open(DockClass, TEXT("State"));
+				FProperty* DockBerthP = Open(DockClass, TEXT("primeBerth"));
+				FProperty* OceanConfigP = Open(OceanClass, TEXT("config"));
+				FProperty* OceanStateP = Open(OceanClass, TEXT("State"));
+				FProperty* IslTerrainP = Open(IslandClass, TEXT("terrain"));
+				FProperty* IslSpotsP = Open(IslandClass, TEXT("buildingSpots"));
+				FProperty* TerrainCfgP = Open(TerrainClass, TEXT("ImposterConfig"));
+				if (!bProps)
+				{
+					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[PortDock] %s SKIPPED: dock=%d terrain=%d, or a property above"), MCfg.Name, DockClass != nullptr, TerrainClass != nullptr);
+					return;
+				}
+				bool bWired = true;
+				auto Wire = [&](UEdGraphPin* From, UEdGraphPin* To, const TCHAR* What) {
+					if (From && To && Schema->TryCreateConnection(From, To)) return;
+					bWired = false;
+					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[PortDock] could not wire %s (from=%d to=%d)"), What, From != nullptr, To != nullptr);
+				};
+				auto BreakStructPin = [&](UEdGraphPin* In) -> UK2Node_BreakStruct* {
+					UK2Node_BreakStruct* B = NewObject<UK2Node_BreakStruct>(Graph);
+					B->StructType = In ? Cast<UScriptStruct>(In->PinType.PinSubCategoryObject.Get()) : nullptr;
+					B->bMadeAfterOverridePinRemoval = true;
+					Graph->AddNode(B, false, false);
+					B->CreateNewGuid();
+					B->PostPlacedNewNode();
+					B->AllocateDefaultPins();
+					UEdGraphPin* BIn = nullptr;
+					for (UEdGraphPin* P : B->Pins) { if (P && P->Direction == EGPD_Input && P->PinType.PinCategory == UEdGraphSchema_K2::PC_Struct) { BIn = P; break; } }
+					Wire(In, BIn, TEXT("a struct break"));
+					return B;
+				};
+				auto Member = [&](UEdGraphPin* StructPin, const TCHAR* Name) -> UEdGraphPin* {
+					UEdGraphPin* P = FindPinCI(BreakStructPin(StructPin), Name, EGPD_Output);
+					if (!P) { bWired = false; UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[PortDock] no struct member %s"), Name); }
+					return P;
+				};
+				// Fresh reads each time, so the container calls below work on the live maps and sets, never on a copy.
+				auto Isl = [&]() { return CastPure(MakeVarGet(*VN(TEXT("RcMTarget"))), IslandClass); };
+				auto Ocn = [&]() { return CastPure(MakeVarGet(*VN(TEXT("RcMOcean"))), OceanClass); };
+				auto Dck = [&]() { return CastPure(MakeVarGet(*VN(TEXT("RcPdDock"))), DockClass); };
+				auto DockId = [&]() { return MakeVarGet(*VN(TEXT("RcPdId"))); };
+				auto IslDocks = [&]() { return Member(GetMember(Isl(), StateProp, IslandClass), TEXT("docks")); };
+				auto OcnState = [&](const TCHAR* Name) { return Member(GetMember(Ocn(), OceanStateP, OceanClass), Name); };
+				auto DockState = [&]() { return GetMember(Dck(), DockStateP, DockClass); };
+				auto Spots = [&]() { return Member(GetMember(Isl(), IslSpotsP, IslandClass), TEXT("docks")); };
+				// A map or set call: Target goes in first, so the other pins take their types from it.
+				auto Container = [&](UEdGraphPin** Exec, UClass* Lib, const TCHAR* Fn, UEdGraphPin* Target, std::initializer_list<TPair<const TCHAR*, UEdGraphPin*>> Args) -> UK2Node_CallFunction* {
+					UK2Node_CallFunction* C = MakeCall(Graph, Lib->FindFunctionByName(Fn));
+					UEdGraphPin* In = FindPinCI(C, Lib == UBlueprintMapLibrary::StaticClass() ? TEXT("TargetMap") : TEXT("TargetSet"), EGPD_Input);
+					Wire(Target, In, Fn);
+					if (In) C->PinConnectionListChanged(In);
+					for (const TPair<const TCHAR*, UEdGraphPin*>& A : Args) Wire(A.Value, FindPinCI(C, A.Key, EGPD_Input), Fn);
+					if (Exec && C->FindPin(UEdGraphSchema_K2::PN_Execute)) LinkExec(*Exec, C);
+					return C;
+				};
+				UClass* MapLib = UBlueprintMapLibrary::StaticClass();
+				UClass* SetLib = UBlueprintSetLibrary::StaticClass();
+				auto And = [&](UEdGraphPin* A, UEdGraphPin* B) { return BoolOp(TEXT("BooleanAND"), A, B); };
+				auto InOcean = [&]() { return Out(Container(nullptr, MapLib, TEXT("Map_Contains"), OcnState(TEXT("docks")), { { TEXT("Key"), DockId() } })); };
+				auto InIds = [&]() { return Out(Container(nullptr, SetLib, TEXT("Set_Contains"), OcnState(TEXT("inUseIds")), { { TEXT("ItemToFind"), DockId() } })); };
+				auto InIsland = [&]() { return Out(Container(nullptr, SetLib, TEXT("Set_Contains"), IslDocks(), { { TEXT("ItemToFind"), Dck() } })); };
+				auto DockCount = [&]() { return Out(Container(nullptr, SetLib, TEXT("Set_Length"), IslDocks(), {})); };
+				auto SetOn = [&](UEdGraphPin*& Exec, UEdGraphPin* Obj, FProperty* Prop, UClass* Owner, UEdGraphPin* Val) {
+					UK2Node_VariableSet* S = NewObject<UK2Node_VariableSet>(Graph);
+					S->VariableReference.SetExternalMember(Prop->GetFName(), Owner);
+					Graph->AddNode(S, false, false);
+					S->CreateNewGuid();
+					S->PostPlacedNewNode();
+					S->AllocateDefaultPins();
+					Wire(Obj, S->FindPin(UEdGraphSchema_K2::PN_Self, EGPD_Input), TEXT("a dock property's owner"));
+					Wire(Val, S->FindPin(Prop->GetFName(), EGPD_Input), *Prop->GetName());
+					LinkExec(Exec, S);
+				};
+				auto ActorFlag = [&](UEdGraphPin*& Exec, const TCHAR* Fn, const TCHAR* PinName, UEdGraphPin* Val) {
+					UK2Node_CallFunction* C = MakeCall(Graph, AActor::StaticClass()->FindFunctionByName(Fn));
+					Wire(MakeVarGet(*VN(TEXT("RcPdDock"))), FindPinCI(C, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input), Fn);
+					UEdGraphPin* P = FindPinCI(C, PinName, EGPD_Input);
+					if (Val) Wire(Val, P, Fn);
+					else if (P) Schema->TrySetDefaultValue(*P, TEXT("false"));
+					LinkExec(Exec, C);
+				};
+				auto DLog = [&](UEdGraphPin*& Exec, UEdGraphPin* ApiPin, UEdGraphPin* SelfPin, const TCHAR* Msg, UEdGraphPin* Val) {
+					EmitLogPin(Graph, Schema, ModApiClass, Exec, ApiPin, SelfPin, FString::Printf(TEXT("[RoyalClaws] PortDock %s: "), MCfg.Name) + Msg, Val);
+				};
+				// The island's first dock spot, broken into its voxel location and its heading.
+				auto Spot = [&]() -> UK2Node_BreakStruct* {
+					UK2Node_CallArrayFunction* G0 = MakeArrayFn(TEXT("Array_Get"));
+					UEdGraphPin* Arr = FindPinCI(G0, TEXT("TargetArray"), EGPD_Input);
+					Wire(Spots(), Arr, TEXT("the dock spots"));
+					if (Arr) G0->PinConnectionListChanged(Arr);
+					Schema->TrySetDefaultValue(*FindPinCI(G0, TEXT("Index"), EGPD_Input), TEXT("0"));
+					return BreakStructPin(FindPinCI(G0, TEXT("Item"), EGPD_Output));
+				};
+				auto IntVec = [&](UEdGraphPin* P) { return Conv(UKismetMathLibrary::StaticClass(), TEXT("Conv_IntVectorToVector"), TEXT("InIntVector"), P); };
+				auto AddVec = [&](UEdGraphPin* A, UEdGraphPin* B) { return BoolOp(TEXT("Add_VectorVector"), A, B); };
+				auto VecS = [&](UEdGraphPin* P) { return Conv(UKismetStringLibrary::StaticClass(), TEXT("Conv_VectorToString"), TEXT("InVec"), P); };
+
+				UEdGraphPin* Exec = FindPinCI(PortDockEvts[MC], UEdGraphSchema_K2::PN_Then.ToString(), EGPD_Output);
+				UEdGraphPin* SelfPin = nullptr;
+				UEdGraphPin* ApiPin = nullptr;
+				EmitGetModApi(Graph, ModApiClass, Exec, SelfPin, ApiPin);
+				IfThen(Exec, And(Valid(Isl()), Valid(Ocn())), [&](UEdGraphPin*& AExec) {
+					IfThen(AExec, IntOp(TEXT("Greater_IntInt"), DockCount(), TEXT("0")), [&](UEdGraphPin*& HExec) {
+						DLog(HExec, ApiPin, SelfPin, TEXT("nothing to do, docks already there: "), Line({ { TEXT(""), IntS(DockCount()) }, { TEXT(" at "), IslandLine(HExec, MakeVarGet(*VN(TEXT("RcMTarget")))) } }));
+					}, [&](UEdGraphPin*& BExec) {
+						// An id far above the game's own counter (it counts up from the start of the world) and below 2^24, as
+						// the save keeps ids as floats. One port per island, so the island's id makes it unique.
+						SetVarPin(BExec, *VN(TEXT("RcPdId")), IntOp(TEXT("Add_IntInt"), Member(GetMember(Isl(), StateProp, IslandClass), TEXT("ID")), TEXT("9000000")));
+						SetVarPin(BExec, *VN(TEXT("RcPdDock")), nullptr);
+						auto HasSpot = [&]() { return IntOp(TEXT("Greater_IntInt"), ArrLen(Spots()), TEXT("0")); };
+						auto DockCls = [&]() { return Member(GetMember(Ocn(), OceanConfigP, OceanClass), TEXT("dockClass")); };
+						auto HasCls = [&]() { return Conv(UKismetSystemLibrary::StaticClass(), TEXT("IsValidClass"), TEXT("Class"), DockCls()); };
+						auto Terrain = [&]() { return CastPure(GetMember(Isl(), IslTerrainP, IslandClass), TerrainClass); };
+						auto IdFree = [&]() { return NotB(BoolOp(TEXT("BooleanOR"), InOcean(), InIds())); };
+						IfThen(BExec, And(And(HasSpot(), HasCls()), And(Valid(Terrain()), IdFree())), [&](UEdGraphPin*& SExec) {
+							// World place = island + (spot + terrain origin) x 50; heading = (spot heading + 2) x 45 degrees.
+							UK2Node_CallFunction* Mul = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Multiply_VectorFloat")));
+							Wire(AddVec(IntVec(FindPinCI(Spot(), TEXT("Location"), EGPD_Output)), IntVec(Member(GetMember(Terrain(), TerrainCfgP, TerrainClass), TEXT("Origin")))), FindPinCI(Mul, TEXT("A"), EGPD_Input), TEXT("the spot's offset"));
+							Schema->TrySetDefaultValue(*FindPinCI(Mul, TEXT("B"), EGPD_Input), TEXT("50.0"));
+							UK2Node_CallFunction* B2I = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("Conv_ByteToInt")));
+							Wire(FindPinCI(Spot(), TEXT("Rotation"), EGPD_Output), FindPinCI(B2I, TEXT("InByte"), EGPD_Input), TEXT("the spot's heading"));
+							UEdGraphPin* Yaw = Conv(UKismetMathLibrary::StaticClass(), TEXT("Conv_IntToDouble"), TEXT("InInt"),
+								IntOp(TEXT("Multiply_IntInt"), IntOp(TEXT("Percent_IntInt"), IntOp(TEXT("Add_IntInt"), Out(B2I), TEXT("2")), TEXT("8")), TEXT("45")));
+							UK2Node_CallFunction* Rot = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeRotator")));
+							Wire(Yaw, FindPinCI(Rot, TEXT("Yaw"), EGPD_Input), TEXT("the yaw"));
+							UK2Node_CallFunction* Ten = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeVector")));
+							for (const TCHAR* Ax : { TEXT("X"), TEXT("Y"), TEXT("Z") }) Schema->TrySetDefaultValue(*FindPinCI(Ten, Ax, EGPD_Input), TEXT("10.0"));
+							UK2Node_CallFunction* Xf = MakeCall(Graph, UKismetMathLibrary::StaticClass()->FindFunctionByName(TEXT("MakeTransform")));
+							Wire(AddVec(ActorLoc(MakeVarGet(*VN(TEXT("RcMTarget")))), Out(Mul)), FindPinCI(Xf, TEXT("Location"), EGPD_Input), TEXT("the dock's place"));
+							Wire(Out(Rot), FindPinCI(Xf, TEXT("Rotation"), EGPD_Input), TEXT("the dock's heading"));
+							Wire(Out(Ten), FindPinCI(Xf, TEXT("Scale"), EGPD_Input), TEXT("the dock's scale"));
+							// Deferred spawn by call, as SpawnFlag.
+							UK2Node_CallFunction* Begin = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("BeginDeferredActorSpawnFromClass")));
+							Wire(SelfPin, FindPinCI(Begin, TEXT("WorldContextObject"), EGPD_Input), TEXT("the world"));
+							Wire(DockCls(), FindPinCI(Begin, TEXT("ActorClass"), EGPD_Input), TEXT("the dock class"));
+							Wire(Out(Xf), FindPinCI(Begin, TEXT("SpawnTransform"), EGPD_Input), TEXT("the spawn transform"));
+							if (UEdGraphPin* Coll = FindPinCI(Begin, TEXT("CollisionHandlingOverride"), EGPD_Input)) Schema->TrySetDefaultValue(*Coll, TEXT("AlwaysSpawn"));
+							LinkExec(SExec, Begin);
+							UK2Node_CallFunction* Finish = MakeCall(Graph, UGameplayStatics::StaticClass()->FindFunctionByName(TEXT("FinishSpawningActor")));
+							Wire(Out(Begin), FindPinCI(Finish, TEXT("Actor"), EGPD_Input), TEXT("the spawned dock"));
+							Wire(Out(Xf), FindPinCI(Finish, TEXT("SpawnTransform"), EGPD_Input), TEXT("the finish transform"));
+							LinkExec(SExec, Finish);
+							SetVarPin(SExec, *VN(TEXT("RcPdDock")), Out(Finish));
+							IfThen(SExec, Valid(Dck()), [&](UEdGraphPin*& DExec) {
+								ActorFlag(DExec, TEXT("SetActorEnableCollision"), TEXT("bNewActorEnableCollision"), nullptr);
+								// Docks are hidden while the sea map is closed (ANauticalOcean::SetVisibleAll).
+								ActorFlag(DExec, TEXT("SetActorHiddenInGame"), TEXT("bNewHidden"), NotB(OcnState(TEXT("IsVisible"))));
+								SetOn(DExec, Dck(), DockOceanP, DockClass, Ocn());
+								SetOn(DExec, Dck(), DockIslandP, DockClass, Isl());
+								// The dock's State with our id, every other member as the class made it.
+								UK2Node_BreakStruct* Cur = BreakStructPin(DockState());
+								UK2Node_MakeStruct* Mk = NewObject<UK2Node_MakeStruct>(Graph);
+								Mk->StructType = CastField<FStructProperty>(DockStateP)->Struct;
+								Mk->bMadeAfterOverridePinRemoval = true;
+								Graph->AddNode(Mk, false, false);
+								Mk->CreateNewGuid();
+								Mk->PostPlacedNewNode();
+								Mk->AllocateDefaultPins();
+								UEdGraphPin* MkOut = nullptr;
+								bool bId = false;
+								for (UEdGraphPin* P : Mk->Pins)
+								{
+									if (!P) continue;
+									if (P->Direction == EGPD_Output) { MkOut = P; continue; }
+									if (P->PinType.PinCategory == UEdGraphSchema_K2::PC_Exec) continue;
+									if (P->PinName.ToString().Equals(TEXT("ID"), ESearchCase::IgnoreCase)) { Wire(DockId(), P, TEXT("the dock's id")); bId = true; }
+									else Wire(Cur->FindPin(P->PinName, EGPD_Output), P, *P->PinName.ToString());
+								}
+								if (!bId) { bWired = false; UE_LOG(LogRoyalClawsBuild, Warning, TEXT("[PortDock] the dock's State has no ID pin")); }
+								SetOn(DExec, Dck(), DockStateP, DockClass, MkOut);
+								Container(&DExec, MapLib, TEXT("Map_Add"), OcnState(TEXT("docks")), { { TEXT("Key"), DockId() }, { TEXT("Value"), Dck() } });
+								Container(&DExec, SetLib, TEXT("Set_Add"), OcnState(TEXT("inUseIds")), { { TEXT("NewItem"), DockId() } });
+								Container(&DExec, SetLib, TEXT("Set_Add"), IslDocks(), { { TEXT("NewItem"), Dck() } });
+								auto IdSet = [&]() { return BoolOp(TEXT("EqualEqual_IntInt"), Member(DockState(), TEXT("ID")), DockId()); };
+								auto Linked = [&]() { return And(Valid(GetMember(Dck(), DockOceanP, DockClass)), Valid(GetMember(Dck(), DockIslandP, DockClass))); };
+								auto Checks = [&]() {
+									return Line({ { TEXT("in ocean="), BoolS(InOcean()) }, { TEXT(" id in use="), BoolS(InIds()) }, { TEXT(" on island="), BoolS(InIsland()) },
+										{ TEXT(" id set="), BoolS(IdSet()) }, { TEXT(" linked="), BoolS(Linked()) } });
+								};
+								IfThen(DExec, And(And(And(InOcean(), InIds()), And(InIsland(), IdSet())), Linked()), [&](UEdGraphPin*& GExec) {
+									UK2Node_CallFunction* Berth = MakeCall(Graph, USceneComponent::StaticClass()->FindFunctionByName(TEXT("K2_GetComponentLocation")));
+									Wire(GetMember(Dck(), DockBerthP, DockClass), FindPinCI(Berth, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input), TEXT("the berth"));
+									DLog(GExec, ApiPin, SelfPin, TEXT("dock built, id "), Line({ { TEXT(""), IntS(DockId()) }, { TEXT(" at "), VecS(ActorLoc(MakeVarGet(*VN(TEXT("RcPdDock"))))) },
+										{ TEXT(", berth "), VecS(Out(Berth)) }, { TEXT(", "), Checks() }, { TEXT(", "), IslandLine(GExec, MakeVarGet(*VN(TEXT("RcMTarget")))) } }));
+								}, [&](UEdGraphPin*& RExec) {
+									DLog(RExec, ApiPin, SelfPin, TEXT("dock NOT kept, taken out again: "), Checks());
+									Container(&RExec, SetLib, TEXT("Set_Remove"), IslDocks(), { { TEXT("Item"), Dck() } });
+									Container(&RExec, SetLib, TEXT("Set_Remove"), OcnState(TEXT("inUseIds")), { { TEXT("Item"), DockId() } });
+									Container(&RExec, MapLib, TEXT("Map_Remove"), OcnState(TEXT("docks")), { { TEXT("Key"), DockId() } });
+									UK2Node_CallFunction* Kill = MakeCall(Graph, AActor::StaticClass()->FindFunctionByName(TEXT("K2_DestroyActor")));
+									Wire(MakeVarGet(*VN(TEXT("RcPdDock"))), FindPinCI(Kill, UEdGraphSchema_K2::PN_Self.ToString(), EGPD_Input), TEXT("the dock to destroy"));
+									LinkExec(RExec, Kill);
+								});
+							}, [&](UEdGraphPin*& NExec) {
+								DLog(NExec, ApiPin, SelfPin, TEXT("dock NOT built, the spawn returned no NauticalDock, id "), IntS(DockId()));
+							});
+						}, [&](UEdGraphPin*& NExec) {
+							DLog(NExec, ApiPin, SelfPin, TEXT("dock NOT built, trade stays instant: "), Line({ { TEXT("dock spots="), IntS(ArrLen(Spots())) }, { TEXT(" dock class="), BoolS(HasCls()) },
+								{ TEXT(" terrain="), BoolS(Valid(Terrain())) }, { TEXT(" id free="), BoolS(IdFree()) }, { TEXT(", "), IslandLine(NExec, MakeVarGet(*VN(TEXT("RcMTarget")))) } }));
+						});
+					});
+				}, [&](UEdGraphPin*& NExec) {
+					DLog(NExec, ApiPin, SelfPin, TEXT("no port island or no ocean, nothing done"), Lit(TEXT("")));
+				});
+				if (!bWired)
+				{
+					// Nothing half-wired may touch the docks: the event is left empty.
+					for (int32 i = Graph->Nodes.Num() - 1; i >= DockBegin; --i) FBlueprintEditorUtils::RemoveNode(BP, Graph->Nodes[i], true);
+				}
+				for (int32 i = DockBegin; i < Graph->Nodes.Num(); ++i) PortDockNodes.Add(Graph->Nodes[i]);
+				UE_LOG(LogRoyalClawsBuild, Display, TEXT("[PortDock] %s: %d nodes -> %s"), MCfg.Name, Graph->Nodes.Num() - DockBegin, bWired ? TEXT("built") : TEXT("SKIPPED"));
+			}();
 				} // each Claw
 			} // bReady
 			UE_LOG(LogRoyalClawsBuild, Display, TEXT("[Mission] missions wired %d nodes, renames %d nodes"), MissionNodes.Num(), MissionNameNodes.Num());
@@ -12931,6 +13193,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("survivor traits"), &TraitNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("weasel offers log"), &WeaselLogNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("weasel crates"), &WeaselNodes),
+			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Claw port docks"), &PortDockNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Claw port renames"), &MissionNameNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Claw missions"), &MissionNodes),
 			TPair<const TCHAR*, TArray<UEdGraphNode*>*>(TEXT("Blood Tithe Regard"), &TitheLogNodes),
@@ -12949,7 +13212,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				if (N && N->bHasCompilerMessage && N->ErrorType <= 1 /* EMessageSeverity::Error */)
 				{
 					UE_LOG(LogRoyalClawsBuild, Warning, TEXT("BP_MapLoad compile error on %s (%s): %s"), *N->GetName(),
-						FavourNodes.Contains(N) ? TEXT("Claws' favour") : ShipNodes.Contains(N) ? TEXT("Claw ship model") : TavernNodes.Contains(N) ? TEXT("placeholder tavern") : TraitNodes.Contains(N) ? TEXT("survivor traits") : WeaselLogNodes.Contains(N) ? TEXT("weasel offers log") : WeaselNodes.Contains(N) ? TEXT("weasel crates") : MissionNameNodes.Contains(N) ? TEXT("Claw port renames") : MissionNodes.Contains(N) ? TEXT("Claw missions") : TitheLogNodes.Contains(N) ? TEXT("Blood Tithe Regard") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
+						FavourNodes.Contains(N) ? TEXT("Claws' favour") : ShipNodes.Contains(N) ? TEXT("Claw ship model") : TavernNodes.Contains(N) ? TEXT("placeholder tavern") : TraitNodes.Contains(N) ? TEXT("survivor traits") : WeaselLogNodes.Contains(N) ? TEXT("weasel offers log") : WeaselNodes.Contains(N) ? TEXT("weasel crates") : PortDockNodes.Contains(N) ? TEXT("Claw port docks") : MissionNameNodes.Contains(N) ? TEXT("Claw port renames") : MissionNodes.Contains(N) ? TEXT("Claw missions") : TitheLogNodes.Contains(N) ? TEXT("Blood Tithe Regard") : TitheNodes.Contains(N) ? TEXT("Blood Tithe cards") : (DiscountNodes.Contains(N) ? TEXT("mural discount") : TEXT("main")), *N->ErrorMsg);
 				}
 			}
 			int32 Removed = 0;
