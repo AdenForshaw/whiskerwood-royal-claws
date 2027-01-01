@@ -301,6 +301,8 @@ WRITE	GridActors	rc_poster_maine|TooltipTags	("tag.intimidating")
 WRITE	GridActors	rc_poster_maine|isDraggableWall	false
 ADD_ROW	BuildingIcons	rc_poster_maine
 WRITE	BuildingIcons	rc_poster_maine|Icon	/Script/Engine.Texture2D'/Game/Mods/RoyalClaws/Murals/T_Poster_Tama.T_Poster_Tama'
+WRITE	ResourceLookup	teaset|Category	drygoods
+WRITE	ResourceLookup	chainshot_cannonball|Category	drygoods
 ADD_ROW	ResourceLookup	rc_m0_token
 WRITE	ResourceLookup	rc_m0_token|stringKey	rc.res.m0token
 WRITE	ResourceLookup	rc_m0_token|descriptionKey	rc.res.m0token

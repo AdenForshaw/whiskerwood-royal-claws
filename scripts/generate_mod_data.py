@@ -26,6 +26,12 @@ DIST_DIR.mkdir(parents=True, exist_ok=True)
 # exist in game: referencing them in a quest, gift pool or preview crashes it.
 MISSING_RESOURCES = {"bricks", "candles"}
 
+# Goods the game has switched off (Category drygoods_disabled) that the Claw ports sold in 1.5.0 to 1.7.0. No
+# warehouse takes them, so a ship that bought some could not be unloaded. The ports no longer sell them, and
+# startup.txt files them under drygoods so that the ones already bought can be stored. Named here, not read from
+# Resources.json, because a dump made with the mod on lists them as drygoods.
+RELEASED_RESOURCES = ("teaset", "chainshot_cannonball")
+
 with open(LOGS_DIR / "Resources.json") as f:
     # Only resources in live, enabled categories are safe to gift.
     # Categories like "drygoods_disabled" / "Disabled" (amber, amethyst, candles, teaset...)
@@ -33,7 +39,7 @@ with open(LOGS_DIR / "Resources.json") as f:
     VALID_RESOURCES = {
         r["Name"] for r in json.load(f)
         if r.get("Category") in ("drygoods", "food", "drink") and not r.get("isNonPhysical")
-        and r["Name"] not in MISSING_RESOURCES
+        and r["Name"] not in MISSING_RESOURCES and r["Name"] not in RELEASED_RESOURCES
     }
 with open(LOGS_DIR / "WorldEffects.json") as f:
     # Only allow WorldEffects with nDays > 0 so EffectSpawn cards never display "Effect Lasts 0"!
@@ -370,11 +376,14 @@ _LET = _dump_rows("MailManLetters.json")
 _QST = _dump_rows("Quests_Lookup.json")
 MISSION_CLAWS = (
     # (house, sender, poster texture, port trades: offers + wants, as in the commandlet's MissionClaws)
-    (0, "claw.dukemicalico", "T_Poster_Persiana", ("bedding", "furniture", "clothes", "finetea", "teaset", "goldbar", "cotton", "tealeaves", "wood", "flax")),
-    (1, "claw.birman", "T_Poster_Birman", ("iron_cannonball", "stone_cannonball", "bronze_cannonball", "chainshot_cannonball", "sail", "rope",
+    (0, "claw.dukemicalico", "T_Poster_Persiana", ("bedding", "furniture", "clothes", "finetea", "goldbar", "cotton", "tealeaves", "wood", "flax")),
+    (1, "claw.birman", "T_Poster_Birman", ("iron_cannonball", "stone_cannonball", "bronze_cannonball", "sail", "rope",
                                            "cannonframes", "goldbar", "ironore", "stone", "flax", "wood")),
     (2, "claw.captaintama", "T_Poster_Tama", ("bronze", "steel", "ironbar", "steelplates", "ironore", "copperore", "tinore", "coal", "goldbar")),
 )
+# Lets ships that bought the switched-off goods before 1.7.1 unload them (see RELEASED_RESOURCES).
+for _r in RELEASED_RESOURCES:
+    startup_lines.append(f"WRITE\tResourceLookup\t{_r}|Category\tdrygoods")
 MISSION_GOLD_BARS = 20
 # With the gold, a cleared pirate island pays a Letter of Recommendation (a quest reward, so a fixed count: the game
 # scales only gift-card goods with population). Claiming an empty island pays neither.
@@ -415,7 +424,7 @@ for _c, _sender, _poster, _trades in MISSION_CLAWS:
         "goal1_type": "ResourceEarned", "goal1_key": f"rc_m{_c}_report", "goal1_count": "0",
         "successAction1": f"reward_rc_m{_c}_token", "successAction2": "None", "successAction3": "None"})
     for _r in _trades:
-        assert _r in _RES, f"Claw {_c}'s port trades {_r}, which is not in ResourceLookup"
+        assert _r in VALID_RESOURCES, f"Claw {_c}'s port trades {_r}, which is switched off or not in the game"
     assert _sender in {str(r.get("sender")) for r in _LET.values()}, f"no vanilla letter uses sender {_sender}"
 
 # --- The Claws' portrait quests (1.5.1) -----------------------------------------------------------------------------

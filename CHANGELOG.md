@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.1 (unreleased)
+
+### Fixed
+- Lady Persiana's port no longer sells Tea Sets and Admiral Birman's no longer sells Chain Shot. The base game has both goods switched off, so no warehouse took them and a ship that bought some could not be unloaded. Ports you already own drop them the next time you load your colony.
+- Tea Sets and Chain Shot already bought can now be stored like other dry goods, so a ship stuck with them can unload.
+
 ## 1.7.0 (2026-12-29)
 
 ### Added

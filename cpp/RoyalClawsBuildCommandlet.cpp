@@ -9373,15 +9373,17 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 					It->ClearPropertyFlags(CPF_BlueprintReadOnly);
 				}
 
+				// Never offer a good the game has switched off (Category drygoods_disabled: teaset, chainshot_cannonball and so
+				// on): no warehouse takes it, so the ship that bought it can never be unloaded (Discord, 1 Jan 2027).
 				// Each Claw's port: what it offers the colony and what it wants (volume 99 and margin 0.1, as miner.basic).
 				// Step 5: each port also sells its Claw's drink and buys its main ingredient (Persiana berries, Birman flax, Maine wheat).
 				struct FRcMissionClaw { const TCHAR* Name; const TCHAR* Pers; const TCHAR* Note; TArray<const TCHAR*> Offers; TArray<const TCHAR*> Wants; };
 				const FRcMissionClaw MissionClaws[3] = {
 					{ TEXT("Persiana"), TEXT("rc.persiana"), TEXT("Royal Claws: Lady Persiana's atelier"),
-						{ TEXT("bedding"), TEXT("furniture"), TEXT("clothes"), TEXT("finetea"), TEXT("teaset"), TEXT("rc_persianawine") },
+						{ TEXT("bedding"), TEXT("furniture"), TEXT("clothes"), TEXT("finetea"), TEXT("rc_persianawine") },
 						{ TEXT("goldbar"), TEXT("cotton"), TEXT("tealeaves"), TEXT("wood"), TEXT("flax"), TEXT("berries") } },
 					{ TEXT("Birman"), TEXT("rc.birman"), TEXT("Royal Claws: Admiral Birman's dockyard"),
-						{ TEXT("iron_cannonball"), TEXT("stone_cannonball"), TEXT("bronze_cannonball"), TEXT("chainshot_cannonball"), TEXT("sail"), TEXT("rope"), TEXT("cannonframes"), TEXT("rc_admiraltygin") },
+						{ TEXT("iron_cannonball"), TEXT("stone_cannonball"), TEXT("bronze_cannonball"), TEXT("sail"), TEXT("rope"), TEXT("cannonframes"), TEXT("rc_admiraltygin") },
 						{ TEXT("goldbar"), TEXT("ironore"), TEXT("stone"), TEXT("flax"), TEXT("wood") } },
 					{ TEXT("Maine"), TEXT("rc.maine"), TEXT("Royal Claws: Baron Maine's foundry"),
 						{ TEXT("bronze"), TEXT("steel"), TEXT("ironbar"), TEXT("steelplates"), TEXT("rc_mainerbeer") },
