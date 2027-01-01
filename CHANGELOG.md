@@ -1,15 +1,11 @@
 # Changelog
 
-## 1.7.2 (unreleased, not built or tested yet)
-
-### Fixed
-- Ships now sail to your Claw ports and back. The islands had no dock on the sea map, so the game counted a trade voyage as arrived at once and the ship never left. Each port gets a dock when it is founded, and ports you already own get theirs the next time you load your colony.
-
 ## 1.7.1 (unreleased)
 
 ### Fixed
 - Lady Persiana's port no longer sells Tea Sets and Admiral Birman's no longer sells Chain Shot. The base game has both goods switched off, so no warehouse took them and a ship that bought some could not be unloaded. Ports you already own drop them the next time you load your colony.
 - Tea Sets and Chain Shot already bought can now be stored like other dry goods, so a ship stuck with them can unload.
+- Ships now sail to your Claw ports and back. The islands had no dock on the sea map, so the game counted a trade voyage as arrived at once and the ship never left. Each port gets a dock when it is founded, and ports you already own get theirs the next time you load your colony. On an island with no room for a dock, trade stays instant as before. With a dock there, raiders may head for a Claw port as they can for the game's other trading islands.
 
 ## 1.7.0 (2026-12-29)
 

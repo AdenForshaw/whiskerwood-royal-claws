@@ -4,8 +4,10 @@
 	"publishedfileid"		"3850353765"
 	"contentfolder"		"/Users/aden/general-admin/whiskerwood-royal-claws-release171/Dist/RoyalClaws"
 	"previewfile"		"/Users/aden/general-admin/whiskerwood-royal-claws-release171/Dist/WorkshopPreview_v4_A_wide.jpg"
-	"changenote"		"[h2]Royal Claws 1.7.1: no more Tea Sets stuck in the hold[/h2]
+	"changenote"		"[h2]Royal Claws 1.7.1: real voyages to the Claw ports, and no more stuck Tea Sets[/h2]
 [list]
+[*]Fixed: trade ships now sail to your Claw ports and back, where before the trade was over at once and the ship never left. Ports you already own get their dock the next time you load your colony. On an island with no room for a dock, trade stays instant.
+[*]With a dock there, raiders may head for a Claw port, as they can for the game's other trading islands.
 [*]Fixed: Lady Persiana's port no longer sells Tea Sets and Admiral Birman's no longer sells Chain Shot. Warehouses could not store either, so a ship that bought some could not be unloaded.
 [*]Tea Sets and Chain Shot you already bought can now be stored like other dry goods, so a stuck ship can unload after you load your colony.
 [/list]"
