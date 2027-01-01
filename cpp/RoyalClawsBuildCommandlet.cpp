@@ -4135,7 +4135,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 				FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), StrType, TEXT(""));
 			for (const TCHAR* V : { TEXT("bRcMDockSeen"), TEXT("bRcMActive"), TEXT("bRcMHit"), TEXT("bRcMTest") }) FBlueprintEditorUtils::AddMemberVariable(BP, VN(V), BoolType, TEXT("false"));
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("bRcMFirstPoll")), BoolType, TEXT("true"));
-			// The port's own dock (1.7.2), see RcPortDock_<c>.
+			// The port's own dock (1.7.1), see RcPortDock_<c>.
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcPdDock")), ActorObjType);
 			FBlueprintEditorUtils::AddMemberVariable(BP, VN(TEXT("RcPdId")), IntType, TEXT("0"));
 			// The portrait quest (1.5.1), see RcMissionPoll_<c>.
@@ -4428,7 +4428,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 		// The Claws' island missions (1.5): two optional parts, so a failing State write drops only the renames.
 		TArray<UEdGraphNode*> MissionNodes;
 		TArray<UEdGraphNode*> MissionNameNodes;
-		// The ports' docks (1.7.2): an optional part of its own, so a failing write drops only the docks.
+		// The ports' docks (1.7.1): an optional part of its own, so a failing write drops only the docks.
 		TArray<UEdGraphNode*> PortDockNodes;
 		// The supply weasel's crates (1.5): the crate swap and the offers log are two optional parts.
 		TArray<UEdGraphNode*> WeaselNodes;
@@ -10675,7 +10675,7 @@ int32 URoyalClawsBuildCommandlet::Main(const FString& Params)
 			}
 			for (int32 i = RenameBegin; i < Graph->Nodes.Num(); ++i) MissionNameNodes.Add(Graph->Nodes[i]);
 
-			// RcPortDock_<c> (1.7.2): a dock for a port that has none, so ships sail there. The game builds sea docks only
+			// RcPortDock_<c> (1.7.1): a dock for a port that has none, so ships sail there. The game builds sea docks only
 			// when it makes a world, and ReturnIslandToEmpty destroys a pirate island's docks as its last building falls. A
 			// trade voyage to an island without a dock gets no route, and the game takes that for an arrival. This does what
 			// ANauticalOcean::GenerateRandomOcean does for a whisker island's first dock: ocean.config.dockClass, collision

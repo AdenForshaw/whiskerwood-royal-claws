@@ -29,7 +29,7 @@ It adds UModAPI::AddThoughtToWhisker (Patch 34, read from the Mac executable 18 
 Last, it opens APrototype_Agent.m_characteristics and FAgentCharacteristics.traits for Blueprint writing: the survivor
 traits (RcTraitApply) edit the trait set of a whisker that has just arrived. Editor flags only again.
 
-The ports' docks (1.7.2, BP_MapLoad's RcPortDock) need more opened the same way: ANauticalDock's ocean, owningIsland and
+The ports' docks (1.7.1, BP_MapLoad's RcPortDock) need more opened the same way: ANauticalDock's ocean, owningIsland and
 State, ANauticalOcean's config and State, ANauticalIsland's terrain and buildingSpots, ATiledVoxelTerrain's
 ImposterConfig, and the members of those structs.
 
